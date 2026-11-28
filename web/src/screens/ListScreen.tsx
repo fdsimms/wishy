@@ -349,8 +349,15 @@ function GifterActions({ item: it, run, ownerName }: { item: Item; run: (m: stri
   if (mine) {
     if (mine.status === "getting")
       buttons.push(
-        <button key="b" className="btn small primary" onClick={() => run("PATCH", `/api/claims/${mine.id}`, { status: "bought" }, "Marked bought")}>
-          Mark bought
+        <button key="b" className="btn small primary" onClick={() => run("PATCH", `/api/claims/${mine.id}`, { status: "bought" }, "Marked as bought")}>
+          Mark as bought
+        </button>,
+      );
+    // Separate from leaving the gift: "Undo" here used to take you off it altogether.
+    if (mine.status === "bought")
+      buttons.push(
+        <button key="nb" className="btn small" onClick={() => run("PATCH", `/api/claims/${mine.id}`, { status: "getting" }, "Marked as not bought yet")}>
+          Not bought yet
         </button>,
       );
     if (!full && !it.openEnded && it.qty > 1)
@@ -361,7 +368,7 @@ function GifterActions({ item: it, run, ownerName }: { item: Item; run: (m: stri
       );
     buttons.push(
       <button key="l" className="btn ghost small" onClick={() => run("POST", `/api/claims/${mine.id}/leave`, undefined, "It's available again")}>
-        {mine.givers.length > 1 ? "Leave the group gift" : mine.status === "bought" ? "Undo" : "I'm not getting it"}
+        {mine.givers.length > 1 ? "Leave the group gift" : "I'm not getting it"}
       </button>,
     );
   } else {
