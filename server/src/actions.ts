@@ -420,3 +420,24 @@ export function carryOver(db: DB, userId: string, listId: string, revealed: bool
     return { id, copied, left: revealed ? items.length - copied : 0 };
   });
 }
+
+/**
+ * Deletes a list and everything on it. Returns, for each person who'd marked gifts on it, what they
+ * were, so they can be told by email. Never returned to the owner.
+ */
+export function deleteList(db: DB, userId: string, listId: string) {
+  const list = ownedList(db, listId, userId);
+  return tx(db, () => {
+    const rows = db
+      .prepare(
+        `SELECT u.email, COALESCE(i.title, c.title) AS title FROM claims c
+         JOIN claim_givers g ON g.claim_id = c.id JOIN users u ON u.id = g.user_id
+         LEFT JOIN items i ON i.id = c.item_id WHERE c.list_id = ? ORDER BY c.created_at`,
+      )
+      .all(listId) as { email: string; title: string }[];
+    const giftsByEmail = new Map<string, string[]>();
+    for (const r of rows) giftsByEmail.set(r.email, [...(giftsByEmail.get(r.email) ?? []), r.title]);
+    db.prepare("DELETE FROM lists WHERE id = ?").run(listId);
+    return { list, giftsByEmail };
+  });
+}

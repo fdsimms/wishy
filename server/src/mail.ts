@@ -56,6 +56,14 @@ export function inviteEmail(to: string, fromName: string, listTitle: string, lin
   };
 }
 
+export function listDeletedEmail(to: string, ownerName: string, listTitle: string, gifts: string[]): Email {
+  return {
+    to,
+    subject: `${ownerName} deleted their list "${listTitle}"`,
+    text: `${ownerName} deleted their wishlist "${listTitle}" on Wishy, so it's gone from your shopping too. Here's what you'd marked on it, for your own records:\n\n${gifts.map((g) => `- ${g}`).join("\n")}`,
+  };
+}
+
 export function itemChangedEmail(to: string, ownerName: string, itemTitle: string, removed: boolean, link: string): Email {
   return removed
     ? {

@@ -15,6 +15,8 @@ Christmas wishlists for family and friends, at [frankiesimms.com/wishy](https://
   gift is ordered, arrived or wrapped, and a budget per person that only you see.
 - After Christmas, "Start next year's list" (Edit list) copies the people and whatever nobody got
   you. Before the reveal date it copies everything, so it can't tell you what was bought.
+- Delete a list from Edit list. Anyone who had marked gifts on it gets an email listing them.
+- Reveal dates start at midnight New York time (`APP_TZ` in `fly.toml`).
 
 Signing in is by email: a link, or a 6-digit code from the same email for when it's opened on
 another device. It's invite-only. Only the addresses in `ADMIN_EMAILS`, and people someone has

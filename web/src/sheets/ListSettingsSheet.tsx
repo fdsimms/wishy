@@ -11,6 +11,18 @@ export function ListSettingsSheet({ view, onSaved, onClose }: { view: ListView; 
   const [never, setNever] = useState(view.revealOn == null);
   const [error, setError] = useState("");
   const [confirmNext, setConfirmNext] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+
+  const deleteList = async () => {
+    try {
+      await api("DELETE", `/api/lists/${view.id}`);
+      toast(`Deleted ${view.title}`);
+      onClose();
+      go("");
+    } catch (e) {
+      setError(errorText(e));
+    }
+  };
   const toast = useToast();
 
   const startNextYear = async () => {
@@ -60,7 +72,7 @@ export function ListSettingsSheet({ view, onSaved, onClose }: { view: ListView; 
         </span>
         {confirmNext ? (
           <div className="inline-confirm">
-            This makes a second list. You can't delete a list yet.
+            This makes a second list. You can delete either one from Edit list.
             <div className="actions">
               <button className="btn small primary" onClick={startNextYear}>
                 Start it
@@ -73,6 +85,27 @@ export function ListSettingsSheet({ view, onSaved, onClose }: { view: ListView; 
         ) : (
           <button className="btn small" style={{ alignSelf: "flex-start" }} onClick={() => setConfirmNext(true)}>
             Start next year's list
+          </button>
+        )}
+      </div>
+      <div className="field">
+        <span className="fieldlabel">Delete</span>
+        {confirmDelete ? (
+          <div className="inline-confirm">
+            Delete {view.title}? It's gone for everyone you shared it with, including anything they marked as bought. Each of them gets an email
+            listing what they'd marked, if anything. This can't be undone.
+            <div className="actions">
+              <button className="btn small danger" onClick={deleteList}>
+                Delete list
+              </button>
+              <button className="btn small" onClick={() => setConfirmDelete(false)}>
+                Keep it
+              </button>
+            </div>
+          </div>
+        ) : (
+          <button className="btn ghost small danger" style={{ alignSelf: "flex-start" }} onClick={() => setConfirmDelete(true)}>
+            Delete this list
           </button>
         )}
       </div>

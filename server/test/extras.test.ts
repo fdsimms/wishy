@@ -63,3 +63,22 @@ describe("next year's list", () => {
     expect((await t.mum.call("POST", `/api/lists/${t.listId}/next-year`)).status).toBe(403);
   });
 });
+
+describe("deleting a list", () => {
+  it("removes it for everyone, tells each gifter what they'd marked, and tells the owner nothing", async () => {
+    const t = await family();
+    await t.mum.call("POST", `/api/items/${t.itemId}/claim`);
+    await t.mum.call("POST", `/api/lists/${t.listId}/offlist`, { title: "Scarf" });
+    expect((await t.mum.call("DELETE", `/api/lists/${t.listId}`)).status).toBe(403);
+    const before = t.mailer.sent.length;
+    const res = await t.frankie.call("DELETE", `/api/lists/${t.listId}`);
+    expect(res).toEqual({ status: 200, json: { ok: true } });
+    await new Promise((r) => setTimeout(r, 0));
+    const sent = t.mailer.sent.slice(before);
+    expect(sent.map((m) => m.to)).toEqual(["mum@example.com"]);
+    expect(sent[0].text).toContain("- AeroPress Go\n- Scarf");
+    expect((await t.mum.call("GET", `/api/lists/${t.listId}`)).status).toBe(404);
+    expect((await t.mum.call("GET", "/api/shopping")).json.gifts).toEqual([]);
+    expect((await t.frankie.call("GET", "/api/home")).json.mine).toEqual([]);
+  });
+});

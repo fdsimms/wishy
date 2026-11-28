@@ -3,7 +3,7 @@ import { cors } from "hono/cors";
 import { getCookie, setCookie, deleteCookie } from "hono/cookie";
 import type { DB } from "./db.ts";
 import { HttpError } from "./errors.ts";
-import { type Mailer, inviteEmail, itemChangedEmail, signInEmail } from "./mail.ts";
+import { type Mailer, inviteEmail, itemChangedEmail, listDeletedEmail, signInEmail } from "./mail.ts";
 import * as auth from "./auth.ts";
 import * as act from "./actions.ts";
 import { getList, canView, budgetsOf, groupsOf, homeView, listView, peopleOf, seesGifts, shoppingView, todayIn } from "./views.ts";
@@ -183,6 +183,13 @@ export function createApp(db: DB, mailer: Mailer, config: Config) {
   app.post("/api/lists/:id/next-year", (c) => {
     const list = act.ownedList(db, c.req.param("id"), me(c).id);
     return c.json(act.carryOver(db, me(c).id, list.id, seesGifts(list, me(c).id, today())));
+  });
+  app.delete("/api/lists/:id", (c) => {
+    const { list, giftsByEmail } = act.deleteList(db, me(c).id, c.req.param("id"));
+    const name = me(c).name || me(c).email.split("@")[0];
+    for (const [email, gifts] of giftsByEmail) sendQuietly(listDeletedEmail(email, name, list.title, gifts));
+    // Says nothing about whether anyone had marked gifts: the owner mustn't learn that.
+    return c.json({ ok: true });
   });
   app.put("/api/lists/:id/viewers", async (c) => {
     act.setViewers(db, me(c).id, c.req.param("id"), (await body(c)).userIds);
