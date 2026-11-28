@@ -16,6 +16,17 @@ export function parsePrice(s: string): number | null | undefined {
   return Math.round(parseFloat(t) * 100);
 }
 
+/**
+ * For a required field. A button stays tappable rather than going gray with no reason given: when
+ * the field is empty, this says what's missing and puts the cursor there (scrolling to it).
+ */
+export function filledIn(value: string, fieldId: string, message: string, setError: (m: string) => void): boolean {
+  if (value.trim()) return true;
+  setError(message);
+  document.getElementById(fieldId)?.focus();
+  return false;
+}
+
 export const dollars = (cents: number | null) => (cents == null ? "" : String(cents / 100));
 
 export function joinNames(people: Person[], meId?: string): string {

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { ListView } from "../../../shared/types.ts";
 import { api, errorText } from "../api.ts";
-import { Sheet, defaultRevealOn, longDate, useToast } from "../ui.tsx";
+import { Sheet, defaultRevealOn, filledIn, longDate, useToast } from "../ui.tsx";
 import { go } from "../route.ts";
 import { RevealField } from "./NewListSheet.tsx";
 
@@ -40,6 +40,7 @@ export function ListSettingsSheet({ view, onSaved, onClose }: { view: ListView; 
   };
 
   const save = async () => {
+    if (!filledIn(title, "settings-title", "Give the list a name first.", setError)) return;
     try {
       onSaved(await api<ListView>("PATCH", `/api/lists/${view.id}`, { title, revealOn: never ? null : revealOn }));
       onClose();
@@ -53,7 +54,7 @@ export function ListSettingsSheet({ view, onSaved, onClose }: { view: ListView; 
       title="Edit list"
       onClose={onClose}
       action={
-        <button className="btn primary small" onClick={save} disabled={!title.trim()}>
+        <button className="btn primary small" onClick={save}>
           Save
         </button>
       }

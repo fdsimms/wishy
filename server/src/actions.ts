@@ -234,7 +234,7 @@ export function claimItem(db: DB, userId: string, itemId: string) {
 export function joinClaim(db: DB, userId: string, claimId: string) {
   const c = claimRow(db, claimId);
   giftingList(db, c.list_id, userId);
-  if (isGiver(db, claimId, userId)) throw new HttpError(409, "You're already going in on this.");
+  if (isGiver(db, claimId, userId)) throw new HttpError(409, "You're already splitting this.");
   db.prepare("INSERT INTO claim_givers (claim_id, user_id) VALUES (?, ?)").run(claimId, userId);
 }
 
@@ -268,7 +268,7 @@ export function addOffList(db: DB, userId: string, listId: string, body: Record<
   const others = Array.isArray(body.withUserIds) ? [...new Set(body.withUserIds.map(String))].filter((id) => id !== userId) : [];
   for (const id of others) {
     if (id === list.owner_id || !db.prepare("SELECT 1 FROM list_viewers WHERE list_id = ? AND user_id = ?").get(listId, id)) {
-      throw new HttpError(400, "You can only go in with people this list is shared with.");
+      throw new HttpError(400, "You can only split a gift with people this list is shared with.");
     }
   }
   return tx(db, () => {

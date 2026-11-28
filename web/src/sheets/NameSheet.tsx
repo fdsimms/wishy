@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { api, errorText } from "../api.ts";
-import { Sheet, useMe, useToast } from "../ui.tsx";
+import { Sheet, filledIn, useMe, useToast } from "../ui.tsx";
 
 export function NameSheet({ onSaved, onClose }: { onSaved: () => void; onClose: () => void }) {
   const me = useMe();
@@ -8,6 +8,7 @@ export function NameSheet({ onSaved, onClose }: { onSaved: () => void; onClose: 
   const [name, setName] = useState(me.name);
   const [error, setError] = useState("");
   const save = async () => {
+    if (!filledIn(name, "change-name", "Type the name people should see.", setError)) return;
     try {
       await api("PATCH", "/api/me", { name });
       toast("Saved. Everyone now sees your new name.");
@@ -22,7 +23,7 @@ export function NameSheet({ onSaved, onClose }: { onSaved: () => void; onClose: 
       title="Your name"
       onClose={onClose}
       action={
-        <button className="btn primary small" onClick={save} disabled={!name.trim()}>
+        <button className="btn primary small" onClick={save}>
           Save
         </button>
       }

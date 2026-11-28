@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import type { Item, LinkPreview, ListView, Priority } from "../../../shared/types.ts";
 import { api, errorText } from "../api.ts";
-import { PRIORITY_LABEL, Sheet, dollars, parsePrice, useToast } from "../ui.tsx";
+import { PRIORITY_LABEL, Sheet, filledIn, dollars, parsePrice, useToast } from "../ui.tsx";
 
 /** Adds an item to the owner's list, or edits one. */
 export function ItemSheet({ listId, item, onSaved, onClose }: { listId: string; item?: Item; onSaved: (v: ListView) => void; onClose: () => void }) {
@@ -42,6 +42,7 @@ export function ItemSheet({ listId, item, onSaved, onClose }: { listId: string; 
   };
 
   const save = async () => {
+    if (!filledIn(title, "item-title", "Give it a name first, under What is it?", setError)) return;
     const priceCents = parsePrice(price);
     if (priceCents === undefined) return setError("The price should be a number, like 30 or 29.99.");
     setSaving(true);
@@ -74,7 +75,7 @@ export function ItemSheet({ listId, item, onSaved, onClose }: { listId: string; 
       title={item ? "Edit item" : "Add something"}
       onClose={onClose}
       action={
-        <button className="btn primary small" onClick={save} disabled={saving || !title.trim()}>
+        <button className="btn primary small" onClick={save} disabled={saving}>
           Save
         </button>
       }

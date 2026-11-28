@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import type { Group, ListView, Person } from "../../../shared/types.ts";
 import { api, errorText } from "../api.ts";
-import { Avatar, Sheet, useToast } from "../ui.tsx";
+import { Avatar, Sheet, filledIn, useToast } from "../ui.tsx";
 
 /** Who the owner's list is shared with: people they already know on Wishy, plus invites by email. */
 export function ShareSheet({ view, onChanged, onClose }: { view: ListView; onChanged: (v: ListView) => void; onClose: () => void }) {
@@ -34,6 +34,7 @@ export function ShareSheet({ view, onChanged, onClose }: { view: ListView; onCha
 
   const saveGroup = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!filledIn(groupName, "group-name", "Type a name for the group first, e.g. Family.", setError)) return;
     try {
       setGroups(await api<Group[]>("POST", "/api/groups", { name: groupName, userIds: [...shared] }));
       toast(`Saved the group ${groupName.trim()}`);
@@ -65,6 +66,7 @@ export function ShareSheet({ view, onChanged, onClose }: { view: ListView; onCha
 
   const invite = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!filledIn(email, "invite-email", "Type their email address first.", setError)) return;
     setSending(true);
     setError("");
     try {
@@ -129,7 +131,7 @@ export function ShareSheet({ view, onChanged, onClose }: { view: ListView; onCha
           <label htmlFor="group-name">Save these {shared.size} people as a group</label>
           <div className="row">
             <input id="group-name" style={{ flex: 1, minWidth: 0 }} className="plain-input" value={groupName} onChange={(e) => setGroupName(e.target.value)} placeholder="Group name, e.g. Family" />
-            <button className="btn small" disabled={!groupName.trim()}>
+            <button className="btn small">
               Save group
             </button>
           </div>
@@ -144,7 +146,7 @@ export function ShareSheet({ view, onChanged, onClose }: { view: ListView; onCha
           <label htmlFor="invite-name">Their name</label>
           <input id="invite-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Nana" />
         </div>
-        <button className="btn" disabled={sending || !email.trim()}>
+        <button className="btn" disabled={sending}>
           {sending ? "Sending…" : "Share and send an email"}
         </button>
         <span className="hint">The email has a link that signs them in and opens your list.</span>

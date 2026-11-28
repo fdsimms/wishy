@@ -101,7 +101,7 @@ export interface ShoppingGift {
   for: Person;
   title: string;
   priceCents: number | null;
-  /** The price split evenly between everyone going in on it. */
+  /** The price split evenly between everyone splitting it. */
   myShareCents: number | null;
   with: Person[];
   status: ClaimStatus;

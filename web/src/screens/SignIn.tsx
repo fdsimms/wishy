@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { api, errorText } from "../api.ts";
 import { go } from "../route.ts";
+import { filledIn } from "../ui.tsx";
 
 /**
  * Email in, then a link or a 6-digit code back. With `token`, it's the link from an email:
@@ -43,6 +44,11 @@ export function SignIn({ token, listId, onSignedIn }: { token?: string; listId?:
 
   const verify = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (code.length !== 6) {
+      setError("The code is 6 numbers. You'll find it in the newest email from Wishy.");
+      document.getElementById("signin-code")?.focus();
+      return;
+    }
     setBusy(true);
     setError("");
     try {
@@ -84,7 +90,7 @@ export function SignIn({ token, listId, onSignedIn }: { token?: string; listId?:
             <input id="signin-code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))} />
           </div>
           {error && <p className="error">{error}</p>}
-          <button className="btn primary full" disabled={busy || code.length !== 6}>
+          <button className="btn primary full" disabled={busy}>
             Sign in
           </button>
           <button type="button" className="btn ghost" onClick={() => setStep("email")}>
@@ -101,6 +107,7 @@ export function NamePrompt({ suggested, onDone }: { suggested?: string; onDone: 
   const [error, setError] = useState("");
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!filledIn(name, "your-name", "Type the name people should see.", setError)) return;
     try {
       await api("PATCH", "/api/me", { name });
       onDone();
@@ -116,7 +123,7 @@ export function NamePrompt({ suggested, onDone }: { suggested?: string; onDone: 
         <input id="your-name" autoComplete="given-name" placeholder="e.g. Mum, or Frankie" value={name} onChange={(e) => setName(e.target.value)} />
       </div>
       {error && <p className="error">{error}</p>}
-      <button className="btn primary full" disabled={!name.trim()}>
+      <button className="btn primary full">
         Continue
       </button>
     </form>

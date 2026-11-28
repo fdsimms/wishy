@@ -124,7 +124,7 @@ export function Shopping() {
                         Mark as bought
                       </button>
                       <button className="btn ghost small" onClick={() => change("POST", `/api/claims/${g.claimId}/leave`, undefined, "Removed from your shopping")}>
-                        {g.with.length ? "Leave" : "Not getting it"}
+                        {g.with.length ? "Stop splitting it" : "Not getting it"}
                       </button>
                     </div>
                   ) : (
