@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { api, errorText } from "../api.ts";
 import { go } from "../route.ts";
-import { Sheet, defaultRevealOn } from "../ui.tsx";
+import { Sheet, defaultRevealOn, filledIn } from "../ui.tsx";
 
 export function NewListSheet({ onClose }: { onClose: () => void }) {
   const [title, setTitle] = useState(`Christmas ${defaultRevealOn().slice(0, 4)}`);
@@ -10,6 +10,7 @@ export function NewListSheet({ onClose }: { onClose: () => void }) {
   const [error, setError] = useState("");
 
   const create = async () => {
+    if (!filledIn(title, "list-title", "Give the list a name first.", setError)) return;
     try {
       const { id } = await api<{ id: string }>("POST", "/api/lists", { title, revealOn: never ? null : revealOn });
       go(`list/${id}`);
@@ -23,7 +24,7 @@ export function NewListSheet({ onClose }: { onClose: () => void }) {
       title="New list"
       onClose={onClose}
       action={
-        <button className="btn primary small" onClick={create} disabled={!title.trim()}>
+        <button className="btn primary small" onClick={create}>
           Create
         </button>
       }

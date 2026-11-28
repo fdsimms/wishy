@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { ListView } from "../../../shared/types.ts";
 import { api, errorText } from "../api.ts";
-import { Avatar, Sheet, parsePrice, useToast } from "../ui.tsx";
+import { Avatar, Sheet, filledIn, parsePrice, useToast } from "../ui.tsx";
 
 /** A gift that isn't on the list, so the other gifters don't buy the same thing. */
 export function OffListSheet({ view, onSaved, onClose }: { view: ListView; onSaved: (v: ListView) => void; onClose: () => void }) {
@@ -13,6 +13,7 @@ export function OffListSheet({ view, onSaved, onClose }: { view: ListView; onSav
   const [error, setError] = useState("");
 
   const save = async () => {
+    if (!filledIn(title, "off-title", "Say what you got first, under What did you get?", setError)) return;
     const priceCents = parsePrice(price);
     if (priceCents === undefined) return setError("The price should be a number, like 30 or 29.99.");
     try {
@@ -29,7 +30,7 @@ export function OffListSheet({ view, onSaved, onClose }: { view: ListView; onSav
       title="A gift not on the list"
       onClose={onClose}
       action={
-        <button className="btn primary small" onClick={save} disabled={!title.trim()}>
+        <button className="btn primary small" onClick={save}>
           Save
         </button>
       }
@@ -51,7 +52,7 @@ export function OffListSheet({ view, onSaved, onClose }: { view: ListView; onSav
       </div>
       {view.people.length > 0 && (
         <div className="field">
-          <span className="fieldlabel">Going in with anyone?</span>
+          <span className="fieldlabel">Splitting it with anyone?</span>
           {view.people.map((p) => (
             <label key={p.id} className="check">
               <Avatar person={p} size={26} />
@@ -75,6 +76,7 @@ export function IdeaSheet({ view, onSaved, onClose }: { view: ListView; onSaved:
   const [url, setUrl] = useState("");
   const [error, setError] = useState("");
   const save = async () => {
+    if (!filledIn(title, "idea-title", "Type the idea first.", setError)) return;
     try {
       onSaved(await api<ListView>("POST", `/api/lists/${view.id}/ideas`, { title, url }));
       onClose();
@@ -87,7 +89,7 @@ export function IdeaSheet({ view, onSaved, onClose }: { view: ListView; onSaved:
       title="Suggest an idea"
       onClose={onClose}
       action={
-        <button className="btn primary small" onClick={save} disabled={!title.trim()}>
+        <button className="btn primary small" onClick={save}>
           Save
         </button>
       }

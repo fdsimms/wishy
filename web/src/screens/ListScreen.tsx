@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { Claim, Comment, Item, ListView } from "../../../shared/types.ts";
 import { api, errorText } from "../api.ts";
-import { Avatar, EyeOffIcon, GiftIcon, PRIORITY_LABEL, TopBar, joinNames, longDate, money, useMe, useToast } from "../ui.tsx";
+import { Avatar, EyeOffIcon, GiftIcon, PRIORITY_LABEL, TopBar, filledIn, joinNames, longDate, money, useMe, useToast } from "../ui.tsx";
 import { ItemSheet } from "../sheets/ItemSheet.tsx";
 import { ShareSheet } from "../sheets/ShareSheet.tsx";
 import { OffListSheet, IdeaSheet } from "../sheets/GiftSheets.tsx";
@@ -319,11 +319,11 @@ function ClaimTags({ item: it, meId }: { item: Item; meId: string }) {
     const qty = it.qty > 1 ? ` (${c.qty})` : "";
     if (c.mine) {
       const others = c.givers.filter((g) => g.id !== meId);
-      const text = others.length ? `You're going in with ${joinNames(others)}` : c.status === "bought" ? "You bought this" : "You're getting this";
+      const text = others.length ? `You're splitting this with ${joinNames(others)}` : c.status === "bought" ? "You bought this" : "You're getting this";
       return <span key={c.id} className="tag mine">{text + qty}</span>;
     }
     if (c.givers.length > 1)
-      return <span key={c.id} className={`tag ${c.status}`}>{`${joinNames(c.givers)} are going in together${c.status === "bought" ? " · bought" : ""}`}</span>;
+      return <span key={c.id} className={`tag ${c.status}`}>{`${joinNames(c.givers)} are splitting this${c.status === "bought" ? " · bought" : ""}`}</span>;
     return (
       <span key={c.id} className={`tag ${c.status}`}>
         {c.status === "bought" ? `Bought by ${c.givers[0]?.name}${qty}` : `${c.givers[0]?.name} is getting this${qty}`}
@@ -349,8 +349,15 @@ function GifterActions({ item: it, run, ownerName }: { item: Item; run: (m: stri
   if (mine) {
     if (mine.status === "getting")
       buttons.push(
-        <button key="b" className="btn small primary" onClick={() => run("PATCH", `/api/claims/${mine.id}`, { status: "bought" }, "Marked bought")}>
-          Mark bought
+        <button key="b" className="btn small primary" onClick={() => run("PATCH", `/api/claims/${mine.id}`, { status: "bought" }, "Marked as bought")}>
+          Mark as bought
+        </button>,
+      );
+    // Separate from leaving the gift: "Undo" here used to take you off it altogether.
+    if (mine.status === "bought")
+      buttons.push(
+        <button key="nb" className="btn small" onClick={() => run("PATCH", `/api/claims/${mine.id}`, { status: "getting" }, "Marked as not bought yet")}>
+          Not bought yet
         </button>,
       );
     if (!full && !it.openEnded && it.qty > 1)
@@ -361,7 +368,7 @@ function GifterActions({ item: it, run, ownerName }: { item: Item; run: (m: stri
       );
     buttons.push(
       <button key="l" className="btn ghost small" onClick={() => run("POST", `/api/claims/${mine.id}/leave`, undefined, "It's available again")}>
-        {mine.givers.length > 1 ? "Leave the group gift" : mine.status === "bought" ? "Undo" : "I'm not getting it"}
+        {mine.givers.length > 1 ? "Stop splitting it" : "I'm not getting it"}
       </button>,
     );
   } else {
@@ -374,8 +381,8 @@ function GifterActions({ item: it, run, ownerName }: { item: Item; run: (m: stri
     const group = it.claims?.find((c) => c.status === "getting");
     if (group && !it.openEnded)
       buttons.push(
-        <button key="j" className="btn small" onClick={() => run("POST", `/api/claims/${group.id}/join`, undefined, `You're going in with ${joinNames(group.givers)}`)}>
-          Go in with {joinNames(group.givers)}
+        <button key="j" className="btn small" onClick={() => run("POST", `/api/claims/${group.id}/join`, undefined, `You're splitting it with ${joinNames(group.givers)}`)}>
+          Split it with {joinNames(group.givers)}
         </button>,
       );
   }
@@ -385,8 +392,11 @@ function GifterActions({ item: it, run, ownerName }: { item: Item; run: (m: stri
 function Comments({ comments, ownerName, listId, run }: { comments: Comment[]; ownerName: string; listId: string; run: (m: string, p: string, b?: unknown, done?: string) => Promise<boolean> }) {
   const [body, setBody] = useState("");
   const [sending, setSending] = useState(false);
+  const [error, setError] = useState("");
   const post = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!filledIn(body, "comment-body", "Type your comment first.", setError)) return;
+    setError("");
     setSending(true);
     // Keep what they typed unless it was posted.
     if (await run("POST", `/api/lists/${listId}/comments`, { body })) setBody("");
@@ -414,13 +424,14 @@ function Comments({ comments, ownerName, listId, run }: { comments: Comment[]; o
             </div>
           ))
         ) : (
-          <p className="empty">No comments yet. Use these to plan gifts together, e.g. who's going in on what.</p>
+          <p className="empty">No comments yet. Use these to plan gifts together, e.g. who's splitting what.</p>
         )}
       </div>
       <form className="field" onSubmit={post}>
         <label htmlFor="comment-body">Add a comment</label>
+        {error && <p className="error">{error}</p>}
         <textarea id="comment-body" value={body} onChange={(e) => setBody(e.target.value)} placeholder={`Everyone but ${ownerName} will see this`} />
-        <button className="btn" style={{ alignSelf: "flex-start" }} disabled={sending || !body.trim()}>
+        <button className="btn" style={{ alignSelf: "flex-start" }} disabled={sending}>
           {sending ? "Posting…" : "Post"}
         </button>
       </form>

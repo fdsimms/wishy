@@ -81,7 +81,7 @@ export function Shopping() {
                 <Avatar person={p} size={30} />
                 <h3 className="spacer">
                   {theirs[0] ? (
-                    <a href={`#/list/${theirs[0].listId}`} style={{ color: "inherit", textDecoration: "none" }}>
+                    <a href={`#/list/${theirs[0].listId}`} style={{ color: "inherit", textDecoration: "none", display: "inline-flex", alignItems: "center", minHeight: 44 }}>
                       {p.name}
                     </a>
                   ) : (
@@ -120,20 +120,25 @@ export function Shopping() {
                   </div>
                   {g.status === "getting" ? (
                     <div className="actions">
-                      <button className="btn small primary" onClick={() => change("PATCH", `/api/claims/${g.claimId}`, { status: "bought" }, "Marked bought")}>
-                        Mark bought
+                      <button className="btn small primary" onClick={() => change("PATCH", `/api/claims/${g.claimId}`, { status: "bought" }, "Marked as bought")}>
+                        Mark as bought
                       </button>
                       <button className="btn ghost small" onClick={() => change("POST", `/api/claims/${g.claimId}/leave`, undefined, "Removed from your shopping")}>
-                        {g.with.length ? "Leave" : "Not getting it"}
+                        {g.with.length ? "Stop splitting it" : "Not getting it"}
                       </button>
                     </div>
                   ) : (
-                    <div className="stage" role="group" aria-label="Where this gift is">
-                      {STAGES.map((s) => (
-                        <button key={s} className={g.stage === s ? "on" : ""} onClick={() => change("PATCH", `/api/claims/${g.claimId}`, { stage: s })}>
-                          {s.charAt(0).toUpperCase() + s.slice(1)}
-                        </button>
-                      ))}
+                    <div className="actions">
+                      <div className="stage" role="group" aria-label="Where this gift is">
+                        {STAGES.map((s) => (
+                          <button key={s} className={g.stage === s ? "on" : ""} onClick={() => change("PATCH", `/api/claims/${g.claimId}`, { stage: s })}>
+                            {s.charAt(0).toUpperCase() + s.slice(1)}
+                          </button>
+                        ))}
+                      </div>
+                      <button className="btn ghost small" onClick={() => change("PATCH", `/api/claims/${g.claimId}`, { status: "getting" }, "Marked as not bought yet")}>
+                        Not bought yet
+                      </button>
                     </div>
                   )}
                 </div>

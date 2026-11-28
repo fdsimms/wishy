@@ -16,6 +16,17 @@ export function parsePrice(s: string): number | null | undefined {
   return Math.round(parseFloat(t) * 100);
 }
 
+/**
+ * For a required field. A button stays tappable rather than going gray with no reason given: when
+ * the field is empty, this says what's missing and puts the cursor there (scrolling to it).
+ */
+export function filledIn(value: string, fieldId: string, message: string, setError: (m: string) => void): boolean {
+  if (value.trim()) return true;
+  setError(message);
+  document.getElementById(fieldId)?.focus();
+  return false;
+}
+
 export const dollars = (cents: number | null) => (cents == null ? "" : String(cents / 100));
 
 export function joinNames(people: Person[], meId?: string): string {
@@ -64,8 +75,10 @@ export function Sheet({ title, onClose, action, children }: { title: string; onC
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
   }, [onClose]);
+  // A tap on the dimmed background doesn't close it: that's easy to do by accident and loses what
+  // was typed. Cancel (or Escape) closes it.
   return (
-    <div className="scrim" onClick={(e) => e.target === e.currentTarget && onClose()}>
+    <div className="scrim">
       <div className="sheet" role="dialog" aria-modal="true" aria-label={title}>
         <div className="bar-top">
           <button className="btn ghost small" onClick={onClose}>
@@ -75,6 +88,8 @@ export function Sheet({ title, onClose, action, children }: { title: string; onC
           {action ?? <span style={{ width: 60 }} />}
         </div>
         {children}
+        {/* The same Save or Done again at the bottom, so nobody has to scroll back up to find it. */}
+        {action && <div className="sheet-foot">{action}</div>}
       </div>
     </div>
   );
@@ -89,13 +104,14 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const show = (m: string) => {
     setMsg(m);
     window.clearTimeout(timer.current);
-    timer.current = window.setTimeout(() => setMsg(null), 2800);
+    // Long enough to read at an unhurried pace; a tap dismisses it sooner.
+    timer.current = window.setTimeout(() => setMsg(null), Math.max(5000, m.length * 80));
   };
   return (
     <ToastContext.Provider value={show}>
       {children}
       {msg && (
-        <div className="toast" role="status">
+        <div className="toast" role="status" onClick={() => setMsg(null)}>
           {msg}
         </div>
       )}
