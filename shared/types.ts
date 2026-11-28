@@ -100,6 +100,27 @@ export interface ShoppingGift {
   removed: boolean;
 }
 
+export interface LinkPreview {
+  title: string;
+  priceCents: number | null;
+}
+
+export interface Group {
+  id: string;
+  name: string;
+  members: Person[];
+}
+
+export interface Budget {
+  for: Person;
+  cents: number;
+}
+
+export interface ShoppingView {
+  gifts: ShoppingGift[];
+  budgets: Budget[];
+}
+
 export interface ApiError {
   error: string;
 }

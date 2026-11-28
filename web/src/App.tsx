@@ -44,7 +44,7 @@ export function App() {
   else
     screen = (
       <MeContext.Provider value={state.me}>
-        {route.name === "list" ? <ListScreen key={route.id} id={route.id} /> : route.name === "shopping" ? <Shopping /> : <Home onSignedOut={() => setState({ kind: "out" })} />}
+        {route.name === "list" ? <ListScreen key={route.id} id={route.id} /> : route.name === "shopping" ? <Shopping /> : <Home onSignedOut={() => setState({ kind: "out" })} onMeChanged={load} />}
       </MeContext.Provider>
     );
 

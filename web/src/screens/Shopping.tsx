@@ -1,20 +1,24 @@
 import { useEffect, useRef, useState } from "react";
-import type { ShoppingGift, Stage } from "../../../shared/types.ts";
+import type { Budget, Person, ShoppingView, Stage } from "../../../shared/types.ts";
 import { api, errorText } from "../api.ts";
-import { Avatar, TopBar, joinNames, money, useToast } from "../ui.tsx";
+import { Avatar, TopBar, dollars, joinNames, money, parsePrice, useToast } from "../ui.tsx";
 
 const STAGES: Stage[] = ["ordered", "arrived", "wrapped"];
 
-/** Everything this person is getting, for everyone, grouped by who it's for. */
+/** Everything this person is getting, for everyone, grouped by who it's for, with their budgets. */
 export function Shopping() {
   const toast = useToast();
-  const [gifts, setGifts] = useState<ShoppingGift[] | null>(null);
+  const [data, setData] = useState<ShoppingView | null>(null);
+  const [everyone, setEveryone] = useState<Person[]>([]);
   const [error, setError] = useState("");
+  const [editing, setEditing] = useState<string | null>(null);
+  const [newFor, setNewFor] = useState("");
   const busy = useRef(false);
 
-  const load = () => api<ShoppingGift[]>("GET", "/api/shopping").then(setGifts, (e) => setError(errorText(e)));
+  const load = () => api<ShoppingView>("GET", "/api/shopping").then(setData, (e) => setError(errorText(e)));
   useEffect(() => {
     load();
+    api<Person[]>("GET", "/api/people").then(setEveryone, () => {});
   }, []);
 
   const change = async (method: string, path: string, body?: unknown, done?: string) => {
@@ -31,32 +35,78 @@ export function Shopping() {
     }
   };
 
-  const people = gifts ? [...new Map(gifts.map((g) => [g.for.id, g.for])).values()] : [];
+  const saveBudget = async (personId: string, text: string) => {
+    const cents = parsePrice(text);
+    if (cents === undefined) return toast("The budget should be a number of dollars, like 100.");
+    try {
+      const budgets = await api<Budget[]>("PUT", `/api/budgets/${personId}`, { cents });
+      setData((d) => (d ? { ...d, budgets } : d));
+      setEditing(null);
+      setNewFor("");
+    } catch (e) {
+      toast(errorText(e));
+    }
+  };
+
+  if (!data)
+    return (
+      <>
+        <TopBar back />
+        {error ? <p className="error">{error}</p> : <p className="empty">Loading…</p>}
+      </>
+    );
+
+  const { gifts, budgets } = data;
+  const budgetFor = (id: string) => budgets.find((b) => b.for.id === id)?.cents ?? null;
+  // Everyone with a gift or a budget, in the order their first gift was picked.
+  const people = [...new Map([...gifts.map((g) => [g.for.id, g.for] as const), ...budgets.map((b) => [b.for.id, b.for] as const)]).values()];
+  const unbudgeted = everyone.filter((p) => budgetFor(p.id) == null);
 
   return (
     <>
       <TopBar back />
       <h1 style={{ marginTop: 4 }}>Your shopping</h1>
       <p className="hint" style={{ margin: "4px 0 0" }}>
-        Everything you're getting, for everyone. Only you see this page.
+        Everything you're getting, for everyone, and what you plan to spend. Only you see this page.
       </p>
-      {error && <p className="error">{error}</p>}
       <div className="stack" style={{ marginTop: 16 }}>
-        {gifts && gifts.length === 0 && <p className="empty">You haven't picked anything yet. Open someone's list and tap "I'll get this".</p>}
+        {people.length === 0 && <p className="empty">You haven't picked anything yet. Open someone's list and tap "I'll get this".</p>}
         {people.map((p) => {
-          const theirs = gifts!.filter((g) => g.for.id === p.id);
+          const theirs = gifts.filter((g) => g.for.id === p.id);
           const total = theirs.reduce((n, g) => n + (g.myShareCents ?? 0), 0);
+          const budget = budgetFor(p.id);
           return (
             <div key={p.id} className="card budget">
               <div className="row">
                 <Avatar person={p} size={30} />
                 <h3 className="spacer">
-                  <a href={`#/list/${theirs[0].listId}`} style={{ color: "inherit", textDecoration: "none" }}>
-                    {p.name}
-                  </a>
+                  {theirs[0] ? (
+                    <a href={`#/list/${theirs[0].listId}`} style={{ color: "inherit", textDecoration: "none" }}>
+                      {p.name}
+                    </a>
+                  ) : (
+                    p.name
+                  )}
                 </h3>
-                <span className="price">{money(total)}</span>
+                <span className="price">
+                  {money(total) || "$0"}
+                  {budget != null && <span className="hint"> of {money(budget)}</span>}
+                </span>
               </div>
+              {budget != null && (
+                <div className={`bar ${total > budget ? "over" : ""}`} role="img" aria-label={`${money(total) || "$0"} of a ${money(budget)} budget`}>
+                  <i style={{ width: `${Math.min(100, (total / budget) * 100)}%` }} />
+                </div>
+              )}
+              {budget != null && total > budget && <span className="removed">{money(total - budget)} over your budget</span>}
+              {editing === p.id ? (
+                <BudgetForm initial={dollars(budget)} onSave={(v) => saveBudget(p.id, v)} onCancel={() => setEditing(null)} />
+              ) : (
+                <button className="btn ghost small" style={{ alignSelf: "flex-start" }} onClick={() => setEditing(p.id)}>
+                  {budget == null ? "Set a budget" : "Change budget"}
+                </button>
+              )}
+              {theirs.length === 0 && <p className="empty">Nothing for {p.name} yet.</p>}
               {theirs.map((g) => (
                 <div key={g.claimId} className="gift">
                   <div className="what">
@@ -91,7 +141,60 @@ export function Shopping() {
             </div>
           );
         })}
+
+        {unbudgeted.filter((p) => !people.some((q) => q.id === p.id)).length > 0 && (
+          <div className="card budget">
+            <h3>Plan a budget for someone else</h3>
+            <div className="field">
+              <label htmlFor="budget-person">Who for?</label>
+              <select id="budget-person" value={newFor} onChange={(e) => setNewFor(e.target.value)}>
+                <option value="">Choose someone</option>
+                {unbudgeted
+                  .filter((p) => !people.some((q) => q.id === p.id))
+                  .map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.name}
+                    </option>
+                  ))}
+              </select>
+            </div>
+            {newFor && <BudgetForm initial="" onSave={(v) => saveBudget(newFor, v)} onCancel={() => setNewFor("")} />}
+          </div>
+        )}
       </div>
     </>
+  );
+}
+
+function BudgetForm({ initial, onSave, onCancel }: { initial: string; onSave: (v: string) => void; onCancel: () => void }) {
+  const [value, setValue] = useState(initial);
+  return (
+    <form
+      className="row wrapok"
+      onSubmit={(e) => {
+        e.preventDefault();
+        onSave(value);
+      }}
+    >
+      <input
+        className="plain-input"
+        aria-label="Budget in dollars"
+        inputMode="decimal"
+        placeholder="e.g. 100"
+        autoFocus
+        style={{ width: 110 }}
+        value={value}
+        onChange={(e) => setValue(e.target.value)}
+      />
+      <button className="btn small primary">Save</button>
+      {initial && (
+        <button type="button" className="btn ghost small danger" onClick={() => onSave("")}>
+          Remove budget
+        </button>
+      )}
+      <button type="button" className="btn ghost small" onClick={onCancel}>
+        Cancel
+      </button>
+    </form>
   );
 }

@@ -1,0 +1,72 @@
+import { describe, expect, it } from "vitest";
+import { fetchPreview, isPublicAddress, parsePreview } from "../src/preview.ts";
+
+describe("reading a store page", () => {
+  it("takes the name and price from schema.org Product data first", () => {
+    const html = `<html><head><title>Shop | Thing</title>
+      <meta property="og:title" content="OG name">
+      <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebPage"},
+        {"@type":"Product","name":"HEATTECH Crew &amp; Neck","offers":[{"@type":"Offer","price":"29.90","priceCurrency":"USD"}]}]}</script>
+      </head></html>`;
+    expect(parsePreview(html)).toEqual({ title: "HEATTECH Crew & Neck", priceCents: 2990 });
+  });
+
+  it("falls back to Open Graph, then the page title", () => {
+    expect(parsePreview(`<meta content="Le Creuset Dutch Oven" property="og:title"><meta property="product:price:amount" content="1,255.00">`)).toEqual({
+      title: "Le Creuset Dutch Oven",
+      priceCents: 125500,
+    });
+    expect(parsePreview(`<title>  AeroPress Go\n | REI </title>`)).toEqual({ title: "AeroPress Go | REI", priceCents: null });
+  });
+
+  it("ignores broken JSON-LD and nonsense prices", () => {
+    expect(parsePreview(`<script type="application/ld+json">{nope</script><title>X</title><meta property="og:price:amount" content="free">`)).toEqual({
+      title: "X",
+      priceCents: null,
+    });
+  });
+});
+
+describe("what the server may fetch", () => {
+  it("knows private addresses from public ones", () => {
+    for (const ip of ["127.0.0.1", "10.1.2.3", "172.20.0.1", "192.168.1.1", "169.254.169.254", "100.64.0.1", "0.0.0.0", "::1", "fdaa:0:1::3", "fe80::1", "::ffff:127.0.0.1"])
+      expect(isPublicAddress(ip), ip).toBe(false);
+    for (const ip of ["93.184.216.34", "8.8.8.8", "2606:4700::1111", "::ffff:8.8.8.8"]) expect(isPublicAddress(ip), ip).toBe(true);
+  });
+
+  it("refuses private addresses, by number or by name, and anything that isn't a web link", async () => {
+    await expect(fetchPreview("http://127.0.0.1/admin")).rejects.toThrow(/Couldn't read that page/);
+    await expect(fetchPreview("http://[::1]/")).rejects.toThrow(/Couldn't read that page/);
+    await expect(fetchPreview("http://localhost:80/")).rejects.toThrow(/Couldn't read that page/);
+    await expect(fetchPreview("https://example.com:8443/")).rejects.toThrow(/Couldn't read that page/);
+    await expect(fetchPreview("file:///etc/passwd")).rejects.toThrow(/isn't a web link/);
+    await expect(fetchPreview("not a link")).rejects.toThrow(/isn't a link/);
+  });
+});
+
+describe("fetching a page", () => {
+  // A local server stands in for a store; the test's agent skips the private-address guard to reach it.
+  it("follows redirects, reads the page and refuses what isn't a web page", async () => {
+    const { createServer } = await import("node:http");
+    const { Agent } = await import("undici");
+    const server = createServer((req, res) => {
+      if (req.url === "/old") return res.writeHead(301, { Location: "/product" }).end();
+      if (req.url === "/product") return res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" }).end(`<meta property="og:title" content="Wool socks"><meta property="og:price:amount" content="26">`);
+      if (req.url === "/image") return res.writeHead(200, { "Content-Type": "image/png" }).end("png");
+      if (req.url === "/loop") return res.writeHead(302, { Location: "/loop" }).end();
+      res.writeHead(404).end();
+    });
+    await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
+    const base = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
+    const open = new Agent();
+    try {
+      expect(await fetchPreview(`${base}/old`, open)).toEqual({ title: "Wool socks", priceCents: 2600 });
+      await expect(fetchPreview(`${base}/image`, open)).rejects.toThrow(/Couldn't read/);
+      await expect(fetchPreview(`${base}/loop`, open)).rejects.toThrow(/Couldn't read/);
+      await expect(fetchPreview(`${base}/missing`, open)).rejects.toThrow(/Couldn't read/);
+    } finally {
+      server.close();
+      await open.close();
+    }
+  });
+});

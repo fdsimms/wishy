@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import type { ListView, Person } from "../../../shared/types.ts";
+import type { Group, ListView, Person } from "../../../shared/types.ts";
 import { api, errorText } from "../api.ts";
 import { Avatar, Sheet, useToast } from "../ui.tsx";
 
@@ -7,22 +7,59 @@ import { Avatar, Sheet, useToast } from "../ui.tsx";
 export function ShareSheet({ view, onChanged, onClose }: { view: ListView; onChanged: (v: ListView) => void; onClose: () => void }) {
   const toast = useToast();
   const [people, setPeople] = useState<Person[] | null>(null);
+  const [groups, setGroups] = useState<Group[]>([]);
+  const [groupName, setGroupName] = useState("");
   const [email, setEmail] = useState("");
   const [name, setName] = useState("");
   const [error, setError] = useState("");
   const [sending, setSending] = useState(false);
-  const shared = new Set(view.people.map((p) => p.id));
+  // Checkboxes show a change at once and go back only if the server refuses it.
+  const [pending, setPending] = useState<string[] | null>(null);
+  const shared = new Set(pending ?? view.people.map((p) => p.id));
 
   useEffect(() => {
     api<Person[]>("GET", "/api/people").then(setPeople, (e) => setError(errorText(e)));
   }, [view.people.length]);
+  useEffect(() => {
+    api<Group[]>("GET", "/api/groups").then(setGroups, (e) => setError(errorText(e)));
+  }, []);
 
-  const toggle = async (id: string, on: boolean) => {
-    const ids = on ? [...shared, id] : [...shared].filter((x) => x !== id);
+  const toggle = (id: string, on: boolean) => share(on ? [...shared, id] : [...shared].filter((x) => x !== id));
+
+  /** Checking a group shares with everyone in it; unchecking stops sharing with all of them. */
+  const toggleGroup = (g: Group, on: boolean) => {
+    const members = g.members.map((m) => m.id);
+    share(on ? [...new Set([...shared, ...members])] : [...shared].filter((x) => !members.includes(x)));
+  };
+
+  const saveGroup = async (e: React.FormEvent) => {
+    e.preventDefault();
+    try {
+      setGroups(await api<Group[]>("POST", "/api/groups", { name: groupName, userIds: [...shared] }));
+      toast(`Saved the group ${groupName.trim()}`);
+      setGroupName("");
+    } catch (err) {
+      setError(errorText(err));
+    }
+  };
+
+  const deleteGroup = async (g: Group) => {
+    try {
+      setGroups(await api<Group[]>("DELETE", `/api/groups/${g.id}`));
+      toast(`Deleted the group ${g.name}. Nobody was taken off your list.`);
+    } catch (err) {
+      setError(errorText(err));
+    }
+  };
+
+  const share = async (ids: string[]) => {
+    setPending(ids);
     try {
       onChanged(await api<ListView>("PUT", `/api/lists/${view.id}/viewers`, { userIds: ids }));
     } catch (e) {
       setError(errorText(e));
+    } finally {
+      setPending(null);
     }
   };
 
@@ -55,6 +92,27 @@ export function ShareSheet({ view, onChanged, onClose }: { view: ListView; onCha
       <p className="hint" style={{ margin: 0 }}>
         Everyone here can see your list and what's been bought from it. You can't.
       </p>
+      {groups.length > 0 && (
+        <div className="card">
+          {groups.map((g) => (
+            <div key={g.id} className="check">
+              <input
+                type="checkbox"
+                id={`group-${g.id}`}
+                checked={g.members.every((m) => shared.has(m.id))}
+                onChange={(e) => toggleGroup(g, e.target.checked)}
+              />
+              <label htmlFor={`group-${g.id}`} className="spacer">
+                <b>{g.name}</b>
+                <span className="hint"> · {g.members.map((m) => m.name).join(", ")}</span>
+              </label>
+              <button className="btn ghost small danger" onClick={() => deleteGroup(g)}>
+                Delete
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
       {people && people.length > 0 && (
         <div className="card">
           {people.map((p) => (
@@ -65,6 +123,17 @@ export function ShareSheet({ view, onChanged, onClose }: { view: ListView; onCha
             </label>
           ))}
         </div>
+      )}
+      {shared.size > 1 && (
+        <form className="field" onSubmit={saveGroup}>
+          <label htmlFor="group-name">Save these {shared.size} people as a group</label>
+          <div className="row">
+            <input id="group-name" style={{ flex: 1, minWidth: 0 }} className="plain-input" value={groupName} onChange={(e) => setGroupName(e.target.value)} placeholder="Group name, e.g. Family" />
+            <button className="btn small" disabled={!groupName.trim()}>
+              Save group
+            </button>
+          </div>
+        </form>
       )}
       <form className="stack" onSubmit={invite}>
         <div className="field">

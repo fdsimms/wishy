@@ -135,10 +135,7 @@ export function updateList(db: DB, userId: string, listId: string, body: Record<
 /** Replaces who the list is shared with. Only people already connected to the owner (see peopleOf). */
 export function setViewers(db: DB, userId: string, listId: string, ids: unknown) {
   ownedList(db, listId, userId);
-  if (!Array.isArray(ids)) throw new HttpError(400, "Send the people to share with as a list.");
-  const known = new Set(peopleOf(db, userId).map((p) => p.id));
-  const wanted = [...new Set(ids.map(String))];
-  for (const id of wanted) if (!known.has(id)) throw new HttpError(400, "Invite someone by email before sharing with them.");
+  const wanted = connected(db, userId, ids, "to share with");
   tx(db, () => {
     const current = (db.prepare("SELECT user_id FROM list_viewers WHERE list_id = ?").all(listId) as { user_id: string }[]).map((r) => r.user_id);
     for (const id of current) if (!wanted.includes(id)) db.prepare("DELETE FROM list_viewers WHERE list_id = ? AND user_id = ?").run(listId, id);
@@ -328,5 +325,98 @@ export function takeIdea(db: DB, userId: string, ideaId: string) {
     const id = addOffList(db, userId, d.list_id, { title: d.title }, "getting");
     db.prepare("DELETE FROM ideas WHERE id = ?").run(ideaId);
     return id;
+  });
+}
+
+// ===== groups (a person's own sets of people, for sharing in one tap) =====
+
+function connected(db: DB, userId: string, ids: unknown, what: string): string[] {
+  if (!Array.isArray(ids)) throw new HttpError(400, `Send the people ${what} as a list.`);
+  const known = new Set(peopleOf(db, userId).map((p) => p.id));
+  const wanted = [...new Set(ids.map(String))];
+  for (const id of wanted) if (!known.has(id)) throw new HttpError(400, "You can only add people you've shared a list with, or who've shared one with you.");
+  return wanted;
+}
+
+export function saveGroup(db: DB, userId: string, groupId: string | null, body: Record<string, unknown>) {
+  const name = text(body.name, "The group's name", 40, true);
+  const members = connected(db, userId, body.userIds, "in the group");
+  if (!members.length) throw new HttpError(400, "Pick at least one person for the group.");
+  return tx(db, () => {
+    let id = groupId;
+    if (id) {
+      const g = db.prepare("SELECT owner_id FROM groups WHERE id = ?").get(id) as { owner_id: string } | undefined;
+      if (!g || g.owner_id !== userId) throw new HttpError(404, "That group doesn't exist anymore.");
+      db.prepare("UPDATE groups SET name = ? WHERE id = ?").run(name, id);
+      db.prepare("DELETE FROM group_members WHERE group_id = ?").run(id);
+    } else {
+      id = newId();
+      db.prepare("INSERT INTO groups (id, owner_id, name, created_at) VALUES (?, ?, ?, ?)").run(id, userId, name, now());
+    }
+    for (const u of members) db.prepare("INSERT INTO group_members (group_id, user_id) VALUES (?, ?)").run(id, u);
+    return id;
+  });
+}
+
+export function deleteGroup(db: DB, userId: string, groupId: string) {
+  const { changes } = db.prepare("DELETE FROM groups WHERE id = ? AND owner_id = ?").run(groupId, userId);
+  if (!changes) throw new HttpError(404, "That group doesn't exist anymore.");
+}
+
+// ===== budgets =====
+
+export function setBudget(db: DB, userId: string, forId: string, body: Record<string, unknown>) {
+  connected(db, userId, [forId], "to budget for");
+  const value = cents(body.cents);
+  if (value == null || value === 0) db.prepare("DELETE FROM budgets WHERE user_id = ? AND for_user_id = ?").run(userId, forId);
+  else
+    db.prepare("INSERT INTO budgets (user_id, for_user_id, cents) VALUES (?, ?, ?) ON CONFLICT (user_id, for_user_id) DO UPDATE SET cents = excluded.cents").run(
+      userId,
+      forId,
+      value,
+    );
+}
+
+// ===== next year's list =====
+
+/** "Christmas 2026" becomes "Christmas 2027"; a name with no year gets "(next year)". */
+export function nextYearTitle(title: string): string {
+  const m = /\b(20\d\d)\b/.exec(title);
+  return m ? title.replace(m[1], String(Number(m[1]) + 1)) : `${title} (next year)`.slice(0, 80);
+}
+
+const nextYearDate = (ymd: string | null) => (ymd ? `${Number(ymd.slice(0, 4)) + 1}${ymd.slice(4)}` : null);
+
+/**
+ * Starts next year's list with the same people. After the reveal date it brings over only what
+ * nobody got (and what's left of an item wanted several times). Before it, the owner mustn't learn
+ * what was bought, so every item comes over and the answer says nothing about gifts.
+ */
+export function carryOver(db: DB, userId: string, listId: string, revealed: boolean) {
+  const list = ownedList(db, listId, userId);
+  return tx(db, () => {
+    const id = newId();
+    db.prepare("INSERT INTO lists (id, owner_id, title, reveal_on, created_at) VALUES (?, ?, ?, ?, ?)").run(
+      id,
+      userId,
+      nextYearTitle(list.title),
+      nextYearDate(list.reveal_on),
+      now(),
+    );
+    db.prepare("INSERT INTO list_viewers (list_id, user_id, added_at) SELECT ?, user_id, ? FROM list_viewers WHERE list_id = ?").run(id, now(), listId);
+    const items = db
+      .prepare("SELECT id, title, notes, price_cents, priority, qty, open_ended, links, position FROM items WHERE list_id = ? AND removed_at IS NULL ORDER BY position")
+      .all(listId) as { id: string; title: string; notes: string; price_cents: number | null; priority: string; qty: number; open_ended: number; links: string; position: number }[];
+    let copied = 0;
+    for (const it of items) {
+      const qty = revealed && !it.open_ended ? it.qty - takenQty(db, it.id) : it.qty;
+      if (qty <= 0) continue;
+      db.prepare(
+        `INSERT INTO items (id, list_id, title, notes, price_cents, priority, qty, open_ended, links, position, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      ).run(newId(), id, it.title, it.notes, it.price_cents, it.priority, qty, it.open_ended, it.links, it.position, now(), now());
+      copied++;
+    }
+    return { id, copied, left: revealed ? items.length - copied : 0 };
   });
 }

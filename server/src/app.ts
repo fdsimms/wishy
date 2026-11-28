@@ -6,8 +6,9 @@ import { HttpError } from "./errors.ts";
 import { type Mailer, inviteEmail, itemChangedEmail, signInEmail } from "./mail.ts";
 import * as auth from "./auth.ts";
 import * as act from "./actions.ts";
-import { getList, canView, homeView, listView, peopleOf, shoppingView, todayIn } from "./views.ts";
-import type { Me } from "../../shared/types.ts";
+import { getList, canView, budgetsOf, groupsOf, homeView, listView, peopleOf, seesGifts, shoppingView, todayIn } from "./views.ts";
+import { fetchPreview } from "./preview.ts";
+import type { Me, ShoppingView } from "../../shared/types.ts";
 
 export interface Config {
   /** Where the web app lives, e.g. https://frankiesimms.com/wishy/ (links in emails point here). */
@@ -144,7 +145,31 @@ export function createApp(db: DB, mailer: Mailer, config: Config) {
   });
 
   app.get("/api/home", (c) => c.json(homeView(db, me(c).id)));
-  app.get("/api/shopping", (c) => c.json(shoppingView(db, me(c).id)));
+  app.get("/api/shopping", (c) => {
+    const out: ShoppingView = { gifts: shoppingView(db, me(c).id), budgets: budgetsOf(db, me(c).id) };
+    return c.json(out);
+  });
+  app.put("/api/budgets/:personId", async (c) => {
+    act.setBudget(db, me(c).id, c.req.param("personId"), await body(c));
+    return c.json(budgetsOf(db, me(c).id));
+  });
+
+  app.get("/api/groups", (c) => c.json(groupsOf(db, me(c).id)));
+  app.post("/api/groups", async (c) => {
+    act.saveGroup(db, me(c).id, null, await body(c));
+    return c.json(groupsOf(db, me(c).id));
+  });
+  app.put("/api/groups/:id", async (c) => {
+    act.saveGroup(db, me(c).id, c.req.param("id"), await body(c));
+    return c.json(groupsOf(db, me(c).id));
+  });
+  app.delete("/api/groups/:id", (c) => {
+    act.deleteGroup(db, me(c).id, c.req.param("id"));
+    return c.json(groupsOf(db, me(c).id));
+  });
+
+  // "Fill in": the item's name and price from its store page.
+  app.post("/api/preview", async (c) => c.json(await fetchPreview(String((await body(c)).url ?? ""))));
   app.get("/api/people", (c) => c.json(peopleOf(db, me(c).id)));
 
   // ===== lists =====
@@ -154,6 +179,10 @@ export function createApp(db: DB, mailer: Mailer, config: Config) {
   app.patch("/api/lists/:id", async (c) => {
     act.updateList(db, me(c).id, c.req.param("id"), await body(c));
     return c.json(viewOf(c.req.param("id"), me(c).id));
+  });
+  app.post("/api/lists/:id/next-year", (c) => {
+    const list = act.ownedList(db, c.req.param("id"), me(c).id);
+    return c.json(act.carryOver(db, me(c).id, list.id, seesGifts(list, me(c).id, today())));
   });
   app.put("/api/lists/:id/viewers", async (c) => {
     act.setViewers(db, me(c).id, c.req.param("id"), (await body(c)).userIds);

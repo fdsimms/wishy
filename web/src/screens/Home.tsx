@@ -3,12 +3,14 @@ import type { HomeView } from "../../../shared/types.ts";
 import { api, errorText } from "../api.ts";
 import { Avatar, GiftIcon, TopBar, useMe } from "../ui.tsx";
 import { NewListSheet } from "../sheets/NewListSheet.tsx";
+import { NameSheet } from "../sheets/NameSheet.tsx";
 
-export function Home({ onSignedOut }: { onSignedOut: () => void }) {
+export function Home({ onSignedOut, onMeChanged }: { onSignedOut: () => void; onMeChanged: () => void }) {
   const me = useMe();
   const [home, setHome] = useState<HomeView | null>(null);
   const [error, setError] = useState("");
   const [creating, setCreating] = useState(false);
+  const [naming, setNaming] = useState(false);
 
   useEffect(() => {
     api<HomeView>("GET", "/api/home").then(setHome, (e) => setError(errorText(e)));
@@ -86,13 +88,17 @@ export function Home({ onSignedOut }: { onSignedOut: () => void }) {
           </div>
         </>
       )}
-      <div className="signout row">
+      <div className="signout row wrapok">
         <span className="hint spacer">Signed in as {me.email}</span>
+        <button className="btn ghost small" onClick={() => setNaming(true)}>
+          Change name
+        </button>
         <button className="btn ghost small" onClick={signOut}>
           Sign out
         </button>
       </div>
       {creating && <NewListSheet onClose={() => setCreating(false)} />}
+      {naming && <NameSheet onSaved={onMeChanged} onClose={() => setNaming(false)} />}
     </>
   );
 }

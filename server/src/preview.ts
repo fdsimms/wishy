@@ -1,0 +1,196 @@
+import { lookup } from "node:dns";
+import { isIP } from "node:net";
+import { Agent, fetch } from "undici";
+import { HttpError } from "./errors.ts";
+import type { LinkPreview } from "../../shared/types.ts";
+
+// "Fill in" reads a store's page for an item's name and price. The server fetches any address a
+// signed-in person pastes, so it must never reach anything private: Fly's internal network
+// (fdaa::/16), localhost, the LAN ranges. The check runs inside the connection's own DNS lookup, so
+// a name can't resolve to a public address for the check and a private one for the request.
+
+/** True for an address the internet can route to; false for loopback, private, link-local and the like. */
+export function isPublicAddress(ip: string): boolean {
+  const v = isIP(ip);
+  if (v === 4) {
+    const [a, b] = ip.split(".").map(Number);
+    if (a === 0 || a === 10 || a === 127) return false;
+    if (a === 100 && b >= 64 && b <= 127) return false; // carrier-grade NAT
+    if (a === 169 && b === 254) return false; // link-local, cloud metadata
+    if (a === 172 && b >= 16 && b <= 31) return false;
+    if (a === 192 && b === 168) return false;
+    if (a === 192 && b === 0) return false;
+    if (a === 198 && (b === 18 || b === 19)) return false;
+    if (a >= 224) return false; // multicast and reserved
+    return true;
+  }
+  if (v === 6) {
+    const s = ip.toLowerCase();
+    if (s === "::" || s === "::1") return false;
+    const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/.exec(s);
+    if (mapped) return isPublicAddress(mapped[1]);
+    const first = parseInt(s.split(":")[0] || "0", 16);
+    if ((first & 0xfe00) === 0xfc00) return false; // unique local, including Fly's fdaa::/16
+    if ((first & 0xffc0) === 0xfe80) return false; // link-local
+    if ((first & 0xff00) === 0xff00) return false; // multicast
+    if (s.startsWith("64:ff9b:") || s.startsWith("2001:db8:")) return false;
+    return true;
+  }
+  return false;
+}
+
+const guarded = new Agent({
+  connect: {
+    // Node asks for one address or, when it tries IPv4 and IPv6 in turn, for all of them.
+    lookup(hostname: string, options: { all?: boolean }, callback: (...args: any[]) => void) {
+      lookup(hostname, { ...options, all: true }, (err, addresses) => {
+        if (err) return callback(err);
+        const list = addresses as unknown as { address: string; family: number }[];
+        if (!list.length || list.some((a) => !isPublicAddress(a.address))) {
+          return callback(Object.assign(new Error("private address"), { code: "EPRIVATE" }));
+        }
+        if (options.all) callback(null, list);
+        else callback(null, list[0].address, list[0].family);
+      });
+    },
+  },
+  headersTimeout: 8000,
+  bodyTimeout: 8000,
+});
+
+const MAX_BYTES = 1_500_000;
+const MAX_REDIRECTS = 4;
+const CANT_READ = "Couldn't read that page. Some stores block this, so type the name and price yourself.";
+
+/** `dispatcher` is for tests, which serve pages from localhost; everything else uses the guard. */
+export async function fetchPreview(raw: string, dispatcher: Agent = guarded): Promise<LinkPreview> {
+  let url: URL;
+  try {
+    url = new URL(raw.trim());
+  } catch {
+    throw new HttpError(400, "That isn't a link. It should start with https://");
+  }
+  for (let hop = 0; ; hop++) {
+    if (url.protocol !== "https:" && url.protocol !== "http:") throw new HttpError(400, "That isn't a web link. It should start with https://");
+    if (dispatcher === guarded && url.port && url.port !== "80" && url.port !== "443") throw new HttpError(400, CANT_READ);
+    const literal = url.hostname.replace(/^\[|\]$/g, "");
+    if (dispatcher === guarded && isIP(literal) && !isPublicAddress(literal)) throw new HttpError(400, CANT_READ);
+    let res;
+    try {
+      res = await fetch(url, {
+        dispatcher,
+        redirect: "manual",
+        signal: AbortSignal.timeout(10_000),
+        headers: {
+          // A browser-like request gets the same page a person would; some stores refuse anything else.
+          "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15",
+          Accept: "text/html,application/xhtml+xml",
+          "Accept-Language": "en-US,en;q=0.9",
+        },
+      });
+    } catch {
+      throw new HttpError(400, CANT_READ);
+    }
+    if (res.status >= 300 && res.status < 400 && res.headers.get("location")) {
+      await res.body?.cancel();
+      if (hop >= MAX_REDIRECTS) throw new HttpError(400, CANT_READ);
+      url = new URL(res.headers.get("location")!, url);
+      continue;
+    }
+    if (!res.ok || !(res.headers.get("content-type") ?? "").includes("html")) {
+      await res.body?.cancel();
+      throw new HttpError(400, CANT_READ);
+    }
+    const html = await readCapped(res.body as { getReader(): ReadableStreamDefaultReader<Uint8Array> } | null, MAX_BYTES);
+    const preview = parsePreview(html);
+    if (!preview.title) throw new HttpError(400, CANT_READ);
+    return preview;
+  }
+}
+
+async function readCapped(body: { getReader(): ReadableStreamDefaultReader<Uint8Array> } | null, max: number): Promise<string> {
+  if (!body) return "";
+  const reader = body.getReader();
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  while (size < max) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    chunks.push(value);
+    size += value.length;
+  }
+  await reader.cancel().catch(() => {});
+  return Buffer.concat(chunks).toString("utf8");
+}
+
+const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " };
+const decode = (s: string) =>
+  s
+    .replace(/&#x([0-9a-f]+);/gi, (_, h) => String.fromCodePoint(parseInt(h, 16)))
+    .replace(/&#(\d+);/g, (_, d) => String.fromCodePoint(Number(d)))
+    .replace(/&([a-z]+);/gi, (m, n) => ENTITIES[n.toLowerCase()] ?? m)
+    .replace(/\s+/g, " ")
+    .trim();
+
+function meta(html: string, ...names: string[]): string | undefined {
+  for (const tag of html.match(/<meta\b[^>]*>/gi) ?? []) {
+    const key = /\b(?:property|name|itemprop)\s*=\s*["']([^"']+)["']/i.exec(tag)?.[1]?.toLowerCase();
+    if (!key || !names.includes(key)) continue;
+    const content = /\bcontent\s*=\s*"([^"]*)"|\bcontent\s*=\s*'([^']*)'/i.exec(tag);
+    const value = content?.[1] ?? content?.[2];
+    if (value) return decode(value);
+  }
+  return undefined;
+}
+
+/** A price in dollars ("29.90", "$1,299.00", 29.9) to cents. */
+function toCents(v: unknown): number | null {
+  if (v == null) return null;
+  const n = Number(String(v).replace(/[$,\s]/g, ""));
+  return Number.isFinite(n) && n > 0 && n < 1_000_000 ? Math.round(n * 100) : null;
+}
+
+function jsonLdProducts(html: string): Record<string, unknown>[] {
+  const out: Record<string, unknown>[] = [];
+  const visit = (node: unknown) => {
+    if (Array.isArray(node)) return node.forEach(visit);
+    if (!node || typeof node !== "object") return;
+    const o = node as Record<string, unknown>;
+    const type = o["@type"];
+    if (type === "Product" || (Array.isArray(type) && type.includes("Product"))) out.push(o);
+    if (o["@graph"]) visit(o["@graph"]);
+  };
+  for (const m of html.matchAll(/<script[^>]*type\s*=\s*["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi)) {
+    try {
+      visit(JSON.parse(m[1]));
+    } catch {
+      // A page's broken JSON-LD just means no price from it.
+    }
+  }
+  return out;
+}
+
+function offerPrice(product: Record<string, unknown>): number | null {
+  const offers = product.offers;
+  const list = Array.isArray(offers) ? offers : offers ? [offers] : [];
+  for (const offer of list as Record<string, unknown>[]) {
+    const spec = offer.priceSpecification as Record<string, unknown> | undefined;
+    const cents = toCents(offer.price ?? offer.lowPrice ?? spec?.price);
+    if (cents != null) return cents;
+  }
+  return null;
+}
+
+/** The product's name and price from a page: schema.org Product first, then Open Graph, then <title>. */
+export function parsePreview(html: string): LinkPreview {
+  const product = jsonLdProducts(html)[0];
+  const title =
+    (typeof product?.name === "string" ? decode(product.name) : undefined) ||
+    meta(html, "og:title", "twitter:title") ||
+    decode(/<title[^>]*>([\s\S]*?)<\/title>/i.exec(html)?.[1] ?? "");
+  const priceCents =
+    (product ? offerPrice(product) : null) ??
+    toCents(meta(html, "product:price:amount", "og:price:amount", "price")) ??
+    null;
+  return { title: title.slice(0, 120), priceCents };
+}

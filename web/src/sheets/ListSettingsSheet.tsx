@@ -1,7 +1,8 @@
 import { useState } from "react";
 import type { ListView } from "../../../shared/types.ts";
 import { api, errorText } from "../api.ts";
-import { Sheet, defaultRevealOn } from "../ui.tsx";
+import { Sheet, defaultRevealOn, longDate, useToast } from "../ui.tsx";
+import { go } from "../route.ts";
 import { RevealField } from "./NewListSheet.tsx";
 
 export function ListSettingsSheet({ view, onSaved, onClose }: { view: ListView; onSaved: (v: ListView) => void; onClose: () => void }) {
@@ -9,6 +10,22 @@ export function ListSettingsSheet({ view, onSaved, onClose }: { view: ListView; 
   const [revealOn, setRevealOn] = useState(view.revealOn ?? defaultRevealOn());
   const [never, setNever] = useState(view.revealOn == null);
   const [error, setError] = useState("");
+  const [confirmNext, setConfirmNext] = useState(false);
+  const toast = useToast();
+
+  const startNextYear = async () => {
+    try {
+      const r = await api<{ id: string; copied: number; left: number }>("POST", `/api/lists/${view.id}/next-year`);
+      toast(
+        `Started next year's list with ${r.copied} ${r.copied === 1 ? "item" : "items"}` +
+          (r.left ? `. Left off ${r.left} you were given.` : "."),
+      );
+      onClose();
+      go(`list/${r.id}`);
+    } catch (e) {
+      setError(errorText(e));
+    }
+  };
 
   const save = async () => {
     try {
@@ -34,6 +51,31 @@ export function ListSettingsSheet({ view, onSaved, onClose }: { view: ListView; 
         <input id="settings-title" value={title} onChange={(e) => setTitle(e.target.value)} />
       </div>
       <RevealField revealOn={revealOn} never={never} onDate={setRevealOn} onNever={setNever} />
+      <div className="field">
+        <span className="fieldlabel">Next year</span>
+        <span className="hint">
+          {view.seesGifts
+            ? "Start a new list shared with the same people, with everything nobody got you."
+            : `Start a new list shared with the same people, with everything on this one.${view.revealOn ? ` From ${longDate(view.revealOn)}, this leaves off what you were given.` : ""}`}
+        </span>
+        {confirmNext ? (
+          <div className="inline-confirm">
+            This makes a second list. You can't delete a list yet.
+            <div className="actions">
+              <button className="btn small primary" onClick={startNextYear}>
+                Start it
+              </button>
+              <button className="btn small" onClick={() => setConfirmNext(false)}>
+                Not now
+              </button>
+            </div>
+          </div>
+        ) : (
+          <button className="btn small" style={{ alignSelf: "flex-start" }} onClick={() => setConfirmNext(true)}>
+            Start next year's list
+          </button>
+        )}
+      </div>
       {error && <p className="error">{error}</p>}
     </Sheet>
   );

@@ -2,14 +2,19 @@
 
 Christmas wishlists for family and friends, at [frankiesimms.com/wishy](https://frankiesimms.com/wishy/).
 
-- Make a list, with links, prices, notes and how much you want each thing.
-- Choose who can see it. New people get an email that signs them in and opens your list.
+- Make a list, with links, prices, notes and how much you want each thing. Paste a link and tap
+  "Fill in" to take the name and price from the store's page (the Wishy server reads the page, so
+  the store sees the server, not you; some stores, Amazon especially, refuse and you type it).
+- Choose who can see it, one by one or by a group you saved ("Family"). New people get an email
+  that signs them in and opens your list.
 - Everyone else marks what they're getting or have bought, goes in together on a gift, records
   gifts that weren't on the list, and suggests ideas.
 - **You never see any of that on your own list** until its reveal date (December 26 by default).
   Everyone you shared with does.
-- Your shopping: everything you're getting for everyone, your share of each price, and whether each
-  gift is ordered, arrived or wrapped.
+- Your shopping: everything you're getting for everyone, your share of each price, whether each
+  gift is ordered, arrived or wrapped, and a budget per person that only you see.
+- After Christmas, "Start next year's list" (Edit list) copies the people and whatever nobody got
+  you. Before the reveal date it copies everything, so it can't tell you what was bought.
 
 Signing in is by email: a link, or a 6-digit code from the same email for when it's opened on
 another device. It's invite-only. Only the addresses in `ADMIN_EMAILS`, and people someone has

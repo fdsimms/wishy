@@ -1,5 +1,5 @@
-import { useState } from "react";
-import type { Item, ListView, Priority } from "../../../shared/types.ts";
+import { useRef, useState } from "react";
+import type { Item, LinkPreview, ListView, Priority } from "../../../shared/types.ts";
 import { api, errorText } from "../api.ts";
 import { PRIORITY_LABEL, Sheet, dollars, parsePrice, useToast } from "../ui.tsx";
 
@@ -16,6 +16,30 @@ export function ItemSheet({ listId, item, onSaved, onClose }: { listId: string; 
   const [links, setLinks] = useState(item?.links.length ? item.links.map((l) => ({ ...l })) : [{ url: "", label: "" }]);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
+  const [filling, setFilling] = useState(false);
+  const [fillNote, setFillNote] = useState("");
+  const firstLink = useRef("");
+  firstLink.current = links[0]?.url ?? "";
+
+  /** Reads the first link's page for a name and price. Ignored if the link changed while it was reading. */
+  const fillIn = async () => {
+    const url = links[0]?.url.trim();
+    if (!url) return setFillNote("Paste a link first.");
+    setFilling(true);
+    setFillNote("");
+    try {
+      const p = await api<LinkPreview>("POST", "/api/preview", { url });
+      if (firstLink.current.trim() !== url) return;
+      setTitle(p.title);
+      if (p.priceCents != null) setPrice(String(p.priceCents / 100));
+      const site = new URL(url).hostname.replace(/^www\./, "");
+      setFillNote(p.priceCents != null ? `Filled in from ${site}. Check it before you save.` : `Filled in the name from ${site}. It didn't list a price, so add one yourself.`);
+    } catch (e) {
+      if (firstLink.current.trim() === url) setFillNote(errorText(e));
+    } finally {
+      setFilling(false);
+    }
+  };
 
   const save = async () => {
     const priceCents = parsePrice(price);
@@ -56,10 +80,6 @@ export function ItemSheet({ listId, item, onSaved, onClose }: { listId: string; 
       }
     >
       <div className="field">
-        <label htmlFor="item-title">What is it?</label>
-        <input id="item-title" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. Wool hiking socks" />
-      </div>
-      <div className="field">
         <span className="fieldlabel">Links</span>
         {links.map((l, i) => (
           <div className="row" key={i}>
@@ -79,11 +99,21 @@ export function ItemSheet({ listId, item, onSaved, onClose }: { listId: string; 
             )}
           </div>
         ))}
+        {links[0]?.url.trim() && (
+          <button className="btn small" style={{ alignSelf: "flex-start" }} onClick={fillIn} disabled={filling}>
+            {filling ? "Reading the page…" : "Fill in the name and price from this link"}
+          </button>
+        )}
+        {fillNote && <span className="hint">{fillNote}</span>}
         {links.length < 10 && (
           <button className="btn small" style={{ alignSelf: "flex-start" }} onClick={() => setLinks([...links, { url: "", label: "" }])}>
             Add another link
           </button>
         )}
+      </div>
+      <div className="field">
+        <label htmlFor="item-title">What is it?</label>
+        <input id="item-title" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. Wool hiking socks" />
       </div>
       <div className="field">
         <label htmlFor="item-price">Price</label>

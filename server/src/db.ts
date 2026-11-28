@@ -92,6 +92,25 @@ const MIGRATIONS = [
     suggested_by TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     created_at TEXT NOT NULL
   );
+  -- A person's own named set of people ("Family") for sharing a list in one tap.
+  CREATE TABLE groups (
+    id TEXT PRIMARY KEY,
+    owner_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    name TEXT NOT NULL,
+    created_at TEXT NOT NULL
+  );
+  CREATE TABLE group_members (
+    group_id TEXT NOT NULL REFERENCES groups(id) ON DELETE CASCADE,
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    PRIMARY KEY (group_id, user_id)
+  );
+  -- What someone plans to spend on a person. Only the person who set it ever sees it.
+  CREATE TABLE budgets (
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    for_user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    cents INTEGER NOT NULL,
+    PRIMARY KEY (user_id, for_user_id)
+  );
   `,
 ];
 

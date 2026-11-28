@@ -61,7 +61,7 @@ describe("your shopping", () => {
     await t.dad.call("POST", `/api/claims/${claimId}/join`);
     await t.mum.call("PATCH", `/api/claims/${claimId}`, { status: "bought" });
     await t.mum.call("PATCH", `/api/claims/${claimId}`, { stage: "wrapped" });
-    const [gift] = (await t.dad.call("GET", "/api/shopping")).json;
+    const [gift] = (await t.dad.call("GET", "/api/shopping")).json.gifts;
     expect(gift).toMatchObject({ title: "AeroPress Go", priceCents: 4000, myShareCents: 2000, status: "bought", stage: "wrapped", for: { name: "Frankie" } });
     expect(gift.with.map((p: { name: string }) => p.name)).toEqual(["Mum"]);
   });
@@ -70,7 +70,7 @@ describe("your shopping", () => {
     const t = await family();
     await t.mum.call("POST", `/api/items/${t.itemId}/claim`);
     await t.frankie.call("DELETE", `/api/items/${t.itemId}`);
-    const [gift] = (await t.mum.call("GET", "/api/shopping")).json;
+    const [gift] = (await t.mum.call("GET", "/api/shopping")).json.gifts;
     expect(gift).toMatchObject({ title: "AeroPress Go", removed: true });
     await new Promise((r) => setTimeout(r, 0));
     expect(t.mailer.sent.at(-1)).toMatchObject({ to: "mum@example.com", subject: 'Frankie took "AeroPress Go" off their list' });
@@ -94,7 +94,7 @@ describe("gifts not on the list and ideas", () => {
     expect((await t.mum.call("POST", `/api/lists/${t.listId}/offlist`, { title: "Scarf", withUserIds: [t.frankie.id] })).status).toBe(400);
     const { json } = await t.mum.call("POST", `/api/lists/${t.listId}/offlist`, { title: "Scarf", priceCents: 3000, withUserIds: [t.dad.id] });
     expect(json.offList[0].givers.map((g: { name: string }) => g.name)).toEqual(["Dad", "Mum"]);
-    expect((await t.dad.call("GET", "/api/shopping")).json[0]).toMatchObject({ title: "Scarf", myShareCents: 1500, offList: true });
+    expect((await t.dad.call("GET", "/api/shopping")).json.gifts[0]).toMatchObject({ title: "Scarf", myShareCents: 1500, offList: true });
   });
 
   it("turns an idea into a gift the taker is getting", async () => {

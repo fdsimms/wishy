@@ -1,5 +1,5 @@
 import type { DB } from "./db.ts";
-import type { Claim, HomeView, Idea, Item, Link, ListView, OffListGift, Person, Priority, ShoppingGift, Stage, ClaimStatus } from "../../shared/types.ts";
+import type { Budget, Claim, Group, HomeView, Idea, Item, Link, ListView, OffListGift, Person, Priority, ShoppingGift, Stage, ClaimStatus } from "../../shared/types.ts";
 
 export interface ListRow {
   id: string;
@@ -71,7 +71,7 @@ interface ClaimRow {
 
 export function viewersOf(db: DB, listId: string) {
   return db
-    .prepare("SELECT u.id, COALESCE(u.name, u.suggested_name) AS name, u.email FROM list_viewers v JOIN users u ON u.id = v.user_id WHERE v.list_id = ? ORDER BY v.added_at")
+    .prepare("SELECT u.id, COALESCE(u.name, u.suggested_name) AS name, u.email FROM list_viewers v JOIN users u ON u.id = v.user_id WHERE v.list_id = ? ORDER BY v.added_at, name")
     .all(listId) as { id: string; name: string | null; email: string }[];
 }
 
@@ -239,4 +239,20 @@ export function peopleOf(db: DB, userId: string): Person[] {
     )
     .all(userId, userId, userId, userId, userId) as { id: string; name: string | null; email: string }[];
   return rows.map((r) => ({ id: r.id, name: displayName(r) }));
+}
+
+export function groupsOf(db: DB, userId: string): Group[] {
+  const groups = db.prepare("SELECT id, name FROM groups WHERE owner_id = ? ORDER BY name").all(userId) as { id: string; name: string }[];
+  return groups.map((g) => {
+    const members = db
+      .prepare("SELECT u.id, COALESCE(u.name, u.suggested_name) AS name, u.email FROM group_members m JOIN users u ON u.id = m.user_id WHERE m.group_id = ? ORDER BY name")
+      .all(g.id) as { id: string; name: string | null; email: string }[];
+    return { id: g.id, name: g.name, members: members.map((m) => ({ id: m.id, name: displayName(m) })) };
+  });
+}
+
+/** Only the budgets this person set. Nobody else ever sees them. */
+export function budgetsOf(db: DB, userId: string): Budget[] {
+  const rows = db.prepare("SELECT for_user_id, cents FROM budgets WHERE user_id = ?").all(userId) as { for_user_id: string; cents: number }[];
+  return rows.map((r) => ({ for: person(db, r.for_user_id), cents: r.cents }));
 }
