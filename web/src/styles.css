@@ -146,3 +146,10 @@ a.back { text-decoration: none; }
 .check label { cursor: pointer; }
 .comment-body { white-space: pre-wrap; overflow-wrap: anywhere; }
 .new-comments { display: block; font-size: 13px; font-weight: 600; color: var(--berry); margin-top: 2px; }
+/* Empty states sit in cards and stacks that already space their contents, so no paragraph margins. */
+.empty { margin: 0; }
+/* On a tablet or computer, sheets open as a box in the middle of the window, not from its bottom edge. */
+@media (min-width: 700px) {
+  .scrim { align-items: center; padding: 24px; }
+  .sheet { border-radius: 18px; max-height: calc(100vh - 48px); padding-bottom: 20px; }
+}
