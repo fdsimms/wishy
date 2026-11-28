@@ -1,0 +1,295 @@
+import { Hono, type Context } from "hono";
+import { cors } from "hono/cors";
+import { getCookie, setCookie, deleteCookie } from "hono/cookie";
+import type { DB } from "./db.ts";
+import { HttpError } from "./errors.ts";
+import { type Mailer, inviteEmail, itemChangedEmail, listDeletedEmail, signInEmail } from "./mail.ts";
+import * as auth from "./auth.ts";
+import * as act from "./actions.ts";
+import { getList, canView, budgetsOf, groupsOf, homeView, listView, peopleOf, seesGifts, shoppingView, todayIn } from "./views.ts";
+import { fetchPreview } from "./preview.ts";
+import type { Me, ShoppingView } from "../../shared/types.ts";
+
+export interface Config {
+  /** Where the web app lives, e.g. https://frankiesimms.com/wishy/ (links in emails point here). */
+  webUrl: string;
+  /** Emails that can always sign in, which is how the first account gets made. Everyone else is invited. */
+  adminEmails: Set<string>;
+  /** The time zone a list's reveal date is in. */
+  tz: string;
+  secureCookies: boolean;
+  now?: () => Date;
+}
+
+const COOKIE = "wishy_session";
+type Env = { Variables: { user: auth.UserRow } };
+
+export function createApp(db: DB, mailer: Mailer, config: Config) {
+  const now = config.now ?? (() => new Date());
+  const webOrigin = new URL(config.webUrl).origin;
+  const app = new Hono<Env>();
+  const linkTo = (hash: string) => `${config.webUrl}#/${hash}`;
+
+  /** Emails nobody is waiting on (a change notice): a failure is logged, never shown. */
+  const sendQuietly = (email: Parameters<Mailer["send"]>[0]) => {
+    mailer.send(email).catch((e) => console.error(`Couldn't send "${email.subject}":`, e));
+  };
+
+  app.onError((err, c) => {
+    if (err instanceof HttpError) return c.json({ error: err.message }, err.status);
+    console.error(err);
+    return c.json({ error: "Something went wrong on the server. Try again in a minute." }, 500);
+  });
+
+  app.get("/health", (c) => c.text("ok"));
+
+  app.use("/api/*", cors({ origin: webOrigin, credentials: true, allowMethods: ["GET", "POST", "PATCH", "PUT", "DELETE"], allowHeaders: ["Content-Type"] }));
+
+  // The session cookie is SameSite=Lax, which still lets another frankiesimms.com subdomain send it.
+  // So a request that changes anything has to come from the web app itself.
+  app.use("/api/*", async (c, next) => {
+    if (c.req.method !== "GET" && c.req.method !== "OPTIONS" && c.req.header("Origin") !== webOrigin) {
+      throw new HttpError(403, "This request didn't come from Wishy.");
+    }
+    await next();
+  });
+
+  const body = async (c: Context) => {
+    try {
+      const b = await c.req.json();
+      return b && typeof b === "object" ? (b as Record<string, unknown>) : {};
+    } catch {
+      return {};
+    }
+  };
+
+  const startSession = (c: Context, userId: string) => {
+    setCookie(c, COOKIE, auth.createSession(db, userId, now()), {
+      httpOnly: true,
+      secure: config.secureCookies,
+      sameSite: "Lax",
+      path: "/",
+      maxAge: auth.SESSION_DAYS * 86400,
+    });
+  };
+
+  // ===== signing in =====
+
+  app.post("/api/auth/start", async (c) => {
+    const email = auth.normalizeEmail((await body(c)).email);
+    let user = auth.findUserByEmail(db, email);
+    if (!user && config.adminEmails.has(email)) user = auth.createUser(db, email, now());
+    // Unknown addresses get the same answer, so the page doesn't say who has an account.
+    if (user) {
+      const { token, code } = auth.issueLoginToken(db, user.id, now(), auth.SIGN_IN_MINUTES * 60_000);
+      try {
+        await mailer.send(signInEmail(email, linkTo(`signin/${token}`), code));
+      } catch (e) {
+        console.error("Couldn't send a sign-in email:", e);
+        throw new HttpError(502, "Couldn't send the email. Try again in a minute.");
+      }
+    }
+    return c.json({ ok: true });
+  });
+
+  app.post("/api/auth/verify", async (c) => {
+    const b = await body(c);
+    const userId =
+      typeof b.token === "string"
+        ? auth.redeemToken(db, b.token, now())
+        : auth.redeemCode(db, auth.normalizeEmail(b.email), String(b.code ?? ""), now());
+    if (!userId) {
+      throw new HttpError(
+        401,
+        typeof b.token === "string"
+          ? "This sign-in link has expired or was already used. Enter your email to get a new one."
+          : "That code isn't right, or it has expired. Check the newest email, or get a new code.",
+      );
+    }
+    startSession(c, userId);
+    return c.json({ ok: true });
+  });
+
+  app.post("/api/auth/signout", (c) => {
+    auth.endSession(db, getCookie(c, COOKIE));
+    deleteCookie(c, COOKIE, { path: "/", secure: config.secureCookies });
+    return c.json({ ok: true });
+  });
+
+  // Everything below needs a signed-in user.
+  app.use("/api/*", async (c, next) => {
+    const user = auth.sessionUser(db, getCookie(c, COOKIE), now());
+    if (!user) return c.json({ error: "Sign in to continue." }, 401);
+    c.set("user", user);
+    await next();
+  });
+
+  const me = (c: Context<Env>) => c.get("user");
+  const today = () => todayIn(config.tz, now());
+  const viewOf = (listId: string, userId: string) => {
+    const list = getList(db, listId);
+    if (!list || !canView(db, list, userId)) throw new HttpError(404, "This list doesn't exist, or it hasn't been shared with you.");
+    return listView(db, list, userId, today());
+  };
+
+  app.get("/api/me", (c) => {
+    const u = me(c);
+    const out: Me = { id: u.id, email: u.email, name: u.name || u.suggested_name || u.email.split("@")[0], named: !!u.name, suggestedName: u.suggested_name ?? undefined };
+    return c.json(out);
+  });
+
+  app.patch("/api/me", async (c) => {
+    const name = act.text((await body(c)).name, "Your name", 40, true);
+    db.prepare("UPDATE users SET name = ? WHERE id = ?").run(name, me(c).id);
+    return c.json({ ok: true });
+  });
+
+  app.get("/api/home", (c) => c.json(homeView(db, me(c).id)));
+  app.get("/api/shopping", (c) => {
+    const out: ShoppingView = { gifts: shoppingView(db, me(c).id), budgets: budgetsOf(db, me(c).id) };
+    return c.json(out);
+  });
+  app.put("/api/budgets/:personId", async (c) => {
+    act.setBudget(db, me(c).id, c.req.param("personId"), await body(c));
+    return c.json(budgetsOf(db, me(c).id));
+  });
+
+  app.get("/api/groups", (c) => c.json(groupsOf(db, me(c).id)));
+  app.post("/api/groups", async (c) => {
+    act.saveGroup(db, me(c).id, null, await body(c));
+    return c.json(groupsOf(db, me(c).id));
+  });
+  app.put("/api/groups/:id", async (c) => {
+    act.saveGroup(db, me(c).id, c.req.param("id"), await body(c));
+    return c.json(groupsOf(db, me(c).id));
+  });
+  app.delete("/api/groups/:id", (c) => {
+    act.deleteGroup(db, me(c).id, c.req.param("id"));
+    return c.json(groupsOf(db, me(c).id));
+  });
+
+  // "Fill in": the item's name and price from its store page.
+  app.post("/api/preview", async (c) => c.json(await fetchPreview(String((await body(c)).url ?? ""))));
+  app.get("/api/people", (c) => c.json(peopleOf(db, me(c).id)));
+
+  // ===== lists =====
+
+  app.post("/api/lists", async (c) => c.json({ id: act.createList(db, me(c).id, await body(c)) }));
+  app.get("/api/lists/:id", (c) => c.json(viewOf(c.req.param("id"), me(c).id)));
+  app.patch("/api/lists/:id", async (c) => {
+    act.updateList(db, me(c).id, c.req.param("id"), await body(c));
+    return c.json(viewOf(c.req.param("id"), me(c).id));
+  });
+  app.post("/api/lists/:id/next-year", (c) => {
+    const list = act.ownedList(db, c.req.param("id"), me(c).id);
+    return c.json(act.carryOver(db, me(c).id, list.id, seesGifts(list, me(c).id, today())));
+  });
+  app.delete("/api/lists/:id", (c) => {
+    const { list, giftsByEmail } = act.deleteList(db, me(c).id, c.req.param("id"));
+    const name = me(c).name || me(c).email.split("@")[0];
+    for (const [email, gifts] of giftsByEmail) sendQuietly(listDeletedEmail(email, name, list.title, gifts));
+    // Says nothing about whether anyone had marked gifts: the owner mustn't learn that.
+    return c.json({ ok: true });
+  });
+  app.put("/api/lists/:id/viewers", async (c) => {
+    act.setViewers(db, me(c).id, c.req.param("id"), (await body(c)).userIds);
+    return c.json(viewOf(c.req.param("id"), me(c).id));
+  });
+
+  app.post("/api/lists/:id/invite", async (c) => {
+    const owner = me(c);
+    const list = act.ownedList(db, c.req.param("id"), owner.id);
+    const b = await body(c);
+    const email = auth.normalizeEmail(b.email);
+    if (email === owner.email.toLowerCase()) throw new HttpError(400, "That's your own email address.");
+    const name = act.text(b.name, "Their name", 40) || null;
+    const user = auth.findUserByEmail(db, email) ?? auth.createUser(db, email, now(), { invitedBy: owner.id, suggestedName: name });
+    act.addViewer(db, list.id, user.id);
+    const { token } = auth.issueLoginToken(db, user.id, now(), auth.INVITE_DAYS * 86400_000);
+    try {
+      await mailer.send(inviteEmail(email, owner.name || owner.email, list.title, linkTo(`signin/${token}/${list.id}`)));
+    } catch (e) {
+      console.error("Couldn't send an invite:", e);
+      throw new HttpError(502, `Your list is shared with ${email}, but the email didn't send. Ask them to sign in at ${config.webUrl} with that address.`);
+    }
+    return c.json(viewOf(list.id, owner.id));
+  });
+
+  // ===== items =====
+
+  app.post("/api/lists/:id/items", async (c) => {
+    act.addItem(db, me(c).id, c.req.param("id"), await body(c));
+    return c.json(viewOf(c.req.param("id"), me(c).id));
+  });
+
+  const ownerName = (c: Context<Env>) => me(c).name || me(c).email.split("@")[0];
+
+  app.patch("/api/items/:id", async (c) => {
+    const { item, claimers } = act.updateItem(db, me(c).id, c.req.param("id"), await body(c));
+    for (const u of claimers) sendQuietly(itemChangedEmail(u.email, ownerName(c), item.title, false, linkTo(`list/${item.list_id}`)));
+    return c.json(viewOf(item.list_id, me(c).id));
+  });
+
+  app.delete("/api/items/:id", (c) => {
+    const { item, claimers } = act.removeItem(db, me(c).id, c.req.param("id"));
+    for (const u of claimers) sendQuietly(itemChangedEmail(u.email, ownerName(c), item.title, true, linkTo("shopping")));
+    return c.json(viewOf(item.list_id, me(c).id));
+  });
+
+  // ===== gifts =====
+  // Each answers with the list as the gifter now sees it, so the screen shows anyone else's claim too.
+
+  const claimList = (claimId: string) => (db.prepare("SELECT list_id FROM claims WHERE id = ?").get(claimId) as { list_id: string } | undefined)?.list_id;
+
+  app.post("/api/items/:id/claim", (c) => {
+    act.claimItem(db, me(c).id, c.req.param("id"));
+    const { list_id } = db.prepare("SELECT list_id FROM items WHERE id = ?").get(c.req.param("id")) as { list_id: string };
+    return c.json(viewOf(list_id, me(c).id));
+  });
+
+  app.post("/api/claims/:id/join", (c) => {
+    act.joinClaim(db, me(c).id, c.req.param("id"));
+    return c.json(viewOf(claimList(c.req.param("id"))!, me(c).id));
+  });
+
+  app.post("/api/claims/:id/leave", (c) => {
+    const listId = claimList(c.req.param("id"));
+    act.leaveClaim(db, me(c).id, c.req.param("id"));
+    return c.json(viewOf(listId!, me(c).id));
+  });
+
+  app.patch("/api/claims/:id", async (c) => {
+    act.updateClaim(db, me(c).id, c.req.param("id"), await body(c));
+    return c.json(viewOf(claimList(c.req.param("id"))!, me(c).id));
+  });
+
+  app.post("/api/lists/:id/offlist", async (c) => {
+    act.addOffList(db, me(c).id, c.req.param("id"), await body(c));
+    return c.json(viewOf(c.req.param("id"), me(c).id));
+  });
+
+  app.post("/api/lists/:id/ideas", async (c) => {
+    act.addIdea(db, me(c).id, c.req.param("id"), await body(c));
+    return c.json(viewOf(c.req.param("id"), me(c).id));
+  });
+
+  const ideaList = (ideaId: string) => {
+    const row = db.prepare("SELECT list_id FROM ideas WHERE id = ?").get(ideaId) as { list_id: string } | undefined;
+    if (!row) throw new HttpError(404, "That idea isn't there anymore. Someone may have just taken it.");
+    return row.list_id;
+  };
+
+  app.delete("/api/ideas/:id", (c) => {
+    const listId = ideaList(c.req.param("id"));
+    act.removeIdea(db, me(c).id, c.req.param("id"));
+    return c.json(viewOf(listId, me(c).id));
+  });
+
+  app.post("/api/ideas/:id/take", (c) => {
+    const listId = ideaList(c.req.param("id"));
+    act.takeIdea(db, me(c).id, c.req.param("id"));
+    return c.json(viewOf(listId, me(c).id));
+  });
+
+  return app;
+}

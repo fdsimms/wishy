@@ -1,0 +1,126 @@
+// The shapes the API returns, shared by the server and the web app.
+
+export type Priority = "really" | "like" | "idea";
+export type ClaimStatus = "getting" | "bought";
+export type Stage = "ordered" | "arrived" | "wrapped";
+
+export interface Person {
+  id: string;
+  name: string;
+}
+
+export interface Me extends Person {
+  email: string;
+  /** False until they've picked a name on first sign-in. */
+  named: boolean;
+  /** What the person who invited them called them, to start the name prompt with. */
+  suggestedName?: string;
+}
+
+export interface Link {
+  url: string;
+  label: string;
+}
+
+export interface Claim {
+  id: string;
+  givers: Person[];
+  qty: number;
+  status: ClaimStatus;
+  mine: boolean;
+}
+
+export interface Item {
+  id: string;
+  title: string;
+  notes: string;
+  priceCents: number | null;
+  priority: Priority;
+  qty: number;
+  /** "Any book by this author": more than one person can get it, so it's never used up. */
+  openEnded: boolean;
+  links: Link[];
+  /** Absent, not empty, when the viewer may not see gifts (see `seesGifts` on the server). */
+  claims?: Claim[];
+}
+
+export interface OffListGift {
+  id: string;
+  title: string;
+  priceCents: number | null;
+  note: string;
+  givers: Person[];
+  status: ClaimStatus;
+  mine: boolean;
+}
+
+export interface Idea {
+  id: string;
+  title: string;
+  url: string;
+  suggestedBy: Person;
+  mine: boolean;
+}
+
+export interface ListView {
+  id: string;
+  title: string;
+  /** YYYY-MM-DD, or null for never. */
+  revealOn: string | null;
+  owner: Person;
+  isOwner: boolean;
+  /** True when this viewer sees who's getting what. Always true for gifters. */
+  seesGifts: boolean;
+  /** The owner sees everyone it's shared with; a gifter sees the other gifters. */
+  people: (Person & { email?: string })[];
+  items: Item[];
+  offList?: OffListGift[];
+  ideas?: Idea[];
+}
+
+export interface HomeView {
+  mine: { id: string; title: string; itemCount: number; viewerCount: number }[];
+  shared: { id: string; title: string; owner: Person; itemCount: number; availableCount: number }[];
+  shopping: { gifts: number; people: number; notBought: number };
+}
+
+export interface ShoppingGift {
+  claimId: string;
+  listId: string;
+  for: Person;
+  title: string;
+  priceCents: number | null;
+  /** The price split evenly between everyone going in on it. */
+  myShareCents: number | null;
+  with: Person[];
+  status: ClaimStatus;
+  stage: Stage | null;
+  offList: boolean;
+  /** The owner took it off their list after this was claimed. */
+  removed: boolean;
+}
+
+export interface LinkPreview {
+  title: string;
+  priceCents: number | null;
+}
+
+export interface Group {
+  id: string;
+  name: string;
+  members: Person[];
+}
+
+export interface Budget {
+  for: Person;
+  cents: number;
+}
+
+export interface ShoppingView {
+  gifts: ShoppingGift[];
+  budgets: Budget[];
+}
+
+export interface ApiError {
+  error: string;
+}

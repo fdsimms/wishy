@@ -1,0 +1,34 @@
+# CLAUDE.md
+
+Wishy: Christmas wishlists for the owner's family and friends. README.md says how it's built and
+deployed.
+
+## Commands
+
+```bash
+npm install
+npm run dev:api      # API on :8787, emails printed instead of sent
+npm run dev:web      # app at http://localhost:5173/wishy/
+npm run verify       # tsc, vitest, vite build, git status: run it before every commit
+```
+
+## Rules
+
+- **A list's owner never sees gift information before the reveal date**: claims, who's getting
+  what, gifts not on the list, ideas. Anything new that carries gift information goes through
+  `seesGifts` (`server/src/views.ts`) and gets a case in `server/test/visibility.test.ts`. That
+  includes indirect leaks: an error the owner can trigger must not reveal that something was bought
+  (`updateItem` accepts a lower quantity rather than refusing for that reason), and emails must
+  never tell an owner about their own gifts.
+- **"Fill in" fetches whatever a person pastes**, so `server/src/preview.ts` refuses private
+  addresses inside the connection's own DNS lookup (Fly's internal network is one). Any new
+  server-side fetch of a user-supplied address goes through `fetchPreview`'s guard.
+- **Every route that changes something checks permission in `server/src/actions.ts`**, not in the
+  web app. The app hides buttons; the server decides.
+- **Node runs the server's TypeScript directly** (type stripping): imports use `.ts` extensions,
+  type-only imports use `import type`, and no enums, namespaces or constructor parameter properties.
+- **Migrations** (`server/src/db.ts`) are append-only once deployed.
+- Tests run the real app over an in-memory database (`server/test/helpers.ts`). The web app has no
+  tests; verify a UI change in a browser against `npm run dev:api`.
+- User-facing copy: plain American English, no em dashes, errors say what happened and what to do.
+  Same for commit messages and PR descriptions.

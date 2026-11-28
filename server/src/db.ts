@@ -1,0 +1,147 @@
+import { DatabaseSync } from "node:sqlite";
+import { randomBytes } from "node:crypto";
+
+export type DB = DatabaseSync;
+
+// Each entry runs once, in order; PRAGMA user_version records how many have run.
+// Never edit one that has shipped: add a new entry instead.
+const MIGRATIONS = [
+  `
+  CREATE TABLE users (
+    id TEXT PRIMARY KEY,
+    email TEXT NOT NULL UNIQUE COLLATE NOCASE,
+    -- Chosen by the person on first sign-in. Until then, suggested_name (what the inviter typed) stands in.
+    name TEXT,
+    suggested_name TEXT,
+    invited_by TEXT REFERENCES users(id),
+    created_at TEXT NOT NULL
+  );
+  CREATE TABLE login_tokens (
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    token_hash TEXT NOT NULL UNIQUE,
+    code_hash TEXT NOT NULL,
+    attempts INTEGER NOT NULL DEFAULT 0,
+    expires_at TEXT NOT NULL,
+    used_at TEXT,
+    created_at TEXT NOT NULL
+  );
+  CREATE INDEX login_tokens_user ON login_tokens(user_id, created_at);
+  CREATE TABLE sessions (
+    id_hash TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    expires_at TEXT NOT NULL,
+    created_at TEXT NOT NULL
+  );
+  CREATE TABLE lists (
+    id TEXT PRIMARY KEY,
+    owner_id TEXT NOT NULL REFERENCES users(id),
+    title TEXT NOT NULL,
+    reveal_on TEXT,
+    created_at TEXT NOT NULL
+  );
+  CREATE TABLE list_viewers (
+    list_id TEXT NOT NULL REFERENCES lists(id) ON DELETE CASCADE,
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    added_at TEXT NOT NULL,
+    PRIMARY KEY (list_id, user_id)
+  );
+  CREATE INDEX list_viewers_user ON list_viewers(user_id);
+  CREATE TABLE items (
+    id TEXT PRIMARY KEY,
+    list_id TEXT NOT NULL REFERENCES lists(id) ON DELETE CASCADE,
+    title TEXT NOT NULL,
+    notes TEXT NOT NULL DEFAULT '',
+    price_cents INTEGER,
+    priority TEXT NOT NULL,
+    qty INTEGER NOT NULL DEFAULT 1,
+    open_ended INTEGER NOT NULL DEFAULT 0,
+    links TEXT NOT NULL DEFAULT '[]',
+    position REAL NOT NULL,
+    removed_at TEXT,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  );
+  CREATE INDEX items_list ON items(list_id);
+  -- A claim on an item (item_id set) or a gift not on the list (item_id null, title set).
+  CREATE TABLE claims (
+    id TEXT PRIMARY KEY,
+    list_id TEXT NOT NULL REFERENCES lists(id) ON DELETE CASCADE,
+    item_id TEXT REFERENCES items(id) ON DELETE CASCADE,
+    title TEXT,
+    price_cents INTEGER,
+    note TEXT NOT NULL DEFAULT '',
+    qty INTEGER NOT NULL DEFAULT 1,
+    status TEXT NOT NULL,
+    stage TEXT,
+    created_at TEXT NOT NULL
+  );
+  CREATE INDEX claims_list ON claims(list_id);
+  CREATE INDEX claims_item ON claims(item_id);
+  CREATE TABLE claim_givers (
+    claim_id TEXT NOT NULL REFERENCES claims(id) ON DELETE CASCADE,
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    PRIMARY KEY (claim_id, user_id)
+  );
+  CREATE INDEX claim_givers_user ON claim_givers(user_id);
+  CREATE TABLE ideas (
+    id TEXT PRIMARY KEY,
+    list_id TEXT NOT NULL REFERENCES lists(id) ON DELETE CASCADE,
+    title TEXT NOT NULL,
+    url TEXT NOT NULL DEFAULT '',
+    suggested_by TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    created_at TEXT NOT NULL
+  );
+  -- A person's own named set of people ("Family") for sharing a list in one tap.
+  CREATE TABLE groups (
+    id TEXT PRIMARY KEY,
+    owner_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    name TEXT NOT NULL,
+    created_at TEXT NOT NULL
+  );
+  CREATE TABLE group_members (
+    group_id TEXT NOT NULL REFERENCES groups(id) ON DELETE CASCADE,
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    PRIMARY KEY (group_id, user_id)
+  );
+  -- What someone plans to spend on a person. Only the person who set it ever sees it.
+  CREATE TABLE budgets (
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    for_user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    cents INTEGER NOT NULL,
+    PRIMARY KEY (user_id, for_user_id)
+  );
+  `,
+];
+
+export function openDb(path: string): DB {
+  const db = new DatabaseSync(path);
+  db.exec("PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;");
+  const { user_version } = db.prepare("PRAGMA user_version").get() as { user_version: number };
+  for (let v = user_version; v < MIGRATIONS.length; v++) {
+    tx(db, () => {
+      db.exec(MIGRATIONS[v]);
+      db.exec(`PRAGMA user_version = ${v + 1}`);
+    });
+  }
+  return db;
+}
+
+/**
+ * Runs fn in one write transaction. node:sqlite is synchronous, so nothing else interleaves. Inside
+ * a transaction already, fn joins it (takeIdea calls addOffList, and both need one).
+ */
+export function tx<T>(db: DB, fn: () => T): T {
+  if (db.isTransaction) return fn();
+  db.exec("BEGIN IMMEDIATE");
+  try {
+    const result = fn();
+    db.exec("COMMIT");
+    return result;
+  } catch (e) {
+    db.exec("ROLLBACK");
+    throw e;
+  }
+}
+
+export const newId = () => randomBytes(12).toString("base64url");

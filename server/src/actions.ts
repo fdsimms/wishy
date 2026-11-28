@@ -1,0 +1,443 @@
+import { type DB, newId, tx } from "./db.ts";
+import { HttpError } from "./errors.ts";
+import { type ListRow, canView, getList, peopleOf, takenQty } from "./views.ts";
+import type { ClaimStatus, Link, Priority, Stage } from "../../shared/types.ts";
+
+// ===== input checks =====
+
+export function text(v: unknown, field: string, max: number, required = false): string {
+  const s = typeof v === "string" ? v.trim() : v == null ? "" : null;
+  if (s == null) throw new HttpError(400, `${field} should be text.`);
+  if (required && !s) throw new HttpError(400, `${field} can't be empty.`);
+  if (s.length > max) throw new HttpError(400, `${field} is too long. Keep it under ${max} characters.`);
+  return s;
+}
+
+function cents(v: unknown): number | null {
+  if (v == null || v === "") return null;
+  const n = Number(v);
+  if (!Number.isInteger(n) || n < 0 || n > 100_000_00) throw new HttpError(400, "The price should be a number of dollars, like 30 or 29.99.");
+  return n;
+}
+
+function count(v: unknown, field: string): number {
+  const n = v == null ? 1 : Number(v);
+  if (!Number.isInteger(n) || n < 1 || n > 99) throw new HttpError(400, `${field} should be a whole number from 1 to 99.`);
+  return n;
+}
+
+function oneOf<T extends string>(v: unknown, allowed: readonly T[], field: string): T {
+  if (!allowed.includes(v as T)) throw new HttpError(400, `${field} should be one of: ${allowed.join(", ")}.`);
+  return v as T;
+}
+
+function dateOrNull(v: unknown): string | null {
+  if (v == null || v === "") return null;
+  if (typeof v !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(v)) throw new HttpError(400, "The reveal date should look like 2026-12-26.");
+  return v;
+}
+
+/** Only http(s) links, labeled with the site ("amazon.com") unless the owner named it. */
+export function cleanLinks(v: unknown): Link[] {
+  if (v == null) return [];
+  if (!Array.isArray(v) || v.length > 10) throw new HttpError(400, "Add up to 10 links.");
+  return v
+    .map((l) => (typeof l === "string" ? { url: l, label: "" } : (l as Partial<Link>)))
+    .filter((l) => typeof l.url === "string" && l.url.trim())
+    .map((l) => {
+      let url: URL;
+      try {
+        url = new URL(l.url!.trim());
+      } catch {
+        throw new HttpError(400, `"${l.url}" isn't a link. It should start with https://`);
+      }
+      if (url.protocol !== "https:" && url.protocol !== "http:") throw new HttpError(400, `"${l.url}" isn't a web link. It should start with https://`);
+      const host = url.hostname.replace(/^www\./, "");
+      const label = text(l.label, "A link's name", 60) || host;
+      return { url: url.toString(), label };
+    });
+}
+
+const now = () => new Date().toISOString();
+
+// ===== loading with permission checks =====
+
+function listFor(db: DB, listId: string, userId: string): ListRow {
+  const list = getList(db, listId);
+  if (!list || !canView(db, list, userId)) throw new HttpError(404, "This list doesn't exist, or it hasn't been shared with you.");
+  return list;
+}
+
+export function ownedList(db: DB, listId: string, userId: string): ListRow {
+  const list = listFor(db, listId, userId);
+  if (list.owner_id !== userId) throw new HttpError(403, "Only the list's owner can change it.");
+  return list;
+}
+
+/** A list the user may give gifts from: shared with them, and not their own. */
+function giftingList(db: DB, listId: string, userId: string): ListRow {
+  const list = listFor(db, listId, userId);
+  if (list.owner_id === userId) throw new HttpError(403, "You can't mark gifts on your own list.");
+  return list;
+}
+
+interface ItemRow {
+  id: string;
+  list_id: string;
+  title: string;
+  qty: number;
+  open_ended: number;
+  removed_at: string | null;
+}
+
+function itemRow(db: DB, itemId: string): ItemRow {
+  const item = db.prepare("SELECT id, list_id, title, qty, open_ended, removed_at FROM items WHERE id = ?").get(itemId) as ItemRow | undefined;
+  if (!item || item.removed_at) throw new HttpError(404, "That item isn't on the list anymore.");
+  return item;
+}
+
+interface ClaimRow {
+  id: string;
+  list_id: string;
+  item_id: string | null;
+  status: ClaimStatus;
+}
+
+function claimRow(db: DB, claimId: string): ClaimRow {
+  const c = db.prepare("SELECT id, list_id, item_id, status FROM claims WHERE id = ?").get(claimId) as ClaimRow | undefined;
+  if (!c) throw new HttpError(404, "That gift isn't there anymore. Someone may have just removed it.");
+  return c;
+}
+
+const isGiver = (db: DB, claimId: string, userId: string) => !!db.prepare("SELECT 1 FROM claim_givers WHERE claim_id = ? AND user_id = ?").get(claimId, userId);
+
+// ===== lists =====
+
+export function createList(db: DB, userId: string, body: Record<string, unknown>) {
+  const id = newId();
+  db.prepare("INSERT INTO lists (id, owner_id, title, reveal_on, created_at) VALUES (?, ?, ?, ?, ?)").run(
+    id,
+    userId,
+    text(body.title, "The list's name", 80, true),
+    dateOrNull(body.revealOn),
+    now(),
+  );
+  return id;
+}
+
+export function updateList(db: DB, userId: string, listId: string, body: Record<string, unknown>) {
+  const list = ownedList(db, listId, userId);
+  const title = body.title !== undefined ? text(body.title, "The list's name", 80, true) : list.title;
+  const reveal = body.revealOn !== undefined ? dateOrNull(body.revealOn) : list.reveal_on;
+  db.prepare("UPDATE lists SET title = ?, reveal_on = ? WHERE id = ?").run(title, reveal, listId);
+}
+
+/** Replaces who the list is shared with. Only people already connected to the owner (see peopleOf). */
+export function setViewers(db: DB, userId: string, listId: string, ids: unknown) {
+  ownedList(db, listId, userId);
+  const wanted = connected(db, userId, ids, "to share with");
+  tx(db, () => {
+    const current = (db.prepare("SELECT user_id FROM list_viewers WHERE list_id = ?").all(listId) as { user_id: string }[]).map((r) => r.user_id);
+    for (const id of current) if (!wanted.includes(id)) db.prepare("DELETE FROM list_viewers WHERE list_id = ? AND user_id = ?").run(listId, id);
+    for (const id of wanted) if (!current.includes(id)) db.prepare("INSERT INTO list_viewers (list_id, user_id, added_at) VALUES (?, ?, ?)").run(listId, id, now());
+  });
+}
+
+export function addViewer(db: DB, listId: string, userId: string) {
+  db.prepare("INSERT OR IGNORE INTO list_viewers (list_id, user_id, added_at) VALUES (?, ?, ?)").run(listId, userId, now());
+}
+
+// ===== items (the owner's) =====
+
+function itemFields(body: Record<string, unknown>) {
+  return {
+    title: text(body.title, "The item's name", 120, true),
+    notes: text(body.notes, "Notes", 1000),
+    priceCents: cents(body.priceCents),
+    priority: oneOf<Priority>(body.priority ?? "like", ["really", "like", "idea"], "How much you want it"),
+    qty: count(body.qty, "How many"),
+    openEnded: body.openEnded ? 1 : 0,
+    links: JSON.stringify(cleanLinks(body.links)),
+  };
+}
+
+export function addItem(db: DB, userId: string, listId: string, body: Record<string, unknown>) {
+  ownedList(db, listId, userId);
+  const f = itemFields(body);
+  const id = newId();
+  // New items go on top.
+  const { min } = db.prepare("SELECT COALESCE(MIN(position), 0) AS min FROM items WHERE list_id = ?").get(listId) as { min: number };
+  db.prepare(
+    `INSERT INTO items (id, list_id, title, notes, price_cents, priority, qty, open_ended, links, position, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+  ).run(id, listId, f.title, f.notes, f.priceCents, f.priority, f.qty, f.openEnded, f.links, min - 1, now(), now());
+  return id;
+}
+
+/** Who has claimed an item, for telling them it changed. */
+export function claimersOf(db: DB, itemId: string) {
+  return db
+    .prepare("SELECT DISTINCT u.id, u.email FROM claims c JOIN claim_givers g ON g.claim_id = c.id JOIN users u ON u.id = g.user_id WHERE c.item_id = ?")
+    .all(itemId) as { id: string; email: string }[];
+}
+
+export function updateItem(db: DB, userId: string, itemId: string, body: Record<string, unknown>) {
+  const item = itemRow(db, itemId);
+  ownedList(db, item.list_id, userId);
+  // Accepted even when it leaves more claimed than wanted: refusing would tell the owner that
+  // something's been bought. Whoever is getting it hears about the change by email.
+  const f = itemFields(body);
+  db.prepare(
+    "UPDATE items SET title = ?, notes = ?, price_cents = ?, priority = ?, qty = ?, open_ended = ?, links = ?, updated_at = ? WHERE id = ?",
+  ).run(f.title, f.notes, f.priceCents, f.priority, f.qty, f.openEnded, f.links, now(), itemId);
+  return { item, claimers: claimersOf(db, itemId) };
+}
+
+/** Hides the item but keeps it, so whoever bought it still sees it in their shopping. */
+export function removeItem(db: DB, userId: string, itemId: string) {
+  const item = itemRow(db, itemId);
+  ownedList(db, item.list_id, userId);
+  db.prepare("UPDATE items SET removed_at = ? WHERE id = ?").run(now(), itemId);
+  return { item, claimers: claimersOf(db, itemId) };
+}
+
+// ===== gifts (everyone but the owner) =====
+
+export function claimItem(db: DB, userId: string, itemId: string) {
+  return tx(db, () => {
+    const item = itemRow(db, itemId);
+    giftingList(db, item.list_id, userId);
+    if (!item.open_ended && takenQty(db, itemId) >= item.qty) {
+      const last = db
+        .prepare(
+          `SELECT COALESCE(u.name, u.suggested_name, u.email) AS name FROM claims c JOIN claim_givers g ON g.claim_id = c.id JOIN users u ON u.id = g.user_id
+           WHERE c.item_id = ? ORDER BY c.created_at DESC LIMIT 1`,
+        )
+        .get(itemId) as { name: string } | undefined;
+      throw new HttpError(409, `${last?.name ?? "Someone"} just took ${item.qty > 1 ? "the last one" : "this one"}. The list has been updated.`);
+    }
+    const mine = db
+      .prepare("SELECT c.id FROM claims c JOIN claim_givers g ON g.claim_id = c.id WHERE c.item_id = ? AND g.user_id = ?")
+      .get(itemId, userId) as { id: string } | undefined;
+    if (mine) {
+      if (item.open_ended) throw new HttpError(409, "You're already getting this.");
+      db.prepare("UPDATE claims SET qty = qty + 1 WHERE id = ?").run(mine.id);
+      return mine.id;
+    }
+    const id = newId();
+    db.prepare("INSERT INTO claims (id, list_id, item_id, qty, status, created_at) VALUES (?, ?, ?, 1, 'getting', ?)").run(id, item.list_id, itemId, now());
+    db.prepare("INSERT INTO claim_givers (claim_id, user_id) VALUES (?, ?)").run(id, userId);
+    return id;
+  });
+}
+
+export function joinClaim(db: DB, userId: string, claimId: string) {
+  const c = claimRow(db, claimId);
+  giftingList(db, c.list_id, userId);
+  if (isGiver(db, claimId, userId)) throw new HttpError(409, "You're already going in on this.");
+  db.prepare("INSERT INTO claim_givers (claim_id, user_id) VALUES (?, ?)").run(claimId, userId);
+}
+
+/** Takes the user off a gift. The gift goes away when nobody is left on it. */
+export function leaveClaim(db: DB, userId: string, claimId: string) {
+  tx(db, () => {
+    claimRow(db, claimId);
+    if (!isGiver(db, claimId, userId)) throw new HttpError(403, "You're not on this gift.");
+    db.prepare("DELETE FROM claim_givers WHERE claim_id = ? AND user_id = ?").run(claimId, userId);
+    const { n } = db.prepare("SELECT COUNT(*) AS n FROM claim_givers WHERE claim_id = ?").get(claimId) as { n: number };
+    if (n === 0) db.prepare("DELETE FROM claims WHERE id = ?").run(claimId);
+  });
+}
+
+export function updateClaim(db: DB, userId: string, claimId: string, body: Record<string, unknown>) {
+  const c = claimRow(db, claimId);
+  if (!isGiver(db, claimId, userId)) throw new HttpError(403, "You're not on this gift.");
+  const status = body.status !== undefined ? oneOf<ClaimStatus>(body.status, ["getting", "bought"], "Status") : c.status;
+  let stage: Stage | null = body.stage !== undefined && body.stage !== null ? oneOf<Stage>(body.stage, ["ordered", "arrived", "wrapped"], "Stage") : null;
+  if (status === "bought" && !stage) {
+    const current = db.prepare("SELECT stage FROM claims WHERE id = ?").get(claimId) as { stage: Stage | null };
+    stage = body.stage === undefined ? current.stage ?? "ordered" : "ordered";
+  }
+  if (status === "getting") stage = null;
+  db.prepare("UPDATE claims SET status = ?, stage = ? WHERE id = ?").run(status, stage, claimId);
+}
+
+export function addOffList(db: DB, userId: string, listId: string, body: Record<string, unknown>, status: ClaimStatus = "bought") {
+  const list = giftingList(db, listId, userId);
+  const title = text(body.title, "What you got", 120, true);
+  const others = Array.isArray(body.withUserIds) ? [...new Set(body.withUserIds.map(String))].filter((id) => id !== userId) : [];
+  for (const id of others) {
+    if (id === list.owner_id || !db.prepare("SELECT 1 FROM list_viewers WHERE list_id = ? AND user_id = ?").get(listId, id)) {
+      throw new HttpError(400, "You can only go in with people this list is shared with.");
+    }
+  }
+  return tx(db, () => {
+    const id = newId();
+    db.prepare("INSERT INTO claims (id, list_id, title, price_cents, note, qty, status, stage, created_at) VALUES (?, ?, ?, ?, ?, 1, ?, ?, ?)").run(
+      id,
+      listId,
+      title,
+      cents(body.priceCents),
+      text(body.note, "The note", 300),
+      status,
+      status === "bought" ? "ordered" : null,
+      now(),
+    );
+    for (const u of [userId, ...others]) db.prepare("INSERT INTO claim_givers (claim_id, user_id) VALUES (?, ?)").run(id, u);
+    return id;
+  });
+}
+
+export function addIdea(db: DB, userId: string, listId: string, body: Record<string, unknown>) {
+  giftingList(db, listId, userId);
+  const [link] = cleanLinks(body.url ? [body.url] : []);
+  const id = newId();
+  db.prepare("INSERT INTO ideas (id, list_id, title, url, suggested_by, created_at) VALUES (?, ?, ?, ?, ?, ?)").run(
+    id,
+    listId,
+    text(body.title, "The idea", 120, true),
+    link?.url ?? "",
+    userId,
+    now(),
+  );
+  return id;
+}
+
+function ideaRow(db: DB, ideaId: string) {
+  const d = db.prepare("SELECT id, list_id, title, url, suggested_by FROM ideas WHERE id = ?").get(ideaId) as
+    | { id: string; list_id: string; title: string; url: string; suggested_by: string }
+    | undefined;
+  if (!d) throw new HttpError(404, "That idea isn't there anymore. Someone may have just taken it.");
+  return d;
+}
+
+export function removeIdea(db: DB, userId: string, ideaId: string) {
+  const d = ideaRow(db, ideaId);
+  giftingList(db, d.list_id, userId);
+  if (d.suggested_by !== userId) throw new HttpError(403, "Only the person who suggested an idea can remove it.");
+  db.prepare("DELETE FROM ideas WHERE id = ?").run(ideaId);
+}
+
+/** "I'll get this" on an idea: it becomes a gift not on the list, which the taker is getting. */
+export function takeIdea(db: DB, userId: string, ideaId: string) {
+  return tx(db, () => {
+    const d = ideaRow(db, ideaId);
+    const id = addOffList(db, userId, d.list_id, { title: d.title }, "getting");
+    db.prepare("DELETE FROM ideas WHERE id = ?").run(ideaId);
+    return id;
+  });
+}
+
+// ===== groups (a person's own sets of people, for sharing in one tap) =====
+
+function connected(db: DB, userId: string, ids: unknown, what: string): string[] {
+  if (!Array.isArray(ids)) throw new HttpError(400, `Send the people ${what} as a list.`);
+  const known = new Set(peopleOf(db, userId).map((p) => p.id));
+  const wanted = [...new Set(ids.map(String))];
+  for (const id of wanted) if (!known.has(id)) throw new HttpError(400, "You can only add people you've shared a list with, or who've shared one with you.");
+  return wanted;
+}
+
+export function saveGroup(db: DB, userId: string, groupId: string | null, body: Record<string, unknown>) {
+  const name = text(body.name, "The group's name", 40, true);
+  const members = connected(db, userId, body.userIds, "in the group");
+  if (!members.length) throw new HttpError(400, "Pick at least one person for the group.");
+  return tx(db, () => {
+    let id = groupId;
+    if (id) {
+      const g = db.prepare("SELECT owner_id FROM groups WHERE id = ?").get(id) as { owner_id: string } | undefined;
+      if (!g || g.owner_id !== userId) throw new HttpError(404, "That group doesn't exist anymore.");
+      db.prepare("UPDATE groups SET name = ? WHERE id = ?").run(name, id);
+      db.prepare("DELETE FROM group_members WHERE group_id = ?").run(id);
+    } else {
+      id = newId();
+      db.prepare("INSERT INTO groups (id, owner_id, name, created_at) VALUES (?, ?, ?, ?)").run(id, userId, name, now());
+    }
+    for (const u of members) db.prepare("INSERT INTO group_members (group_id, user_id) VALUES (?, ?)").run(id, u);
+    return id;
+  });
+}
+
+export function deleteGroup(db: DB, userId: string, groupId: string) {
+  const { changes } = db.prepare("DELETE FROM groups WHERE id = ? AND owner_id = ?").run(groupId, userId);
+  if (!changes) throw new HttpError(404, "That group doesn't exist anymore.");
+}
+
+// ===== budgets =====
+
+export function setBudget(db: DB, userId: string, forId: string, body: Record<string, unknown>) {
+  connected(db, userId, [forId], "to budget for");
+  const value = cents(body.cents);
+  if (value == null || value === 0) db.prepare("DELETE FROM budgets WHERE user_id = ? AND for_user_id = ?").run(userId, forId);
+  else
+    db.prepare("INSERT INTO budgets (user_id, for_user_id, cents) VALUES (?, ?, ?) ON CONFLICT (user_id, for_user_id) DO UPDATE SET cents = excluded.cents").run(
+      userId,
+      forId,
+      value,
+    );
+}
+
+// ===== next year's list =====
+
+/** "Christmas 2026" becomes "Christmas 2027"; a name with no year gets "(next year)". */
+export function nextYearTitle(title: string): string {
+  const m = /\b(20\d\d)\b/.exec(title);
+  return m ? title.replace(m[1], String(Number(m[1]) + 1)) : `${title} (next year)`.slice(0, 80);
+}
+
+const nextYearDate = (ymd: string | null) => (ymd ? `${Number(ymd.slice(0, 4)) + 1}${ymd.slice(4)}` : null);
+
+/**
+ * Starts next year's list with the same people. After the reveal date it brings over only what
+ * nobody got (and what's left of an item wanted several times). Before it, the owner mustn't learn
+ * what was bought, so every item comes over and the answer says nothing about gifts.
+ */
+export function carryOver(db: DB, userId: string, listId: string, revealed: boolean) {
+  const list = ownedList(db, listId, userId);
+  return tx(db, () => {
+    const id = newId();
+    db.prepare("INSERT INTO lists (id, owner_id, title, reveal_on, created_at) VALUES (?, ?, ?, ?, ?)").run(
+      id,
+      userId,
+      nextYearTitle(list.title),
+      nextYearDate(list.reveal_on),
+      now(),
+    );
+    db.prepare("INSERT INTO list_viewers (list_id, user_id, added_at) SELECT ?, user_id, ? FROM list_viewers WHERE list_id = ?").run(id, now(), listId);
+    const items = db
+      .prepare("SELECT id, title, notes, price_cents, priority, qty, open_ended, links, position FROM items WHERE list_id = ? AND removed_at IS NULL ORDER BY position")
+      .all(listId) as { id: string; title: string; notes: string; price_cents: number | null; priority: string; qty: number; open_ended: number; links: string; position: number }[];
+    let copied = 0;
+    for (const it of items) {
+      const qty = revealed && !it.open_ended ? it.qty - takenQty(db, it.id) : it.qty;
+      if (qty <= 0) continue;
+      db.prepare(
+        `INSERT INTO items (id, list_id, title, notes, price_cents, priority, qty, open_ended, links, position, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      ).run(newId(), id, it.title, it.notes, it.price_cents, it.priority, qty, it.open_ended, it.links, it.position, now(), now());
+      copied++;
+    }
+    return { id, copied, left: revealed ? items.length - copied : 0 };
+  });
+}
+
+/**
+ * Deletes a list and everything on it. Returns, for each person who'd marked gifts on it, what they
+ * were, so they can be told by email. Never returned to the owner.
+ */
+export function deleteList(db: DB, userId: string, listId: string) {
+  const list = ownedList(db, listId, userId);
+  return tx(db, () => {
+    const rows = db
+      .prepare(
+        `SELECT u.email, COALESCE(i.title, c.title) AS title FROM claims c
+         JOIN claim_givers g ON g.claim_id = c.id JOIN users u ON u.id = g.user_id
+         LEFT JOIN items i ON i.id = c.item_id WHERE c.list_id = ? ORDER BY c.created_at`,
+      )
+      .all(listId) as { email: string; title: string }[];
+    const giftsByEmail = new Map<string, string[]>();
+    for (const r of rows) giftsByEmail.set(r.email, [...(giftsByEmail.get(r.email) ?? []), r.title]);
+    db.prepare("DELETE FROM lists WHERE id = ?").run(listId);
+    return { list, giftsByEmail };
+  });
+}
