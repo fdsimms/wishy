@@ -1,0 +1,52 @@
+import { useCallback, useEffect, useState } from "react";
+import type { Me } from "../../shared/types.ts";
+import { api, ApiError, errorText } from "./api.ts";
+import { useRoute } from "./route.ts";
+import { MeContext, ToastProvider } from "./ui.tsx";
+import { SignIn, NamePrompt } from "./screens/SignIn.tsx";
+import { Home } from "./screens/Home.tsx";
+import { ListScreen } from "./screens/ListScreen.tsx";
+import { Shopping } from "./screens/Shopping.tsx";
+
+type State = { kind: "loading" } | { kind: "out" } | { kind: "in"; me: Me } | { kind: "error"; message: string };
+
+export function App() {
+  const route = useRoute();
+  const [state, setState] = useState<State>({ kind: "loading" });
+
+  const load = useCallback(async () => {
+    try {
+      setState({ kind: "in", me: await api<Me>("GET", "/api/me") });
+    } catch (e) {
+      setState(e instanceof ApiError && e.status === 401 ? { kind: "out" } : { kind: "error", message: errorText(e) });
+    }
+  }, []);
+
+  useEffect(() => {
+    // A sign-in link is handled by its own screen, which signs in first.
+    if (route.name !== "signin") load();
+  }, [load, route.name === "signin"]);
+
+  let screen;
+  if (route.name === "signin") screen = <SignIn token={route.token} listId={route.listId} onSignedIn={load} />;
+  else if (state.kind === "loading") screen = <p className="empty center">Loading…</p>;
+  else if (state.kind === "error")
+    screen = (
+      <div className="center">
+        <p className="error">{state.message}</p>
+        <button className="btn" onClick={load}>
+          Try again
+        </button>
+      </div>
+    );
+  else if (state.kind === "out") screen = <SignIn onSignedIn={load} />;
+  else if (!state.me.named) screen = <NamePrompt suggested={state.me.suggestedName} onDone={load} />;
+  else
+    screen = (
+      <MeContext.Provider value={state.me}>
+        {route.name === "list" ? <ListScreen key={route.id} id={route.id} /> : route.name === "shopping" ? <Shopping /> : <Home onSignedOut={() => setState({ kind: "out" })} />}
+      </MeContext.Provider>
+    );
+
+  return <ToastProvider>{screen}</ToastProvider>;
+}

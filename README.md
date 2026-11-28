@@ -1,1 +1,79 @@
-# wishy
+# Wishy
+
+Christmas wishlists for family and friends, at [frankiesimms.com/wishy](https://frankiesimms.com/wishy/).
+
+- Make a list, with links, prices, notes and how much you want each thing.
+- Choose who can see it. New people get an email that signs them in and opens your list.
+- Everyone else marks what they're getting or have bought, goes in together on a gift, records
+  gifts that weren't on the list, and suggests ideas.
+- **You never see any of that on your own list** until its reveal date (December 26 by default).
+  Everyone you shared with does.
+- Your shopping: everything you're getting for everyone, your share of each price, and whether each
+  gift is ordered, arrived or wrapped.
+
+Signing in is by email: a link, or a 6-digit code from the same email for when it's opened on
+another device. It's invite-only. Only the addresses in `ADMIN_EMAILS`, and people someone has
+shared a list with, can get a sign-in email.
+
+## How it's built
+
+- `web/`: the React app. GitHub Pages serves it at frankiesimms.com/wishy/ (`fdsimms.github.io` has
+  the custom domain, so this repo's Pages site appears under it).
+- `server/`: the API (Hono, SQLite through `node:sqlite`). It runs on Fly.io at
+  `wishy-api.frankiesimms.com`, with the database on a Fly volume. Same domain, so the sign-in cookie
+  works across the two.
+- `shared/types.ts`: the API's response shapes, used by both.
+- The rule that keeps gifts a surprise is `seesGifts` in `server/src/views.ts`, and
+  `server/test/visibility.test.ts` checks the owner's responses never contain gift details.
+
+## Working on it
+
+```bash
+npm install
+npm run dev:api       # the API on :8787; with no RESEND_API_KEY, emails are printed in this terminal
+npm run dev:web       # the app at http://localhost:5173/wishy/
+npm run verify        # typecheck, tests, build, then git status
+```
+
+To sign in locally, start the API with your address allowed:
+`ADMIN_EMAILS=you@example.com npm run dev:api`, then use the link printed in that terminal.
+
+## Setting it up
+
+This is done once. Steps 1 to 3 need accounts that only you can sign in to.
+
+**1. Email (Resend).** Sign up at resend.com (the free tier is 3,000 emails a month). Under
+Domains, add `frankiesimms.com`. It lists a few DNS records (for DKIM and a `send` subdomain): add
+each one in Namecheap (step 3) and wait for Resend to say the domain is verified. Then, under API
+Keys, create a key with sending access. Resend sees the addresses Wishy emails, and the emails.
+
+**2. The server (Fly.io).** With `flyctl` installed and signed in, from this folder:
+
+```bash
+fly apps create wishy-api        # if the name is taken, choose another and change `app` in fly.toml
+fly volumes create wishy_data --size 1 --region ewr --app wishy-api
+fly secrets set --app wishy-api ADMIN_EMAILS=you@example.com RESEND_API_KEY=re_...
+fly deploy --ha=false
+fly certs add wishy-api.frankiesimms.com --app wishy-api
+```
+
+`--ha=false` matters: the database is one file on one volume, so there must be one machine.
+`https://wishy-api.fly.dev/health` should answer `ok`. It stops when idle and starts on the next
+request, so it costs very little (the volume is about $0.15 a month). Fly snapshots the volume daily
+and keeps 5 days.
+
+**3. DNS (Namecheap).** Domain List, `frankiesimms.com`, Manage, Advanced DNS. Add a CNAME record
+with host `wishy-api` and value `wishy-api.fly.dev` (`fly certs show wishy-api.frankiesimms.com`
+confirms what it wants), plus Resend's records from step 1. Namecheap adds `.frankiesimms.com` to
+each host itself, so enter `send`, not `send.frankiesimms.com`.
+
+**4. GitHub.** In this repo's Settings, Pages, set Source to **GitHub Actions**, then run the Web
+workflow (or merge anything to `main`). For automatic server deploys, add an Actions secret named
+`FLY_API_TOKEN` with the output of `fly tokens create deploy --app wishy-api`. Without it, deploy
+with `fly deploy --ha=false` by hand.
+
+**5.** Open [frankiesimms.com/wishy](https://frankiesimms.com/wishy/) and sign in with the address
+in `ADMIN_EMAILS`.
+
+Settings are in `fly.toml` (`[env]`): `WEB_URL`, `APP_TZ` (the time zone a reveal date starts in),
+`MAIL_FROM`. Secrets: `ADMIN_EMAILS` (comma-separated), `RESEND_API_KEY`.

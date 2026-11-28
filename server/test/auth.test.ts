@@ -1,0 +1,85 @@
+import { describe, expect, it } from "vitest";
+import { ORIGIN, setup } from "./helpers.ts";
+
+const post = (app: ReturnType<typeof setup>["app"], path: string, body: unknown, origin = ORIGIN) =>
+  app.request(path, { method: "POST", headers: { Origin: origin, "Content-Type": "application/json" }, body: JSON.stringify(body) });
+
+const lastLink = (sent: { text: string }[]) => /#\/signin\/([\w-]+)/.exec(sent.at(-1)!.text)![1];
+const lastCode = (sent: { subject: string }[]) => /(\d{6})$/.exec(sent.at(-1)!.subject)![1];
+
+describe("signing in", () => {
+  it("lets an admin email in, by link, and the link works once", async () => {
+    const { app, mailer } = setup();
+    expect((await post(app, "/api/auth/start", { email: "Admin@Example.com " })).status).toBe(200);
+    expect(mailer.sent[0].to).toBe("admin@example.com");
+    const token = lastLink(mailer.sent);
+    const res = await post(app, "/api/auth/verify", { token });
+    expect(res.status).toBe(200);
+    const cookie = res.headers.get("set-cookie")!;
+    expect(cookie).toMatch(/wishy_session=.+HttpOnly.+Secure.+SameSite=Lax/);
+    const me = await app.request("/api/me", { headers: { Cookie: cookie.split(";")[0] } });
+    expect(await me.json()).toMatchObject({ email: "admin@example.com", named: false });
+    expect((await post(app, "/api/auth/verify", { token })).status).toBe(401);
+  });
+
+  it("lets someone in by the code instead, with a few tries", async () => {
+    const { app, mailer } = setup();
+    await post(app, "/api/auth/start", { email: "admin@example.com" });
+    const code = lastCode(mailer.sent);
+    const wrong = code === "000000" ? "111111" : "000000";
+    expect((await post(app, "/api/auth/verify", { email: "admin@example.com", code: wrong })).status).toBe(401);
+    expect((await post(app, "/api/auth/verify", { email: "admin@example.com", code })).status).toBe(200);
+  });
+
+  it("locks a code after five wrong tries", async () => {
+    const { app, mailer } = setup();
+    await post(app, "/api/auth/start", { email: "admin@example.com" });
+    const code = lastCode(mailer.sent);
+    const wrong = code === "000000" ? "111111" : "000000";
+    for (let i = 0; i < 5; i++) await post(app, "/api/auth/verify", { email: "admin@example.com", code: wrong });
+    expect((await post(app, "/api/auth/verify", { email: "admin@example.com", code })).status).toBe(401);
+  });
+
+  it("expires a link after 15 minutes", async () => {
+    const { app, mailer, clock } = setup();
+    await post(app, "/api/auth/start", { email: "admin@example.com" });
+    clock.now = new Date(clock.now.getTime() + 16 * 60_000);
+    expect((await post(app, "/api/auth/verify", { token: lastLink(mailer.sent) })).status).toBe(401);
+  });
+
+  it("sends nothing to an address without an account, and says the same as for one with", async () => {
+    const { app, mailer } = setup();
+    const res = await post(app, "/api/auth/start", { email: "someone@example.com" });
+    expect(res.status).toBe(200);
+    expect(mailer.sent).toEqual([]);
+  });
+
+  it("stops sending after five emails an hour", async () => {
+    const { app } = setup();
+    for (let i = 0; i < 5; i++) await post(app, "/api/auth/start", { email: "admin@example.com" });
+    expect((await post(app, "/api/auth/start", { email: "admin@example.com" })).status).toBe(429);
+  });
+
+  it("refuses a change that didn't come from the web app", async () => {
+    const { app } = setup();
+    expect((await post(app, "/api/auth/start", { email: "admin@example.com" }, "https://evil.frankiesimms.com")).status).toBe(403);
+  });
+
+  it("lets an invited person in through the invite's link, straight to the list", async () => {
+    const t = setup();
+    const frankie = t.person("Frankie");
+    const { json } = await frankie.call("POST", "/api/lists", { title: "Christmas" });
+    const { json: shared } = await frankie.call("POST", `/api/lists/${json.id}/invite`, { email: "nan@example.com", name: "Nana" });
+    expect(shared.people[0].name).toBe("Nana");
+    const invite = t.mailer.sent.at(-1)!;
+    expect(invite.subject).toBe("Frankie shared a wishlist with you");
+    expect(invite.text).toContain(`/${json.id}`);
+    // Seven days later the invite still works.
+    t.clock.now = new Date(t.clock.now.getTime() + 6 * 86400_000);
+    const res = await post(t.app, "/api/auth/verify", { token: lastLink(t.mailer.sent) });
+    expect(res.status).toBe(200);
+    // The name Frankie typed is only a suggestion: Nana is asked, starting from it.
+    const me = await t.app.request("/api/me", { headers: { Cookie: res.headers.get("set-cookie")!.split(";")[0] } });
+    expect(await me.json()).toMatchObject({ name: "Nana", named: false, suggestedName: "Nana" });
+  });
+});

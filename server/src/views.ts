@@ -1,0 +1,242 @@
+import type { DB } from "./db.ts";
+import type { Claim, HomeView, Idea, Item, Link, ListView, OffListGift, Person, Priority, ShoppingGift, Stage, ClaimStatus } from "../../shared/types.ts";
+
+export interface ListRow {
+  id: string;
+  owner_id: string;
+  title: string;
+  reveal_on: string | null;
+}
+
+/** Today's date (YYYY-MM-DD) in the app's time zone, for comparing against a list's reveal date. */
+export function todayIn(tz: string, now: Date): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
+}
+
+/**
+ * THE RULE: a list's owner never sees who's getting what, the gifts not on the list, or other
+ * people's ideas, until the list's reveal date. Everyone else who can see the list sees all of it.
+ * Every response that carries gift information goes through this; tests/visibility.test.ts checks
+ * that an owner's responses don't contain any of it.
+ */
+export function seesGifts(list: ListRow, viewerId: string, today: string): boolean {
+  if (list.owner_id !== viewerId) return true;
+  return list.reveal_on != null && today >= list.reveal_on;
+}
+
+export function getList(db: DB, id: string): ListRow | undefined {
+  return db.prepare("SELECT id, owner_id, title, reveal_on FROM lists WHERE id = ?").get(id) as ListRow | undefined;
+}
+
+export function canView(db: DB, list: ListRow, userId: string): boolean {
+  if (list.owner_id === userId) return true;
+  return !!db.prepare("SELECT 1 FROM list_viewers WHERE list_id = ? AND user_id = ?").get(list.id, userId);
+}
+
+const displayName = (row: { name: string | null; email: string }) => row.name || row.email.split("@")[0];
+
+function person(db: DB, id: string): Person {
+  const row = db.prepare("SELECT id, COALESCE(name, suggested_name) AS name, email FROM users WHERE id = ?").get(id) as { id: string; name: string | null; email: string };
+  return { id: row.id, name: displayName(row) };
+}
+
+function giversOf(db: DB, claimId: string): Person[] {
+  const rows = db
+    .prepare("SELECT u.id, COALESCE(u.name, u.suggested_name) AS name, u.email FROM claim_givers g JOIN users u ON u.id = g.user_id WHERE g.claim_id = ? ORDER BY name")
+    .all(claimId) as { id: string; name: string | null; email: string }[];
+  return rows.map((r) => ({ id: r.id, name: displayName(r) }));
+}
+
+interface ItemRow {
+  id: string;
+  title: string;
+  notes: string;
+  price_cents: number | null;
+  priority: Priority;
+  qty: number;
+  open_ended: number;
+  links: string;
+}
+
+interface ClaimRow {
+  id: string;
+  item_id: string | null;
+  title: string | null;
+  price_cents: number | null;
+  note: string;
+  qty: number;
+  status: ClaimStatus;
+  stage: Stage | null;
+}
+
+export function viewersOf(db: DB, listId: string) {
+  return db
+    .prepare("SELECT u.id, COALESCE(u.name, u.suggested_name) AS name, u.email FROM list_viewers v JOIN users u ON u.id = v.user_id WHERE v.list_id = ? ORDER BY v.added_at")
+    .all(listId) as { id: string; name: string | null; email: string }[];
+}
+
+export function listView(db: DB, list: ListRow, viewerId: string, today: string): ListView {
+  const isOwner = list.owner_id === viewerId;
+  const gifts = seesGifts(list, viewerId, today);
+  const viewers = viewersOf(db, list.id);
+  const people = isOwner
+    ? viewers.map((v) => ({ id: v.id, name: displayName(v), email: v.email }))
+    : viewers.filter((v) => v.id !== viewerId).map((v) => ({ id: v.id, name: displayName(v) }));
+
+  const itemRows = db
+    .prepare("SELECT id, title, notes, price_cents, priority, qty, open_ended, links FROM items WHERE list_id = ? AND removed_at IS NULL ORDER BY position")
+    .all(list.id) as unknown as ItemRow[];
+
+  const claimRows = gifts
+    ? (db.prepare("SELECT id, item_id, title, price_cents, note, qty, status, stage FROM claims WHERE list_id = ? ORDER BY created_at").all(list.id) as unknown as ClaimRow[])
+    : [];
+  const toClaim = (c: ClaimRow): Claim => {
+    const givers = giversOf(db, c.id);
+    return { id: c.id, givers, qty: c.qty, status: c.status, mine: givers.some((g) => g.id === viewerId) };
+  };
+
+  const items: Item[] = itemRows.map((r) => {
+    const item: Item = {
+      id: r.id,
+      title: r.title,
+      notes: r.notes,
+      priceCents: r.price_cents,
+      priority: r.priority,
+      qty: r.qty,
+      openEnded: !!r.open_ended,
+      links: JSON.parse(r.links) as Link[],
+    };
+    if (gifts) item.claims = claimRows.filter((c) => c.item_id === r.id).map(toClaim);
+    return item;
+  });
+
+  const view: ListView = {
+    id: list.id,
+    title: list.title,
+    revealOn: list.reveal_on,
+    owner: person(db, list.owner_id),
+    isOwner,
+    seesGifts: gifts,
+    people,
+    items,
+  };
+  if (gifts) {
+    view.offList = claimRows
+      .filter((c) => c.item_id == null)
+      .map((c): OffListGift => {
+        const claim = toClaim(c);
+        return { id: c.id, title: c.title ?? "", priceCents: c.price_cents, note: c.note, givers: claim.givers, status: c.status, mine: claim.mine };
+      });
+    const ideaRows = db.prepare("SELECT id, title, url, suggested_by FROM ideas WHERE list_id = ? ORDER BY created_at").all(list.id) as {
+      id: string;
+      title: string;
+      url: string;
+      suggested_by: string;
+    }[];
+    view.ideas = ideaRows.map((d): Idea => ({ id: d.id, title: d.title, url: d.url, suggestedBy: person(db, d.suggested_by), mine: d.suggested_by === viewerId }));
+  }
+  return view;
+}
+
+/** How many of an item are spoken for. An open-ended item is never used up. */
+export function takenQty(db: DB, itemId: string): number {
+  const row = db.prepare("SELECT COALESCE(SUM(qty), 0) AS n FROM claims WHERE item_id = ?").get(itemId) as { n: number };
+  return row.n;
+}
+
+export function homeView(db: DB, userId: string): HomeView {
+  const mine = db
+    .prepare(
+      `SELECT l.id, l.title,
+         (SELECT COUNT(*) FROM items i WHERE i.list_id = l.id AND i.removed_at IS NULL) AS itemCount,
+         (SELECT COUNT(*) FROM list_viewers v WHERE v.list_id = l.id) AS viewerCount
+       FROM lists l WHERE l.owner_id = ? ORDER BY l.created_at DESC`,
+    )
+    .all(userId) as HomeView["mine"];
+
+  const sharedRows = db
+    .prepare(
+      `SELECT l.id, l.title, l.owner_id FROM lists l JOIN list_viewers v ON v.list_id = l.id
+       WHERE v.user_id = ? ORDER BY l.created_at DESC`,
+    )
+    .all(userId) as { id: string; title: string; owner_id: string }[];
+  const shared = sharedRows.map((l) => {
+    const items = db.prepare("SELECT id, qty, open_ended FROM items WHERE list_id = ? AND removed_at IS NULL").all(l.id) as {
+      id: string;
+      qty: number;
+      open_ended: number;
+    }[];
+    const availableCount = items.filter((i) => i.open_ended || takenQty(db, i.id) < i.qty).length;
+    return { id: l.id, title: l.title, owner: person(db, l.owner_id), itemCount: items.length, availableCount };
+  });
+
+  const gifts = shoppingView(db, userId);
+  return {
+    mine,
+    shared,
+    shopping: { gifts: gifts.length, people: new Set(gifts.map((g) => g.for.id)).size, notBought: gifts.filter((g) => g.status === "getting").length },
+  };
+}
+
+/** Everything this person is getting or has bought, for everyone. Only ever their own claims. */
+export function shoppingView(db: DB, userId: string): ShoppingGift[] {
+  const rows = db
+    .prepare(
+      `SELECT c.id, c.list_id, c.item_id, c.qty, c.status, c.stage, c.note,
+         COALESCE(i.title, c.title) AS title,
+         CASE WHEN c.item_id IS NULL THEN c.price_cents ELSE i.price_cents * c.qty END AS price_cents,
+         i.removed_at, l.owner_id
+       FROM claim_givers g
+       JOIN claims c ON c.id = g.claim_id
+       JOIN lists l ON l.id = c.list_id
+       LEFT JOIN items i ON i.id = c.item_id
+       WHERE g.user_id = ?
+       ORDER BY c.created_at`,
+    )
+    .all(userId) as {
+    id: string;
+    list_id: string;
+    item_id: string | null;
+    status: ClaimStatus;
+    stage: Stage | null;
+    title: string;
+    price_cents: number | null;
+    removed_at: string | null;
+    owner_id: string;
+  }[];
+  return rows.map((r) => {
+    const givers = giversOf(db, r.id);
+    return {
+      claimId: r.id,
+      listId: r.list_id,
+      for: person(db, r.owner_id),
+      title: r.title,
+      priceCents: r.price_cents,
+      myShareCents: r.price_cents == null ? null : Math.round(r.price_cents / Math.max(1, givers.length)),
+      with: givers.filter((g) => g.id !== userId),
+      status: r.status,
+      stage: r.stage,
+      offList: r.item_id == null,
+      removed: r.removed_at != null,
+    };
+  });
+}
+
+/**
+ * Everyone this person is connected to through a list: people they've shared with, owners of
+ * lists shared with them, and the other people on those lists. Sharing is limited to these and to
+ * new invites by email, so nobody can add a stranger by id.
+ */
+export function peopleOf(db: DB, userId: string): Person[] {
+  const rows = db
+    .prepare(
+      `SELECT DISTINCT u.id, COALESCE(u.name, u.suggested_name) AS name, u.email FROM users u WHERE u.id != ? AND u.id IN (
+         SELECT v.user_id FROM list_viewers v JOIN lists l ON l.id = v.list_id WHERE l.owner_id = ?
+         UNION SELECT l.owner_id FROM lists l JOIN list_viewers v ON v.list_id = l.id WHERE v.user_id = ?
+         UNION SELECT v2.user_id FROM list_viewers v JOIN list_viewers v2 ON v2.list_id = v.list_id WHERE v.user_id = ?
+         UNION SELECT id FROM users WHERE invited_by = ?
+       ) ORDER BY name`,
+    )
+    .all(userId, userId, userId, userId, userId) as { id: string; name: string | null; email: string }[];
+  return rows.map((r) => ({ id: r.id, name: displayName(r) }));
+}

@@ -1,0 +1,119 @@
+import { describe, expect, it } from "vitest";
+import { family } from "./helpers.ts";
+
+// The rule the whole app is built around: a list's owner never learns what's been bought for them
+// (or by whom, or what's been suggested) before the reveal date. These check the raw responses,
+// not just the fields the screen happens to read.
+
+async function giftEverything() {
+  const t = await family();
+  const { json: claimed } = await t.mum.call("POST", `/api/items/${t.itemId}/claim`);
+  const claimId = claimed.items[0].claims[0].id;
+  await t.dad.call("POST", `/api/claims/${claimId}/join`);
+  await t.mum.call("PATCH", `/api/claims/${claimId}`, { status: "bought" });
+  await t.dad.call("POST", `/api/lists/${t.listId}/offlist`, { title: "Cascadia board game", note: "Wrapped already" });
+  await t.dad.call("POST", `/api/lists/${t.listId}/ideas`, { title: "Bike lights" });
+  return t;
+}
+
+const SECRETS = ["Cascadia", "Wrapped already", "Bike lights", "bought", "getting", "claims", "offList", "ideas"];
+
+describe("what a list's owner sees", () => {
+  it("contains nothing about gifts before the reveal date", async () => {
+    const t = await giftEverything();
+    const { status, json } = await t.frankie.call("GET", `/api/lists/${t.listId}`);
+    expect(status).toBe(200);
+    expect(json.seesGifts).toBe(false);
+    const raw = JSON.stringify(json);
+    for (const s of SECRETS) expect(raw).not.toContain(s);
+    // Mum and Dad appear only as people it's shared with, never next to an item.
+    expect(JSON.stringify(json.items)).not.toMatch(/Mum|Dad/);
+  });
+
+  it("contains nothing about gifts in the answers to the owner's own edits", async () => {
+    const t = await giftEverything();
+    const responses = [
+      await t.frankie.call("PATCH", `/api/items/${t.itemId}`, { title: "AeroPress Go (black)", priority: "really" }),
+      await t.frankie.call("POST", `/api/lists/${t.listId}/items`, { title: "Socks" }),
+      await t.frankie.call("PATCH", `/api/lists/${t.listId}`, { title: "Xmas" }),
+      await t.frankie.call("GET", "/api/home"),
+      await t.frankie.call("GET", "/api/shopping"),
+    ];
+    for (const r of responses) {
+      const raw = JSON.stringify(r.json);
+      for (const s of SECRETS) expect(raw).not.toContain(s);
+    }
+  });
+
+  it("lets the owner want fewer of something already bought, without saying so", async () => {
+    const t = await giftEverything();
+    const { json } = await t.frankie.call("POST", `/api/lists/${t.listId}/items`, { title: "Socks", qty: 3 });
+    const socks = json.items.find((i: { title: string }) => i.title === "Socks").id;
+    await t.mum.call("POST", `/api/items/${socks}/claim`);
+    await t.mum.call("POST", `/api/items/${socks}/claim`);
+    const res = await t.frankie.call("PATCH", `/api/items/${socks}`, { title: "Socks", qty: 1 });
+    expect(res.status).toBe(200);
+    expect(JSON.stringify(res.json.items)).not.toMatch(/Mum|Dad|claims/);
+  });
+
+  it("can't be worked out by the owner claiming, joining or adding gifts on their own list", async () => {
+    const t = await giftEverything();
+    const { json: mumView } = await t.mum.call("GET", `/api/lists/${t.listId}`);
+    const claimId = mumView.items[0].claims[0].id;
+    expect((await t.frankie.call("POST", `/api/items/${t.itemId}/claim`)).status).toBe(403);
+    expect((await t.frankie.call("POST", `/api/claims/${claimId}/join`)).status).toBe(403);
+    expect((await t.frankie.call("POST", `/api/lists/${t.listId}/offlist`, { title: "x" })).status).toBe(403);
+    expect((await t.frankie.call("POST", `/api/lists/${t.listId}/ideas`, { title: "x" })).status).toBe(403);
+  });
+
+  it("shows everything from the reveal date, in the app's time zone", async () => {
+    const t = await giftEverything();
+    // 11 PM on Dec 25 in New York is already Dec 26 in UTC: still hidden.
+    t.clock.now = new Date("2026-12-26T04:00:00Z");
+    expect((await t.frankie.call("GET", `/api/lists/${t.listId}`)).json.seesGifts).toBe(false);
+    t.clock.now = new Date("2026-12-26T05:30:00Z");
+    const { json } = await t.frankie.call("GET", `/api/lists/${t.listId}`);
+    expect(json.seesGifts).toBe(true);
+    expect(json.items[0].claims[0].givers.map((g: { name: string }) => g.name).sort()).toEqual(["Dad", "Mum"]);
+    expect(json.offList[0].title).toBe("Cascadia board game");
+  });
+
+  it("never shows a list with no reveal date", async () => {
+    const t = await giftEverything();
+    await t.frankie.call("PATCH", `/api/lists/${t.listId}`, { revealOn: null });
+    t.clock.now = new Date(2027, 2, 1);
+    expect((await t.frankie.call("GET", `/api/lists/${t.listId}`)).json.seesGifts).toBe(false);
+  });
+});
+
+describe("what everyone else sees", () => {
+  it("shows gifters every claim, gift not on the list and idea", async () => {
+    const t = await giftEverything();
+    const { json } = await t.mum.call("GET", `/api/lists/${t.listId}`);
+    expect(json.seesGifts).toBe(true);
+    expect(json.items[0].claims[0]).toMatchObject({ status: "bought", mine: true });
+    expect(json.offList[0]).toMatchObject({ title: "Cascadia board game", mine: false });
+    expect(json.ideas[0]).toMatchObject({ title: "Bike lights" });
+  });
+
+  it("hides the list from someone it isn't shared with", async () => {
+    const t = await giftEverything();
+    const { status, json } = await t.stranger.call("GET", `/api/lists/${t.listId}`);
+    expect(status).toBe(404);
+    expect(JSON.stringify(json)).not.toContain("AeroPress");
+    expect((await t.stranger.call("POST", `/api/items/${t.itemId}/claim`)).status).toBe(404);
+  });
+
+  it("takes the list away from someone the owner stops sharing with", async () => {
+    const t = await giftEverything();
+    await t.frankie.call("PUT", `/api/lists/${t.listId}/viewers`, { userIds: [t.mum.id] });
+    expect((await t.dad.call("GET", `/api/lists/${t.listId}`)).status).toBe(404);
+    expect((await t.mum.call("GET", `/api/lists/${t.listId}`)).status).toBe(200);
+  });
+
+  it("won't let the owner share with someone they aren't connected to", async () => {
+    const t = await family();
+    const { status } = await t.frankie.call("PUT", `/api/lists/${t.listId}/viewers`, { userIds: [t.stranger.id] });
+    expect(status).toBe(400);
+  });
+});

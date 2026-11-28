@@ -1,0 +1,22 @@
+# Deploys the API to Fly.io when its code changes on main. Does nothing until the repo has a
+# FLY_API_TOKEN secret (README.md, "Setting it up").
+name: API
+on:
+  push:
+    branches: [main]
+    paths: ["server/src/**", "shared/**", "Dockerfile", "fly.toml", "package*.json", ".github/workflows/deploy-api.yml"]
+  workflow_dispatch:
+concurrency:
+  group: deploy-api
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+        if: env.FLY_API_TOKEN != ''
+      - uses: superfly/flyctl-actions/setup-flyctl@master
+        if: env.FLY_API_TOKEN != ''
+      - run: flyctl deploy --remote-only --ha=false
+        if: env.FLY_API_TOKEN != ''

@@ -1,0 +1,126 @@
+import { describe, expect, it } from "vitest";
+import { family } from "./helpers.ts";
+
+describe("claiming", () => {
+  it("lets one person get a single item, and tells the next who got there first", async () => {
+    const t = await family();
+    expect((await t.mum.call("POST", `/api/items/${t.itemId}/claim`)).status).toBe(200);
+    const second = await t.dad.call("POST", `/api/items/${t.itemId}/claim`);
+    expect(second.status).toBe(409);
+    expect(second.json.error).toBe("Mum just took this one. The list has been updated.");
+  });
+
+  it("splits an item wanted several times between people", async () => {
+    const t = await family();
+    const { json } = await t.frankie.call("POST", `/api/lists/${t.listId}/items`, { title: "Socks", qty: 3 });
+    const socks = json.items.find((i: { title: string }) => i.title === "Socks").id;
+    await t.mum.call("POST", `/api/items/${socks}/claim`);
+    await t.mum.call("POST", `/api/items/${socks}/claim`);
+    await t.dad.call("POST", `/api/items/${socks}/claim`);
+    const last = await t.dad.call("POST", `/api/items/${socks}/claim`);
+    expect(last.status).toBe(409);
+    const mine = (await t.mum.call("GET", `/api/lists/${t.listId}`)).json.items.find((i: { id: string }) => i.id === socks);
+    expect(mine.claims.map((c: { qty: number }) => c.qty)).toEqual([2, 1]);
+  });
+
+  it("lets anyone get an open-ended item", async () => {
+    const t = await family();
+    const { json } = await t.frankie.call("POST", `/api/lists/${t.listId}/items`, { title: "Any book", openEnded: true });
+    const book = json.items.find((i: { title: string }) => i.title === "Any book").id;
+    expect((await t.mum.call("POST", `/api/items/${book}/claim`)).status).toBe(200);
+    expect((await t.dad.call("POST", `/api/items/${book}/claim`)).status).toBe(200);
+  });
+
+  it("frees the item when the last person going in on it leaves", async () => {
+    const t = await family();
+    const { json } = await t.mum.call("POST", `/api/items/${t.itemId}/claim`);
+    const claimId = json.items[0].claims[0].id;
+    await t.dad.call("POST", `/api/claims/${claimId}/join`);
+    await t.mum.call("POST", `/api/claims/${claimId}/leave`);
+    let view = (await t.dad.call("GET", `/api/lists/${t.listId}`)).json;
+    expect(view.items[0].claims[0].givers.map((g: { name: string }) => g.name)).toEqual(["Dad"]);
+    await t.dad.call("POST", `/api/claims/${claimId}/leave`);
+    view = (await t.dad.call("GET", `/api/lists/${t.listId}`)).json;
+    expect(view.items[0].claims).toEqual([]);
+  });
+
+  it("only lets someone on a gift change it", async () => {
+    const t = await family();
+    const { json } = await t.mum.call("POST", `/api/items/${t.itemId}/claim`);
+    const claimId = json.items[0].claims[0].id;
+    expect((await t.dad.call("PATCH", `/api/claims/${claimId}`, { status: "bought" })).status).toBe(403);
+    expect((await t.dad.call("POST", `/api/claims/${claimId}/leave`)).status).toBe(403);
+  });
+});
+
+describe("your shopping", () => {
+  it("splits the price between everyone going in, and tracks where each gift is", async () => {
+    const t = await family();
+    const { json } = await t.mum.call("POST", `/api/items/${t.itemId}/claim`);
+    const claimId = json.items[0].claims[0].id;
+    await t.dad.call("POST", `/api/claims/${claimId}/join`);
+    await t.mum.call("PATCH", `/api/claims/${claimId}`, { status: "bought" });
+    await t.mum.call("PATCH", `/api/claims/${claimId}`, { stage: "wrapped" });
+    const [gift] = (await t.dad.call("GET", "/api/shopping")).json;
+    expect(gift).toMatchObject({ title: "AeroPress Go", priceCents: 4000, myShareCents: 2000, status: "bought", stage: "wrapped", for: { name: "Frankie" } });
+    expect(gift.with.map((p: { name: string }) => p.name)).toEqual(["Mum"]);
+  });
+
+  it("keeps an item the owner removed, marked as removed, and emails whoever was getting it", async () => {
+    const t = await family();
+    await t.mum.call("POST", `/api/items/${t.itemId}/claim`);
+    await t.frankie.call("DELETE", `/api/items/${t.itemId}`);
+    const [gift] = (await t.mum.call("GET", "/api/shopping")).json;
+    expect(gift).toMatchObject({ title: "AeroPress Go", removed: true });
+    await new Promise((r) => setTimeout(r, 0));
+    expect(t.mailer.sent.at(-1)).toMatchObject({ to: "mum@example.com", subject: 'Frankie took "AeroPress Go" off their list' });
+    expect((await t.mum.call("GET", `/api/lists/${t.listId}`)).json.items).toEqual([]);
+  });
+
+  it("emails whoever is getting an item when the owner edits it", async () => {
+    const t = await family();
+    await t.mum.call("POST", `/api/items/${t.itemId}/claim`);
+    const before = t.mailer.sent.length;
+    await t.frankie.call("PATCH", `/api/items/${t.itemId}`, { title: "AeroPress Go", notes: "The black one" });
+    await new Promise((r) => setTimeout(r, 0));
+    expect(t.mailer.sent.slice(before).map((m) => m.to)).toEqual(["mum@example.com"]);
+  });
+});
+
+describe("gifts not on the list and ideas", () => {
+  it("records a gift with others, but only people the list is shared with", async () => {
+    const t = await family();
+    expect((await t.mum.call("POST", `/api/lists/${t.listId}/offlist`, { title: "Scarf", withUserIds: [t.stranger.id] })).status).toBe(400);
+    expect((await t.mum.call("POST", `/api/lists/${t.listId}/offlist`, { title: "Scarf", withUserIds: [t.frankie.id] })).status).toBe(400);
+    const { json } = await t.mum.call("POST", `/api/lists/${t.listId}/offlist`, { title: "Scarf", priceCents: 3000, withUserIds: [t.dad.id] });
+    expect(json.offList[0].givers.map((g: { name: string }) => g.name)).toEqual(["Dad", "Mum"]);
+    expect((await t.dad.call("GET", "/api/shopping")).json[0]).toMatchObject({ title: "Scarf", myShareCents: 1500, offList: true });
+  });
+
+  it("turns an idea into a gift the taker is getting", async () => {
+    const t = await family();
+    const { json } = await t.dad.call("POST", `/api/lists/${t.listId}/ideas`, { title: "Bike lights" });
+    const ideaId = json.ideas[0].id;
+    expect((await t.mum.call("DELETE", `/api/ideas/${ideaId}`)).status).toBe(403);
+    const { json: after } = await t.mum.call("POST", `/api/ideas/${ideaId}/take`);
+    expect(after.ideas).toEqual([]);
+    expect(after.offList[0]).toMatchObject({ title: "Bike lights", status: "getting", mine: true });
+  });
+});
+
+describe("items", () => {
+  it("labels links with the store's name and refuses anything that isn't a web link", async () => {
+    const t = await family();
+    const { json } = await t.mum.call("GET", `/api/lists/${t.listId}`);
+    expect(json.items[0].links).toEqual([{ url: "https://www.rei.com/product/aeropress-go", label: "rei.com" }]);
+    const bad = await t.frankie.call("POST", `/api/lists/${t.listId}/items`, { title: "x", links: ["javascript:alert(1)"] });
+    expect(bad.status).toBe(400);
+  });
+
+  it("only lets the owner add, change or remove items", async () => {
+    const t = await family();
+    expect((await t.mum.call("POST", `/api/lists/${t.listId}/items`, { title: "x" })).status).toBe(403);
+    expect((await t.mum.call("PATCH", `/api/items/${t.itemId}`, { title: "x" })).status).toBe(403);
+    expect((await t.mum.call("DELETE", `/api/items/${t.itemId}`)).status).toBe(403);
+  });
+});
