@@ -16,6 +16,11 @@
   --green-bg: #dff0e4;
   --stripe-a: #b02a3e;
   --stripe-b: #f5f7f4;
+  --ribbon: #c8323f;
+  --ribbon-dark: #9b1f2c;
+  --paper: #fff7f2;
+  --paper-dot: #f4d9d0;
+  --cap: #c9a23a;
   --font-display: "Bricolage Grotesque", "Avenir Next", system-ui, sans-serif;
   --font-body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
   --radius: 14px;
@@ -24,12 +29,14 @@
   --bg: #0f1713; --surface: #17221c; --surface-2: #1f2d25; --ink: #e8efe9; --muted: #9db0a5; --line: #2c3d33;
   --pine: #3f9a6e; --pine-ink: #06140d; --berry: #ef6b7d; --gold: #f0c35a; --gold-bg: #3a2f12;
   --green: #7fd8a0; --green-bg: #173726; --stripe-a: #c23a4f; --stripe-b: #0f1713;
+  --ribbon: #e0525e; --ribbon-dark: #b23a46; --paper: #2a1c1e; --paper-dot: #3d2629; --cap: #d8b552;
   color-scheme: dark;
 } }
 :root[data-theme="dark"] {
   --bg: #0f1713; --surface: #17221c; --surface-2: #1f2d25; --ink: #e8efe9; --muted: #9db0a5; --line: #2c3d33;
   --pine: #3f9a6e; --pine-ink: #06140d; --berry: #ef6b7d; --gold: #f0c35a; --gold-bg: #3a2f12;
   --green: #7fd8a0; --green-bg: #173726; --stripe-a: #c23a4f; --stripe-b: #0f1713;
+  --ribbon: #e0525e; --ribbon-dark: #b23a46; --paper: #2a1c1e; --paper-dot: #3d2629; --cap: #d8b552;
   color-scheme: dark;
 }
 * { box-sizing: border-box; }
@@ -60,7 +67,6 @@ button { cursor: pointer; }
 .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px; }
 .listcard { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px; }
 .listcard:hover { border-color: var(--pine); }
-.avatar { width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; font-weight: 600; color: #fff; flex: none; font-size: 15px; }
 .listcard .meta { min-width: 0; flex: 1; }
 .listcard .sub { color: var(--muted); font-size: 0.9375rem; }
 .chev { color: var(--muted); font-size: 1.25rem; }
@@ -75,7 +81,6 @@ button { cursor: pointer; }
 .banner { border-radius: var(--radius); padding: 12px 14px; font-size: 1rem; display: flex; gap: 10px; align-items: flex-start; }
 .banner.owner { background: var(--surface-2); }
 .banner.gifter { background: var(--gold-bg); }
-.banner .icon { flex: none; width: 20px; height: 20px; margin-top: 1px; }
 
 .item { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px; display: flex; flex-direction: column; gap: 8px; }
 .item.done { opacity: 0.82; }
@@ -168,3 +173,57 @@ a.back { text-decoration: none; }
 .toast { cursor: pointer; }
 /* A button that can't be used yet has to look it; before this, it looked the same and did nothing. */
 .btn:disabled, .stage button:disabled { opacity: 0.45; cursor: not-allowed; }
+
+/* ===== The fun layer ===== */
+
+/* Ornaments: everyone's initial on a bauble in their color, with a cap and a loop. --s is its size. */
+.orn { --s: 38px; position: relative; flex: none; width: var(--s); height: calc(var(--s) * 1.16); display: grid; place-items: end center; }
+.orn .ball { width: var(--s); height: var(--s); border-radius: 50%; display: grid; place-items: center; color: #fff; font-weight: 700; font-size: calc(var(--s) * 0.4);
+  background: radial-gradient(circle at 32% 30%, rgba(255, 255, 255, 0.55) 0 calc(var(--s) * 0.1), transparent calc(var(--s) * 0.13)), var(--c);
+  box-shadow: inset calc(var(--s) * -0.1) calc(var(--s) * -0.13) 0 rgba(0, 0, 0, 0.12); }
+.orn::before { content: ""; position: absolute; top: 0; left: 50%; width: calc(var(--s) * 0.32); height: calc(var(--s) * 0.18); transform: translateX(-50%); border-radius: 2px; background: var(--cap); }
+.orn::after { content: ""; position: absolute; top: calc(var(--s) * -0.13); left: 50%; width: calc(var(--s) * 0.2); height: calc(var(--s) * 0.2); transform: translateX(-50%); border: 2px solid var(--cap); border-bottom-color: transparent; border-radius: 50%; }
+@media (prefers-reduced-motion: no-preference) {
+  .listcard:hover .orn .ball { animation: swing 0.7s ease-in-out; transform-origin: 50% -6px; }
+  @keyframes swing { 25% { transform: rotate(8deg); } 60% { transform: rotate(-6deg); } }
+}
+
+/* The countdown on the home screen, with snow falling behind it. */
+.countdown { position: relative; overflow: hidden; border-radius: 18px; padding: 20px; color: #fff; background: linear-gradient(160deg, #1d5a40, #123a29); display: flex; align-items: center; gap: 16px; }
+.countdown canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.countdown .num { position: relative; font-family: var(--font-display); font-weight: 800; font-size: 3.5rem; line-height: 1; }
+.countdown .txt { position: relative; }
+.countdown .txt b { display: block; font-family: var(--font-display); font-size: 1.25rem; }
+.sleigh { font-size: 2rem; width: 38px; text-align: center; flex: none; }
+.banner .em { font-size: 1.4rem; line-height: 1.1; }
+
+/* Wrapped gifts: a gift you're getting is dotted paper with a ribbon down its edge and a bow on top. */
+.item.wrapped { background: radial-gradient(var(--paper-dot) 1.6px, transparent 1.8px) 0 0 / 14px 14px, var(--paper); border-color: var(--ribbon); padding-right: 56px; position: relative; overflow: hidden; }
+.item.wrapped::before { content: ""; position: absolute; top: 0; bottom: 0; right: 18px; width: 14px; background: var(--ribbon); opacity: 0.9; }
+.item.wrapped > *:not(.bow) { position: relative; }
+.bow { position: absolute; top: 4px; right: 3px; width: 44px; height: 28px; z-index: 1; }
+@media (prefers-reduced-motion: no-preference) {
+  .bow { animation: pop 0.5s cubic-bezier(0.3, 1.6, 0.5, 1); }
+  @keyframes pop { from { transform: scale(0.2) rotate(-25deg); opacity: 0; } }
+}
+.tag.mine { background: var(--ribbon); color: #fff; }
+.tag.mine::before { background: #fff; }
+
+/* Reveal day: each gift is a box to tap open. */
+.unwrap { position: relative; border-radius: var(--radius); overflow: hidden; border: 1px solid var(--ribbon); min-height: 120px; }
+.unwrap .inside { padding: 14px; display: flex; flex-direction: column; gap: 6px; background: var(--surface); min-height: 120px; }
+.unwrap .lid { position: absolute; inset: 0; z-index: 2; width: 100%; border: 0; display: grid; place-items: center; color: var(--ink); font-weight: 600;
+  background: radial-gradient(var(--paper-dot) 1.6px, transparent 1.8px) 0 0 / 14px 14px, var(--paper); }
+.unwrap .lid::before, .unwrap .lid::after { content: ""; position: absolute; background: var(--ribbon); }
+.unwrap .lid::before { left: 0; right: 0; top: 50%; height: 14px; margin-top: -7px; }
+.unwrap .lid::after { top: 0; bottom: 0; left: 50%; width: 14px; margin-left: -7px; }
+.unwrap .lid span { position: relative; z-index: 1; background: var(--surface); padding: 8px 16px; border-radius: 999px; box-shadow: 0 1px 0 var(--line); }
+@media (prefers-reduced-motion: no-preference) {
+  .unwrap .lid.opening { animation: lidoff 0.6s ease-in forwards; }
+  @keyframes lidoff { 40% { transform: translateY(-8px) rotate(-2deg); } to { transform: translateY(-120%) rotate(-8deg); opacity: 0; } }
+}
+.from { font-family: var(--font-display); font-weight: 800; font-size: 1.25rem; color: var(--berry); }
+.from.nobody { color: var(--muted); }
+
+.allwrapped { font-family: var(--font-display); font-weight: 800; color: var(--berry); }
+.confetti { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 40; }

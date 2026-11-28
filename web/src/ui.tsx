@@ -43,11 +43,106 @@ export function Avatar({ person, size = 38 }: { person: Person; size?: number })
   let h = 0;
   for (const ch of person.id) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
   return (
-    <span className="avatar" aria-hidden="true" style={{ background: COLORS[h % COLORS.length], width: size, height: size, fontSize: size * 0.4 }}>
-      {person.name.charAt(0).toUpperCase()}
+    // An ornament: a bauble in the person's color, with a cap and a loop (styles.css, "Ornaments").
+    <span className="orn" aria-hidden="true" style={{ "--c": COLORS[h % COLORS.length], "--s": `${size}px` } as React.CSSProperties}>
+      <span className="ball">{person.name.charAt(0).toUpperCase()}</span>
     </span>
   );
 }
+
+const STILL = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/** A burst of festive confetti from a point on the screen. Nothing for anyone with reduced motion on. */
+export function confetti(x: number, y: number) {
+  if (STILL()) return;
+  const cv = document.createElement("canvas");
+  cv.className = "confetti";
+  cv.width = innerWidth;
+  cv.height = innerHeight;
+  document.body.appendChild(cv);
+  const ctx = cv.getContext("2d")!;
+  const colors = ["#c8323f", "#1d5a40", "#e9b949", "#ffffff", "#3f9a6e"];
+  const bits = Array.from({ length: 90 }, () => ({
+    x,
+    y,
+    vx: (Math.random() - 0.5) * 9,
+    vy: -Math.random() * 10 - 3,
+    r: Math.random() * 6 + 3,
+    c: colors[(Math.random() * colors.length) | 0],
+    a: Math.random() * 6,
+    s: Math.random() * 0.3 - 0.15,
+  }));
+  let frame = 0;
+  const tick = () => {
+    ctx.clearRect(0, 0, cv.width, cv.height);
+    for (const b of bits) {
+      b.vy += 0.32;
+      b.x += b.vx;
+      b.y += b.vy;
+      b.a += b.s;
+      ctx.save();
+      ctx.translate(b.x, b.y);
+      ctx.rotate(b.a);
+      ctx.fillStyle = b.c;
+      ctx.fillRect(-b.r / 2, -b.r / 4, b.r, b.r / 2);
+      ctx.restore();
+    }
+    if (++frame < 110) requestAnimationFrame(tick);
+    else cv.remove();
+  };
+  requestAnimationFrame(tick);
+}
+
+/** Confetti from the middle of whatever was tapped. */
+export const confettiFrom = (el: Element | null) => {
+  if (!el) return;
+  const r = el.getBoundingClientRect();
+  confetti(r.left + r.width / 2, r.top + r.height / 2);
+};
+
+/** Falling snow on a canvas, for the countdown. Still flakes for anyone with reduced motion on. */
+export function useSnow(ref: React.RefObject<HTMLCanvasElement | null>) {
+  useEffect(() => {
+    const cv = ref.current;
+    if (!cv) return;
+    const ctx = cv.getContext("2d")!;
+    cv.width = cv.clientWidth * 2;
+    cv.height = cv.clientHeight * 2;
+    const flakes = Array.from({ length: 40 }, () => ({ x: Math.random() * cv.width, y: Math.random() * cv.height, r: Math.random() * 3 + 1.5, v: Math.random() * 0.6 + 0.3, w: Math.random() * 6 }));
+    let raf = 0;
+    const still = STILL();
+    const draw = (t: number) => {
+      ctx.clearRect(0, 0, cv.width, cv.height);
+      ctx.fillStyle = "rgba(255,255,255,.75)";
+      for (const f of flakes) {
+        if (!still) {
+          f.y += f.v;
+          f.x += Math.sin(t / 1200 + f.w) * 0.3;
+          if (f.y > cv.height) f.y = -4;
+        }
+        ctx.beginPath();
+        ctx.arc(f.x, f.y, f.r, 0, 7);
+        ctx.fill();
+      }
+      if (!still) raf = requestAnimationFrame(draw);
+    };
+    draw(0);
+    return () => cancelAnimationFrame(raf);
+  }, [ref]);
+}
+
+/** One of a few friendly lines, so the same message doesn't repeat every time. */
+export const pick = (lines: string[]) => lines[(Math.random() * lines.length) | 0];
+
+/** The bow on a gift you're getting (styles.css, "Wrapped gifts"). */
+export const Bow = () => (
+  <svg className="bow" viewBox="0 0 54 34" aria-hidden="true">
+    <path d="M27 17 C15 2 2 4 6 15 C9 24 20 21 27 17Z" fill="var(--ribbon)" />
+    <path d="M27 17 C39 2 52 4 48 15 C45 24 34 21 27 17Z" fill="var(--ribbon)" />
+    <path d="M27 17 L18 33 L23 33 L27 24 L31 33 L36 33Z" fill="var(--ribbon-dark)" />
+    <circle cx="27" cy="17" r="5" fill="var(--ribbon-dark)" />
+  </svg>
+);
 
 export function TopBar({ back }: { back?: boolean }) {
   const me = useMe();
@@ -119,19 +214,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   );
 }
 
-export const GiftIcon = () => (
-  <svg className="icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
-    <rect x="3" y="8" width="14" height="9" rx="1.5" />
-    <rect x="2" y="5" width="16" height="3.5" rx="1" />
-    <path d="M10 5v12M10 5c-1-3-5-3-4.5-.6C6 6 10 5 10 5Zm0 0c1-3 5-3 4.5-.6C14 6 10 5 10 5Z" />
-  </svg>
-);
 
-export const EyeOffIcon = () => (
-  <svg className="icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
-    <path d="M3 3l14 14M8.3 8.4a2.4 2.4 0 0 0 3.3 3.3M6 5.8C3.9 7 2.5 10 2.5 10s2.8 5.5 7.5 5.5c1.4 0 2.6-.4 3.7-1M10 4.5c4.7 0 7.5 5.5 7.5 5.5s-.6 1.2-1.7 2.5" />
-  </svg>
-);
 
 /** "December 26" from "2026-12-26", read as a local date. */
 export function longDate(ymd: string): string {

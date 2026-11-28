@@ -120,7 +120,7 @@ export function NamePrompt({ suggested, onDone }: { suggested?: string; onDone: 
       <h1>Welcome to Wishy</h1>
       <div className="field">
         <label htmlFor="your-name">What should people call you?</label>
-        <input id="your-name" autoComplete="given-name" placeholder="e.g. Mum, or Frankie" value={name} onChange={(e) => setName(e.target.value)} />
+        <input id="your-name" autoComplete="given-name" placeholder="e.g. Mom, or Frankie" value={name} onChange={(e) => setName(e.target.value)} />
       </div>
       {error && <p className="error">{error}</p>}
       <button className="btn primary full">

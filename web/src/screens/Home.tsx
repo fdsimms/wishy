@@ -1,7 +1,7 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { HomeView } from "../../../shared/types.ts";
 import { api, errorText } from "../api.ts";
-import { Avatar, GiftIcon, TopBar, useMe } from "../ui.tsx";
+import { Avatar, TopBar, useMe, useSnow } from "../ui.tsx";
 import { NewListSheet } from "../sheets/NewListSheet.tsx";
 import { NameSheet } from "../sheets/NameSheet.tsx";
 
@@ -24,7 +24,10 @@ export function Home({ onSignedOut, onMeChanged }: { onSignedOut: () => void; on
   return (
     <>
       <TopBar />
-      <h1 style={{ marginTop: 8 }}>Hi {me.name}</h1>
+      <h1 style={{ marginTop: 8 }}>Hi {me.name}!</h1>
+      <div className="stack" style={{ marginTop: 16 }}>
+        <Countdown shopping={!!home?.shared.length} />
+      </div>
       {error && <p className="error">{error}</p>}
       {home && (
         <>
@@ -60,7 +63,7 @@ export function Home({ onSignedOut, onMeChanged }: { onSignedOut: () => void; on
                   <span className="meta">
                     <h3>{l.owner.name}</h3>
                     <span className="sub">
-                      {l.title} · {l.availableCount} of {l.itemCount} still available
+                      {l.title} · {l.availableCount} of {l.itemCount} still up for grabs
                     </span>
                     {l.newComments > 0 && (
                       <span className="new-comments">
@@ -79,8 +82,8 @@ export function Home({ onSignedOut, onMeChanged }: { onSignedOut: () => void; on
           <div className="section">
             <h2>Your shopping</h2>
             <a className="listcard" href="#/shopping" style={{ textDecoration: "none", color: "inherit" }}>
-              <span className="avatar" style={{ background: "var(--berry)" }} aria-hidden="true">
-                <GiftIcon />
+              <span className="sleigh" aria-hidden="true">
+                🛷
               </span>
               <span className="meta">
                 <h3>
@@ -105,5 +108,33 @@ export function Home({ onSignedOut, onMeChanged }: { onSignedOut: () => void; on
       {creating && <NewListSheet onClose={() => setCreating(false)} />}
       {naming && <NameSheet onSaved={onMeChanged} onClose={() => setNaming(false)} />}
     </>
+  );
+}
+
+/** Days until Christmas, in the phone's own time zone: 0 on Christmas Day, negative after it. */
+function daysUntilChristmas(now = new Date()) {
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  return Math.round((new Date(now.getFullYear(), 11, 25).getTime() - today.getTime()) / 86400000);
+}
+
+function Countdown({ shopping }: { shopping: boolean }) {
+  const snow = useRef<HTMLCanvasElement>(null);
+  useSnow(snow);
+  const days = daysUntilChristmas();
+  const [big, line, sub] =
+    days > 0
+      ? [String(days), `${days === 1 ? "day" : "days"} until Christmas`, shopping ? "Time to get shopping." : "Time to make your list."]
+      : days === 0
+        ? ["🎄", "Merry Christmas!", "Hope it's a good one."]
+        : ["🎁", "Hope it was a merry one!", "Open your list to see who got you what."];
+  return (
+    <div className="countdown">
+      <canvas ref={snow} aria-hidden="true" />
+      <div className="num">{big}</div>
+      <div className="txt">
+        <b>{line}</b>
+        {sub}
+      </div>
+    </div>
   );
 }

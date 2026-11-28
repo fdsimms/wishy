@@ -31,5 +31,12 @@ npm run verify       # tsc, vitest, vite build, git status: run it before every 
 - **Migrations** (`server/src/db.ts`) are append-only once deployed.
 - Tests run the real app over an in-memory database (`server/test/helpers.ts`). The web app has no
   tests; verify a UI change in a browser against `npm run dev:api`.
-- User-facing copy: plain American English, no em dashes, errors say what happened and what to do.
-  Same for commit messages and PR descriptions.
+- **Copy is playful, but every button says exactly what it does.** Wishy is meant to be fun (it
+  replaces a family's email threads), so messages, banners, empty states and moments can have
+  personality: "Shh!", "No peeking!", "Sneaky! Frankie will never know.", confetti, the wrapped-gift
+  cards and the reveal-day unwrap. Buttons and labels stay literal ("Mark as bought", "I'm not
+  getting it"), and errors still say what happened and what to do, because older family members use
+  it too. Motion (confetti, snow, the bow, the lid) stops for anyone with reduced motion turned on.
+- **American English** in everything a person reads, including examples and placeholders: "Mom",
+  not "Mum"; "days until Christmas", not "sleeps". No em dashes. Same for commit messages and PR
+  descriptions. People's own names for each other (a user who calls themselves "Mum") are theirs.
