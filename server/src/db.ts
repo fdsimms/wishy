@@ -112,6 +112,24 @@ const MIGRATIONS = [
     PRIMARY KEY (user_id, for_user_id)
   );
   `,
+  `
+  -- Comments between the people a list is shared with. The list's owner never sees them.
+  CREATE TABLE comments (
+    id TEXT PRIMARY KEY,
+    list_id TEXT NOT NULL REFERENCES lists(id) ON DELETE CASCADE,
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    body TEXT NOT NULL,
+    created_at TEXT NOT NULL
+  );
+  CREATE INDEX comments_list ON comments(list_id, created_at);
+  -- When each person last opened each list, for "2 new comments" on the home screen.
+  CREATE TABLE list_reads (
+    list_id TEXT NOT NULL REFERENCES lists(id) ON DELETE CASCADE,
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    seen_at TEXT NOT NULL,
+    PRIMARY KEY (list_id, user_id)
+  );
+  `,
 ];
 
 export function openDb(path: string): DB {

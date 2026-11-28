@@ -1,5 +1,5 @@
 import type { DB } from "./db.ts";
-import type { Budget, Claim, Group, HomeView, Idea, Item, Link, ListView, OffListGift, Person, Priority, ShoppingGift, Stage, ClaimStatus } from "../../shared/types.ts";
+import type { Budget, Claim, Comment, Group, HomeView, Idea, Item, Link, ListView, OffListGift, Person, Priority, ShoppingGift, Stage, ClaimStatus } from "../../shared/types.ts";
 
 export interface ListRow {
   id: string;
@@ -120,6 +120,13 @@ export function listView(db: DB, list: ListRow, viewerId: string, today: string)
     people,
     items,
   };
+  // Comments are the gifters' own: the owner never gets them, not even after the reveal date.
+  if (!isOwner) {
+    const rows = db
+      .prepare("SELECT id, user_id, body, created_at FROM comments WHERE list_id = ? ORDER BY created_at")
+      .all(list.id) as { id: string; user_id: string; body: string; created_at: string }[];
+    view.comments = rows.map((r): Comment => ({ id: r.id, author: person(db, r.user_id), body: r.body, createdAt: r.created_at, mine: r.user_id === viewerId }));
+  }
   if (gifts) {
     view.offList = claimRows
       .filter((c) => c.item_id == null)
@@ -167,7 +174,13 @@ export function homeView(db: DB, userId: string): HomeView {
       open_ended: number;
     }[];
     const availableCount = items.filter((i) => i.open_ended || takenQty(db, i.id) < i.qty).length;
-    return { id: l.id, title: l.title, owner: person(db, l.owner_id), itemCount: items.length, availableCount };
+    const { n: newComments } = db
+      .prepare(
+        `SELECT COUNT(*) AS n FROM comments c WHERE c.list_id = ? AND c.user_id != ?
+           AND c.created_at > COALESCE((SELECT seen_at FROM list_reads WHERE list_id = ? AND user_id = ?), '')`,
+      )
+      .get(l.id, userId, l.id, userId) as { n: number };
+    return { id: l.id, title: l.title, owner: person(db, l.owner_id), itemCount: items.length, availableCount, newComments };
   });
 
   const gifts = shoppingView(db, userId);

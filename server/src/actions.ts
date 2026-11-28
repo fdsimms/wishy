@@ -441,3 +441,50 @@ export function deleteList(db: DB, userId: string, listId: string) {
     return { list, giftsByEmail };
   });
 }
+
+// ===== order of items (the owner's) =====
+
+/** Puts the list's items in the order given. Every item on the list, once each. */
+export function reorderItems(db: DB, userId: string, listId: string, ids: unknown) {
+  ownedList(db, listId, userId);
+  const current = (db.prepare("SELECT id FROM items WHERE list_id = ? AND removed_at IS NULL").all(listId) as { id: string }[]).map((r) => r.id);
+  const wanted = Array.isArray(ids) ? ids.map(String) : [];
+  if (wanted.length !== current.length || new Set(wanted).size !== wanted.length || wanted.some((id) => !current.includes(id))) {
+    throw new HttpError(409, "Your list changed while you were moving things. Try again.");
+  }
+  tx(db, () => wanted.forEach((id, i) => db.prepare("UPDATE items SET position = ? WHERE id = ?").run(i, id)));
+}
+
+// ===== comments between gifters (never the owner's) =====
+
+export function addComment(db: DB, userId: string, listId: string, body: Record<string, unknown>) {
+  giftingList(db, listId, userId);
+  const id = newId();
+  db.prepare("INSERT INTO comments (id, list_id, user_id, body, created_at) VALUES (?, ?, ?, ?, ?)").run(
+    id,
+    listId,
+    userId,
+    text(body.body, "The comment", 1000, true),
+    now(),
+  );
+  markRead(db, listId, userId);
+  return id;
+}
+
+export function deleteComment(db: DB, userId: string, commentId: string) {
+  const c = db.prepare("SELECT list_id, user_id FROM comments WHERE id = ?").get(commentId) as { list_id: string; user_id: string } | undefined;
+  if (!c) throw new HttpError(404, "That comment isn't there anymore.");
+  giftingList(db, c.list_id, userId);
+  if (c.user_id !== userId) throw new HttpError(403, "You can only delete your own comments.");
+  db.prepare("DELETE FROM comments WHERE id = ?").run(commentId);
+  return c.list_id;
+}
+
+/** Records that the person has seen the list as it is now, for the home screen's "new comments". */
+export function markRead(db: DB, listId: string, userId: string) {
+  db.prepare("INSERT INTO list_reads (list_id, user_id, seen_at) VALUES (?, ?, ?) ON CONFLICT (list_id, user_id) DO UPDATE SET seen_at = excluded.seen_at").run(
+    listId,
+    userId,
+    now(),
+  );
+}

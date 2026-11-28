@@ -62,6 +62,15 @@ export interface Idea {
   mine: boolean;
 }
 
+export interface Comment {
+  id: string;
+  author: Person;
+  body: string;
+  /** ISO timestamp. */
+  createdAt: string;
+  mine: boolean;
+}
+
 export interface ListView {
   id: string;
   title: string;
@@ -76,11 +85,13 @@ export interface ListView {
   items: Item[];
   offList?: OffListGift[];
   ideas?: Idea[];
+  /** Comments between gifters. Never present for the list's owner, even after the reveal date. */
+  comments?: Comment[];
 }
 
 export interface HomeView {
   mine: { id: string; title: string; itemCount: number; viewerCount: number }[];
-  shared: { id: string; title: string; owner: Person; itemCount: number; availableCount: number }[];
+  shared: { id: string; title: string; owner: Person; itemCount: number; availableCount: number; newComments: number }[];
   shopping: { gifts: number; people: number; notBought: number };
 }
 

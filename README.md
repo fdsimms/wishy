@@ -9,6 +9,9 @@ Christmas wishlists for family and friends, at [frankiesimms.com/wishy](https://
   that signs them in and opens your list.
 - Everyone else marks what they're getting or have bought, goes in together on a gift, records
   gifts that weren't on the list, and suggests ideas.
+- Gifters can leave comments on a list to plan together ("Should we all go in on the bike?"). The
+  home screen shows how many are new.
+- You can arrange your list so what you want most is at the top.
 - **You never see any of that on your own list** until its reveal date (December 26 by default).
   Everyone you shared with does.
 - Your shopping: everything you're getting for everyone, your share of each price, whether each

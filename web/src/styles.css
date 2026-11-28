@@ -144,3 +144,5 @@ input[type="date"] { min-height: 42px; }
 a.back { text-decoration: none; }
 .plain-input { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; }
 .check label { cursor: pointer; }
+.comment-body { white-space: pre-wrap; overflow-wrap: anywhere; }
+.new-comments { display: block; font-size: 13px; font-weight: 600; color: var(--berry); margin-top: 2px; }

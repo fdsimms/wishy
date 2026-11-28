@@ -62,6 +62,11 @@ export function Home({ onSignedOut, onMeChanged }: { onSignedOut: () => void; on
                     <span className="sub">
                       {l.title} · {l.availableCount} of {l.itemCount} still available
                     </span>
+                    {l.newComments > 0 && (
+                      <span className="new-comments">
+                        {l.newComments} new {l.newComments === 1 ? "comment" : "comments"}
+                      </span>
+                    )}
                   </span>
                   <span className="chev">›</span>
                 </a>
