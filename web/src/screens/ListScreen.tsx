@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
-import type { Claim, Comment, Item, ListView } from "../../../shared/types.ts";
+import type { Claim, Comment, Item, ListView, OffListGift } from "../../../shared/types.ts";
 import { api, errorText } from "../api.ts";
-import { Avatar, EyeOffIcon, GiftIcon, PRIORITY_LABEL, TopBar, filledIn, joinNames, longDate, money, useMe, useToast } from "../ui.tsx";
+import { Avatar, Bow, PRIORITY_LABEL, TopBar, confetti, filledIn, joinNames, longDate, money, pick, useMe, useToast } from "../ui.tsx";
 import { ItemSheet } from "../sheets/ItemSheet.tsx";
 import { ShareSheet } from "../sheets/ShareSheet.tsx";
 import { OffListSheet, IdeaSheet } from "../sheets/GiftSheets.tsx";
@@ -17,6 +17,8 @@ export function ListScreen({ id }: { id: string }) {
   const [sheet, setSheet] = useState<SheetState>(null);
   const [confirmRemove, setConfirmRemove] = useState<string | null>(null);
   const [arranging, setArranging] = useState(false);
+  // On and after the reveal date, the owner's list opens as boxes to unwrap; this shows it as usual.
+  const [plainView, setPlainView] = useState(false);
   const busy = useRef(false);
 
   useEffect(() => {
@@ -78,6 +80,7 @@ export function ListScreen({ id }: { id: string }) {
 
   const owner = view.isOwner;
   const ownerName = view.owner.name;
+  const revealing = owner && view.seesGifts && !plainView;
 
   return (
     <>
@@ -109,11 +112,20 @@ export function ListScreen({ id }: { id: string }) {
       <div className="stack" style={{ marginTop: 16 }}>
         {owner ? (
           <div className="banner owner">
-            <EyeOffIcon />
+            <span className="em" aria-hidden="true">
+              {view.seesGifts ? "🎁" : "🙈"}
+            </span>
             <div>
-              {view.seesGifts
-                ? "It's past your reveal date, so you can see who got you what."
-                : `The people you share with can see what's been bought. ${view.revealOn ? `You'll see it on ${longDate(view.revealOn)}.` : "You won't see it."}`}
+              {view.seesGifts ? (
+                <>
+                  <b>Ta-da!</b> It's past your reveal date, so you can see who got you what.
+                </>
+              ) : (
+                <>
+                  <b>No peeking!</b> Everyone you share with can see what's been bought.{" "}
+                  {view.revealOn ? `You'll find out on ${longDate(view.revealOn)}.` : "You've chosen never to find out."}
+                </>
+              )}
               <div className="row wrapok" style={{ marginTop: 8 }}>
                 <span className="hint">{view.people.length ? `Shared with ${joinNames(view.people)}` : "Not shared with anyone yet"}</span>
                 <button className="btn ghost small" onClick={() => setSheet({ kind: "share" })}>
@@ -124,12 +136,18 @@ export function ListScreen({ id }: { id: string }) {
           </div>
         ) : (
           <div className="banner gifter">
-            <GiftIcon />
-            <div>{ownerName} can't see what's been bought, the gifts not on the list, the ideas or the comments.</div>
+            <span className="em" aria-hidden="true">
+              🤫
+            </span>
+            <div>
+              <b>Shh!</b> {ownerName} can't see what's been bought, the gifts not on the list, the ideas or the comments.
+            </div>
           </div>
         )}
 
-        {owner && !arranging && (
+        {revealing && <Reveal view={view} meId={me.id} onPlain={() => setPlainView(true)} />}
+
+        {owner && !arranging && !revealing && (
           <div className="row">
             <button className="btn primary spacer" onClick={() => setSheet({ kind: "item" })}>
               Add something
@@ -150,10 +168,12 @@ export function ListScreen({ id }: { id: string }) {
           </div>
         )}
 
-        {view.items.length === 0 && <p className="empty">{owner ? "Nothing on your list yet. Add the first thing you'd like." : `${ownerName} hasn't added anything yet.`}</p>}
+        {!revealing && view.items.length === 0 && <p className="empty">{owner ? "Nothing on your list yet. Add the first thing you'd like." : `${ownerName} hasn't added anything yet.`}</p>}
 
-        {view.items.map((it, i) => (
-          <div key={it.id} className={`item ${!owner && isTaken(it) && !it.claims?.some((c) => c.mine) ? "done" : ""}`}>
+        {!revealing && view.items.map((it, i) => (
+          <div key={it.id} className={`item ${it.claims?.some((c) => c.mine) ? "wrapped" : !owner && isTaken(it) ? "done" : ""}`}>
+            {/* A gift you're getting is wrapped, with a bow (styles.css, "Wrapped gifts"). */}
+            {it.claims?.some((c) => c.mine) && <Bow />}
             <ItemBody item={it} />
             {view.seesGifts && it.claims && <ClaimTags item={it} meId={me.id} />}
             {owner && arranging ? (
@@ -200,7 +220,7 @@ export function ListScreen({ id }: { id: string }) {
         ))}
       </div>
 
-      {view.seesGifts && view.offList && (
+      {view.seesGifts && view.offList && !revealing && (
         <div className="section">
           <h2>Also bought (not on the list)</h2>
           <div className="card">
@@ -319,7 +339,7 @@ function ClaimTags({ item: it, meId }: { item: Item; meId: string }) {
     const qty = it.qty > 1 ? ` (${c.qty})` : "";
     if (c.mine) {
       const others = c.givers.filter((g) => g.id !== meId);
-      const text = others.length ? `You're splitting this with ${joinNames(others)}` : c.status === "bought" ? "You bought this" : "You're getting this";
+      const text = others.length ? `You're splitting this with ${joinNames(others)}` : c.status === "bought" ? "You bought this 🎉" : "You're getting this";
       return <span key={c.id} className="tag mine">{text + qty}</span>;
     }
     if (c.givers.length > 1)
@@ -332,7 +352,7 @@ function ClaimTags({ item: it, meId }: { item: Item; meId: string }) {
   };
   return (
     <div className="actions">
-      {claims.length ? claims.map(tag) : <span className="tag open">Available</span>}
+      {claims.length ? claims.map(tag) : <span className="tag open">Up for grabs</span>}
       {it.qty > 1 && !it.openEnded && (
         <span className="hint">
           {taken(it)} of {it.qty} taken
@@ -346,10 +366,17 @@ function GifterActions({ item: it, run, ownerName }: { item: Item; run: (m: stri
   const mine = it.claims?.find((c) => c.mine);
   const full = isTaken(it);
   const buttons = [];
+  // Confetti from where the button was, once the change is saved. The spot is taken before the
+  // await, since the button is redrawn (or gone) by the time the answer comes back.
+  const celebrate = (e: React.MouseEvent, change: () => Promise<boolean>) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    change().then((ok) => ok && confetti(r.left + r.width / 2, r.top + r.height / 2));
+  };
+  const sneaky = () => pick([`Sneaky! ${ownerName} will never know.`, "Your secret's safe.", `Got it. ${ownerName} won't see a thing.`, "Shh. It's yours."]);
   if (mine) {
     if (mine.status === "getting")
       buttons.push(
-        <button key="b" className="btn small primary" onClick={() => run("PATCH", `/api/claims/${mine.id}`, { status: "bought" }, "Marked as bought")}>
+        <button key="b" className="btn small primary" onClick={(e) => celebrate(e, () => run("PATCH", `/api/claims/${mine.id}`, { status: "bought" }, pick(["Bought! Into the sleigh it goes.", "Bought! One more off the list.", "Bought! Nice work."])))}>
           Mark as bought
         </button>,
       );
@@ -362,26 +389,26 @@ function GifterActions({ item: it, run, ownerName }: { item: Item; run: (m: stri
       );
     if (!full && !it.openEnded && it.qty > 1)
       buttons.push(
-        <button key="more" className="btn small" onClick={() => run("POST", `/api/items/${it.id}/claim`, undefined, "Got it")}>
+        <button key="more" className="btn small" onClick={(e) => celebrate(e, () => run("POST", `/api/items/${it.id}/claim`, undefined, sneaky()))}>
           I'll get another
         </button>,
       );
     buttons.push(
-      <button key="l" className="btn ghost small" onClick={() => run("POST", `/api/claims/${mine.id}/leave`, undefined, "It's available again")}>
+      <button key="l" className="btn ghost small" onClick={() => run("POST", `/api/claims/${mine.id}/leave`, undefined, "It's up for grabs again.")}>
         {mine.givers.length > 1 ? "Stop splitting it" : "I'm not getting it"}
       </button>,
     );
   } else {
     if (!full)
       buttons.push(
-        <button key="c" className="btn small primary" onClick={() => run("POST", `/api/items/${it.id}/claim`, undefined, `Got it. ${ownerName} won't see this.`)}>
+        <button key="c" className="btn small primary" onClick={(e) => celebrate(e, () => run("POST", `/api/items/${it.id}/claim`, undefined, sneaky()))}>
           {it.qty > 1 && !it.openEnded ? "I'll get one" : "I'll get this"}
         </button>,
       );
     const group = it.claims?.find((c) => c.status === "getting");
     if (group && !it.openEnded)
       buttons.push(
-        <button key="j" className="btn small" onClick={() => run("POST", `/api/claims/${group.id}/join`, undefined, `You're splitting it with ${joinNames(group.givers)}`)}>
+        <button key="j" className="btn small" onClick={(e) => celebrate(e, () => run("POST", `/api/claims/${group.id}/join`, undefined, `You're splitting it with ${joinNames(group.givers)}. Teamwork!`))}>
           Split it with {joinNames(group.givers)}
         </button>,
       );
@@ -424,7 +451,7 @@ function Comments({ comments, ownerName, listId, run }: { comments: Comment[]; o
             </div>
           ))
         ) : (
-          <p className="empty">No comments yet. Use these to plan gifts together, e.g. who's splitting what.</p>
+          <p className="empty">No comments yet. Plot away, e.g. who's splitting what.</p>
         )}
       </div>
       <form className="field" onSubmit={post}>
@@ -436,5 +463,101 @@ function Comments({ comments, ownerName, listId, run }: { comments: Comment[]; o
         </button>
       </form>
     </div>
+  );
+}
+
+/**
+ * Reveal day: every gift is a box to tap open, "From Mum" inside. Items nobody got are boxes too,
+ * so the owner sees what's coming to next year's list. Which boxes are open is remembered on this
+ * phone only, as a convenience.
+ */
+function Reveal({ view, meId, onPlain }: { view: ListView; meId: string; onPlain: () => void }) {
+  const key = `wishy-unwrapped-${view.id}`;
+  const [open, setOpen] = useState<Set<string>>(() => {
+    try {
+      return new Set(JSON.parse(localStorage.getItem(key) ?? "[]") as string[]);
+    } catch {
+      return new Set();
+    }
+  });
+  const [opening, setOpening] = useState<string | null>(null);
+  const save = (next: Set<string>) => {
+    setOpen(next);
+    try {
+      localStorage.setItem(key, JSON.stringify([...next]));
+    } catch {
+      // Private browsing: the boxes just close again next time.
+    }
+  };
+  const unwrap = (id: string, e: React.MouseEvent) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    confetti(r.left + r.width / 2, r.top + r.height / 2);
+    setOpening(id);
+    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    setTimeout(() => {
+      setOpening(null);
+      save(new Set([...open, id]));
+    }, still ? 0 : 550);
+  };
+  const boxes: { id: string; inside: React.ReactNode }[] = [
+    ...view.items.map((it) => {
+      const claims = it.claims ?? [];
+      const givers = [...new Map(claims.flatMap((c) => c.givers).map((g) => [g.id, g])).values()];
+      return {
+        id: it.id,
+        inside: givers.length ? (
+          <>
+            <div className="from">From {joinNames(givers, meId)}</div>
+            <h3>{it.title}</h3>
+            {it.qty > 1 && !it.openEnded && <div className="hint">{taken(it)} of the {it.qty} you wanted</div>}
+          </>
+        ) : (
+          <>
+            <div className="from nobody">Nobody got this one</div>
+            <h3>{it.title}</h3>
+            <div className="hint">"Start next year's list" (in Edit list) will bring it along.</div>
+          </>
+        ),
+      };
+    }),
+    ...(view.offList ?? []).map((o: OffListGift) => ({
+      id: o.id,
+      inside: (
+        <>
+          <div className="from">From {joinNames(o.givers, meId)}</div>
+          <h3>{o.title}</h3>
+          <div className="hint">A surprise. It wasn't on your list.</div>
+        </>
+      ),
+    })),
+  ];
+  const allOpen = boxes.every((b) => open.has(b.id));
+  return (
+    <>
+      {boxes.map((b) => (
+        <div key={b.id} className="unwrap">
+          <div className="inside">{b.inside}</div>
+          {!open.has(b.id) && (
+            <button className={`lid ${opening === b.id ? "opening" : ""}`} onClick={(e) => unwrap(b.id, e)}>
+              <span>Tap to unwrap</span>
+            </button>
+          )}
+        </div>
+      ))}
+      {!allOpen && (
+        <button
+          className="btn"
+          onClick={() => {
+            confetti(innerWidth / 2, innerHeight / 3);
+            save(new Set(boxes.map((b) => b.id)));
+          }}
+        >
+          Unwrap them all
+        </button>
+      )}
+      <button className="btn ghost" style={{ alignSelf: "flex-start" }} onClick={onPlain}>
+        Show my list as usual
+      </button>
+    </>
   );
 }
