@@ -58,7 +58,13 @@ export function cleanLinks(v: unknown): Link[] {
     });
 }
 
-const now = () => new Date().toISOString();
+// The app's clock, which createApp sets from its config, so a test that moves the clock moves it
+// here too. Before this, actions read the real time while sign-in and reveal dates read the test's.
+let clock = () => new Date();
+export function useClock(fn: () => Date) {
+  clock = fn;
+}
+const now = () => clock().toISOString();
 
 // ===== loading with permission checks =====
 
@@ -211,7 +217,7 @@ export function claimItem(db: DB, userId: string, itemId: string) {
       const last = db
         .prepare(
           `SELECT COALESCE(u.name, u.suggested_name, u.email) AS name FROM claims c JOIN claim_givers g ON g.claim_id = c.id JOIN users u ON u.id = g.user_id
-           WHERE c.item_id = ? ORDER BY c.created_at DESC LIMIT 1`,
+           WHERE c.item_id = ? ORDER BY c.created_at DESC, c.rowid DESC LIMIT 1`,
         )
         .get(itemId) as { name: string } | undefined;
       throw new HttpError(409, `${last?.name ?? "Someone"} just took ${item.qty > 1 ? "the last one" : "this one"}. The list has been updated.`);
@@ -432,7 +438,7 @@ export function deleteList(db: DB, userId: string, listId: string) {
       .prepare(
         `SELECT u.email, COALESCE(i.title, c.title) AS title FROM claims c
          JOIN claim_givers g ON g.claim_id = c.id JOIN users u ON u.id = g.user_id
-         LEFT JOIN items i ON i.id = c.item_id WHERE c.list_id = ? ORDER BY c.created_at`,
+         LEFT JOIN items i ON i.id = c.item_id WHERE c.list_id = ? ORDER BY c.created_at, c.rowid`,
       )
       .all(listId) as { email: string; title: string }[];
     const giftsByEmail = new Map<string, string[]>();

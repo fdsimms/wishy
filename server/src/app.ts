@@ -26,6 +26,7 @@ type Env = { Variables: { user: auth.UserRow } };
 
 export function createApp(db: DB, mailer: Mailer, config: Config) {
   const now = config.now ?? (() => new Date());
+  act.useClock(now);
   const webOrigin = new URL(config.webUrl).origin;
   const app = new Hono<Env>();
   const linkTo = (hash: string) => `${config.webUrl}#/${hash}`;

@@ -88,7 +88,7 @@ export function listView(db: DB, list: ListRow, viewerId: string, today: string)
     .all(list.id) as unknown as ItemRow[];
 
   const claimRows = gifts
-    ? (db.prepare("SELECT id, item_id, title, price_cents, note, qty, status, stage FROM claims WHERE list_id = ? ORDER BY created_at").all(list.id) as unknown as ClaimRow[])
+    ? (db.prepare("SELECT id, item_id, title, price_cents, note, qty, status, stage FROM claims WHERE list_id = ? ORDER BY created_at, rowid").all(list.id) as unknown as ClaimRow[])
     : [];
   const toClaim = (c: ClaimRow): Claim => {
     const givers = giversOf(db, c.id);
@@ -123,7 +123,7 @@ export function listView(db: DB, list: ListRow, viewerId: string, today: string)
   // Comments are the gifters' own: the owner never gets them, not even after the reveal date.
   if (!isOwner) {
     const rows = db
-      .prepare("SELECT id, user_id, body, created_at FROM comments WHERE list_id = ? ORDER BY created_at")
+      .prepare("SELECT id, user_id, body, created_at FROM comments WHERE list_id = ? ORDER BY created_at, rowid")
       .all(list.id) as { id: string; user_id: string; body: string; created_at: string }[];
     view.comments = rows.map((r): Comment => ({ id: r.id, author: person(db, r.user_id), body: r.body, createdAt: r.created_at, mine: r.user_id === viewerId }));
   }
@@ -134,7 +134,7 @@ export function listView(db: DB, list: ListRow, viewerId: string, today: string)
         const claim = toClaim(c);
         return { id: c.id, title: c.title ?? "", priceCents: c.price_cents, note: c.note, givers: claim.givers, status: c.status, mine: claim.mine };
       });
-    const ideaRows = db.prepare("SELECT id, title, url, suggested_by FROM ideas WHERE list_id = ? ORDER BY created_at").all(list.id) as {
+    const ideaRows = db.prepare("SELECT id, title, url, suggested_by FROM ideas WHERE list_id = ? ORDER BY created_at, rowid").all(list.id) as {
       id: string;
       title: string;
       url: string;
@@ -157,14 +157,14 @@ export function homeView(db: DB, userId: string): HomeView {
       `SELECT l.id, l.title,
          (SELECT COUNT(*) FROM items i WHERE i.list_id = l.id AND i.removed_at IS NULL) AS itemCount,
          (SELECT COUNT(*) FROM list_viewers v WHERE v.list_id = l.id) AS viewerCount
-       FROM lists l WHERE l.owner_id = ? ORDER BY l.created_at DESC`,
+       FROM lists l WHERE l.owner_id = ? ORDER BY l.created_at DESC, l.rowid DESC`,
     )
     .all(userId) as HomeView["mine"];
 
   const sharedRows = db
     .prepare(
       `SELECT l.id, l.title, l.owner_id FROM lists l JOIN list_viewers v ON v.list_id = l.id
-       WHERE v.user_id = ? ORDER BY l.created_at DESC`,
+       WHERE v.user_id = ? ORDER BY l.created_at DESC, l.rowid DESC`,
     )
     .all(userId) as { id: string; title: string; owner_id: string }[];
   const shared = sharedRows.map((l) => {
@@ -204,7 +204,7 @@ export function shoppingView(db: DB, userId: string): ShoppingGift[] {
        JOIN lists l ON l.id = c.list_id
        LEFT JOIN items i ON i.id = c.item_id
        WHERE g.user_id = ?
-       ORDER BY c.created_at`,
+       ORDER BY c.created_at, c.rowid`,
     )
     .all(userId) as {
     id: string;
