@@ -19,7 +19,8 @@ npm run verify       # tsc, vitest, vite build, git status: run it before every 
   `seesGifts` (`server/src/views.ts`) and gets a case in `server/test/visibility.test.ts`. That
   includes indirect leaks: an error the owner can trigger must not reveal that something was bought
   (`updateItem` accepts a lower quantity rather than refusing for that reason), and emails must
-  never tell an owner about their own gifts.
+  never tell an owner about their own gifts. Comments between gifters are stricter still: the owner
+  never gets them, even after the reveal date (`listView`, `server/test/comments.test.ts`).
 - **"Fill in" fetches whatever a person pastes**, so `server/src/preview.ts` refuses private
   addresses inside the connection's own DNS lookup (Fly's internal network is one). Any new
   server-side fetch of a user-supplied address goes through `fetchPreview`'s guard.

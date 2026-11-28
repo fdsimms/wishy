@@ -175,7 +175,23 @@ export function createApp(db: DB, mailer: Mailer, config: Config) {
   // ===== lists =====
 
   app.post("/api/lists", async (c) => c.json({ id: act.createList(db, me(c).id, await body(c)) }));
-  app.get("/api/lists/:id", (c) => c.json(viewOf(c.req.param("id"), me(c).id)));
+  app.get("/api/lists/:id", (c) => {
+    const view = viewOf(c.req.param("id"), me(c).id);
+    if (!view.isOwner) act.markRead(db, view.id, me(c).id);
+    return c.json(view);
+  });
+  app.put("/api/lists/:id/order", async (c) => {
+    act.reorderItems(db, me(c).id, c.req.param("id"), (await body(c)).itemIds);
+    return c.json(viewOf(c.req.param("id"), me(c).id));
+  });
+  app.post("/api/lists/:id/comments", async (c) => {
+    act.addComment(db, me(c).id, c.req.param("id"), await body(c));
+    return c.json(viewOf(c.req.param("id"), me(c).id));
+  });
+  app.delete("/api/comments/:id", (c) => {
+    const listId = act.deleteComment(db, me(c).id, c.req.param("id"));
+    return c.json(viewOf(listId, me(c).id));
+  });
   app.patch("/api/lists/:id", async (c) => {
     act.updateList(db, me(c).id, c.req.param("id"), await body(c));
     return c.json(viewOf(c.req.param("id"), me(c).id));

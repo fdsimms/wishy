@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import type { Claim, Item, ListView } from "../../../shared/types.ts";
+import type { Claim, Comment, Item, ListView } from "../../../shared/types.ts";
 import { api, errorText } from "../api.ts";
 import { Avatar, EyeOffIcon, GiftIcon, PRIORITY_LABEL, TopBar, joinNames, longDate, money, useMe, useToast } from "../ui.tsx";
 import { ItemSheet } from "../sheets/ItemSheet.tsx";
@@ -16,27 +16,49 @@ export function ListScreen({ id }: { id: string }) {
   const [error, setError] = useState("");
   const [sheet, setSheet] = useState<SheetState>(null);
   const [confirmRemove, setConfirmRemove] = useState<string | null>(null);
+  const [arranging, setArranging] = useState(false);
   const busy = useRef(false);
 
   useEffect(() => {
     api<ListView>("GET", `/api/lists/${id}`).then(setView, (e) => setError(errorText(e)));
   }, [id]);
 
-  /** Runs a change that answers with the list, one at a time so a double tap doesn't claim twice. */
-  const run = async (method: string, path: string, body?: unknown, done?: string) => {
-    if (busy.current) return;
+  /**
+   * Runs a change that answers with the list, one at a time so a double tap doesn't claim twice.
+   * Resolves true when the change was made.
+   */
+  const run = async (method: string, path: string, body?: unknown, done?: string): Promise<boolean> => {
+    if (busy.current) return false;
     busy.current = true;
     try {
       const next = await api<ListView>(method, path, body);
       if (next.id === id) setView(next);
       if (done) toast(done);
+      return true;
     } catch (e) {
       toast(errorText(e));
       // Someone else may have changed the list; show it as it is now.
       api<ListView>("GET", `/api/lists/${id}`).then(setView, () => {});
+      return false;
     } finally {
       busy.current = false;
     }
+  };
+
+  /**
+   * Moves an item and saves the whole order. The screen changes at once; the server's answer isn't
+   * applied, since a quick second tap can be answered first. A refusal reloads the list.
+   */
+  const move = (index: number, delta: number) => {
+    if (!view) return;
+    const items = [...view.items];
+    const [item] = items.splice(index, 1);
+    items.splice(index + delta, 0, item);
+    setView({ ...view, items });
+    api("PUT", `/api/lists/${id}/order`, { itemIds: items.map((x) => x.id) }).catch((e) => {
+      toast(errorText(e));
+      api<ListView>("GET", `/api/lists/${id}`).then(setView, () => {});
+    });
   };
 
   if (error)
@@ -103,23 +125,52 @@ export function ListScreen({ id }: { id: string }) {
         ) : (
           <div className="banner gifter">
             <GiftIcon />
-            <div>{ownerName} can't see what's been bought, the gifts not on the list, or the ideas.</div>
+            <div>{ownerName} can't see what's been bought, the gifts not on the list, the ideas or the comments.</div>
           </div>
         )}
 
-        {owner && (
-          <button className="btn primary full" onClick={() => setSheet({ kind: "item" })}>
-            Add something
-          </button>
+        {owner && !arranging && (
+          <div className="row">
+            <button className="btn primary spacer" onClick={() => setSheet({ kind: "item" })}>
+              Add something
+            </button>
+            {view.items.length > 1 && (
+              <button className="btn" onClick={() => setArranging(true)}>
+                Arrange
+              </button>
+            )}
+          </div>
+        )}
+        {owner && arranging && (
+          <div className="row">
+            <span className="hint spacer">Put what you want most at the top. Everyone sees this order.</span>
+            <button className="btn primary" onClick={() => setArranging(false)}>
+              Done
+            </button>
+          </div>
         )}
 
         {view.items.length === 0 && <p className="empty">{owner ? "Nothing on your list yet. Add the first thing you'd like." : `${ownerName} hasn't added anything yet.`}</p>}
 
-        {view.items.map((it) => (
+        {view.items.map((it, i) => (
           <div key={it.id} className={`item ${!owner && isTaken(it) && !it.claims?.some((c) => c.mine) ? "done" : ""}`}>
             <ItemBody item={it} />
             {view.seesGifts && it.claims && <ClaimTags item={it} meId={me.id} />}
-            {owner ? (
+            {owner && arranging ? (
+              <div className="actions">
+                <button className="btn small" disabled={i === 0} onClick={() => move(i, -1)} aria-label={`Move ${it.title} up`}>
+                  ↑ Up
+                </button>
+                <button className="btn small" disabled={i === view.items.length - 1} onClick={() => move(i, 1)} aria-label={`Move ${it.title} down`}>
+                  ↓ Down
+                </button>
+                {i > 0 && (
+                  <button className="btn ghost small" onClick={() => move(i, -i)}>
+                    Move to the top
+                  </button>
+                )}
+              </div>
+            ) : owner ? (
               confirmRemove === it.id ? (
                 <div className="inline-confirm">
                   Remove {it.title}? If someone is already getting it, they'll get an email so they can cancel it.
@@ -220,6 +271,8 @@ export function ListScreen({ id }: { id: string }) {
         </div>
       )}
 
+      {!owner && view.comments && <Comments comments={view.comments} ownerName={ownerName} run={run} listId={view.id} />}
+
       {sheet?.kind === "item" && <ItemSheet listId={view.id} item={sheet.item} onSaved={setView} onClose={() => setSheet(null)} />}
       {sheet?.kind === "share" && <ShareSheet view={view} onChanged={setView} onClose={() => setSheet(null)} />}
       {sheet?.kind === "settings" && <ListSettingsSheet view={view} onSaved={setView} onClose={() => setSheet(null)} />}
@@ -289,7 +342,7 @@ function ClaimTags({ item: it, meId }: { item: Item; meId: string }) {
   );
 }
 
-function GifterActions({ item: it, run, ownerName }: { item: Item; run: (m: string, p: string, b?: unknown, done?: string) => Promise<void>; ownerName: string }) {
+function GifterActions({ item: it, run, ownerName }: { item: Item; run: (m: string, p: string, b?: unknown, done?: string) => Promise<boolean>; ownerName: string }) {
   const mine = it.claims?.find((c) => c.mine);
   const full = isTaken(it);
   const buttons = [];
@@ -327,4 +380,50 @@ function GifterActions({ item: it, run, ownerName }: { item: Item; run: (m: stri
       );
   }
   return buttons.length ? <div className="actions">{buttons}</div> : null;
+}
+
+function Comments({ comments, ownerName, listId, run }: { comments: Comment[]; ownerName: string; listId: string; run: (m: string, p: string, b?: unknown, done?: string) => Promise<boolean> }) {
+  const [body, setBody] = useState("");
+  const [sending, setSending] = useState(false);
+  const post = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSending(true);
+    // Keep what they typed unless it was posted.
+    if (await run("POST", `/api/lists/${listId}/comments`, { body })) setBody("");
+    setSending(false);
+  };
+  return (
+    <div className="section">
+      <h2>Comments</h2>
+      <div className="card">
+        {comments.length ? (
+          comments.map((c) => (
+            <div key={c.id} className="offlist">
+              <div className="what">
+                <div className="comment-body">{c.body}</div>
+                <div className="by">
+                  {c.mine ? "You" : c.author.name} ·{" "}
+                  {new Date(c.createdAt).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}
+                </div>
+              </div>
+              {c.mine && (
+                <button className="btn ghost small danger" onClick={() => run("DELETE", `/api/comments/${c.id}`)}>
+                  Delete
+                </button>
+              )}
+            </div>
+          ))
+        ) : (
+          <p className="empty">No comments yet. Use these to plan gifts together, e.g. who's going in on what.</p>
+        )}
+      </div>
+      <form className="field" onSubmit={post}>
+        <label htmlFor="comment-body">Add a comment</label>
+        <textarea id="comment-body" value={body} onChange={(e) => setBody(e.target.value)} placeholder={`Everyone but ${ownerName} will see this`} />
+        <button className="btn" style={{ alignSelf: "flex-start" }} disabled={sending || !body.trim()}>
+          {sending ? "Posting…" : "Post"}
+        </button>
+      </form>
+    </div>
+  );
 }
