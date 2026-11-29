@@ -192,7 +192,7 @@ export function groupInviteEmail(to: string, fromName: string, groupName: string
 
 export function listDeletedEmail(to: string, ownerName: string, listTitle: string, gifts: string[], shopping: string): Email {
   return compose(to, `${ownerName} deleted their list "${listTitle}"`, `${ownerName} deleted their list`, [
-    { p: `${ownerName} deleted their wishlist "${listTitle}" on Wishy, so it's gone from Your shopping too. Here's what you'd marked on it, in case you need it:` },
+    { p: `${ownerName} deleted their wishlist "${listTitle}" on Wishy, so it's gone from "Your shopping" too. Here's what you'd marked on it, in case you need it:` },
     { items: gifts },
     { button: "Open Your shopping", href: shopping },
   ]);
@@ -201,7 +201,7 @@ export function listDeletedEmail(to: string, ownerName: string, listTitle: strin
 export function accountDeletedEmail(to: string, ownerName: string, lists: { list: string; gifts: string[] }[], shopping: string): Email {
   const several = lists.length > 1;
   return compose(to, `${ownerName} deleted their Wishy account`, `${ownerName} deleted their account`, [
-    { p: `${ownerName} deleted their Wishy account, so their wishlist${several ? "s are" : " is"} gone, and the gifts you'd marked on ${several ? "them" : "it"} are gone from Your shopping. Here's what they were, in case you need them:` },
+    { p: `${ownerName} deleted their Wishy account, so their wishlist${several ? "s are" : " is"} gone, and the gifts you'd marked on ${several ? "them" : "it"} are gone from "Your shopping". Here's what they were, in case you need them:` },
     { items: lists.flatMap((l) => l.gifts.map((g) => (several ? `${g} (on "${l.list}")` : g))) },
     { button: "Open Your shopping", href: shopping },
   ]);
