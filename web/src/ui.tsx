@@ -23,6 +23,23 @@ const ICON_PATHS: Record<string, string[]> = {
   "chevron-right": ["m9 18 6-6-6-6"],
   "chevron-left": ["m15 18-6-6 6-6"],
   grip: ["M9 5h.01", "M9 12h.01", "M9 19h.01", "M15 5h.01", "M15 12h.01", "M15 19h.01"],
+  gamepad: ["M6 12h4", "M8 10v4", "M15 13h.01", "M18 11h.01", "M17.32 5H6.68a4 4 0 0 0-3.98 3.59L2 14.5A3 3 0 0 0 5 18c1 0 1.5-.5 2-1l1.4-1.4A2 2 0 0 1 9.8 15h4.4a2 2 0 0 1 1.4.6L17 17c.5.5 1 1 2 1a3 3 0 0 0 3-3.5l-.7-5.9A4 4 0 0 0 17.32 5z"],
+  book: ["M4 19.5A2.5 2.5 0 0 1 6.5 17H20", "M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"],
+  shirt: ["M20.38 3.46 16 2a4 4 0 0 1-8 0L3.62 3.46a2 2 0 0 0-1.34 2.23l.58 3.47a1 1 0 0 0 .99.84H6v10c0 1.1.9 2 2 2h8a2 2 0 0 0 2-2V10h2.15a1 1 0 0 0 .99-.84l.58-3.47a2 2 0 0 0-1.34-2.23z"],
+  sock: ["M8 3h7v9l5 4.5a2.5 2.5 0 0 1-1.7 4.3H9.5A3.5 3.5 0 0 1 6 17.3V3", "M8 7h7"],
+  headphones: ["M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3"],
+  phone: ["M7 2h10a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z", "M12 18h.01"],
+  coffee: ["M10 2v2", "M14 2v2", "M6 2v2", "M16 8a1 1 0 0 1 1 1v8a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V9a1 1 0 0 1 1-1h14a4 4 0 1 1 0 8h-1"],
+  utensils: ["M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2", "M7 2v20", "M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3zm0 0v7"],
+  star: ["M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"],
+  palette: ["M12 22a1 1 0 0 1 0-20 10 9 0 0 1 10 9 5 5 0 0 1-5 5h-2.25a1.75 1.75 0 0 0-1.4 2.8l.3.4A1.75 1.75 0 0 1 12 22z", "M13.5 6.5h.01", "M17.5 10.5h.01", "M6.5 12.5h.01", "M8.5 7.5h.01"],
+  ball: ["M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0z", "M4.9 4.9c3.5 3.5 3.5 10.7 0 14.2", "M19.1 4.9c-3.5 3.5-3.5 10.7 0 14.2", "M2 12h20"],
+  mountain: ["m8 3 4 8 5-5 5 15H2L8 3z"],
+  sparkle: ["M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z", "M19 16v4", "M17 18h4"],
+  sprout: ["M7 20h10", "M10 20c5.5-2.5.8-6.4 3-10", "M9.5 9.4c1.1.8 1.8 2.2 2.3 3.7-2 .4-3.5.4-4.8-.3-1.2-.6-2.3-1.9-3-4.2 2.8-.5 4.4 0 5.5.8z", "M14.1 6a7 7 0 0 0-1.1 4c1.9-.1 3.3-.6 4.3-1.4 1-1 1.6-2.3 1.7-4.6-2.7.1-4 1-4.9 2z"],
+  music: ["M9 18V5l12-2v13", "M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0z", "M21 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z"],
+  gem: ["M6 3h12l4 6-10 13L2 9z", "M11 3 8 9l4 13 4-13-3-6", "M2 9h20"],
+  armchair: ["M19 9V6a2 2 0 0 0-2-2H7a2 2 0 0 0-2 2v3", "M3 16a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-5a2 2 0 0 0-4 0v1.5a.5.5 0 0 1-.5.5h-9a.5.5 0 0 1-.5-.5V11a2 2 0 0 0-4 0z", "M5 18v2", "M19 18v2"],
   pencil: ["M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z", "m15 5 4 4"],
   clock: ["M12 6v6l4 2", "M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0z"],
 };
@@ -49,22 +66,6 @@ export function PriorityBadge({ priority }: { priority: Priority }) {
   );
 }
 
-/** A little wrapped present, drawn once and used on the sign-in screen, in empty states and as a stand-in for a missing picture. */
-export function GiftBox({ size = 64, className = "" }: { size?: number; className?: string }) {
-  return (
-    <svg className={`gb ${className}`} width={size} height={size} viewBox="0 0 64 64" aria-hidden="true">
-      <rect x="9" y="28" width="46" height="29" rx="4" fill="var(--gb-box, var(--ribbon))" />
-      <rect x="9" y="28" width="46" height="8" rx="3" fill="#000" opacity="0.1" />
-      <rect x="5" y="20" width="54" height="12" rx="4" fill="var(--gb-box, var(--ribbon))" />
-      <rect x="5" y="20" width="54" height="12" rx="4" fill="#fff" opacity="0.14" />
-      <rect x="28" y="20" width="8" height="37" fill="var(--gb-rib, var(--cap))" />
-      <path d="M32 20 C22 4 8 8 13 17 C16 22 27 21 32 20Z" fill="var(--gb-rib, var(--cap))" />
-      <path d="M32 20 C42 4 56 8 51 17 C48 22 37 21 32 20Z" fill="var(--gb-rib, var(--cap))" />
-      <circle cx="32" cy="20" r="4.5" fill="#000" opacity="0.18" />
-    </svg>
-  );
-}
-
 /** What a list says when there's nothing on it yet: a little picture and a friendly line, not a gray sentence. */
 export function Nothing({ icon = "gift", children }: { icon?: IconName; children: ReactNode }) {
   return (
@@ -77,18 +78,29 @@ export function Nothing({ icon = "gift", children }: { icon?: IconName; children
 
 export { ICONS, guessIcon };
 
+/** The line icon for each emoji an owner can pick (the emoji is what's stored; this is what's drawn). */
+const ICON_FOR: Record<string, IconName> = {
+  "🎮": "gamepad", "📚": "book", "👕": "shirt", "🧦": "sock", "🎧": "headphones", "📱": "phone", "🍳": "utensils", "☕": "coffee", "🧸": "star",
+  "🎨": "palette", "⚽": "ball", "🥾": "mountain", "💄": "sparkle", "🌱": "sprout", "🎵": "music", "💎": "gem", "🛋️": "armchair", "🎁": "gift",
+};
+export const iconFor = (emoji: string): IconName | undefined => ICON_FOR[emoji];
+
 /**
- * An item's picture, or a stand-in tile tinted by how much it's wanted: the icon the owner picked,
- * else one guessed from its name, else a little present. A picture that won't load falls back to the tile.
+ * An item's picture, or a quiet line icon on a plain tile: the one the owner picked, else one guessed
+ * from its name. With neither (and no picture) there's no tile at all, so a list of plain items
+ * isn't a column of identical placeholders. A picture that won't load falls back the same way.
  */
-export function Thumb({ src, priority, title = "", emoji = "", size = 72 }: { src: string; priority: Priority; title?: string; emoji?: string; size?: number }) {
+export function Thumb({ src, title = "", emoji = "", size = 72 }: { src: string; title?: string; emoji?: string; size?: number }) {
   const [broken, setBroken] = useState(false);
   useEffect(() => setBroken(false), [src]);
-  if (src && !broken) return <img className="thumb" style={{ "--t": `${size}px` } as React.CSSProperties} src={src} alt="" width={size} height={size} loading="lazy" referrerPolicy="no-referrer" onError={() => setBroken(true)} />;
+  const style = { "--t": `${size}px` } as React.CSSProperties;
+  if (src && !broken) return <img className="thumb" style={style} src={src} alt="" width={size} height={size} loading="lazy" referrerPolicy="no-referrer" onError={() => setBroken(true)} />;
   const icon = emoji || guessIcon(title);
+  if (!icon) return null;
+  const name = iconFor(icon);
   return (
-    <span className={`thumb ph ${priority}`} style={{ "--t": `${size}px` } as React.CSSProperties} aria-hidden="true">
-      {icon || <GiftBox size={size * 0.6} />}
+    <span className="thumb ph" style={style} aria-hidden="true">
+      {name ? <Icon name={name} size={size * 0.44} /> : icon}
     </span>
   );
 }
@@ -165,7 +177,7 @@ export function joinNames(people: Person[], meId?: string): string {
 export const MeContext = createContext<Me>(null as unknown as Me);
 export const useMe = () => useContext(MeContext);
 
-const COLORS = ["#2f6f55", "#a8483a", "#44608f", "#7d5f2a", "#6a4c86", "#2f7077", "#8a4a2b"];
+const COLORS = ["#2f6f55", "#a8483a", "#44608f", "#7d5f2a", "#6a4c86", "#2f7077", "#4d5f73"];
 /** A person: their initial on a flat circle, in a color that's theirs wherever they appear. */
 export function Avatar({ person, size = 38 }: { person: Person; size?: number }) {
   let h = 0;
@@ -235,12 +247,12 @@ export function useSnow(ref: React.RefObject<HTMLCanvasElement | null>) {
     const ctx = cv.getContext("2d")!;
     cv.width = cv.clientWidth * 2;
     cv.height = cv.clientHeight * 2;
-    const flakes = Array.from({ length: 40 }, () => ({ x: Math.random() * cv.width, y: Math.random() * cv.height, r: Math.random() * 3 + 1.5, v: Math.random() * 0.6 + 0.3, w: Math.random() * 6 }));
+    const flakes = Array.from({ length: 30 }, () => ({ x: Math.random() * cv.width, y: Math.random() * cv.height, r: Math.random() * 2 + 1.2, v: Math.random() * 0.6 + 0.3, w: Math.random() * 6 }));
     let raf = 0;
     const still = STILL();
     const draw = (t: number) => {
       ctx.clearRect(0, 0, cv.width, cv.height);
-      ctx.fillStyle = "rgba(255,255,255,.75)";
+      ctx.fillStyle = "rgba(255,255,255,.4)";
       for (const f of flakes) {
         if (!still) {
           f.y += f.v;
@@ -275,10 +287,11 @@ export const Bow = () => (
 export function Logo({ size = 22 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" className="logo">
-      <rect x="3" y="10" width="18" height="11" rx="2" fill="currentColor" />
-      <rect x="2" y="6.5" width="20" height="4.5" rx="1.5" fill="currentColor" opacity="0.8" />
-      <rect x="10.8" y="6.5" width="2.4" height="14.5" fill="var(--bg)" />
-      <path d="M12 6.5C9.5 1.5 5.5 3.5 7.5 5.5 8.5 6.5 11 6.5 12 6.5ZM12 6.5C14.5 1.5 18.5 3.5 16.5 5.5 15.5 6.5 13 6.5 12 6.5Z" fill="currentColor" />
+      <path d="M4 11.5h16V19a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z" fill="currentColor" />
+      <rect x="3" y="7.5" width="18" height="3.25" rx="1" fill="currentColor" />
+      <rect x="11" y="7.5" width="2" height="13.5" fill="var(--bg)" />
+      <path d="M12 7.5C12 7.5 9.5 7.5 8.3 6.4 7.2 5.4 7.4 3.6 8.8 3.4 10.4 3.2 11.6 5.4 12 7.5z" fill="currentColor" />
+      <path d="M12 7.5C12 7.5 14.5 7.5 15.7 6.4 16.8 5.4 16.6 3.6 15.2 3.4 13.6 3.2 12.4 5.4 12 7.5z" fill="currentColor" />
     </svg>
   );
 }

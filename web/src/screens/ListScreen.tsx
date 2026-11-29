@@ -133,12 +133,11 @@ export function ListScreen({ id }: { id: string }) {
     <div className="listpage">
       <TopBar back />
       {owner ? (
-        <div className="row" style={{ marginTop: 4, alignItems: "flex-start" }}>
+        <div className="pagehead">
           <div className="spacer">
             <h1>Your wish list</h1>
-            <p className="hint" style={{ margin: "4px 0 0" }}>
+            <p className="hint">
               {view.title} · {view.items.length === 1 ? "1 wish" : `${view.items.length} wishes`}
-              {view.items.length > 1 && ". Use Arrange to put your favorites first."}
             </p>
           </div>
           <button className="btn small" onClick={() => setSheet({ kind: "settings" })}>
@@ -167,34 +166,38 @@ export function ListScreen({ id }: { id: string }) {
         </>
       )}
 
-      <div className="stack" style={{ marginTop: 16 }}>
+      <div className="stack page-body">
         {owner ? (
           <div className="banner owner">
-            <Icon name={view.seesGifts ? "gift" : "eye-off"} className="em" size={22} />
-            <div>
-              {view.seesGifts ? (
-                <>
-                  <b>Ta-da!</b> It's past your reveal date, so you can see who got you what.
-                </>
-              ) : (
-                <>
-                  <b>No peeking!</b> Everyone you share with can see what's been bought.{" "}
-                  {view.revealOn ? `You'll find out on ${longDate(view.revealOn)}.` : "You've chosen never to find out."}
-                </>
-              )}
-              <div className="hint" style={{ marginTop: 8 }}>
-                {view.people.length ? `Shared with ${joinNames(view.people)}` : "Not shared with anyone yet"}
-              </div>
-              <button className="btn ghost small" style={{ marginLeft: -10 }} onClick={() => setSheet({ kind: "share" })}>
-                {view.people.length ? "Change who sees it" : "Share"}
-              </button>
+            <Icon name={view.seesGifts ? "gift" : "eye-off"} className="em" size={20} />
+            <div className="banner-text">
+              <p>
+                {view.seesGifts ? (
+                  <>
+                    <b>Ta-da!</b> It's past your reveal date, so you can see who got you what.
+                  </>
+                ) : (
+                  <>
+                    <b>No peeking!</b> Everyone you share with can see what's been bought.{" "}
+                    {view.revealOn ? `You'll find out on ${longDate(view.revealOn)}.` : "You've chosen never to find out."}
+                  </>
+                )}
+              </p>
+              <p className="hint">
+                {view.people.length ? `Shared with ${joinNames(view.people)}` : "Not shared with anyone yet"} ·{" "}
+                <button className="linkbtn" onClick={() => setSheet({ kind: "share" })}>
+                  {view.people.length ? "Change who sees it" : "Share"}
+                </button>
+              </p>
             </div>
           </div>
         ) : (
           <div className="banner gifter">
-            <Icon name="lock" className="em" size={22} />
-            <div>
-              <b>Shh!</b> {ownerName} can't see what's been bought, the gifts not on the list, the ideas or the comments.
+            <Icon name="lock" className="em" size={20} />
+            <div className="banner-text">
+              <p>
+                <b>Shh!</b> {ownerName} can't see what's been bought, the gifts not on the list, the ideas or the comments.
+              </p>
             </div>
           </div>
         )}
@@ -374,7 +377,7 @@ const wrapped = (it: Item, seesGifts: boolean) => seesGifts && (it.claims?.lengt
 function ItemBody({ item: it, showPriority, after }: { item: Item; showPriority: boolean; after?: React.ReactNode }) {
   return (
     <div className="itembody">
-      <Thumb src={it.image} priority={it.priority} title={it.title} emoji={it.emoji} />
+      <Thumb src={it.image} title={it.title} emoji={it.emoji} />
       <div className="itext">
         {showPriority && <PriorityBadge priority={it.priority} />}
         <div className="head">
@@ -386,16 +389,18 @@ function ItemBody({ item: it, showPriority, after }: { item: Item; showPriority:
         </div>
         {it.openEnded && <div className="hint">More than one person can get this.</div>}
         {it.notes && <div className="notes">{it.notes}</div>}
-        {it.links.length > 0 && (
-          <div className="links">
-            {it.links.map((l, i) => (
-              <a key={i} href={l.url} target="_blank" rel="noopener noreferrer">
-                {l.label} <Icon name="arrow-up-right" size={14} />
-              </a>
-            ))}
+        {(it.links.length > 0 || after) && (
+          <div className="meta-row">
+            <div className="links">
+              {it.links.map((l, i) => (
+                <a key={i} href={l.url} target="_blank" rel="noopener noreferrer">
+                  {l.label} <Icon name="arrow-up-right" size={14} />
+                </a>
+              ))}
+            </div>
+            {after}
           </div>
         )}
-        {after}
       </div>
     </div>
   );
@@ -589,7 +594,7 @@ function Reveal({ view, meId, onPlain }: { view: ListView; meId: string; onPlain
         id: it.id,
         inside: (
           <div className="itembody">
-            <Thumb src={it.image} priority={it.priority} title={it.title} emoji={it.emoji} size={72} />
+            <Thumb src={it.image} title={it.title} emoji={it.emoji} size={72} />
             <div className="itext">
               {givers.length ? (
                 <>

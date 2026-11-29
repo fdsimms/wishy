@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import type { Item, LinkPreview, ListView, Priority } from "../../../shared/types.ts";
 import { api, errorText } from "../api.ts";
-import { ICONS, PRIORITY_LABEL, PriceInput, Sheet, Thumb, filledIn, guessIcon, dollars, parsePrice, useToast } from "../ui.tsx";
+import { ICONS, Icon, PRIORITY_LABEL, PriceInput, Sheet, Thumb, filledIn, guessIcon, iconFor, dollars, parsePrice, useToast } from "../ui.tsx";
 
 /** Adds an item to the owner's list, or edits one. */
 export function ItemSheet({ listId, item, onSaved, onClose }: { listId: string; item?: Item; onSaved: (v: ListView) => void; onClose: () => void }) {
@@ -130,7 +130,7 @@ export function ItemSheet({ listId, item, onSaved, onClose }: { listId: string; 
         {fillNote && <span className="hint">{fillNote}</span>}
         {image && (
           <div className="sheet-pic">
-            <Thumb src={image} priority={priority} title={title} emoji={emoji} size={72} />
+            <Thumb src={image} title={title} emoji={emoji} size={72} />
             <button className="btn small" onClick={() => setImage("")}>
               Remove picture
             </button>
@@ -151,11 +151,11 @@ export function ItemSheet({ listId, item, onSaved, onClose }: { listId: string; 
           <span className="fieldlabel">Icon</span>
           <div className="icons" role="group" aria-label="Icon for this item">
             <button type="button" className={`auto ${emoji === "" ? "on" : ""}`} aria-pressed={emoji === ""} onClick={() => setEmoji("")}>
-              Automatic <span aria-hidden="true">{guessIcon(title) || "🎁"}</span>
+              Automatic {iconFor(guessIcon(title)) && <Icon name={iconFor(guessIcon(title))!} size={20} />}
             </button>
             {ICONS.map(([e, name]) => (
               <button type="button" key={e} className={emoji === e ? "on" : ""} aria-label={name} aria-pressed={emoji === e} onClick={() => setEmoji(e)}>
-                {e}
+                {iconFor(e) ? <Icon name={iconFor(e)!} size={22} /> : e}
               </button>
             ))}
           </div>
