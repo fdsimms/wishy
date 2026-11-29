@@ -167,3 +167,17 @@ describe("item pictures", () => {
     expect(added.json.items.find((i: { title: string }) => i.title === "AeroPress Go").image).toBe("");
   });
 });
+
+describe("item icons", () => {
+  it("keeps one emoji and drops anything else", async () => {
+    const t = await family();
+    const added = await t.frankie.call("POST", `/api/lists/${t.listId}/items`, { title: "Zelda", emoji: "🎮" });
+    expect(added.json.items[0].emoji).toBe("🎮");
+    expect((await t.mum.call("GET", `/api/lists/${t.listId}`)).json.items[0].emoji).toBe("🎮");
+    const id = added.json.items[0].id as string;
+    for (const bad of ["abc", "<b>🎮</b>", "🎮".repeat(20), 7, "  "]) {
+      const res = await t.frankie.call("PATCH", `/api/items/${id}`, { title: "Zelda", emoji: bad });
+      expect(res.json.items.find((i: { id: string }) => i.id === id).emoji).toBe("");
+    }
+  });
+});
