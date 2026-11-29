@@ -451,4 +451,3 @@ details.more > :not(summary) { margin-top: var(--s-2); }
   @keyframes netslide { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
 }
 body.is-busy { cursor: progress; }
-.boot { display: flex; flex-direction: column; }

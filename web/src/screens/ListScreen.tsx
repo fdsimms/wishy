@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { Claim, Comment, Item, ListView, OffListGift } from "../../../shared/types.ts";
-import { ApiError, api, errorText } from "../api.ts";
+import { ApiError, api, errorText, useLastAnswer } from "../api.ts";
 import { ListSkeleton } from "../skeletons.tsx";
 import { Avatar, Bow, GiftProgress, Icon, Nothing, PriorityBadge, Thumb, SlowNote, TopBar, confetti, useTitle, filledIn, joinNames, longDate, money, stepBody, useMe, useToast, type IconName } from "../ui.tsx";
 import { ItemSheet } from "../sheets/ItemSheet.tsx";
@@ -15,7 +15,8 @@ type SheetState = { kind: "item"; item?: Item } | { kind: "bulk" } | { kind: "sh
 export function ListScreen({ id, share }: { id: string; share?: boolean }) {
   const me = useMe();
   const toast = useToast();
-  const [view, setViewState] = useState<ListView | null>(null);
+  // A list you've opened before shows as you left it while the newest copy loads.
+  const [view, setViewState] = useLastAnswer<ListView>(`/api/lists/${id}`);
   // Comments that were new when this list was opened. Opening it marks them read, so the next answer
   // from the server (after any change) calls them old; this keeps them marked until you leave. Taken
   // from every answer as it arrives, since two that arrive together are drawn only once.
@@ -136,7 +137,7 @@ export function ListScreen({ id, share }: { id: string; share?: boolean }) {
 
   if (error)
     return (
-      <>
+      <div className="listpage">
         <TopBar back />
         <p className="error">{error}</p>
         {/* A list that isn't there stays not there; anything else may work on a second try. */}
@@ -145,7 +146,7 @@ export function ListScreen({ id, share }: { id: string; share?: boolean }) {
             Try again
           </button>
         )}
-      </>
+      </div>
     );
   if (!view)
     return (

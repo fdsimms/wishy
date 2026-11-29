@@ -2,15 +2,16 @@ import { useEffect, useRef, useState } from "react";
 import type { Budget, Person, SavedIdea, ShoppingView } from "../../../shared/types.ts";
 import { SavedIdeaSheet } from "../sheets/SavedIdeaSheet.tsx";
 import { ShoppingSkeleton } from "../skeletons.tsx";
-import { api, errorText } from "../api.ts";
+import { api, errorText, useLastAnswer } from "../api.ts";
 import { Avatar, GiftProgress, Icon, Nothing, PriceInput, SlowNote, TopBar, useTitle, confetti, dollars, joinNames, money, parsePrice, stepBody, useToast } from "../ui.tsx";
 
 /** Everything this person is getting, for everyone, grouped by who it's for, with their budgets. */
 export function Shopping() {
   useTitle("Your shopping");
   const toast = useToast();
-  const [data, setData] = useState<ShoppingView | null>(null);
-  const [everyone, setEveryone] = useState<Person[]>([]);
+  const [data, setData] = useLastAnswer<ShoppingView>("/api/shopping");
+  const [everyoneAnswer, setEveryone] = useLastAnswer<Person[]>("/api/people");
+  const everyone = everyoneAnswer ?? [];
   const [error, setError] = useState("");
   const [editing, setEditing] = useState<string | null>(null);
   const [newFor, setNewFor] = useState("");

@@ -1,3 +1,5 @@
+import { useEffect, useState } from "react";
+
 // The server lives on its own subdomain; the session cookie is sent because both are frankiesimms.com.
 const BASE = (import.meta.env.VITE_API_URL as string | undefined) ?? "http://localhost:8787";
 
@@ -21,6 +23,24 @@ export const subscribeBusy = (l: () => void) => {
 };
 export const isBusy = () => inflight > 0;
 
+// The last answer to each GET, so a screen you've already been to comes back as you left it, at once,
+// instead of as a loading placeholder that jumps when the answer arrives. The screen still asks again
+// and shows the new answer. Only in memory, and emptied whenever someone signs in or out, so one
+// person's answers are never shown to another.
+const lastAnswers = new Map<string, unknown>();
+
+/**
+ * A screen's copy of what GET `path` answers: it starts as the last answer, if there was one, and
+ * whatever the screen sets it to (after a change, say) is what it starts as next time.
+ */
+export function useLastAnswer<T>(path: string) {
+  const [value, setValue] = useState<T | null>(() => (lastAnswers.get(path) as T | undefined) ?? null);
+  useEffect(() => {
+    if (value !== null) lastAnswers.set(path, value);
+  }, [path, value]);
+  return [value, setValue] as const;
+}
+
 /** Longest we wait for an answer. The slowest thing the server does (reading a store's page) takes about 10 seconds. */
 const GIVE_UP_AFTER_MS = 30_000;
 
@@ -43,7 +63,13 @@ export async function api<T>(method: string, path: string, body?: unknown): Prom
       throw new ApiError(0, "Couldn't reach Wishy. Check your connection and try again.");
     }
     const json = await res.json().catch(() => ({}));
-    if (!res.ok) throw new ApiError(res.status, (json as { error?: string }).error ?? "Something went wrong. Try again in a minute.");
+    if (path.startsWith("/api/auth/")) lastAnswers.clear();
+    if (!res.ok) {
+      // Signed out, or the thing is gone: don't show the old answer next time.
+      if (method === "GET") lastAnswers.delete(path);
+      throw new ApiError(res.status, (json as { error?: string }).error ?? "Something went wrong. Try again in a minute.");
+    }
+    if (method === "GET") lastAnswers.set(path, json);
     return json as T;
   } finally {
     clearTimeout(timer);

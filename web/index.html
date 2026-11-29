@@ -26,12 +26,43 @@
     <div class="stripe" aria-hidden="true"></div>
     <main class="wrap">
       <!-- Shown until the app starts, so there's never a blank page. The app replaces it. -->
+      <!-- It's HomeSkeleton (src/skeletons.tsx) written out, so nothing moves when the app takes over. -->
       <div id="root">
         <div class="boot" aria-hidden="true">
-          <div class="topbar"><span class="brand">Wishy</span></div>
-          <div class="skeleton" style="height: 36px; width: 45%"></div>
-          <div class="skeleton" style="height: 104px; margin-top: 16px"></div>
-          <div class="skeleton" style="height: 80px; margin-top: 32px"></div>
+          <div class="topbar">
+            <span class="brand">
+              <svg width="22" height="22" viewBox="0 0 24 24" class="logo">
+                <path d="M4 11.5h16V19a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z" fill="currentColor" />
+                <rect x="3" y="7.5" width="18" height="3.25" rx="1" fill="currentColor" />
+                <rect x="11" y="7.5" width="2" height="13.5" fill="var(--bg)" />
+                <path d="M12 7.5C12 7.5 9.5 7.5 8.3 6.4 7.2 5.4 7.4 3.6 8.8 3.4 10.4 3.2 11.6 5.4 12 7.5z" fill="currentColor" />
+                <path d="M12 7.5C12 7.5 14.5 7.5 15.7 6.4 16.8 5.4 16.6 3.6 15.2 3.4 13.6 3.2 12.4 5.4 12 7.5z" fill="currentColor" />
+              </svg>
+              Wishy
+            </span>
+            <div class="skeleton" style="height: 28px; width: 88px; border-radius: 14px"></div>
+          </div>
+          <div class="home" id="boot-page">
+            <div class="greeting"><div class="skeleton" style="height: 33px; width: 45%"></div></div>
+            <div class="home-grid">
+              <div class="home-count"><div class="skeleton" style="height: 104px"></div></div>
+              <div class="home-main">
+                <div class="section">
+                  <div class="skeleton" style="height: 21px; width: 30%"></div>
+                  <div class="skeleton" style="height: 72px"></div>
+                  <div class="skeleton" style="height: 72px"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <script>
+            // Opening a list or Your shopping: just the bar for now, at that page's width (styles.css,
+            // "Wider windows"). The app draws the page's own placeholder when it starts.
+            (function (page, hash) {
+              if (/^#\/?list\//.test(hash)) page.outerHTML = '<div class="listpage"></div>';
+              else if (/^#\/?[a-z]/.test(hash)) page.remove();
+            })(document.getElementById("boot-page"), location.hash);
+          </script>
         </div>
       </div>
     </main>
