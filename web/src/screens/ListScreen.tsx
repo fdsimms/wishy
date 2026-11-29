@@ -283,11 +283,13 @@ export function ListScreen({ id, share }: { id: string; share?: boolean }) {
                 )}
               </p>
               <p className="hint">
-                {view.people.length ? `Shared with ${joinNames(view.people)}` : "Not shared with anyone yet"} ·{" "}
-                <button className="linkbtn" onClick={() => setSheet({ kind: "share" })}>
+                {view.people.length ? `Shared with ${joinNames(view.people)}` : "Not shared with anyone yet"}
+              </p>
+              <div>
+                <button className="btn small" onClick={() => setSheet({ kind: "share" })}>
                   {view.people.length ? "Change who sees it" : "Share"}
                 </button>
-              </p>
+              </div>
             </div>
           </div>
         ) : (
@@ -298,11 +300,11 @@ export function ListScreen({ id, share }: { id: string; share?: boolean }) {
                 <b>{ownerName} can't see</b> what's been bought, gifts that aren't on the list, ideas or comments.
               </p>
               {newComments > 0 && (
-                <p>
-                  <button className="linkbtn" onClick={() => document.getElementById("comments")?.scrollIntoView({ behavior: "smooth", block: "start" })}>
+                <div>
+                  <button className="btn small" onClick={() => document.getElementById("comments")?.scrollIntoView({ behavior: "smooth", block: "start" })}>
                     Read {newComments === 1 ? "the new comment" : `the ${newComments} new comments`}
                   </button>
-                </p>
+                </div>
               )}
             </div>
           </div>
