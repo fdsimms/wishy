@@ -96,7 +96,7 @@ fly certs add wishy-api.frankiesimms.com --app wishy-api
 ```
 
 `--ha=false` matters: the database is one file on one volume, so there must be one machine.
-`https://wishy-api.fly.dev/health` should answer `ok`. It stops when idle and starts on the next
+`https://wishy-api.fly.dev/health` should answer `ok`. It suspends when idle and resumes on the next
 request, so it costs very little (the volume is about $0.15 a month). Fly snapshots the volume daily
 and keeps 5 days.
 
