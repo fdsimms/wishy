@@ -7,6 +7,7 @@ import { api, errorText, useLastAnswer } from "../api.ts";
 import { Avatar, GiftProgress, Icon, Nothing, PriceInput, SlowNote, TopBar, useTitle, confetti, dollars, joinNames, money, parsePrice, stepBody, useToast, ViewSelect } from "../ui.tsx";
 import { categoryOptions, inCategory } from "../viewing.ts";
 import { AboutLines, saysAnything } from "../sheets/AboutSheet.tsx";
+import { PastGifts } from "../sheets/PastGifts.tsx";
 
 /** Everything this person is getting, for everyone, grouped by who it's for, with their budgets. */
 export function Shopping() {
@@ -369,6 +370,7 @@ export function Shopping() {
           </div>
         )}
       </div>
+      <PastGifts past={data.past ?? []} />
       {sheet && <SavedIdeaSheet person={sheet.person} idea={sheet.idea} onSaved={load} onClose={() => setSheet(null)} />}
     </>
   );

@@ -1,4 +1,5 @@
 import type { DB } from "./db.ts";
+import { currentSeason, listSeason } from "./seasons.ts";
 import type { About, Budget, Claim, Comment, Group, HomeView, Idea, Item, Link, ListView, OffListGift, Occasion, Person, Priority, SavedIdea, ShoppingGift, Stage, ClaimStatus, MaybeCategory } from "../../shared/types.ts";
 
 export interface ListRow {
@@ -261,7 +262,7 @@ export function sharedGroupNames(db: DB, viewerId: string, otherId: string): str
   return rows.map((r) => r.name);
 }
 
-export function homeView(db: DB, userId: string): HomeView {
+export function homeView(db: DB, userId: string, today: string, ymdOf: (d: Date) => string): HomeView {
   const mine = db
     .prepare(
       `SELECT l.id, l.title,
@@ -306,7 +307,8 @@ export function homeView(db: DB, userId: string): HomeView {
     };
   });
 
-  const gifts = shoppingView(db, userId);
+  // Only this Christmas's: gifts given in earlier years are done.
+  const gifts = shoppingView(db, userId, ymdOf).filter((g) => g.season >= currentSeason(today));
   return {
     mine,
     shared,
@@ -320,13 +322,13 @@ export function homeView(db: DB, userId: string): HomeView {
 }
 
 /** Everything this person is getting or has bought, for everyone. Only ever their own claims. */
-export function shoppingView(db: DB, userId: string): ShoppingGift[] {
+export function shoppingView(db: DB, userId: string, ymdOf: (d: Date) => string): ShoppingGift[] {
   const rows = db
     .prepare(
       `SELECT c.id, c.list_id, c.item_id, c.qty, c.status, c.stage, c.tracking, c.note,
          COALESCE(i.title, c.title) AS title, COALESCE(i.category, '') AS category, COALESCE(o.name, '') AS occasion,
          CASE WHEN c.item_id IS NULL THEN c.price_cents ELSE i.price_cents * c.qty END AS price_cents, c.paid_cents,
-         i.removed_at, i.restricted, i.draft, l.owner_id,
+         i.removed_at, i.restricted, i.draft, l.owner_id, l.reveal_on AS list_reveal_on, l.created_at AS list_created_at,
          EXISTS (SELECT 1 FROM item_audience a WHERE a.item_id = i.id AND a.user_id = g.user_id)
            OR EXISTS (SELECT 1 FROM keepers k WHERE k.person_id = l.owner_id AND k.keeper_id = g.user_id) AS in_audience
        FROM claim_givers g
@@ -354,6 +356,8 @@ export function shoppingView(db: DB, userId: string): ShoppingGift[] {
     draft: number | null;
     in_audience: number;
     owner_id: string;
+    list_reveal_on: string | null;
+    list_created_at: string;
   }[];
   return rows.map((r) => {
     const givers = giversOf(db, r.id);
@@ -362,6 +366,7 @@ export function shoppingView(db: DB, userId: string): ShoppingGift[] {
     return {
       claimId: r.id,
       listId: r.list_id,
+      season: listSeason(r.list_reveal_on, ymdOf(new Date(r.list_created_at))),
       for: person(db, r.owner_id),
       title: r.title,
       category: r.category,

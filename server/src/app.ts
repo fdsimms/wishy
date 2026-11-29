@@ -8,6 +8,7 @@ import * as auth from "./auth.ts";
 import * as act from "./actions.ts";
 import { aboutsFor, getList, canView, budgetsOf, groupsOf, homeView, listView, peopleOf, person, savedIdeasOf, shoppingView, todayIn } from "./views.ts";
 import { fetchPreview } from "./preview.ts";
+import { currentSeason } from "./seasons.ts";
 import type { Me, ShoppingView } from "../../shared/types.ts";
 
 export interface Config {
@@ -169,10 +170,13 @@ export function createApp(db: DB, mailer: Mailer, config: Config) {
 
   app.get("/api/home", (c) => {
     act.ensureSeasonList(db, me(c).id, today(), ymdOf);
-    return c.json(homeView(db, me(c).id));
+    return c.json(homeView(db, me(c).id, today(), ymdOf));
   });
   app.get("/api/shopping", (c) => {
-    const out: ShoppingView = { gifts: shoppingView(db, me(c).id), budgets: budgetsOf(db, me(c).id), saved: savedIdeasOf(db, me(c).id), about: aboutsFor(db, me(c).id) };
+    // This Christmas's gifts, and what you gave in earlier years, kept apart.
+    const season = currentSeason(today());
+    const all = shoppingView(db, me(c).id, ymdOf);
+    const out: ShoppingView = { gifts: all.filter((g) => g.season >= season), past: all.filter((g) => g.season < season).sort((a, b) => b.season - a.season), budgets: budgetsOf(db, me(c).id), saved: savedIdeasOf(db, me(c).id), about: aboutsFor(db, me(c).id) };
     return c.json(out);
   });
   app.put("/api/budgets/:personId", async (c) => {

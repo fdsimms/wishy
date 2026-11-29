@@ -186,6 +186,8 @@ export interface HomeView {
 export interface ShoppingGift {
   claimId: string;
   listId: string;
+  /** The Christmas it's for, by its year: the season of the list it's on. */
+  season: number;
   for: Person;
   title: string;
   /** The category the owner gave the item. "" for a gift that wasn't on the list. */
@@ -245,7 +247,10 @@ export interface SavedIdea {
 }
 
 export interface ShoppingView {
+  /** This Christmas's gifts (and any for a later one). */
   gifts: ShoppingGift[];
+  /** What you gave in earlier years, newest first: so you don't give the same thing twice. */
+  past: ShoppingGift[];
   budgets: Budget[];
   /** Ideas to buy, kept just for you. */
   saved: SavedIdea[];
