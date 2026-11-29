@@ -9,6 +9,8 @@ export function ListSettingsSheet({ view, onSaved, onClose }: { view: ListView; 
   const [title, setTitle] = useState(view.title);
   const [revealOn, setRevealOn] = useState(view.revealOn ?? defaultRevealOn());
   const [never, setNever] = useState(view.revealOn == null);
+  // The list's other occasions, like a birthday. One that has an id already exists.
+  const [occasions, setOccasions] = useState<{ id?: string; name: string; revealOn: string }[]>(view.occasions.map((o) => ({ ...o })));
   const [error, setError] = useState("");
   const [confirmNext, setConfirmNext] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -42,8 +44,12 @@ export function ListSettingsSheet({ view, onSaved, onClose }: { view: ListView; 
 
   const save = async () => {
     if (!filledIn(title, "settings-title", "Give the list a name first.", setError)) return;
+    for (let i = 0; i < occasions.length; i++) {
+      if (!filledIn(occasions[i].name, `occasion-name-${i}`, "Give each occasion a name.", setError)) return;
+      if (!occasions[i].revealOn) return setError("Pick a date for each occasion.");
+    }
     try {
-      onSaved(await api<ListView>("PATCH", `/api/lists/${view.id}`, { title, revealOn: never ? null : revealOn }));
+      onSaved(await api<ListView>("PATCH", `/api/lists/${view.id}`, { title, revealOn: never ? null : revealOn, occasions }));
       onClose();
     } catch (e) {
       setError(errorText(e));
@@ -65,6 +71,33 @@ export function ListSettingsSheet({ view, onSaved, onClose }: { view: ListView; 
         <input id="settings-title" value={title} onChange={(e) => setTitle(e.target.value)} />
       </div>
       <RevealField revealOn={revealOn} never={never} onDate={setRevealOn} onNever={setNever} />
+      <div className="field">
+        <span className="fieldlabel">Other occasions</span>
+        <span className="hint">
+          For gifts on this list that are for something else, like your birthday. Each one has its own date for when you see what you were given. Anything
+          you don't mark for one of these uses the date above.
+        </span>
+        {occasions.map((o, i) => (
+          <div className="occasion-edit" key={o.id ?? `new-${i}`}>
+            <label htmlFor={`occasion-name-${i}`} className="fieldlabel">
+              Name
+            </label>
+            <input id={`occasion-name-${i}`} value={o.name} maxLength={40} onChange={(e) => setOccasions(occasions.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)))} />
+            <label htmlFor={`occasion-date-${i}`} className="fieldlabel">
+              Show me what I was given from
+            </label>
+            <input id={`occasion-date-${i}`} type="date" value={o.revealOn} onChange={(e) => setOccasions(occasions.map((x, j) => (j === i ? { ...x, revealOn: e.target.value } : x)))} />
+            <button className="btn ghost small danger start" onClick={() => setOccasions(occasions.filter((_, j) => j !== i))}>
+              Remove {o.name.trim() || "this occasion"}
+            </button>
+          </div>
+        ))}
+        {occasions.length < 5 && (
+          <button className="btn small start" onClick={() => setOccasions([...occasions, { name: occasions.length ? "" : "Birthday", revealOn: view.revealOn ?? defaultRevealOn() }])}>
+            Add an occasion
+          </button>
+        )}
+      </div>
       <div className="field">
         <span className="fieldlabel">Next year</span>
         <span className="hint">

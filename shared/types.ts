@@ -57,6 +57,14 @@ export interface Claim {
   mine: boolean;
 }
 
+/** Something besides the list's own occasion that gifts on it can be for, like a birthday. It reveals on its own date. */
+export interface Occasion {
+  id: string;
+  name: string;
+  /** YYYY-MM-DD: from this day the owner sees who got them what for this occasion. */
+  revealOn: string;
+}
+
 export interface Item {
   id: string;
   title: string;
@@ -65,6 +73,8 @@ export interface Item {
   priority: Priority;
   /** What kind of thing it is, or "" when the owner didn't say. */
   category: MaybeCategory;
+  /** The id of the occasion it's for, or "" for the list's own. */
+  occasion: string;
   qty: number;
   /** "Any book by this author": more than one person can get it, so it's never used up. */
   openEnded: boolean;
@@ -77,7 +87,7 @@ export interface Item {
   onlyFor?: Person[];
   /** For the owner only: an idea they're still working out. Nobody else sees it. Absent on everything else. */
   draft?: true;
-  /** Absent, not empty, when the viewer may not see gifts (see `seesGifts` on the server). */
+  /** Absent, not empty, when the viewer may not see this item's gifts (see `itemSeesGifts` on the server). */
   claims?: Claim[];
 }
 
@@ -117,8 +127,10 @@ export interface ListView {
   revealOn: string | null;
   owner: Person;
   isOwner: boolean;
-  /** True when this viewer sees who's getting what. Always true for gifters. */
+  /** True when this viewer sees who's getting what for the list's own occasion, the gifts not on the list and the ideas. Always true for gifters. */
   seesGifts: boolean;
+  /** Other occasions on this list, like a birthday. An item with `occasion` "" is for the list itself. */
+  occasions: Occasion[];
   /** The owner sees everyone it's shared with; a gifter sees the other gifters. */
   people: (Person & { email?: string; viaGroup?: string })[];
   /** The groups you and the list's owner are both in. Always empty on your own list. */
@@ -153,6 +165,8 @@ export interface ShoppingGift {
   title: string;
   /** The category the owner gave the item. "" for a gift that wasn't on the list. */
   category: MaybeCategory;
+  /** The name of the occasion it's for, or "" for the list's own and for gifts that weren't on the list. */
+  occasion: string;
   /** What you paid if you said, otherwise the price on the list. */
   priceCents: number | null;
   /** What you paid in total, if you said. */

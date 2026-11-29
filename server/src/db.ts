@@ -194,6 +194,20 @@ const MIGRATIONS = [
   -- A shipping tracking number, or the tracking link from the store, that the givers saved. Empty means none.
   ALTER TABLE claims ADD COLUMN tracking TEXT NOT NULL DEFAULT '';
   `,
+  `
+  -- Other occasions a list can hold gifts for besides its own ("Birthday"), each with its own reveal date.
+  -- An item with no occasion_id is for the list's own occasion and reveals on the list's reveal_on.
+  -- Deleting an occasion puts its items back on the list's own.
+  CREATE TABLE occasions (
+    id TEXT PRIMARY KEY,
+    list_id TEXT NOT NULL REFERENCES lists(id) ON DELETE CASCADE,
+    name TEXT NOT NULL,
+    reveal_on TEXT NOT NULL,
+    created_at TEXT NOT NULL
+  );
+  CREATE INDEX occasions_list ON occasions(list_id);
+  ALTER TABLE items ADD COLUMN occasion_id TEXT REFERENCES occasions(id) ON DELETE SET NULL;
+  `,
 ];
 
 export function openDb(path: string): DB {
