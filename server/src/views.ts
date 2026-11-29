@@ -140,6 +140,7 @@ export function listView(db: DB, list: ListRow, viewerId: string, today: string)
     isOwner,
     seesGifts: gifts,
     people,
+    ownerGroups: isOwner ? [] : sharedGroupNames(db, viewerId, list.owner_id),
     items,
   };
   // Comments are the gifters' own: the owner never gets them, not even after the reveal date.

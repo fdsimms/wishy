@@ -92,6 +92,8 @@ export interface ListView {
   seesGifts: boolean;
   /** The owner sees everyone it's shared with; a gifter sees the other gifters. */
   people: (Person & { email?: string; viaGroup?: string })[];
+  /** The groups you and the list's owner are both in. Always empty on your own list. */
+  ownerGroups: string[];
   items: Item[];
   offList?: OffListGift[];
   ideas?: Idea[];

@@ -37,6 +37,8 @@ describe("groups on the home screen", () => {
     await t.frankie.call("POST", "/api/groups", { name: "Climbing", userIds: [t.mum.id] });
     const dadSees = (await t.dad.call("GET", "/api/home")).json.shared[0];
     expect(dadSees.groups).toEqual(["Family"]);
+    expect((await t.dad.call("GET", `/api/lists/${t.listId}`)).json.ownerGroups).toEqual(["Family"]);
+    expect((await t.frankie.call("GET", `/api/lists/${t.listId}`)).json.ownerGroups).toEqual([]);
     const mumSees = (await t.mum.call("GET", "/api/home")).json.shared[0];
     expect(mumSees.groups).toEqual(["Climbing", "Family"]);
     // A list from someone you share no group with has none.
