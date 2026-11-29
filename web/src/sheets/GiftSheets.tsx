@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { ListView } from "../../../shared/types.ts";
 import { api, errorText } from "../api.ts";
-import { Avatar, PriceInput, Sheet, filledIn, parsePrice, useToast } from "../ui.tsx";
+import { PeoplePicker, PriceInput, Sheet, filledIn, parsePrice, useToast } from "../ui.tsx";
 
 /** A gift that isn't on the list, so the other gifters don't buy the same thing. */
 export function OffListSheet({ view, onSaved, onClose }: { view: ListView; onSaved: (v: ListView) => void; onClose: () => void }) {
@@ -30,12 +30,12 @@ export function OffListSheet({ view, onSaved, onClose }: { view: ListView; onSav
       title="A gift not on the list"
       onClose={onClose}
       action={
-        <button className="btn primary small" onClick={save}>
+        <button className="btn primary" onClick={save}>
           Save
         </button>
       }
     >
-      <p className="hint" style={{ margin: 0 }}>
+      <p className="hint">
         Everyone but {view.owner.name} will see this.
       </p>
       <div className="field">
@@ -53,17 +53,7 @@ export function OffListSheet({ view, onSaved, onClose }: { view: ListView; onSav
       {view.people.length > 0 && (
         <div className="field">
           <span className="fieldlabel">Splitting it with anyone?</span>
-          {view.people.map((p) => (
-            <label key={p.id} className="check">
-              <Avatar person={p} size={26} />
-              <span className="spacer">{p.name}</span>
-              <input
-                type="checkbox"
-                checked={withIds.includes(p.id)}
-                onChange={(e) => setWithIds(e.target.checked ? [...withIds, p.id] : withIds.filter((x) => x !== p.id))}
-              />
-            </label>
-          ))}
+          <PeoplePicker label="Splitting it with" people={view.people} chosen={withIds} onToggle={(id, on) => setWithIds(on ? [...withIds, id] : withIds.filter((x) => x !== id))} />
         </div>
       )}
       {error && <p className="error">{error}</p>}
@@ -89,12 +79,12 @@ export function IdeaSheet({ view, onSaved, onClose }: { view: ListView; onSaved:
       title="Suggest an idea"
       onClose={onClose}
       action={
-        <button className="btn primary small" onClick={save}>
+        <button className="btn primary" onClick={save}>
           Save
         </button>
       }
     >
-      <p className="hint" style={{ margin: 0 }}>
+      <p className="hint">
         Everyone except {view.owner.name} can see ideas. Anyone can tap "I'll get this" on one.
       </p>
       <div className="field">

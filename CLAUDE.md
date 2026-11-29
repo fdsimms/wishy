@@ -42,9 +42,12 @@ npm run verify       # tsc, vitest, vite build, git status: run it before every 
   not "Mum"; "days until Christmas", not "sleeps". No em dashes. Same for commit messages and PR
   descriptions. People's own names for each other (a user who calls themselves "Mum") are theirs.
 - **Looks like one designer made it.** Flat surfaces with hairline borders, no shadows except on
-  things that float (sheets, messages). One accent green, red for emphasis. The display font is for
-  page titles and the name only. Icons come from `Icon` in `web/src/ui.tsx`; emoji are content (the
-  icon an owner picks for an item), never interface. Buttons are primary, secondary or ghost
-  (`.btn`), nothing custom. The festive parts (wrapped gifts, reveal day, confetti, snow) are
+  things that float (sheets, messages). Each color has one job: green is something you can do or
+  something still available; red is what's yours (your gifts, wrapped) and warnings or deleting;
+  other people's gifts are ink and gray. The display font is for page titles and the name only.
+  Icons come from `Icon` in `web/src/ui.tsx`; emoji are never interface. Buttons are primary,
+  secondary or ghost (`.btn`), nothing custom. A sheet has one action, pinned at its bottom
+  (`Sheet`); people are picked with `PeoplePicker`; where a gift is goes through `GiftProgress`.
+  A bar's length always matches the number next to it. The festive parts (wrapped gifts, reveal day, confetti, snow) are
   moments, so don't add more wallpaper. Type and spacing come from the scales at the top of
   `web/src/styles.css` (six sizes `--fs-*`, three weights, a 4px grid `--s-*`); use them instead of new values.

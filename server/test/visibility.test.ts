@@ -10,13 +10,13 @@ async function giftEverything() {
   const { json: claimed } = await t.mum.call("POST", `/api/items/${t.itemId}/claim`);
   const claimId = claimed.items[0].claims[0].id;
   await t.dad.call("POST", `/api/claims/${claimId}/join`);
-  await t.mum.call("PATCH", `/api/claims/${claimId}`, { status: "bought" });
+  await t.mum.call("PATCH", `/api/claims/${claimId}`, { status: "bought", stage: "arrived" });
   await t.dad.call("POST", `/api/lists/${t.listId}/offlist`, { title: "Cascadia board game", note: "Wrapped already" });
   await t.dad.call("POST", `/api/lists/${t.listId}/ideas`, { title: "Bike lights" });
   return t;
 }
 
-const SECRETS = ["Cascadia", "Wrapped already", "Bike lights", "bought", "getting", "claims", "offList", "ideas"];
+const SECRETS = ["Cascadia", "Wrapped already", "Bike lights", "bought", "getting", "claims", "offList", "ideas", "stage", "arrived"];
 
 describe("what a list's owner sees", () => {
   it("contains nothing about gifts before the reveal date", async () => {
@@ -87,6 +87,17 @@ describe("what a list's owner sees", () => {
 });
 
 describe("what everyone else sees", () => {
+  it("shows a gift's stage (ordered, arrived, wrapped) only to the people giving it", async () => {
+    const t = await giftEverything();
+    const stages = async (who: typeof t.mum) => (await who.call("GET", `/api/lists/${t.listId}`)).json.items[0].claims.map((c: { stage: string | null }) => c.stage);
+    expect(await stages(t.mum)).toEqual(["arrived"]);
+    expect(await stages(t.dad)).toEqual(["arrived"]);
+    // Grandma isn't giving it: she sees that it's bought, not where it is.
+    const grandma = t.person("Grandma");
+    await t.frankie.call("POST", `/api/lists/${t.listId}/invite`, { email: "grandma@example.com" });
+    expect(await stages(grandma)).toEqual([null]);
+  });
+
   it("shows gifters every claim, gift not on the list and idea", async () => {
     const t = await giftEverything();
     const { json } = await t.mum.call("GET", `/api/lists/${t.listId}`);

@@ -24,7 +24,7 @@ export function NewListSheet({ onClose }: { onClose: () => void }) {
       title="New list"
       onClose={onClose}
       action={
-        <button className="btn primary small" onClick={create}>
+        <button className="btn primary" onClick={create}>
           Create
         </button>
       }

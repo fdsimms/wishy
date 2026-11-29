@@ -27,6 +27,8 @@ export interface Claim {
   givers: Person[];
   qty: number;
   status: ClaimStatus;
+  /** Where a bought gift is. Only on your own gifts; null on everyone else's. */
+  stage: Stage | null;
   mine: boolean;
 }
 
@@ -42,7 +44,7 @@ export interface Item {
   links: Link[];
   /** A picture of it (an https address on the store's site), or "" for none. */
   image: string;
-  /** An emoji the owner picked as its icon, or "" to let the app choose one from its name. */
+  /** An emoji icon from an earlier version of the app. Kept, but no longer shown. */
   emoji: string;
   /** For the owner only, when they've kept this item from some people: the people it's for, who are the only ones who see it. Absent when everyone does. */
   onlyFor?: Person[];
@@ -75,6 +77,8 @@ export interface Comment {
   /** ISO timestamp. */
   createdAt: string;
   mine: boolean;
+  /** Someone else wrote it since this person last opened the list. */
+  isNew: boolean;
 }
 
 export interface ListView {

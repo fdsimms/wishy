@@ -41,7 +41,7 @@ export function BulkSheet({ listId, onSaved, onClose }: { listId: string; onSave
       title="Add several"
       onClose={onClose}
       action={
-        <button className="btn primary small" onClick={save} disabled={saving}>
+        <button className="btn primary" onClick={save} disabled={saving}>
           {drafts.length > 1 ? `Add ${drafts.length} items` : "Add to list"}
         </button>
       }

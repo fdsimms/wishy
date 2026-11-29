@@ -42,6 +42,19 @@ describe("comments between gifters", () => {
     await t.dad.call("GET", `/api/lists/${t.listId}`);
     expect((await t.dad.call("GET", "/api/home")).json.shared[0].newComments).toBe(0);
   });
+
+  it("marks which comments are new, once, so the list can point to them", async () => {
+    const t = await family();
+    await t.dad.call("GET", `/api/lists/${t.listId}`);
+    t.clock.now = new Date(t.clock.now.getTime() + 60_000);
+    await t.mum.call("POST", `/api/lists/${t.listId}/comments`, { body: "One" });
+    const first = (await t.dad.call("GET", `/api/lists/${t.listId}`)).json.comments;
+    expect(first).toMatchObject([{ body: "One", isNew: true }]);
+    // Your own are never new, and nothing is new the second time you open it.
+    expect((await t.mum.call("GET", `/api/lists/${t.listId}`)).json.comments[0].isNew).toBe(false);
+    t.clock.now = new Date(t.clock.now.getTime() + 60_000);
+    expect((await t.dad.call("GET", `/api/lists/${t.listId}`)).json.comments[0].isNew).toBe(false);
+  });
 });
 
 describe("arranging items", () => {

@@ -23,7 +23,7 @@ export function NameSheet({ onSaved, onClose }: { onSaved: () => void; onClose: 
       title="Your name"
       onClose={onClose}
       action={
-        <button className="btn primary small" onClick={save}>
+        <button className="btn primary" onClick={save}>
           Save
         </button>
       }

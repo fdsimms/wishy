@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import type { Group, HomeView } from "../../../shared/types.ts";
 import { api, errorText } from "../api.ts";
 import { Avatar, Icon, Nothing, SlowNote, TopBar, useMe, useSnow, useTitle } from "../ui.tsx";
+import { go } from "../route.ts";
 import { HomeListsSkeleton } from "../skeletons.tsx";
 import { NewListSheet } from "../sheets/NewListSheet.tsx";
 import { NameSheet } from "../sheets/NameSheet.tsx";
@@ -41,7 +42,7 @@ export function Home({ onSignedOut, onMeChanged }: { onSignedOut: () => void; on
         <h2>Your shopping</h2>
       </div>
       <div className="group">
-      <a className="listcard sleigh-card" href="#/shopping" style={{ textDecoration: "none", color: "inherit" }}>
+      <a className="listcard" href="#/shopping">
         <span className="iconchip" aria-hidden="true">
           <Icon name="bag" size={22} />
         </span>
@@ -51,11 +52,12 @@ export function Home({ onSignedOut, onMeChanged }: { onSignedOut: () => void; on
               <h3>
                 {plural(home.shopping.gifts, "gift", "gifts")} for {plural(home.shopping.people, "person", "people")}
               </h3>
+              {/* The words and the bar say the same thing: how much is bought. */}
               <span className="sub">
-                {home.shopping.notBought ? `${home.shopping.notBought} not bought yet` : "Everything's bought."}
+                {home.shopping.notBought ? `${home.shopping.gifts - home.shopping.notBought} of ${home.shopping.gifts} bought` : "Everything's bought."}
                 {home.shopping.saved > 0 && ` · ${plural(home.shopping.saved, "idea", "ideas")} to buy`}
               </span>
-              <div className="bar fun" role="img" aria-label={`${home.shopping.gifts - home.shopping.notBought} of ${home.shopping.gifts} bought`}>
+              <div className="bar" role="img" aria-label={`${home.shopping.gifts - home.shopping.notBought} of ${home.shopping.gifts} bought`}>
                 <i style={{ width: `${((home.shopping.gifts - home.shopping.notBought) / home.shopping.gifts) * 100}%` }} />
               </div>
             </>
@@ -84,10 +86,9 @@ export function Home({ onSignedOut, onMeChanged }: { onSignedOut: () => void; on
       </div>
       {home.shared.length ? (
         <div className="group">
-        {home.shared.map((l, i) => {
-          const spoken = l.itemCount - l.availableCount;
+        {home.shared.map((l) => {
           return (
-            <a key={l.id} className="listcard" href={`#/list/${l.id}`} style={{ textDecoration: "none", color: "inherit", "--i": i } as React.CSSProperties}>
+            <a key={l.id} className="listcard" href={`#/list/${l.id}`}>
               <Avatar person={l.owner} size={46} />
               <span className="meta">
                 <h3>{l.owner.name}</h3>
@@ -95,13 +96,14 @@ export function Home({ onSignedOut, onMeChanged }: { onSignedOut: () => void; on
                   {l.title} · {l.itemCount === 0 ? "nothing on it yet" : l.availableCount === 0 ? "someone is getting every gift" : `${l.availableCount} of ${l.itemCount} still available`}
                 </span>
                 {l.itemCount > 0 && (
-                  <div className="bar fun" role="img" aria-label={`${spoken} of ${l.itemCount} spoken for`}>
-                    <i style={{ width: `${(spoken / l.itemCount) * 100}%` }} />
+                  // The bar is what the words say: how much is still available.
+                  <div className="bar" role="img" aria-label={`${l.availableCount} of ${l.itemCount} still available`}>
+                    <i style={{ width: `${(l.availableCount / l.itemCount) * 100}%` }} />
                   </div>
                 )}
                 {l.newComments > 0 && (
-                  <span className="new-comments">
-                    {l.newComments} new {l.newComments === 1 ? "comment" : "comments"}
+                  <span className="badge">
+                    <Icon name="message" size={13} /> {l.newComments} new {l.newComments === 1 ? "comment" : "comments"}
                   </span>
                 )}
               </span>
@@ -128,9 +130,11 @@ export function Home({ onSignedOut, onMeChanged }: { onSignedOut: () => void; on
       </div>
       {home.mine.length ? (
         <div className="group">
-        {home.mine.map((l, i) => (
-          <a key={l.id} className="listcard mine" href={`#/list/${l.id}`} style={{ textDecoration: "none", color: "inherit", "--i": i } as React.CSSProperties}>
-            <Avatar person={me} size={46} />
+        {home.mine.map((l) => (
+          <a key={l.id} className="listcard" href={`#/list/${l.id}`}>
+            <span className="iconchip" aria-hidden="true">
+              <Icon name="gift" size={22} />
+            </span>
             <span className="meta">
               <h3>{l.title}</h3>
               <span className="sub">
@@ -152,6 +156,29 @@ export function Home({ onSignedOut, onMeChanged }: { onSignedOut: () => void; on
     </div>
   );
 
+  // Someone new (or who hasn't started yet) is told what to do first: put things on their list, then
+  // share it. It's the newest of their lists, the one for this Christmas.
+  const current = home?.mine[0];
+  const nudge =
+    current &&
+    (current.itemCount === 0 ? (
+      <div className="card callout">
+        <h3>Start your list</h3>
+        <p className="hint">Add the things you'd like for {current.title}. Then share it, so your family knows what to get you.</p>
+        <button className="btn primary start" onClick={() => go(`list/${current.id}`)}>
+          Add to my list
+        </button>
+      </div>
+    ) : current.viewerCount === 0 ? (
+      <div className="card callout">
+        <h3>Share your list</h3>
+        <p className="hint">Nobody can see {current.title} yet. Share it so your family knows what to get you.</p>
+        <button className="btn primary start" onClick={() => go(`list/${current.id}`)}>
+          Open my list
+        </button>
+      </div>
+    ) : null);
+
   const groupsBlock = home && (
     <div className="section">
       <div className="sechead">
@@ -163,14 +190,15 @@ export function Home({ onSignedOut, onMeChanged }: { onSignedOut: () => void; on
       {groups.length ? (
         <div className="groupchips">
           {groups.map((g) => (
-            <span key={g.id} className="chip">
+            <button key={g.id} className="chip" onClick={() => setManaging(true)}>
+              <Icon name="users" size={15} />
               {g.name}
               {g.autoShare ? " · shares lists" : ""}
-            </span>
+            </button>
           ))}
         </div>
       ) : (
-        <p className="hint" style={{ margin: 0 }}>
+        <p className="hint">
           Make a group, like Family, and everyone in it sees each other's lists.
         </p>
       )}
@@ -189,7 +217,7 @@ export function Home({ onSignedOut, onMeChanged }: { onSignedOut: () => void; on
           {error && (
             <div className="section">
               <p className="error">{error}</p>
-              <button className="btn" style={{ alignSelf: "flex-start" }} onClick={load}>
+              <button className="btn start" onClick={load}>
                 Try again
               </button>
             </div>
@@ -200,6 +228,7 @@ export function Home({ onSignedOut, onMeChanged }: { onSignedOut: () => void; on
               <SlowNote onRetry={load} />
             </>
           )}
+          {nudge}
           {home && (sharedFirst ? (
             <>
               {shoppingBlock}

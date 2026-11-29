@@ -90,7 +90,7 @@ export function SignIn({ token, listId, onSignedIn }: { token?: string; listId?:
       <Hero title="Wishy" line="Wishlists for family and friends, with gifts kept a surprise." />
       {step === "email" ? (
         <form onSubmit={send}>
-          <p style={{ margin: 0 }}>Enter your email and we'll send you a sign-in link.</p>
+          <p>Enter your email and we'll send you a sign-in link.</p>
           <div className="field">
             <label htmlFor="signin-email">Email</label>
             <input id="signin-email" type="email" autoComplete="email" autoFocus required value={email} onChange={(e) => setEmail(e.target.value)} />
@@ -103,7 +103,7 @@ export function SignIn({ token, listId, onSignedIn }: { token?: string; listId?:
         </form>
       ) : (
         <form onSubmit={verify}>
-          <p style={{ margin: 0 }}>
+          <p>
             If {email} has an account, we just sent it a sign-in link. Open it on this device, or type the 6-digit code from the email below.
           </p>
           <div className="field">

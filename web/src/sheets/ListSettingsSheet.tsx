@@ -55,7 +55,7 @@ export function ListSettingsSheet({ view, onSaved, onClose }: { view: ListView; 
       title="Edit list"
       onClose={onClose}
       action={
-        <button className="btn primary small" onClick={save}>
+        <button className="btn primary" onClick={save}>
           Save
         </button>
       }
@@ -85,7 +85,7 @@ export function ListSettingsSheet({ view, onSaved, onClose }: { view: ListView; 
             </div>
           </div>
         ) : (
-          <button className="btn small" style={{ alignSelf: "flex-start" }} onClick={() => setConfirmNext(true)}>
+          <button className="btn small start" onClick={() => setConfirmNext(true)}>
             Start next year's list
           </button>
         )}
@@ -106,7 +106,7 @@ export function ListSettingsSheet({ view, onSaved, onClose }: { view: ListView; 
             </div>
           </div>
         ) : (
-          <button className="btn ghost small danger" style={{ alignSelf: "flex-start" }} onClick={() => setConfirmDelete(true)}>
+          <button className="btn ghost small danger start" onClick={() => setConfirmDelete(true)}>
             Delete this list
           </button>
         )}
