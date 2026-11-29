@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { Budget, Person, SavedIdea, ShoppingView } from "../../../shared/types.ts";
+import { PaidButton } from "../sheets/GiftSheets.tsx";
 import { SavedIdeaSheet } from "../sheets/SavedIdeaSheet.tsx";
 import { ShoppingSkeleton } from "../skeletons.tsx";
 import { api, errorText, useLastAnswer } from "../api.ts";
@@ -166,7 +167,13 @@ export function Shopping() {
                   <div className="what">
                     <div>{g.title}</div>
                     <div className="hint">
-                      {g.myShareCents != null ? `Your share ${money(g.myShareCents)}` : "No price"}
+                      {g.paidCents != null
+                        ? g.with.length > 0
+                          ? `Paid ${money(g.paidCents)}, your share ${money(g.myShareCents)}`
+                          : `Paid ${money(g.paidCents)}`
+                        : g.myShareCents != null
+                          ? `Your share ${money(g.myShareCents)}`
+                          : "No price"}
                       {g.with.length > 0 && ` · with ${joinNames(g.with)}`}
                       {g.offList && " · not on the list"}
                     </div>
@@ -188,6 +195,9 @@ export function Shopping() {
                       });
                     }}
                   />
+                  {g.status === "bought" && (
+                    <PaidButton title={g.title} paidCents={g.paidCents} splitting={g.with.length > 0} save={(paidCents) => change("PATCH", `/api/claims/${g.claimId}`, { paidCents }, "Saved.")} />
+                  )}
                   <button className="btn ghost small start" onClick={() => change("POST", `/api/claims/${g.claimId}/leave`, undefined, "It's available again.")}>
                     {g.with.length ? "Stop splitting it" : "I'm not getting it"}
                   </button>

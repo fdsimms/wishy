@@ -124,3 +124,56 @@ describe("items", () => {
     expect((await t.mum.call("DELETE", `/api/items/${t.itemId}`)).status).toBe(403);
   });
 });
+
+describe("what you paid", () => {
+  async function bought() {
+    const t = await family();
+    const { json } = await t.mum.call("POST", `/api/items/${t.itemId}/claim`);
+    const claimId = json.items[0].claims[0].id as string;
+    await t.mum.call("PATCH", `/api/claims/${claimId}`, { status: "bought" });
+    return { t, claimId };
+  }
+  const shopping = async (who: { call: (m: string, p: string) => Promise<{ json: any }> }) => (await who.call("GET", "/api/shopping")).json.gifts[0];
+
+  it("is kept on the gift and replaces the list's price in your shopping", async () => {
+    const { t, claimId } = await bought();
+    const res = await t.mum.call("PATCH", `/api/claims/${claimId}`, { paidCents: 4217 });
+    expect(res.status).toBe(200);
+    expect(res.json.items[0].claims[0].paidCents).toBe(4217);
+    expect(await shopping(t.mum)).toMatchObject({ paidCents: 4217, priceCents: 4217, myShareCents: 4217 });
+  });
+
+  it("is shared out between everyone splitting the gift, and either can say it", async () => {
+    const { t, claimId } = await bought();
+    await t.dad.call("POST", `/api/claims/${claimId}/join`);
+    await t.dad.call("PATCH", `/api/claims/${claimId}`, { paidCents: 5000 });
+    expect(await shopping(t.mum)).toMatchObject({ paidCents: 5000, myShareCents: 2500 });
+  });
+
+  it("can be cleared, and is cleared when the gift goes back to not bought", async () => {
+    const { t, claimId } = await bought();
+    await t.mum.call("PATCH", `/api/claims/${claimId}`, { paidCents: 1000 });
+    await t.mum.call("PATCH", `/api/claims/${claimId}`, { paidCents: null });
+    expect((await shopping(t.mum)).paidCents).toBeNull();
+    await t.mum.call("PATCH", `/api/claims/${claimId}`, { paidCents: 1000 });
+    await t.mum.call("PATCH", `/api/claims/${claimId}`, { status: "getting" });
+    expect((await shopping(t.mum)).paidCents).toBeNull();
+  });
+
+  it("is refused for a gift that isn't bought, for a bad amount, and for someone else's gift", async () => {
+    const { t, claimId } = await bought();
+    await t.mum.call("PATCH", `/api/claims/${claimId}`, { status: "getting" });
+    expect((await t.mum.call("PATCH", `/api/claims/${claimId}`, { paidCents: 1000 })).status).toBe(400);
+    await t.mum.call("PATCH", `/api/claims/${claimId}`, { status: "bought" });
+    expect((await t.mum.call("PATCH", `/api/claims/${claimId}`, { paidCents: -5 })).status).toBe(400);
+    expect((await t.dad.call("PATCH", `/api/claims/${claimId}`, { paidCents: 1000 })).status).toBe(403);
+  });
+
+  it("isn't shown to other gifters on the list", async () => {
+    const { t, claimId } = await bought();
+    await t.mum.call("PATCH", `/api/claims/${claimId}`, { paidCents: 4217 });
+    const dadsView = (await t.dad.call("GET", `/api/lists/${t.listId}`)).json;
+    expect(dadsView.items[0].claims[0].paidCents).toBeNull();
+    expect(JSON.stringify(dadsView)).not.toContain("4217");
+  });
+});

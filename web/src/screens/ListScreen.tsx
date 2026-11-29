@@ -6,7 +6,7 @@ import { Avatar, Bow, GiftProgress, Icon, Nothing, PriorityBadge, Thumb, SlowNot
 import { ItemSheet } from "../sheets/ItemSheet.tsx";
 import { BulkSheet } from "../sheets/BulkSheet.tsx";
 import { ShareSheet } from "../sheets/ShareSheet.tsx";
-import { OffListSheet, IdeaSheet } from "../sheets/GiftSheets.tsx";
+import { OffListSheet, IdeaSheet, PaidButton } from "../sheets/GiftSheets.tsx";
 import { ListSettingsSheet } from "../sheets/ListSettingsSheet.tsx";
 import { SavedIdeaSheet } from "../sheets/SavedIdeaSheet.tsx";
 
@@ -586,6 +586,8 @@ function GifterActions({ item: it, run, ownerName }: { item: Item; run: (m: stri
         {mine.givers.length > 1 ? "Stop splitting it" : "I'm not getting it"}
       </button>,
     );
+    if (mine.status === "bought")
+      buttons.push(<PaidButton key="paid" title={it.title} paidCents={mine.paidCents} splitting={mine.givers.length > 1} save={(paidCents) => run("PATCH", `/api/claims/${mine.id}`, { paidCents }, "Saved.")} />);
     return (
       <div className="stack">
         {progress}

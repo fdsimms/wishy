@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { ListView } from "../../../shared/types.ts";
 import { api, errorText } from "../api.ts";
-import { PeoplePicker, PriceInput, Sheet, filledIn, parsePrice, useToast } from "../ui.tsx";
+import { PeoplePicker, PriceInput, Sheet, dollars, filledIn, money, parsePrice, useToast } from "../ui.tsx";
 
 /** A gift that isn't on the list, so the other gifters don't buy the same thing. */
 export function OffListSheet({ view, onSaved, onClose }: { view: ListView; onSaved: (v: ListView) => void; onClose: () => void }) {
@@ -97,5 +97,57 @@ export function IdeaSheet({ view, onSaved, onClose }: { view: ListView; onSaved:
       </div>
       {error && <p className="error">{error}</p>}
     </Sheet>
+  );
+}
+
+/**
+ * What you actually paid for a gift you've bought: a button that says so, and the sheet it opens.
+ * `save` makes the change and answers true once it's saved (it shows its own error otherwise).
+ */
+export function PaidButton({ title, paidCents, splitting, save }: { title: string; paidCents: number | null; splitting: boolean; save: (cents: number | null) => Promise<boolean> }) {
+  const [open, setOpen] = useState(false);
+  const [price, setPrice] = useState(dollars(paidCents));
+  const [error, setError] = useState("");
+
+  const done = async () => {
+    const cents = parsePrice(price);
+    if (cents === undefined) return setError("That doesn't look like a price. Try 30 or 29.99.");
+    if (await save(cents)) setOpen(false);
+  };
+
+  return (
+    <>
+      <button
+        className="btn ghost small"
+        onClick={() => {
+          setPrice(dollars(paidCents));
+          setError("");
+          setOpen(true);
+        }}
+      >
+        {paidCents == null ? "Add what you paid" : `You paid ${money(paidCents)}. Change`}
+      </button>
+      {open && (
+        <Sheet
+          title="What you paid"
+          onClose={() => setOpen(false)}
+          action={
+            <button className="btn primary" onClick={done}>
+              Save
+            </button>
+          }
+        >
+          <p className="hint">
+            {title}. Only you{splitting ? " and the people splitting it with you" : ""} can see this.
+          </p>
+          <div className="field">
+            <label htmlFor="paid-price">{splitting ? "Total paid by everyone" : "Total paid"}</label>
+            <PriceInput id="paid-price" value={price} onChange={setPrice} placeholder="e.g. 29.99" autoFocus />
+            <span className="hint">Include tax and shipping. Leave it blank to remove it.</span>
+          </div>
+          {error && <p className="error">{error}</p>}
+        </Sheet>
+      )}
+    </>
   );
 }

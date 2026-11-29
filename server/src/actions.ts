@@ -366,7 +366,15 @@ export function updateClaim(db: DB, userId: string, claimId: string, body: Recor
     stage = body.stage === undefined ? current.stage ?? "ordered" : "ordered";
   }
   if (status === "getting") stage = null;
-  db.prepare("UPDATE claims SET status = ?, stage = ? WHERE id = ?").run(status, stage, claimId);
+  // What was paid is the total for the whole gift, however many are splitting it. It only means
+  // something once the gift is bought, so moving it back to "getting" clears it.
+  let paid: number | null = (db.prepare("SELECT paid_cents FROM claims WHERE id = ?").get(claimId) as { paid_cents: number | null }).paid_cents;
+  if (body.paidCents !== undefined) {
+    paid = cents(body.paidCents);
+    if (paid != null && status === "getting") throw new HttpError(400, "Mark it as bought before saying what you paid.");
+  }
+  if (status === "getting") paid = null;
+  db.prepare("UPDATE claims SET status = ?, stage = ?, paid_cents = ? WHERE id = ?").run(status, stage, paid, claimId);
 }
 
 export function addOffList(db: DB, userId: string, listId: string, body: Record<string, unknown>, status: ClaimStatus = "bought") {
