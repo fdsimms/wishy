@@ -6,6 +6,7 @@ import { ShoppingSkeleton } from "../skeletons.tsx";
 import { api, errorText, useLastAnswer } from "../api.ts";
 import { Avatar, GiftProgress, Icon, Nothing, PriceInput, SlowNote, TopBar, useTitle, confetti, dollars, joinNames, money, parsePrice, stepBody, useToast, ViewSelect } from "../ui.tsx";
 import { categoryOptions, inCategory } from "../viewing.ts";
+import { AboutLines, saysAnything } from "../sheets/AboutSheet.tsx";
 
 /** Everything this person is getting, for everyone, grouped by who it's for, with their budgets. */
 export function Shopping() {
@@ -217,6 +218,12 @@ export function Shopping() {
                 <div className={`bar ${total > budget ? "over" : ""}`} role="img" aria-label={`${money(total) || "$0"} of a ${money(budget)} budget`}>
                   <i style={{ width: `${Math.min(100, (total / budget) * 100)}%` }} />
                 </div>
+              )}
+              {saysAnything(data.about?.[p.id]) && (
+                <details className="more">
+                  <summary>{p.name}'s sizes and likes</summary>
+                  <AboutLines about={data.about[p.id]} />
+                </details>
               )}
               {allWrapped && <span className="allwrapped">Everything for {p.name} is wrapped.</span>}
               {budget != null && total > budget && <span className="removed">{money(total - budget)} over your budget</span>}

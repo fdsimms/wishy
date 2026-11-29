@@ -11,8 +11,9 @@ import { OffListSheet, IdeaSheet, PaidButton, TrackingButton } from "../sheets/G
 import { ListSettingsSheet } from "../sheets/ListSettingsSheet.tsx";
 import { SavedIdeaSheet } from "../sheets/SavedIdeaSheet.tsx";
 import { KeeperBanner } from "../sheets/KeptSheets.tsx";
+import { AboutCard, AboutSheet } from "../sheets/AboutSheet.tsx";
 
-type SheetState = { kind: "item"; item?: Item } | { kind: "bulk" } | { kind: "share" } | { kind: "offlist" } | { kind: "idea" } | { kind: "saved" } | { kind: "settings" } | null;
+type SheetState = { kind: "item"; item?: Item } | { kind: "bulk" } | { kind: "share" } | { kind: "offlist" } | { kind: "idea" } | { kind: "saved" } | { kind: "settings" } | { kind: "about" } | null;
 
 export function ListScreen({ id, share }: { id: string; share?: boolean }) {
   const me = useMe();
@@ -359,6 +360,9 @@ export function ListScreen({ id, share }: { id: string; share?: boolean }) {
 
         {view.keeper && <KeeperBanner name={ownerName} onShare={() => setSheet({ kind: "share" })} onSettings={() => setSheet({ kind: "settings" })} />}
 
+        {/* Gifters see the person's sizes and likes first; whoever keeps the list fills them in under it. */}
+        {!editor && <AboutCard about={view.about} name={ownerName} own={false} editable={false} onEdit={() => {}} />}
+
         {revealing && <Reveal view={view} meId={me.id} onPlain={() => setPlainView(true)} />}
 
         {editor && !arranging && !revealing && (
@@ -443,6 +447,12 @@ export function ListScreen({ id, share }: { id: string; share?: boolean }) {
 
         {!revealing && open.length > 0 && <div className={`items${arranging ? " arranging" : ""}`}>{open.map(card)}</div>}
       </div>
+
+      {editor && !arranging && (
+        <div className="section">
+          <AboutCard about={view.about} name={ownerName} own={owner} editable onEdit={() => setSheet({ kind: "about" })} />
+        </div>
+      )}
 
       {editor && !arranging && !revealing && drafts.length > 0 && (
         <div className="section">
@@ -534,6 +544,7 @@ export function ListScreen({ id, share }: { id: string; share?: boolean }) {
       {gifter && view.comments && <Comments comments={view.comments} newIds={newIds} ownerName={ownerName} run={run} listId={view.id} />}
 
       {sheet?.kind === "item" && <ItemSheet listId={view.id} listTitle={view.title} occasions={view.occasions} item={sheet.item} people={view.people} forName={view.keeper ? ownerName : undefined} onSaved={setView} onClose={() => setSheet(null)} />}
+      {sheet?.kind === "about" && <AboutSheet personId={view.owner.id} name={ownerName} own={owner} about={view.about} onSaved={load} onClose={() => setSheet(null)} />}
       {sheet?.kind === "bulk" && <BulkSheet listId={view.id} onSaved={setView} onClose={() => setSheet(null)} />}
       {sheet?.kind === "share" && <ShareSheet view={view} onChanged={setView} onClose={() => setSheet(null)} />}
       {sheet?.kind === "settings" && <ListSettingsSheet view={view} onSaved={setView} onClose={() => setSheet(null)} />}

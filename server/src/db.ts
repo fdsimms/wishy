@@ -221,6 +221,13 @@ const MIGRATIONS = [
   );
   CREATE INDEX keepers_keeper ON keepers(keeper_id);
   `,
+  `
+  -- A person's sizes and what they like and don't, for anyone getting them a gift. Shown to everyone who
+  -- sees one of their lists. Empty means they haven't said.
+  ALTER TABLE users ADD COLUMN about_sizes TEXT NOT NULL DEFAULT '';
+  ALTER TABLE users ADD COLUMN about_likes TEXT NOT NULL DEFAULT '';
+  ALTER TABLE users ADD COLUMN about_avoid TEXT NOT NULL DEFAULT '';
+  `,
 ];
 
 export function openDb(path: string): DB {

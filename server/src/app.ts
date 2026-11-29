@@ -6,7 +6,7 @@ import { HttpError } from "./errors.ts";
 import { type Mailer, accountDeletedEmail, groupInviteEmail, inviteEmail, itemChangedEmail, listDeletedEmail, signInEmail } from "./mail.ts";
 import * as auth from "./auth.ts";
 import * as act from "./actions.ts";
-import { getList, canView, budgetsOf, groupsOf, homeView, listView, peopleOf, person, savedIdeasOf, shoppingView, todayIn } from "./views.ts";
+import { aboutsFor, getList, canView, budgetsOf, groupsOf, homeView, listView, peopleOf, person, savedIdeasOf, shoppingView, todayIn } from "./views.ts";
 import { fetchPreview } from "./preview.ts";
 import type { Me, ShoppingView } from "../../shared/types.ts";
 
@@ -172,7 +172,7 @@ export function createApp(db: DB, mailer: Mailer, config: Config) {
     return c.json(homeView(db, me(c).id));
   });
   app.get("/api/shopping", (c) => {
-    const out: ShoppingView = { gifts: shoppingView(db, me(c).id), budgets: budgetsOf(db, me(c).id), saved: savedIdeasOf(db, me(c).id) };
+    const out: ShoppingView = { gifts: shoppingView(db, me(c).id), budgets: budgetsOf(db, me(c).id), saved: savedIdeasOf(db, me(c).id), about: aboutsFor(db, me(c).id) };
     return c.json(out);
   });
   app.put("/api/budgets/:personId", async (c) => {
@@ -285,6 +285,12 @@ export function createApp(db: DB, mailer: Mailer, config: Config) {
       throw new HttpError(502, `Your list is shared with ${email}, but the email didn't send. Ask them to sign in at ${config.webUrl} with that address.`);
     }
     return c.json(viewOf(list.id, owner.id));
+  });
+
+  // Sizes and likes: your own, or those of someone whose list you look after.
+  app.put("/api/people/:id/about", async (c) => {
+    act.setAbout(db, me(c).id, c.req.param("id"), await body(c));
+    return c.json({ ok: true });
   });
 
   // ===== people whose lists others look after =====

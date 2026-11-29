@@ -122,6 +122,13 @@ export interface Comment {
   isNew: boolean;
 }
 
+/** A person's sizes and what they like and don't. Each is "" when they haven't said. */
+export interface About {
+  sizes: string;
+  likes: string;
+  avoid: string;
+}
+
 export interface ListView {
   id: string;
   title: string;
@@ -133,6 +140,8 @@ export interface ListView {
   seesGifts: boolean;
   /** Other occasions on this list, like a birthday. An item with `occasion` "" is for the list itself. */
   occasions: Occasion[];
+  /** The list's person's sizes and likes, for anyone getting them a gift. */
+  about: About;
   /**
    * The owner sees everyone it's shared with; a gifter sees the other gifters. Someone who looks after the
    * list sees everyone else it's shared with, and `keeper` marks the others who look after it too.
@@ -236,6 +245,8 @@ export interface ShoppingView {
   budgets: Budget[];
   /** Ideas to buy, kept just for you. */
   saved: SavedIdea[];
+  /** Sizes and likes of the people you know, by their id. Only people who've said something. */
+  about: Record<string, About>;
 }
 
 export interface ApiError {

@@ -1,5 +1,5 @@
 import type { DB } from "./db.ts";
-import type { Budget, Claim, Comment, Group, HomeView, Idea, Item, Link, ListView, OffListGift, Occasion, Person, Priority, SavedIdea, ShoppingGift, Stage, ClaimStatus, MaybeCategory } from "../../shared/types.ts";
+import type { About, Budget, Claim, Comment, Group, HomeView, Idea, Item, Link, ListView, OffListGift, Occasion, Person, Priority, SavedIdea, ShoppingGift, Stage, ClaimStatus, MaybeCategory } from "../../shared/types.ts";
 
 export interface ListRow {
   id: string;
@@ -41,6 +41,22 @@ export function occasionsOf(db: DB, listId: string): Occasion[] {
 
 export function getList(db: DB, id: string): ListRow | undefined {
   return db.prepare("SELECT id, owner_id, title, reveal_on FROM lists WHERE id = ?").get(id) as ListRow | undefined;
+}
+
+/** A person's sizes and likes. */
+export function aboutOf(db: DB, userId: string): About {
+  const r = db.prepare("SELECT about_sizes, about_likes, about_avoid FROM users WHERE id = ?").get(userId) as { about_sizes: string; about_likes: string; about_avoid: string } | undefined;
+  return { sizes: r?.about_sizes ?? "", likes: r?.about_likes ?? "", avoid: r?.about_avoid ?? "" };
+}
+
+/** The sizes and likes of everyone this person knows on Wishy who has said anything. */
+export function aboutsFor(db: DB, userId: string): Record<string, About> {
+  const out: Record<string, About> = {};
+  for (const p of peopleOf(db, userId)) {
+    const a = aboutOf(db, p.id);
+    if (a.sizes || a.likes || a.avoid) out[p.id] = a;
+  }
+  return out;
 }
 
 /** Whether userId looks after personId's lists (see the keepers table). */
@@ -187,6 +203,7 @@ export function listView(db: DB, list: ListRow, viewerId: string, today: string)
     people,
     ownerGroups: isOwner ? [] : sharedGroupNames(db, viewerId, list.owner_id),
     items,
+    about: aboutOf(db, list.owner_id),
   };
   if (keeper) view.keeper = true;
   // Comments are the gifters' own: the owner never gets them, not even after the reveal date.

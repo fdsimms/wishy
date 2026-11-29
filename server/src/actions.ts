@@ -955,6 +955,19 @@ export function markRead(db: DB, listId: string, userId: string) {
   );
 }
 
+// ===== sizes and likes =====
+
+/** Saves a person's sizes and likes: your own, or those of someone whose list you look after. */
+export function setAbout(db: DB, userId: string, personId: string, body: Record<string, unknown>) {
+  if (personId !== userId && !isKeeper(db, personId, userId)) throw new HttpError(403, "You can only change what it says about you.");
+  db.prepare("UPDATE users SET about_sizes = ?, about_likes = ?, about_avoid = ? WHERE id = ?").run(
+    text(body.sizes, "Sizes", 300),
+    text(body.likes, "What they like", 300),
+    text(body.avoid, "What not to get", 300),
+    personId,
+  );
+}
+
 // ===== people whose lists others look after =====
 
 /**
