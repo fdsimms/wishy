@@ -141,7 +141,8 @@ export function Home() {
             <span className="meta">
               <h3>{l.title}</h3>
               <span className="sub">
-                {l.itemCount ? plural(l.itemCount, "wish", "wishes") : "nothing on it yet"} · {l.viewerCount ? `shared with ${plural(l.viewerCount, "person", "people")}` : "not shared yet"}
+                {l.itemCount ? plural(l.itemCount, "wish", "wishes") : "nothing on it yet"}
+                {l.draftCount > 0 && ` · ${plural(l.draftCount, "draft", "drafts")}`} · {l.viewerCount ? `shared with ${plural(l.viewerCount, "person", "people")}` : "not shared yet"}
               </span>
             </span>
             <Icon name="chevron-right" className="chev" size={18} />

@@ -59,6 +59,7 @@ interface ItemRow {
   image: string;
   emoji: string;
   restricted: number;
+  draft: number;
 }
 
 interface ClaimRow {
@@ -93,8 +94,8 @@ export function listView(db: DB, list: ListRow, viewerId: string, today: string)
   // An item kept from some people is simply not there for anyone who isn't one of them: not in the list, not in any count.
   const itemRows = db
     .prepare(
-      `SELECT id, title, notes, price_cents, priority, qty, open_ended, links, image, emoji, restricted FROM items
-       WHERE list_id = ? AND removed_at IS NULL ${isOwner ? "" : "AND (restricted = 0 OR id IN (SELECT item_id FROM item_audience WHERE user_id = ?))"}
+      `SELECT id, title, notes, price_cents, priority, qty, open_ended, links, image, emoji, restricted, draft FROM items
+       WHERE list_id = ? AND removed_at IS NULL ${isOwner ? "" : "AND draft = 0 AND (restricted = 0 OR id IN (SELECT item_id FROM item_audience WHERE user_id = ?))"}
        ORDER BY position`,
     )
     .all(list.id, ...(isOwner ? [] : [viewerId])) as unknown as ItemRow[];
@@ -123,6 +124,8 @@ export function listView(db: DB, list: ListRow, viewerId: string, today: string)
       image: r.image,
       emoji: r.emoji,
     };
+    // Drafts are only ever sent to the owner (the query above leaves them out for everyone else).
+    if (r.draft) item.draft = true;
     // Only the owner is told who an item is kept for, and only people who still see the list count.
     if (isOwner && r.restricted) {
       const ids = db
@@ -202,7 +205,8 @@ export function homeView(db: DB, userId: string): HomeView {
   const mine = db
     .prepare(
       `SELECT l.id, l.title,
-         (SELECT COUNT(*) FROM items i WHERE i.list_id = l.id AND i.removed_at IS NULL) AS itemCount,
+         (SELECT COUNT(*) FROM items i WHERE i.list_id = l.id AND i.removed_at IS NULL AND i.draft = 0) AS itemCount,
+         (SELECT COUNT(*) FROM items i WHERE i.list_id = l.id AND i.removed_at IS NULL AND i.draft = 1) AS draftCount,
          (SELECT COUNT(*) FROM list_viewers v WHERE v.list_id = l.id) AS viewerCount
        FROM lists l WHERE l.owner_id = ? ORDER BY l.created_at DESC, l.rowid DESC`,
     )
@@ -216,7 +220,7 @@ export function homeView(db: DB, userId: string): HomeView {
     .all(userId) as { id: string; title: string; owner_id: string }[];
   const shared = sharedRows.map((l) => {
     const items = db
-      .prepare("SELECT id, qty, open_ended FROM items WHERE list_id = ? AND removed_at IS NULL AND (restricted = 0 OR id IN (SELECT item_id FROM item_audience WHERE user_id = ?))")
+      .prepare("SELECT id, qty, open_ended FROM items WHERE list_id = ? AND removed_at IS NULL AND draft = 0 AND (restricted = 0 OR id IN (SELECT item_id FROM item_audience WHERE user_id = ?))")
       .all(l.id, userId) as {
       id: string;
       qty: number;
@@ -252,7 +256,7 @@ export function shoppingView(db: DB, userId: string): ShoppingGift[] {
       `SELECT c.id, c.list_id, c.item_id, c.qty, c.status, c.stage, c.note,
          COALESCE(i.title, c.title) AS title,
          CASE WHEN c.item_id IS NULL THEN c.price_cents ELSE i.price_cents * c.qty END AS price_cents, c.paid_cents,
-         i.removed_at, i.restricted, l.owner_id,
+         i.removed_at, i.restricted, i.draft, l.owner_id,
          EXISTS (SELECT 1 FROM item_audience a WHERE a.item_id = i.id AND a.user_id = g.user_id) AS in_audience
        FROM claim_givers g
        JOIN claims c ON c.id = g.claim_id
@@ -272,6 +276,7 @@ export function shoppingView(db: DB, userId: string): ShoppingGift[] {
     paid_cents: number | null;
     removed_at: string | null;
     restricted: number | null;
+    draft: number | null;
     in_audience: number;
     owner_id: string;
   }[];
@@ -292,7 +297,7 @@ export function shoppingView(db: DB, userId: string): ShoppingGift[] {
       stage: r.stage,
       offList: r.item_id == null,
       // An item the owner has since kept from you looks, to you, just like one they took off their list.
-      removed: r.removed_at != null || (!!r.restricted && !r.in_audience),
+      removed: r.removed_at != null || !!r.draft || (!!r.restricted && !r.in_audience),
     };
   });
 }
@@ -350,7 +355,8 @@ export function savedIdeasOf(db: DB, userId: string): SavedIdea[] {
 /** Whether this person may see an item at all: its list's owner and anyone an owner has kept it for, or anyone, if it's for everyone. */
 export function itemVisibleTo(db: DB, itemId: string, viewerId: string, ownerId: string): boolean {
   if (viewerId === ownerId) return true;
-  const item = db.prepare("SELECT restricted FROM items WHERE id = ?").get(itemId) as { restricted: number } | undefined;
+  const item = db.prepare("SELECT restricted, draft FROM items WHERE id = ?").get(itemId) as { restricted: number; draft: number } | undefined;
+  if (item?.draft) return false;
   if (!item || !item.restricted) return true;
   return !!db.prepare("SELECT 1 FROM item_audience WHERE item_id = ? AND user_id = ?").get(itemId, viewerId);
 }
