@@ -7,7 +7,7 @@ describe("claiming", () => {
     expect((await t.mum.call("POST", `/api/items/${t.itemId}/claim`)).status).toBe(200);
     const second = await t.dad.call("POST", `/api/items/${t.itemId}/claim`);
     expect(second.status).toBe(409);
-    expect(second.json.error).toBe("Mum just took this one. The list has been updated.");
+    expect(second.json.error).toBe("Mum just took this one, so we've updated the list.");
   });
 
   it("splits an item wanted several times between people", async () => {

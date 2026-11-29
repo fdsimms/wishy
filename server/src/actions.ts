@@ -17,7 +17,7 @@ export function text(v: unknown, field: string, max: number, required = false): 
 function cents(v: unknown): number | null {
   if (v == null || v === "") return null;
   const n = Number(v);
-  if (!Number.isInteger(n) || n < 0 || n > 100_000_00) throw new HttpError(400, "The price should be a number of dollars, like 30 or 29.99.");
+  if (!Number.isInteger(n) || n < 0 || n > 100_000_00) throw new HttpError(400, "That doesn't look like a price. Try 30 or 29.99.");
   return n;
 }
 
@@ -320,7 +320,7 @@ export function claimItem(db: DB, userId: string, itemId: string) {
            WHERE c.item_id = ? ORDER BY c.created_at DESC, c.rowid DESC LIMIT 1`,
         )
         .get(itemId) as { name: string } | undefined;
-      throw new HttpError(409, `${last?.name ?? "Someone"} just took ${item.qty > 1 ? "the last one" : "this one"}. The list has been updated.`);
+      throw new HttpError(409, `${last?.name ?? "Someone"} just took ${item.qty > 1 ? "the last one" : "this one"}, so we've updated the list.`);
     }
     const mine = db
       .prepare("SELECT c.id FROM claims c JOIN claim_givers g ON g.claim_id = c.id WHERE c.item_id = ? AND g.user_id = ?")
@@ -349,7 +349,7 @@ export function joinClaim(db: DB, userId: string, claimId: string) {
 export function leaveClaim(db: DB, userId: string, claimId: string) {
   tx(db, () => {
     claimRow(db, claimId);
-    if (!isGiver(db, claimId, userId)) throw new HttpError(403, "You're not on this gift.");
+    if (!isGiver(db, claimId, userId)) throw new HttpError(403, "This isn't one of your gifts.");
     db.prepare("DELETE FROM claim_givers WHERE claim_id = ? AND user_id = ?").run(claimId, userId);
     const { n } = db.prepare("SELECT COUNT(*) AS n FROM claim_givers WHERE claim_id = ?").get(claimId) as { n: number };
     if (n === 0) db.prepare("DELETE FROM claims WHERE id = ?").run(claimId);
@@ -358,7 +358,7 @@ export function leaveClaim(db: DB, userId: string, claimId: string) {
 
 export function updateClaim(db: DB, userId: string, claimId: string, body: Record<string, unknown>) {
   const c = claimRow(db, claimId);
-  if (!isGiver(db, claimId, userId)) throw new HttpError(403, "You're not on this gift.");
+  if (!isGiver(db, claimId, userId)) throw new HttpError(403, "This isn't one of your gifts.");
   const status = body.status !== undefined ? oneOf<ClaimStatus>(body.status, ["getting", "bought"], "Status") : c.status;
   let stage: Stage | null = body.stage !== undefined && body.stage !== null ? oneOf<Stage>(body.stage, ["ordered", "arrived", "wrapped"], "Stage") : null;
   if (status === "bought" && !stage) {
@@ -485,7 +485,7 @@ export function ownedGroup(db: DB, userId: string, groupId: string) {
 export function addGroupMember(db: DB, userId: string, groupId: string, memberId: string) {
   tx(db, () => {
     ownedGroup(db, userId, groupId);
-    if (memberId === userId) throw new HttpError(400, "That's your own email address.");
+    if (memberId === userId) throw new HttpError(400, "That's your own email address. Type someone else's.");
     db.prepare("INSERT OR IGNORE INTO group_members (group_id, user_id) VALUES (?, ?)").run(groupId, memberId);
     syncGroups(db);
   });

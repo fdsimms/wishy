@@ -47,7 +47,7 @@ export function Shopping() {
 
   const saveBudget = async (personId: string, text: string) => {
     const cents = parsePrice(text);
-    if (cents === undefined) return toast("The budget should be a number of dollars, like 100.");
+    if (cents === undefined) return toast("That doesn't look like a budget. Try a number of dollars, like 100.");
     try {
       const budgets = await api<Budget[]>("PUT", `/api/budgets/${personId}`, { cents });
       setData((d) => (d ? { ...d, budgets } : d));
@@ -170,7 +170,7 @@ export function Shopping() {
                           </button>
                         ))}
                       </div>
-                      <button className="btn ghost small" onClick={() => change("PATCH", `/api/claims/${g.claimId}`, { status: "getting" }, "Marked as not bought yet")}>
+                      <button className="btn ghost small" onClick={() => change("PATCH", `/api/claims/${g.claimId}`, { status: "getting" }, "Moved back to not bought yet.")}>
                         Not bought yet
                       </button>
                     </div>

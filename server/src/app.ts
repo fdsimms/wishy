@@ -176,7 +176,7 @@ export function createApp(db: DB, mailer: Mailer, config: Config) {
     const b = await body(c);
     const email = auth.normalizeEmail(b.email);
     if (!email.includes("@")) throw new HttpError(400, "Type their email address first.");
-    if (email === owner.email.toLowerCase()) throw new HttpError(400, "That's your own email address.");
+    if (email === owner.email.toLowerCase()) throw new HttpError(400, "That's your own email address. Type someone else's.");
     const name = act.text(b.name, "Their name", 40) || null;
     const user = auth.findUserByEmail(db, email) ?? auth.createUser(db, email, now(), { invitedBy: owner.id, suggestedName: name });
     act.addGroupMember(db, owner.id, group.id, user.id);
@@ -250,7 +250,7 @@ export function createApp(db: DB, mailer: Mailer, config: Config) {
     const list = act.ownedList(db, c.req.param("id"), owner.id);
     const b = await body(c);
     const email = auth.normalizeEmail(b.email);
-    if (email === owner.email.toLowerCase()) throw new HttpError(400, "That's your own email address.");
+    if (email === owner.email.toLowerCase()) throw new HttpError(400, "That's your own email address. Type someone else's.");
     const name = act.text(b.name, "Their name", 40) || null;
     const user = auth.findUserByEmail(db, email) ?? auth.createUser(db, email, now(), { invitedBy: owner.id, suggestedName: name });
     act.addViewer(db, list.id, user.id);
