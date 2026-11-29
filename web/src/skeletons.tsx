@@ -1,56 +1,76 @@
-import type { ReactNode } from "react";
 import { Skeleton } from "./ui.tsx";
 
-// What each screen looks like before its data arrives: the same blocks in the same places, so the page
-// doesn't jump when the real thing appears.
-
-const Loading = ({ label, children }: { label: string; children: ReactNode }) => (
-  <div className="stack loose" role="status" aria-label={label}>
-    {children}
-  </div>
-);
+// What each screen looks like before its data arrives: the same blocks in the same places, built from
+// the screens' own classes, so the page doesn't jump when the real thing appears. Each one also carries
+// its screen's class (.home, .listpage), which is what sets how wide the page is on a big screen
+// (styles.css, "Wider windows"). Heights are the real ones: a title is 33px, a line of hint text 21px.
 
 /** The lists on the home screen. */
 export function HomeListsSkeleton() {
   return (
     <div className="section" role="status" aria-label="Loading your lists">
-      <Skeleton h={24} w="50%" />
-      <Skeleton h={80} />
-      <Skeleton h={80} />
+      <Skeleton h={21} w="30%" />
+      <Skeleton h={72} />
+      <Skeleton h={72} />
     </div>
   );
 }
 
-/** The whole home screen, for before we even know who you are. */
+/** The whole home screen, for before we even know who you are. Laid out like Home. */
 export function HomeSkeleton() {
   return (
-    <Loading label="Loading Wishy">
-      <Skeleton h={36} w="45%" />
-      <Skeleton h={104} />
-      <HomeListsSkeleton />
-    </Loading>
+    <div className="home" role="status" aria-label="Loading Wishy">
+      <div className="greeting">
+        <Skeleton h={33} w="45%" />
+      </div>
+      <div className="home-grid">
+        <div className="home-count">
+          <Skeleton h={104} />
+        </div>
+        <div className="home-main">
+          <HomeListsSkeleton />
+        </div>
+      </div>
+    </div>
   );
 }
 
-/** A list: its title, the note under it, and a few items. */
+/** A list: its title, the note under it, and a few items, laid out like ListScreen. */
 export function ListSkeleton() {
   return (
-    <Loading label="Loading the list">
-      <Skeleton h={36} w="55%" />
-      <Skeleton h={72} />
-      <Skeleton h={112} />
-      <Skeleton h={112} />
-      <Skeleton h={112} />
-    </Loading>
+    <div className="listpage" role="status" aria-label="Loading the list">
+      <div className="pagehead">
+        <div className="spacer">
+          <Skeleton h={33} w="55%" />
+          <div className="hint">
+            <Skeleton h={21} w="35%" />
+          </div>
+        </div>
+      </div>
+      <div className="stack page-body">
+        <Skeleton h={100} />
+        <div className="items">
+          {[0, 1, 2, 3].map((i) => (
+            <Skeleton key={i} h={56} />
+          ))}
+        </div>
+      </div>
+    </div>
   );
 }
 
+/** Your shopping: its title, the line under it, and a couple of people. */
 export function ShoppingSkeleton() {
   return (
-    <Loading label="Loading your shopping">
-      <Skeleton h={36} w="50%" />
-      <Skeleton h={200} />
-      <Skeleton h={200} />
-    </Loading>
+    <div role="status" aria-label="Loading your shopping">
+      <Skeleton h={33} w="50%" />
+      <div className="lede">
+        <Skeleton h={42} />
+      </div>
+      <div className="stack page-body">
+        <Skeleton h={160} />
+        <Skeleton h={160} />
+      </div>
+    </div>
   );
 }

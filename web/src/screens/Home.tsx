@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { Group, HomeView } from "../../../shared/types.ts";
-import { api, errorText } from "../api.ts";
+import { api, errorText, useLastAnswer } from "../api.ts";
 import { Avatar, Icon, Nothing, SlowNote, TopBar, useMe, useSnow, useTitle } from "../ui.tsx";
 import { go } from "../route.ts";
 import { HomeListsSkeleton } from "../skeletons.tsx";
@@ -10,10 +10,11 @@ import { GroupsSheet } from "../sheets/GroupsSheet.tsx";
 export function Home() {
   useTitle("");
   const me = useMe();
-  const [home, setHome] = useState<HomeView | null>(null);
+  const [home, setHome] = useLastAnswer<HomeView>("/api/home");
   const [error, setError] = useState("");
   const [creating, setCreating] = useState(false);
-  const [groups, setGroups] = useState<Group[]>([]);
+  const [groupsAnswer, setGroups] = useLastAnswer<Group[]>("/api/groups");
+  const groups = groupsAnswer ?? [];
   const [managing, setManaging] = useState(false);
 
   const load = () => {

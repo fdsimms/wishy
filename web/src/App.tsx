@@ -48,7 +48,7 @@ export function App() {
     // Before we know who you are: the page's shape, so nothing jumps, and a note if it takes a while.
     screen = (
       <>
-        <ShellBar />
+        <ShellBar back={route.name !== "home"} />
         {route.name === "list" ? <ListSkeleton /> : route.name === "shopping" ? <ShoppingSkeleton /> : <HomeSkeleton />}
         <SlowNote onRetry={load} />
       </>

@@ -335,17 +335,26 @@ export function NetworkBar() {
 }
 
 /** The header before we know who you are: the name, and a gray block where you'll be. */
-export function ShellBar() {
+export function ShellBar({ back }: { back?: boolean }) {
   return (
-    <header className="topbar">
-      <span className="brand">
-        <Logo />
-        Wishy
-      </span>
-      <Skeleton h={28} w={88} r={14} />
-    </header>
+    <>
+      <header className="topbar">
+        <span className="brand">
+          <Logo />
+          Wishy
+        </span>
+        <Skeleton h={28} w={88} r={14} />
+      </header>
+      {back && <BackLink />}
+    </>
   );
 }
+
+const BackLink = () => (
+  <a className="back" href="#/">
+    <Icon name="chevron-left" size={18} /> All lists
+  </a>
+);
 
 export function TopBar({ back }: { back?: boolean }) {
   const me = useMe();
@@ -358,11 +367,7 @@ export function TopBar({ back }: { back?: boolean }) {
         </a>
         <AccountMenu />
       </header>
-      {back && (
-        <a className="back" href="#/">
-          <Icon name="chevron-left" size={18} /> All lists
-        </a>
-      )}
+      {back && <BackLink />}
     </>
   );
 }
