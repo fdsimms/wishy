@@ -27,7 +27,8 @@
   --ribbon: #b8323f;
   --ribbon-dark: #8f2230;
   --paper: #fbf3ee;
-  --hero: #1d5a40;
+  --hero: #35443c;
+  --gold: #b8892a;
   --stripe-a: #a8283b;
   --stripe-b: #f8f5ef;
   --scrim: rgba(20, 26, 22, 0.45);
@@ -50,11 +51,18 @@
   --s-6: 32px;
   --s-7: 48px;
 }
+/* The Christmas look (src/season.ts): on in December, or when someone turns it on. It only changes
+   a few colors; the rest of the app is the same. These come before the dark blocks so dark wins
+   for the colors it sets, and the dark Christmas blocks further down put the festive ones back. */
+:root[data-season="christmas"] {
+  --bg: #faf4ea; --surface-2: #f3ebdb; --line: #e8dcc4;
+  --hero: #1d5a40; --gold: #c99a2e; --bow-knot: var(--gold);
+}
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     --bg: #0f1713; --surface: #16211b; --surface-2: #1d2b23; --ink: #e7eee9; --muted: #9fb1a6; --line: #263629; --line-strong: #3d5446;
     --pine: #4aa77a; --pine-hover: #5bb98b; --pine-ink: #05140c; --berry: #ef6b7d; --green: #7fd8a0;
-    --ribbon: #e0525e; --ribbon-dark: #b23a46; --paper: #231a1c; --hero: #14402d; --stripe-a: #c23a4f; --stripe-b: #0f1713;
+    --ribbon: #e0525e; --ribbon-dark: #b23a46; --paper: #231a1c; --hero: #243228; --stripe-a: #c23a4f; --stripe-b: #0f1713;
     --scrim: rgba(0, 0, 0, 0.6); --float: 0 12px 32px -12px rgba(0, 0, 0, 0.8);
     color-scheme: dark;
   }
@@ -62,10 +70,15 @@
 :root[data-theme="dark"] {
   --bg: #0f1713; --surface: #16211b; --surface-2: #1d2b23; --ink: #e7eee9; --muted: #9fb1a6; --line: #263629; --line-strong: #3d5446;
   --pine: #4aa77a; --pine-hover: #5bb98b; --pine-ink: #05140c; --berry: #ef6b7d; --green: #7fd8a0;
-  --ribbon: #e0525e; --ribbon-dark: #b23a46; --paper: #231a1c; --hero: #14402d; --stripe-a: #c23a4f; --stripe-b: #0f1713;
+  --ribbon: #e0525e; --ribbon-dark: #b23a46; --paper: #231a1c; --hero: #243228; --stripe-a: #c23a4f; --stripe-b: #0f1713;
   --scrim: rgba(0, 0, 0, 0.6); --float: 0 12px 32px -12px rgba(0, 0, 0, 0.8);
   color-scheme: dark;
 }
+
+@media (prefers-color-scheme: dark) {
+  :root[data-season="christmas"]:not([data-theme="light"]) { --hero: #14402d; --gold: #e3b650; }
+}
+:root[data-season="christmas"][data-theme="dark"] { --hero: #14402d; --gold: #e3b650; }
 
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: var(--fs-md); font-weight: 400; line-height: 1.5; -webkit-font-smoothing: antialiased; }
@@ -88,7 +101,8 @@ button, input, select, textarea { overflow-wrap: normal; }
 .icon { flex: none; vertical-align: middle; }
 
 /* ----- The frame ----- */
-.stripe { height: var(--s-1); background: repeating-linear-gradient(-45deg, var(--stripe-a) 0 8px, var(--stripe-b) 8px 16px); }
+.stripe { height: var(--s-1); background: var(--pine); }
+:root[data-season="christmas"] .stripe { background: repeating-linear-gradient(-45deg, var(--stripe-a) 0 8px, var(--stripe-b) 8px 16px); }
 .topbar { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); padding: var(--s-1) 0; margin-bottom: var(--s-5); border-bottom: 1px solid var(--line); }
 .brand { flex: none; white-space: nowrap; display: inline-flex; align-items: center; gap: var(--s-2); min-height: 44px; font-family: var(--font-display); font-weight: 800; font-size: var(--fs-lg); letter-spacing: -0.01em; color: var(--ink); text-decoration: none; }
 .brand .logo, .hero .logo { color: var(--berry); }
@@ -208,6 +222,7 @@ button, input, select, textarea { overflow-wrap: normal; }
 
 /* ----- The countdown ----- */
 .countdown { position: relative; overflow: hidden; display: flex; align-items: center; gap: var(--s-4); min-height: 104px; padding: var(--s-4) var(--s-5); border-radius: var(--r); background: var(--hero); color: #fff; }
+.countdown-star { position: absolute; top: var(--s-3); right: var(--s-3); color: var(--gold); }
 .countdown canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .countdown .num { position: relative; display: grid; place-items: center; min-width: 56px; font-family: var(--font-display); font-weight: 800; font-size: var(--fs-2xl); line-height: 1; letter-spacing: -0.03em; }
 .countdown .txt { position: relative; font-size: var(--fs-sm); color: #dcebe2; }
