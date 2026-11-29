@@ -3,7 +3,7 @@ import type { Budget, Person, SavedIdea, ShoppingView, Stage } from "../../../sh
 import { SavedIdeaSheet } from "../sheets/SavedIdeaSheet.tsx";
 import type { IconName } from "../ui.tsx";
 import { api, errorText } from "../api.ts";
-import { Avatar, Icon, Nothing, PriceInput, TopBar, useTitle, confetti, dollars, joinNames, money, parsePrice, pick, useToast } from "../ui.tsx";
+import { Avatar, Icon, Nothing, PriceInput, TopBar, useTitle, confetti, dollars, joinNames, money, parsePrice, useToast } from "../ui.tsx";
 
 const STAGES: Stage[] = ["ordered", "arrived", "wrapped"];
 const STAGE_LABEL: Record<Stage, [IconName, string]> = { ordered: ["package", "Ordered"], arrived: ["home", "Arrived"], wrapped: ["gift", "Wrapped"] };
@@ -83,7 +83,7 @@ export function Shopping() {
       <div className="stack" style={{ marginTop: 16 }}>
         {people.length === 0 && saved.length === 0 && (
           <div className="card">
-            <Nothing icon="bag">The sleigh is empty. Open someone's list and tap "I'll get this" to start filling it.</Nothing>
+            <Nothing icon="bag">You haven't picked any gifts yet. Open someone's list and tap "I'll get this" to pick one.</Nothing>
           </div>
         )}
         {people.map((p) => {
@@ -115,7 +115,7 @@ export function Shopping() {
                   <i style={{ width: `${Math.min(100, (total / budget) * 100)}%` }} />
                 </div>
               )}
-              {allWrapped && <span className="allwrapped">All wrapped for {p.name}!</span>}
+              {allWrapped && <span className="allwrapped">Everything for {p.name} is wrapped.</span>}
               {budget != null && total > budget && <span className="removed">{money(total - budget)} over your budget</span>}
               {editing === p.id ? (
                 <BudgetForm initial={dollars(budget)} onSave={(v) => saveBudget(p.id, v)} onCancel={() => setEditing(null)} />
@@ -140,14 +140,14 @@ export function Shopping() {
                     <div className="actions">
                       <button className="btn small primary" onClick={(e) => {
                           const r = e.currentTarget.getBoundingClientRect();
-                          change("PATCH", `/api/claims/${g.claimId}`, { status: "bought" }, pick(["Bought! Into the sleigh it goes.", "Bought! One more off the list.", "Bought! Nice work."])).then(
+                          change("PATCH", `/api/claims/${g.claimId}`, { status: "bought" }, "Marked as bought.").then(
                             (ok) => ok && confetti(r.left + r.width / 2, r.top + r.height / 2),
                           );
                         }}
                       >
                         Mark as bought
                       </button>
-                      <button className="btn ghost small" onClick={() => change("POST", `/api/claims/${g.claimId}/leave`, undefined, "It's up for grabs again.")}>
+                      <button className="btn ghost small" onClick={() => change("POST", `/api/claims/${g.claimId}/leave`, undefined, "It's available again.")}>
                         {g.with.length ? "Stop splitting it" : "Not getting it"}
                       </button>
                     </div>
@@ -161,7 +161,7 @@ export function Shopping() {
                             onClick={() => {
                               // Wrapping the last gift for someone gets a little celebration.
                               const lastOne = s === "wrapped" && theirs.every((x) => x.claimId === g.claimId || (x.status === "bought" && x.stage === "wrapped"));
-                              change("PATCH", `/api/claims/${g.claimId}`, { stage: s }, lastOne ? `All wrapped for ${p.name}!` : undefined).then(
+                              change("PATCH", `/api/claims/${g.claimId}`, { stage: s }, lastOne ? `Everything for ${p.name} is wrapped.` : undefined).then(
                                 (ok) => ok && lastOne && confetti(innerWidth / 2, innerHeight / 3),
                               );
                             }}

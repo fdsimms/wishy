@@ -1,7 +1,7 @@
 {
   "name": "Wishy",
   "short_name": "Wishy",
-  "description": "Christmas wishlists for family and friends, with the surprises left in.",
+  "description": "Christmas wishlists for family and friends, with gifts kept a surprise.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

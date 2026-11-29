@@ -86,7 +86,7 @@ export function SignIn({ token, listId, onSignedIn }: { token?: string; listId?:
 
   return (
     <div className="welcome">
-      <Hero title="Wishy" line="Wishlists for family and friends, with the surprises left in." />
+      <Hero title="Wishy" line="Wishlists for family and friends, with gifts kept a surprise." />
       {step === "email" ? (
         <form onSubmit={send}>
           <p style={{ margin: 0 }}>Enter your email and we'll send you a sign-in link.</p>

@@ -95,7 +95,7 @@ export function IdeaSheet({ view, onSaved, onClose }: { view: ListView; onSaved:
       }
     >
       <p className="hint" style={{ margin: 0 }}>
-        Everyone except {view.owner.name} can see ideas, and anyone can pick one up.
+        Everyone except {view.owner.name} can see ideas. Anyone can tap "I'll get this" on one.
       </p>
       <div className="field">
         <label htmlFor="idea-title">Idea</label>

@@ -51,7 +51,7 @@ export function Home({ onSignedOut, onMeChanged }: { onSignedOut: () => void; on
                 {plural(home.shopping.gifts, "gift", "gifts")} for {plural(home.shopping.people, "person", "people")}
               </h3>
               <span className="sub">
-                {home.shopping.notBought ? `${home.shopping.notBought} not bought yet` : "Everything's bought. Ho ho ho!"}
+                {home.shopping.notBought ? `${home.shopping.notBought} not bought yet` : "Everything's bought."}
                 {home.shopping.saved > 0 && ` · ${plural(home.shopping.saved, "idea", "ideas")} to buy`}
               </span>
               <div className="bar fun" role="img" aria-label={`${home.shopping.gifts - home.shopping.notBought} of ${home.shopping.gifts} bought`}>
@@ -61,12 +61,12 @@ export function Home({ onSignedOut, onMeChanged }: { onSignedOut: () => void; on
           ) : home.shopping.saved > 0 ? (
             <>
               <h3>{plural(home.shopping.saved, "idea", "ideas")} to buy</h3>
-              <span className="sub">Nothing picked yet. Open someone's list and tap "I'll get this" to start filling the sleigh.</span>
+              <span className="sub">No gifts picked yet. Open someone's list and tap "I'll get this" to pick one.</span>
             </>
           ) : (
             <>
-              <h3>The sleigh is empty</h3>
-              <span className="sub">Open someone's list and tap "I'll get this" to start filling it.</span>
+              <h3>No gifts yet</h3>
+              <span className="sub">Open someone's list and tap "I'll get this" to pick a gift.</span>
             </>
           )}
         </span>
@@ -91,7 +91,7 @@ export function Home({ onSignedOut, onMeChanged }: { onSignedOut: () => void; on
               <span className="meta">
                 <h3>{l.owner.name}</h3>
                 <span className="sub">
-                  {l.title} · {l.itemCount === 0 ? "nothing on it yet" : l.availableCount === 0 ? "every gift is spoken for!" : `${l.availableCount} of ${l.itemCount} still up for grabs`}
+                  {l.title} · {l.itemCount === 0 ? "nothing on it yet" : l.availableCount === 0 ? "someone is getting every gift" : `${l.availableCount} of ${l.itemCount} still available`}
                 </span>
                 {l.itemCount > 0 && (
                   <div className="bar fun" role="img" aria-label={`${spoken} of ${l.itemCount} spoken for`}>
@@ -142,7 +142,7 @@ export function Home({ onSignedOut, onMeChanged }: { onSignedOut: () => void; on
         </div>
       ) : (
         <div className="group">
-          <Nothing icon="gift">No list yet. Start one and tell everyone what you're dreaming of.</Nothing>
+          <Nothing icon="gift">You don't have a list yet. Start one so everyone knows what you'd like.</Nothing>
           <button className="btn primary full" onClick={() => setCreating(true)}>
             New list
           </button>
@@ -254,8 +254,8 @@ function Countdown({ shopping }: { shopping: boolean }) {
     days > 0
       ? [String(days), `${days === 1 ? "day" : "days"} until Christmas`, shopping ? "Time to get shopping." : "Time to make your list."]
       : days === 0
-        ? [<Icon key="i" name="gift" size={44} />, "Merry Christmas!", "Hope it's a good one."]
-        : [<Icon key="i" name="gift" size={44} />, "Hope it was a merry one!", "Open your list to see who got you what."];
+        ? [<Icon key="i" name="gift" size={44} />, "Merry Christmas!", "Enjoy the day."]
+        : [<Icon key="i" name="gift" size={44} />, "Hope you had a good Christmas.", "Open your list to see who got you what."];
   return (
     <div className="countdown">
       <canvas ref={snow} aria-hidden="true" />
