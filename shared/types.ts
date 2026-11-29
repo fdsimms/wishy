@@ -57,6 +57,8 @@ export interface Claim {
   /** A tracking number or link. Only on your own gifts; empty on everyone else's. */
   tracking: string;
   mine: boolean;
+  /** The list's owner has thanked whoever gave it. Only ever sent to the owner, once they see the gift. */
+  thanked?: boolean;
 }
 
 /** Something besides the list's own occasion that gifts on it can be for, like a birthday. It reveals on its own date. */
@@ -101,6 +103,8 @@ export interface OffListGift {
   givers: Person[];
   status: ClaimStatus;
   mine: boolean;
+  /** The list's owner has thanked whoever gave it. Only ever sent to the owner, once they see it. */
+  thanked?: boolean;
 }
 
 export interface Idea {

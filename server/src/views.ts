@@ -116,6 +116,7 @@ interface ClaimRow {
   status: ClaimStatus;
   stage: Stage | null;
   tracking: string;
+  thanked_at: string | null;
 }
 
 export function viewersOf(db: DB, listId: string) {
@@ -153,14 +154,15 @@ export function listView(db: DB, list: ListRow, viewerId: string, today: string)
     .all(list.id, ...(edits ? [] : [viewerId])) as unknown as ItemRow[];
 
   // Claims are read whenever any item might show them; each item (and the gifts not on the list) still checks its own rule below.
-  const claimRows = db.prepare("SELECT id, item_id, title, price_cents, paid_cents, note, qty, status, stage, tracking FROM claims WHERE list_id = ? ORDER BY created_at, rowid").all(list.id) as unknown as ClaimRow[];
+  const claimRows = db.prepare("SELECT id, item_id, title, price_cents, paid_cents, note, qty, status, stage, tracking, thanked_at FROM claims WHERE list_id = ? ORDER BY created_at, rowid").all(list.id) as unknown as ClaimRow[];
   const toClaim = (c: ClaimRow): Claim => {
     const givers = giversOf(db, c.id);
     const mine = givers.some((g) => g.id === viewerId);
     // Where a gift is (ordered, arrived, wrapped) is the giver's own business.
     // What was paid is the same: only the people giving it see it, not the others on the list.
     // So is the tracking number.
-    return { id: c.id, givers, qty: c.qty, status: c.status, stage: mine ? c.stage : null, paidCents: mine ? c.paid_cents : null, tracking: mine ? c.tracking : "", mine };
+    // Whether it's been thanked for is the owner's own note. This only runs for a claim they can see.
+    return { id: c.id, givers, qty: c.qty, status: c.status, stage: mine ? c.stage : null, paidCents: mine ? c.paid_cents : null, tracking: mine ? c.tracking : "", mine, ...(isOwner ? { thanked: !!c.thanked_at } : {}) };
   };
 
   const items: Item[] = itemRows.map((r) => {
@@ -227,7 +229,7 @@ export function listView(db: DB, list: ListRow, viewerId: string, today: string)
       .filter((c) => c.item_id == null)
       .map((c): OffListGift => {
         const claim = toClaim(c);
-        return { id: c.id, title: c.title ?? "", priceCents: c.price_cents, note: c.note, givers: claim.givers, status: c.status, mine: claim.mine };
+        return { id: c.id, title: c.title ?? "", priceCents: c.price_cents, note: c.note, givers: claim.givers, status: c.status, mine: claim.mine, ...(isOwner ? { thanked: !!c.thanked_at } : {}) };
       });
     const ideaRows = db.prepare("SELECT id, title, url, suggested_by FROM ideas WHERE list_id = ? ORDER BY created_at, rowid").all(list.id) as {
       id: string;

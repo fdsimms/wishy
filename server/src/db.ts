@@ -228,6 +228,11 @@ const MIGRATIONS = [
   ALTER TABLE users ADD COLUMN about_likes TEXT NOT NULL DEFAULT '';
   ALTER TABLE users ADD COLUMN about_avoid TEXT NOT NULL DEFAULT '';
   `,
+  `
+  -- When the list's owner ticked off thanking whoever gave this gift. Only the owner ever sees it, and only
+  -- once they can see the gift. Null means not yet.
+  ALTER TABLE claims ADD COLUMN thanked_at TEXT;
+  `,
 ];
 
 export function openDb(path: string): DB {

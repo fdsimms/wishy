@@ -955,6 +955,21 @@ export function markRead(db: DB, listId: string, userId: string) {
   );
 }
 
+// ===== thank-you notes (the owner's, after the reveal) =====
+
+/**
+ * Ticks off (or un-ticks) thanking whoever gave a gift. Only the list's owner, and only for a gift they can
+ * already see: anything else is "not there", exactly like a gift that doesn't exist.
+ */
+export function setThanked(db: DB, userId: string, claimId: string, thanked: unknown, today: string) {
+  const c = db.prepare("SELECT c.list_id, i.occasion_id FROM claims c LEFT JOIN items i ON i.id = c.item_id WHERE c.id = ?").get(claimId) as { list_id: string; occasion_id: string | null } | undefined;
+  const list = c && getList(db, c.list_id);
+  const revealOn = c?.occasion_id ? (occasionsOf(db, c.list_id).find((o) => o.id === c.occasion_id)?.revealOn ?? null) : null;
+  if (!c || !list || list.owner_id !== userId || !itemSeesGifts(list, revealOn, userId, today)) throw new HttpError(404, "That gift isn't there anymore.");
+  db.prepare("UPDATE claims SET thanked_at = ? WHERE id = ?").run(thanked ? now() : null, claimId);
+  return list.id;
+}
+
 // ===== sizes and likes =====
 
 /** Saves a person's sizes and likes: your own, or those of someone whose list you look after. */

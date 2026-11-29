@@ -287,6 +287,11 @@ export function createApp(db: DB, mailer: Mailer, config: Config) {
     return c.json(viewOf(list.id, owner.id));
   });
 
+  app.put("/api/claims/:id/thanked", async (c) => {
+    const listId = act.setThanked(db, me(c).id, c.req.param("id"), (await body(c)).thanked, today());
+    return c.json(viewOf(listId, me(c).id));
+  });
+
   // Sizes and likes: your own, or those of someone whose list you look after.
   app.put("/api/people/:id/about", async (c) => {
     act.setAbout(db, me(c).id, c.req.param("id"), await body(c));

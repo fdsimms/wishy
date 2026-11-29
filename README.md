@@ -57,6 +57,8 @@ Christmas wishlists for family and friends, at [frankiesimms.com/wishy](https://
 - You can arrange your list so what you want most is at the top: drag the handle, or use the arrows.
 - **You never see any of that on your own list** until its reveal date (December 26 by default).
   Everyone you shared with does.
+- After the reveal date, your list has "Thank-you notes": every gift you were given, on the list or not, by
+  who gave it, with a box to tick once you've said thank you. Only you see it.
 - Your shopping: everything you're getting for everyone, what it all comes to, your share of each price, whether each
   gift is ordered, arrived or wrapped, and a budget per person that only you see.
 - Everyone has a list for the current Christmas without making one: a blank "Christmas 2026" that

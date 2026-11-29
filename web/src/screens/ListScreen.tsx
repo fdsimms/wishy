@@ -12,6 +12,7 @@ import { ListSettingsSheet } from "../sheets/ListSettingsSheet.tsx";
 import { SavedIdeaSheet } from "../sheets/SavedIdeaSheet.tsx";
 import { KeeperBanner } from "../sheets/KeptSheets.tsx";
 import { AboutCard, AboutSheet } from "../sheets/AboutSheet.tsx";
+import { ThankYous } from "../sheets/ThankYous.tsx";
 
 type SheetState = { kind: "item"; item?: Item } | { kind: "bulk" } | { kind: "share" } | { kind: "offlist" } | { kind: "idea" } | { kind: "saved" } | { kind: "settings" } | { kind: "about" } | null;
 
@@ -447,6 +448,8 @@ export function ListScreen({ id, share }: { id: string; share?: boolean }) {
 
         {!revealing && open.length > 0 && <div className={`items${arranging ? " arranging" : ""}`}>{open.map(card)}</div>}
       </div>
+
+      {owner && !arranging && <ThankYous view={view} meId={me.id} run={run} />}
 
       {editor && !arranging && (
         <div className="section">
