@@ -56,6 +56,16 @@ export function inviteEmail(to: string, fromName: string, listTitle: string, lin
   };
 }
 
+export function groupInviteEmail(to: string, fromName: string, groupName: string, autoShare: boolean, link: string): Email {
+  return {
+    to,
+    subject: `${fromName} added you to a group on Wishy`,
+    text: `${fromName} added you to their group "${groupName}" on Wishy, where families and friends keep Christmas wishlists.\n\n${
+      autoShare ? "Everyone in the group can see each other's lists, so you'll see theirs and they'll see any list you make.\n\n" : ""
+    }Open this link to sign in:\n\n${link}\n\nThe link works once in the next 7 days. After that, sign in with your email address at the same page. You can leave the group any time from the home screen.\n\nNobody can see what you mark as bought on someone else's list, except the others who are buying for them.`,
+  };
+}
+
 export function listDeletedEmail(to: string, ownerName: string, listTitle: string, gifts: string[]): Email {
   return {
     to,
