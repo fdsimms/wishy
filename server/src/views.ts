@@ -182,6 +182,19 @@ export function takenQty(db: DB, itemId: string): number {
   return row.n;
 }
 
+/** The groups two people are both in (as owner or member), by name. Only ever groups the viewer is in, so it shows them nothing new. */
+export function sharedGroupNames(db: DB, viewerId: string, otherId: string): string[] {
+  const rows = db
+    .prepare(
+      `SELECT g.name FROM groups g
+       WHERE (g.owner_id = ? OR g.id IN (SELECT group_id FROM group_members WHERE user_id = ?))
+         AND (g.owner_id = ? OR g.id IN (SELECT group_id FROM group_members WHERE user_id = ?))
+       ORDER BY g.name`,
+    )
+    .all(viewerId, viewerId, otherId, otherId) as { name: string }[];
+  return rows.map((r) => r.name);
+}
+
 export function homeView(db: DB, userId: string): HomeView {
   const mine = db
     .prepare(
@@ -213,7 +226,7 @@ export function homeView(db: DB, userId: string): HomeView {
            AND c.created_at > COALESCE((SELECT seen_at FROM list_reads WHERE list_id = ? AND user_id = ?), '')`,
       )
       .get(l.id, userId, l.id, userId) as { n: number };
-    return { id: l.id, title: l.title, owner: person(db, l.owner_id), itemCount: items.length, availableCount, newComments };
+    return { id: l.id, title: l.title, owner: person(db, l.owner_id), itemCount: items.length, availableCount, newComments, groups: sharedGroupNames(db, userId, l.owner_id) };
   });
 
   const gifts = shoppingView(db, userId);

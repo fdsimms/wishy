@@ -28,6 +28,25 @@ describe("groups", () => {
   });
 });
 
+describe("groups on the home screen", () => {
+  it("names the groups you share with each list's owner, and only ones you're in", async () => {
+    const t = await family();
+    await t.frankie.call("POST", "/api/groups", { name: "Family", userIds: [t.mum.id, t.dad.id] });
+    // Mum's own group with Dad: Frankie isn't in it, so Frankie never hears of it.
+    await t.mum.call("POST", "/api/groups", { name: "Book club", userIds: [t.dad.id] });
+    await t.frankie.call("POST", "/api/groups", { name: "Climbing", userIds: [t.mum.id] });
+    const dadSees = (await t.dad.call("GET", "/api/home")).json.shared[0];
+    expect(dadSees.groups).toEqual(["Family"]);
+    const mumSees = (await t.mum.call("GET", "/api/home")).json.shared[0];
+    expect(mumSees.groups).toEqual(["Climbing", "Family"]);
+    // A list from someone you share no group with has none.
+    const { json: lonely } = await t.stranger.call("POST", "/api/lists", { title: "Mine", revealOn: null });
+    await t.stranger.call("POST", `/api/lists/${lonely.id}/invite`, { email: "dad@example.com" });
+    const strangerList = (await t.dad.call("GET", "/api/home")).json.shared.find((l: { id: string }) => l.id === lonely.id);
+    expect(strangerList.groups).toEqual([]);
+  });
+});
+
 describe("budgets", () => {
   it("keeps a budget per person, visible only to whoever set it", async () => {
     const t = await family();

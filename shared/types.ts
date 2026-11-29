@@ -101,7 +101,16 @@ export interface ListView {
 
 export interface HomeView {
   mine: { id: string; title: string; itemCount: number; viewerCount: number }[];
-  shared: { id: string; title: string; owner: Person; itemCount: number; availableCount: number; newComments: number }[];
+  shared: {
+    id: string;
+    title: string;
+    owner: Person;
+    itemCount: number;
+    availableCount: number;
+    newComments: number;
+    /** The names of the groups you and the list's owner are both in. Empty when there are none. */
+    groups: string[];
+  }[];
   shopping: { gifts: number; people: number; notBought: number; saved: number };
 }
 
