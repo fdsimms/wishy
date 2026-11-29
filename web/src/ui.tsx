@@ -6,6 +6,7 @@ export const PRIORITY_LABEL: Record<Priority, string> = { really: "Really want",
 
 
 const ICON_PATHS: Record<string, string[]> = {
+  eye: ["M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7z", "M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0z"],
   "eye-off": ["M9.88 9.88a3 3 0 1 0 4.24 4.24", "M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68", "M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61", "m2 2 20 20"],
   lock: ["M5 11h14v10H5z", "M8 11V7a4 4 0 0 1 8 0v4"],
   gift: ["M20 12v10H4V12", "M2 7h20v5H2z", "M12 22V7", "M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7z", "M12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z"],
@@ -71,6 +72,22 @@ export function PriorityBadge({ priority }: { priority: Priority }) {
   );
 }
 
+/** One labeled drop-down for sorting or narrowing down what's on a page. */
+export function ViewSelect({ label, value, onChange, options }: { label: string; value: string; onChange: (v: string) => void; options: { value: string; label: string }[] }) {
+  return (
+    <label className="viewsel">
+      <span>{label}</span>
+      <select value={value} onChange={(e) => onChange(e.target.value)}>
+        {options.map((o) => (
+          <option key={o.value} value={o.value}>
+            {o.label}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
 /** What a list says when there's nothing on it yet: a little picture and a friendly line, not a gray sentence. */
 export function Nothing({ icon = "gift", children }: { icon?: IconName; children: ReactNode }) {
   return (
@@ -86,12 +103,12 @@ export function Nothing({ icon = "gift", children }: { icon?: IconName; children
  * with a guessed icon was the biggest thing on a card and said nothing the title didn't. Sized in rem
  * so it grows with the text for anyone who has made their text bigger. One that won't load disappears.
  */
-export function Thumb({ src, size = 72 }: { src: string; size?: number }) {
+export function Thumb({ src, size = 72, secret }: { src: string; size?: number; secret?: boolean }) {
   const [broken, setBroken] = useState(false);
   useEffect(() => setBroken(false), [src]);
   if (!src || broken) return null;
   const style = { "--t": `${size / 16}rem` } as React.CSSProperties;
-  return <img className="thumb" style={style} src={src} alt="" width={size} height={size} loading="lazy" referrerPolicy="no-referrer" onError={() => setBroken(true)} />;
+  return <img className={secret ? "thumb gift-private" : "thumb"} style={style} src={src} alt="" width={size} height={size} loading="lazy" referrerPolicy="no-referrer" onError={() => setBroken(true)} />;
 }
 
 export function money(cents: number | null | undefined): string {
@@ -167,7 +184,14 @@ export const MeContext = createContext<Me>(null as unknown as Me);
 export const useMe = () => useContext(MeContext);
 
 /** What the account menu in the top bar can do. The app owns all of it, so it works from any screen. */
-export const AccountContext = createContext<{ rename: () => void; tour: () => void; signOut: () => void; remove: () => void }>({ rename: () => {}, tour: () => {}, signOut: () => {}, remove: () => {} });
+export const AccountContext = createContext<{ rename: () => void; tour: () => void; signOut: () => void; remove: () => void; hideGifts: boolean; setHideGifts: (on: boolean) => void }>({
+  rename: () => {},
+  tour: () => {},
+  signOut: () => {},
+  remove: () => {},
+  hideGifts: false,
+  setHideGifts: () => {},
+});
 
 // Seven hues that are easy to tell apart, none of them the app's green or red (those mean "do this"
 // and "yours") and none a plain gray (which looks switched off), each dark enough for white text.
@@ -359,7 +383,7 @@ const BackLink = () => (
 );
 
 export function TopBar({ back }: { back?: boolean }) {
-  const me = useMe();
+  const { hideGifts, setHideGifts } = useContext(AccountContext);
   return (
     <>
       <header className="topbar">
@@ -369,6 +393,15 @@ export function TopBar({ back }: { back?: boolean }) {
         </a>
         <AccountMenu />
       </header>
+      {hideGifts && (
+        <div className="hidenote" role="status">
+          <Icon name="eye-off" size={18} />
+          <span className="spacer">Gift details are hidden on this device.</span>
+          <button className="btn ghost small" onClick={() => setHideGifts(false)}>
+            Show gift details
+          </button>
+        </div>
+      )}
       {back && <BackLink />}
     </>
   );
@@ -437,6 +470,9 @@ function AccountMenu() {
           </p>
           <button role="menuitem" tabIndex={-1} onClick={() => choose(account.rename)}>
             <Icon name="pencil" size={18} /> Change name
+          </button>
+          <button role="menuitem" tabIndex={-1} onClick={() => choose(() => account.setHideGifts(!account.hideGifts))}>
+            <Icon name={account.hideGifts ? "eye" : "eye-off"} size={18} /> {account.hideGifts ? "Show gift details" : "Hide gift details"}
           </button>
           <button role="menuitem" tabIndex={-1} onClick={() => choose(account.tour)}>
             <Icon name="help" size={18} /> How Wishy works
