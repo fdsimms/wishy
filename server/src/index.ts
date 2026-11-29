@@ -5,6 +5,7 @@ import { openDb } from "./db.ts";
 import { createApp } from "./app.ts";
 import { ensureAllSeasons } from "./actions.ts";
 import { todayIn } from "./views.ts";
+import { sendNewItemNotices } from "./watching.ts";
 import { LogMailer, ResendMailer, type Mailer } from "./mail.ts";
 import { dueReminders } from "./reminders.ts";
 
@@ -55,9 +56,20 @@ const sweep = () => {
 sweep();
 setInterval(sweep, 60 * 60 * 1000).unref();
 
+// Emails to people watching a list, about what went on it. Every few minutes, since a list has to
+// stay quiet for a while first (one email for a pile of new items, not one each).
+let lastNotify = 0;
+const notify = () => {
+  lastNotify = Date.now();
+  sendNewItemNotices(db, mailer, { now: new Date(), webUrl }).catch((e) => console.error("Couldn't send new-item emails:", e));
+};
+setInterval(notify, 5 * 60 * 1000).unref();
+
 const port = Number(env.PORT ?? 8787);
 const fetch: typeof app.fetch = (req, ...rest) => {
+  // A suspended machine runs no timers, so catch up on any request.
   if (Date.now() - lastSweep > 60 * 60 * 1000) sweep();
+  if (Date.now() - lastNotify > 5 * 60 * 1000) notify();
   return app.fetch(req, ...rest);
 };
 serve({ fetch, port }, () => console.log(`Wishy API on http://localhost:${port}`));

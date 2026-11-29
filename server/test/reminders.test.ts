@@ -91,3 +91,12 @@ describe("reminder emails", () => {
     expect(due(t, "2026-12-01").some((m) => m.to.endsWith("invalid"))).toBe(false);
   });
 });
+
+describe("the weekly email and per-list emails", () => {
+  it("don't both cover the same list", async () => {
+    const t = await family();
+    await t.mum.call("PUT", `/api/lists/${t.listId}/buying`, { watching: true });
+    await t.dad.call("PUT", `/api/lists/${t.listId}/buying`, { done: true });
+    expect(due(t, "2026-12-01").filter((m) => m.subject.startsWith("New on"))).toEqual([]);
+  });
+});

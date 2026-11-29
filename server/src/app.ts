@@ -411,6 +411,12 @@ export function createApp(db: DB, mailer: Mailer, config: Config) {
     return c.json(viewOf(claimList(c.req.param("id"))!, me(c).id));
   });
 
+  // Your own choices about a list: emails about new things, and being done buying. Never visible to anyone else.
+  app.put("/api/lists/:id/buying", async (c) => {
+    act.setBuying(db, me(c).id, c.req.param("id"), await body(c));
+    return c.json(viewOf(c.req.param("id"), me(c).id));
+  });
+
   app.post("/api/lists/:id/offlist", async (c) => {
     act.addOffList(db, me(c).id, c.req.param("id"), await body(c));
     return c.json(viewOf(c.req.param("id"), me(c).id));

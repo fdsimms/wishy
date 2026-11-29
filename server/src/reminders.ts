@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import type { DB } from "./db.ts";
-import { type Email, emptyListEmail, newItemsEmail, notBoughtEmail } from "./mail.ts";
+import { type Email, emptyListEmail, weeklyNewEmail, notBoughtEmail } from "./mail.ts";
 import { currentSeason, listSeason } from "./seasons.ts";
 import { isKeeper, person, shoppingView, viewersOf } from "./views.ts";
 
@@ -9,7 +9,8 @@ import { isKeeper, person, shoppingView, viewersOf } from "./views.ts";
 // - "Your list is empty": your list for this Christmas is shared with someone but has nothing on it.
 //   From November 15 to December 20, at most once a week and twice a season.
 // - "New on Mom's list": what's been added to lists shared with you in the last week. From November 1
-//   to December 24, at most once a week, and only when there's something new.
+//   to December 24, at most once a week, and only when there's something new. It leaves out lists you
+//   already get emails about ("Email me about new things", watching.ts) and lists you're done buying for.
 // - "Gifts you haven't bought yet": from December 15, once a season.
 //
 // None of them ever says anything about gifts to the person they're for: the new-things email is only
@@ -81,6 +82,7 @@ export function dueReminders(db: DB, config: ReminderConfig, now: Date): Email[]
         .prepare(
           `SELECT i.title, l.owner_id FROM items i JOIN lists l ON l.id = i.list_id JOIN list_viewers v ON v.list_id = l.id AND v.user_id = ?
            WHERE l.owner_id != ? AND i.removed_at IS NULL AND i.draft = 0 AND i.created_at > ?
+             AND NOT EXISTS (SELECT 1 FROM buying_status b WHERE b.list_id = l.id AND b.user_id = v.user_id AND (b.watching_since IS NOT NULL OR b.done_at IS NOT NULL))
              AND (i.restricted = 0 OR i.id IN (SELECT item_id FROM item_audience WHERE user_id = ?) OR EXISTS (SELECT 1 FROM keepers k WHERE k.person_id = l.owner_id AND k.keeper_id = ?))
            ORDER BY i.created_at, i.rowid`,
         )
@@ -91,7 +93,7 @@ export function dueReminders(db: DB, config: ReminderConfig, now: Date): Email[]
         const byOwner = new Map<string, string[]>();
         for (const r of fresh) byOwner.set(r.owner_id, [...(byOwner.get(r.owner_id) ?? []), r.title]);
         const lists = [...byOwner].map(([owner, items]) => ({ owner: person(db, owner).name, items: items.length > 8 ? [...items.slice(0, 7), `and ${items.length - 7} more`] : items }));
-        out.push(newItemsEmail(u.email, lists, config.webUrl, stop()));
+        out.push(weeklyNewEmail(u.email, lists, config.webUrl, stop()));
         record(u.id, "new");
       }
     }

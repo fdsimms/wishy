@@ -135,6 +135,14 @@ export interface About {
   avoid: string;
 }
 
+/** What you've said about buying for a list. Only you ever see it: never the list's owner or the other gifters. */
+export interface BuyingStatus {
+  /** You asked to be emailed when new things go on the list. */
+  watching: boolean;
+  /** You said you're done buying for them. No emails while this is on. */
+  done: boolean;
+}
+
 export interface ListView {
   id: string;
   title: string;
@@ -160,6 +168,8 @@ export interface ListView {
   keeper?: true;
   /** The groups you and the list's owner are both in. Always empty on your own list. */
   ownerGroups: string[];
+  /** Your own watching and done-buying choices. Absent on your own list. */
+  buying?: BuyingStatus;
   items: Item[];
   offList?: OffListGift[];
   ideas?: Idea[];
@@ -177,6 +187,8 @@ export interface HomeView {
     itemCount: number;
     availableCount: number;
     newComments: number;
+    /** You said you're done buying for them. */
+    done: boolean;
     /** The names of the groups you and the list's owner are both in. Empty when there are none. */
     groups: string[];
     /** You look after this list for its owner. */

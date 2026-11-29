@@ -53,6 +53,15 @@ Christmas wishlists for family and friends, at [frankiesimms.com/wishy](https://
   optional amount to spend and pairs who shouldn't draw each other (a couple). Each person is emailed whose
   name they drew and sees it on their home screen. Nobody sees anyone else's, not even whoever ran it. Nobody
   draws the same person as last year if it can be helped. It can be drawn again or called off.
+- Say you're done buying for someone ("I'm done buying for Frankie" on their list). It marks the list
+  "Done buying" on your home screen, and "Not done buying" narrows the home screen to the rest. Only
+  you see it: not the list's owner, not the other gifters.
+- Get an email when someone adds to a list you're buying for ("Email me about new things"). It covers
+  what went on the list after you turned it on, including a draft the owner then puts on the list, and
+  leaves out anything kept from you. The server waits until the list has been quiet for 10 minutes and
+  sends one email per list, so adding a pile of things is one email, not many (a check runs every 5
+  minutes, `index.ts`). No emails while you're done buying; turning "done" off starts them again from
+  that moment. The owner never learns who is watching.
 - Give each item a category (Book, Clothing, Toy or game and so on) when you add or edit it. It's optional, and
   it comes along to next year's list. Lists, Your shopping and the home screen can then be sorted and narrowed
   down: a list by most wanted, price, name or category (gifters can also show just what's still available or
@@ -92,7 +101,8 @@ Christmas wishlists for family and friends, at [frankiesimms.com/wishy](https://
 Reminder emails go out in November and December: to someone whose shared list for this Christmas is
 still empty (at most twice), to gifters once a week with what's new on lists shared with them, and on
 December 15 to anyone with gifts they haven't marked as bought. None ever says anything about someone's own
-gifts. Each has a link that turns them off without signing in, and the menu on your name turns them off or
+gifts, and the weekly one leaves out lists you get "Email me about new things" emails for or are done buying
+for. Each has a link that turns them off without signing in, and the menu on your name turns them off or
 back on. The server checks every hour (`server/src/reminders.ts`). Fly suspends it when idle, so the Wake
 workflow pings it hourly.
 
