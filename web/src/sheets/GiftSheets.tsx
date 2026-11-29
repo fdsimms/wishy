@@ -138,7 +138,7 @@ export function PaidButton({ title, paidCents, splitting, save }: { title: strin
           }
         >
           <p className="hint">
-            {title}. Only you{splitting ? " and the people splitting it with you" : ""} can see this.
+            <span className="gift-private">{title}</span>. Only you{splitting ? " and the people splitting it with you" : ""} can see this.
           </p>
           <div className="field">
             <label htmlFor="paid-price">{splitting ? "Total paid by everyone" : "Total paid"}</label>

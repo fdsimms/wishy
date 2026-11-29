@@ -190,7 +190,7 @@ export function ListScreen({ id, share }: { id: string; share?: boolean }) {
       >
         {/* A gift you're getting is wrapped, with a bow (styles.css, "Wrapped gifts"). */}
         {mine && view.seesGifts && <Bow />}
-        <ItemBody item={it} showPriority={mixedPriorities} onOpen={editable ? () => setSheet({ kind: "item", item: it }) : undefined} />
+        <ItemBody item={it} showPriority={mixedPriorities} secret={gifter} onOpen={editable ? () => setSheet({ kind: "item", item: it }) : undefined} />
         {view.seesGifts && it.claims && <ClaimTags item={it} meId={me.id} owner={owner} />}
         {owner && arranging ? (
           <div className="actions">
@@ -358,7 +358,7 @@ export function ListScreen({ id, share }: { id: string; share?: boolean }) {
           <div className="card">
             {view.offList!.map((o) => (
               <div key={o.id} className="offlist">
-                <div className="what">
+                <div className={gifter ? "what gift-private" : "what"}>
                   <div>{o.title}</div>
                   <div className="by">
                     {o.status === "getting" ? `${joinNames(o.givers, me.id)} ${o.givers.length > 1 || o.mine ? "are" : "is"} getting this` : `From ${joinNames(o.givers, me.id)}`}
@@ -383,7 +383,7 @@ export function ListScreen({ id, share }: { id: string; share?: boolean }) {
           <div className="card">
             {view.ideas!.map((d) => (
               <div key={d.id} className="offlist">
-                <div className="what">
+                <div className={gifter ? "what gift-private" : "what"}>
                   <div>
                     {d.url ? (
                       <a href={d.url} target="_blank" rel="noopener noreferrer">
@@ -460,11 +460,13 @@ const isTaken = (it: Item) => !it.openEnded && taken(it) >= it.qty;
  * What's on an item's card. For the owner the whole card opens it to edit: the title is the button,
  * stretched over the card (styles.css, ".tappable"), so links inside still work on their own.
  */
-function ItemBody({ item: it, showPriority, onOpen }: { item: Item; showPriority: boolean; onOpen?: () => void }) {
+function ItemBody({ item: it, showPriority, secret, onOpen }: { item: Item; showPriority: boolean; secret?: boolean; onOpen?: () => void }) {
   const eyebrow = showPriority || it.openEnded;
+  // On someone else's list, what the item is can be hidden (account menu, "Hide gift details").
+  const hide = secret ? "gift-private" : undefined;
   return (
     <div className="itembody">
-      <Thumb src={it.image} />
+      <Thumb src={it.image} secret={secret} />
       <div className="itext">
         {eyebrow && (
           <span className="eyebrow">
@@ -479,7 +481,7 @@ function ItemBody({ item: it, showPriority, onOpen }: { item: Item; showPriority
           </span>
         )}
         <div className="head">
-          <h3 className="title">
+          <h3 className={hide ? `title ${hide}` : "title"}>
             {onOpen ? (
               <button className="opener" onClick={onOpen} aria-label={`Edit ${it.title}`}>
                 {it.title}
@@ -493,9 +495,9 @@ function ItemBody({ item: it, showPriority, onOpen }: { item: Item; showPriority
             {it.qty > 1 && <span className="hint"> × {it.qty}</span>}
           </span>
         </div>
-        {it.notes && <div className="notes">{it.notes}</div>}
+        {it.notes && <div className={hide ? `notes ${hide}` : "notes"}>{it.notes}</div>}
         {it.links.length > 0 && (
-          <div className="links">
+          <div className={hide ? `links ${hide}` : "links"}>
             {it.links.map((l, i) => (
               <a key={i} href={l.url} target="_blank" rel="noopener noreferrer">
                 {l.label} <Icon name="arrow-up-right" size={14} />
@@ -532,12 +534,12 @@ function ClaimTags({ item: it, meId, owner }: { item: Item; meId: string; owner:
     if (c.mine) {
       const others = c.givers.filter((g) => g.id !== meId);
       const text = others.length ? `You're splitting ${what} with ${joinNames(others)}` : c.status === "bought" ? `You bought ${what}` : `You're getting ${what}`;
-      return <span key={c.id} className="status mine">{text}</span>;
+      return <span key={c.id} className="status mine gift-private">{text}</span>;
     }
     if (c.givers.length > 1)
-      return <span key={c.id} className="status other">{`${joinNames(c.givers)} are splitting ${what}${c.status === "bought" ? " · bought" : ""}`}</span>;
+      return <span key={c.id} className="status other gift-private">{`${joinNames(c.givers)} are splitting ${what}${c.status === "bought" ? " · bought" : ""}`}</span>;
     return (
-      <span key={c.id} className="status other">
+      <span key={c.id} className="status other gift-private">
         {c.status === "bought" ? `${c.givers[0]?.name} bought ${what}` : `${c.givers[0]?.name} is getting ${what}`}
       </span>
     );
@@ -637,7 +639,7 @@ function Comments({ comments, newIds, ownerName, listId, run }: { comments: Comm
           {comments.map((c) => (
             <div key={c.id} className="offlist">
               <div className="what">
-                <div className="comment-body">{c.body}</div>
+                <div className="comment-body gift-private">{c.body}</div>
                 <div className="by">
                   {newIds.has(c.id) && <span className="badge">New</span>}
                   {c.mine ? "You" : c.author.name} ·{" "}
