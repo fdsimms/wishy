@@ -93,6 +93,11 @@ export function Home() {
                 <span className="sub">
                   {l.title} · {l.itemCount === 0 ? "nothing on it yet" : l.availableCount === 0 ? "someone is getting every gift" : `${l.availableCount} of ${l.itemCount} still available`}
                 </span>
+                {l.groups.length > 0 && (
+                  <span className="sub groupline">
+                    <Icon name="users" size={13} /> {l.groups.join(", ")}
+                  </span>
+                )}
                 {l.itemCount > 0 && (
                   // The bar is what the words say: how much is still available.
                   <div className="bar" role="img" aria-label={`${l.availableCount} of ${l.itemCount} still available`}>

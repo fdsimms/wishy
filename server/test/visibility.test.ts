@@ -10,13 +10,13 @@ async function giftEverything() {
   const { json: claimed } = await t.mum.call("POST", `/api/items/${t.itemId}/claim`);
   const claimId = claimed.items[0].claims[0].id;
   await t.dad.call("POST", `/api/claims/${claimId}/join`);
-  await t.mum.call("PATCH", `/api/claims/${claimId}`, { status: "bought", stage: "arrived" });
+  await t.mum.call("PATCH", `/api/claims/${claimId}`, { status: "bought", stage: "arrived", paidCents: 4217 });
   await t.dad.call("POST", `/api/lists/${t.listId}/offlist`, { title: "Cascadia board game", note: "Wrapped already" });
   await t.dad.call("POST", `/api/lists/${t.listId}/ideas`, { title: "Bike lights" });
   return t;
 }
 
-const SECRETS = ["Cascadia", "Wrapped already", "Bike lights", "bought", "getting", "claims", "offList", "ideas", "stage", "arrived"];
+const SECRETS = ["Cascadia", "Wrapped already", "Bike lights", "bought", "getting", "claims", "offList", "ideas", "stage", "arrived", "paid", "4217"];
 
 describe("what a list's owner sees", () => {
   it("contains nothing about gifts before the reveal date", async () => {

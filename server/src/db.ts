@@ -172,6 +172,10 @@ const MIGRATIONS = [
     PRIMARY KEY (item_id, user_id)
   );
   `,
+  // What the givers actually paid for a claim, in total. Separate from the price on the list.
+  `
+  ALTER TABLE claims ADD COLUMN paid_cents INTEGER;
+  `,
   `
   -- When the person last finished or closed the tour of how Wishy works. Null shows it to them once,
   -- including everyone who signed up before there was a tour.

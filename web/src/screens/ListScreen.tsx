@@ -6,7 +6,7 @@ import { Avatar, Bow, GiftProgress, Icon, Nothing, PriorityBadge, Thumb, SlowNot
 import { ItemSheet } from "../sheets/ItemSheet.tsx";
 import { BulkSheet } from "../sheets/BulkSheet.tsx";
 import { ShareSheet } from "../sheets/ShareSheet.tsx";
-import { OffListSheet, IdeaSheet } from "../sheets/GiftSheets.tsx";
+import { OffListSheet, IdeaSheet, PaidButton } from "../sheets/GiftSheets.tsx";
 import { ListSettingsSheet } from "../sheets/ListSettingsSheet.tsx";
 import { SavedIdeaSheet } from "../sheets/SavedIdeaSheet.tsx";
 
@@ -247,6 +247,11 @@ export function ListScreen({ id, share }: { id: string; share?: boolean }) {
             <div>
               <h1>{ownerName}'s list</h1>
               <p className="hint">{view.title}</p>
+              {view.ownerGroups.length > 0 && (
+                <p className="hint groupline">
+                  <Icon name="users" size={13} /> {view.ownerGroups.join(", ")}
+                </p>
+              )}
             </div>
           </div>
           {view.items.length > 0 && (
@@ -414,7 +419,7 @@ export function ListScreen({ id, share }: { id: string; share?: boolean }) {
           <div className="group">
             <RowButton icon="gift" title="Add a gift that's not on the list" sub="So nobody else buys the same thing." onClick={() => setSheet({ kind: "offlist" })} />
             <RowButton icon="lightbulb" title="Suggest an idea" sub={`Everyone but ${ownerName} will see it.`} onClick={() => setSheet({ kind: "idea" })} />
-            <RowButton icon="lock" title="Save an idea just for me" sub="Only you will see it, on Your shopping." onClick={() => setSheet({ kind: "saved" })} />
+            <RowButton icon="lock" title="Save an idea just for me" sub={'Only you will see it. You can find it later in "Your shopping".'} onClick={() => setSheet({ kind: "saved" })} />
           </div>
         </div>
       )}
@@ -586,6 +591,8 @@ function GifterActions({ item: it, run, ownerName }: { item: Item; run: (m: stri
         {mine.givers.length > 1 ? "Stop splitting it" : "I'm not getting it"}
       </button>,
     );
+    if (mine.status === "bought")
+      buttons.push(<PaidButton key="paid" title={it.title} paidCents={mine.paidCents} splitting={mine.givers.length > 1} save={(paidCents) => run("PATCH", `/api/claims/${mine.id}`, { paidCents }, "Saved.")} />);
     return (
       <div className="stack">
         {progress}
