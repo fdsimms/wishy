@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
 import type { Group, Person } from "../../../shared/types.ts";
 import { api, errorText } from "../api.ts";
-import { PeoplePicker, SendItYourself, Sheet, filledIn, homeAddress, joinNames, useToast } from "../ui.tsx";
+import { Icon, PeoplePicker,SendItYourself, Sheet, filledIn, homeAddress, joinNames, useToast } from "../ui.tsx";
 
 /** Your groups, and the ones you're in. A group can share everyone's lists with each other automatically. */
-export function GroupsSheet({ onClose }: { onClose: () => void }) {
+export function GroupsSheet({ onClose, openId = null }: { onClose: () => void; openId?: string | null }) {
   const toast = useToast();
+  const [showing, setShowing] = useState<string | null>(openId);
   const [groups, setGroups] = useState<Group[] | null>(null);
   const [people, setPeople] = useState<Person[]>([]);
   const [editing, setEditing] = useState<string | "new" | null>(null);
@@ -54,6 +55,20 @@ export function GroupsSheet({ onClose }: { onClose: () => void }) {
               </div>
               <div className="hint">{g.autoShare ? "Everyone in it sees each other's lists." : "Just a shortcut for sharing your list. Nothing is shared automatically."}</div>
             </div>
+            <button className="btn ghost small" aria-expanded={showing === g.id} onClick={() => setShowing(showing === g.id ? null : g.id)}>
+              <Icon name="users" size={15} /> {showing === g.id ? "Hide members" : "Show members"}
+            </button>
+            {showing === g.id && (
+              <ul className="memberlist">
+                <li>
+                  {g.owner.name}
+                  {g.mine ? " (you)" : " (made the group)"}
+                </li>
+                {g.members.map((m) => (
+                  <li key={m.id}>{m.name}</li>
+                ))}
+              </ul>
+            )}
             {g.mine && confirmDelete === g.id ? (
               <div className="inline-confirm">
                 Delete {g.name}?{g.autoShare ? " Lists it shared stop being shared, unless you shared them yourself too." : " Nobody is taken off any list."}

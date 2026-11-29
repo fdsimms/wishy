@@ -16,7 +16,8 @@ export function Home() {
   const [creating, setCreating] = useState(false);
   const [groupsAnswer, setGroups] = useLastAnswer<Group[]>("/api/groups");
   const groups = groupsAnswer ?? [];
-  const [managing, setManaging] = useState(false);
+  /** The Groups sheet is open: true for all groups, or a group's id to show who is in it. */
+  const [managing, setManaging] = useState<boolean | string>(false);
 
   const load = () => {
     setError("");
@@ -193,7 +194,7 @@ export function Home() {
       {groups.length ? (
         <div className="groupchips">
           {groups.map((g) => (
-            <button key={g.id} className="chip" onClick={() => setManaging(true)}>
+            <button key={g.id} className="chip" onClick={() => setManaging(g.id)}>
               <Icon name="users" size={15} />
               {g.name}
               {g.autoShare ? " · shares lists" : ""}
@@ -261,6 +262,7 @@ export function Home() {
       {creating && <NewListSheet onClose={() => setCreating(false)} />}
       {managing && (
         <GroupsSheet
+          openId={typeof managing === "string" ? managing : null}
           onClose={() => {
             setManaging(false);
             load();
