@@ -66,6 +66,7 @@ interface ClaimRow {
   item_id: string | null;
   title: string | null;
   price_cents: number | null;
+  paid_cents: number | null;
   note: string;
   qty: number;
   status: ClaimStatus;
@@ -99,13 +100,14 @@ export function listView(db: DB, list: ListRow, viewerId: string, today: string)
     .all(list.id, ...(isOwner ? [] : [viewerId])) as unknown as ItemRow[];
 
   const claimRows = gifts
-    ? (db.prepare("SELECT id, item_id, title, price_cents, note, qty, status, stage FROM claims WHERE list_id = ? ORDER BY created_at, rowid").all(list.id) as unknown as ClaimRow[])
+    ? (db.prepare("SELECT id, item_id, title, price_cents, paid_cents, note, qty, status, stage FROM claims WHERE list_id = ? ORDER BY created_at, rowid").all(list.id) as unknown as ClaimRow[])
     : [];
   const toClaim = (c: ClaimRow): Claim => {
     const givers = giversOf(db, c.id);
     const mine = givers.some((g) => g.id === viewerId);
     // Where a gift is (ordered, arrived, wrapped) is the giver's own business.
-    return { id: c.id, givers, qty: c.qty, status: c.status, stage: mine ? c.stage : null, mine };
+    // What was paid is the same: only the people giving it see it, not the others on the list.
+    return { id: c.id, givers, qty: c.qty, status: c.status, stage: mine ? c.stage : null, paidCents: mine ? c.paid_cents : null, mine };
   };
 
   const items: Item[] = itemRows.map((r) => {
@@ -249,7 +251,7 @@ export function shoppingView(db: DB, userId: string): ShoppingGift[] {
     .prepare(
       `SELECT c.id, c.list_id, c.item_id, c.qty, c.status, c.stage, c.note,
          COALESCE(i.title, c.title) AS title,
-         CASE WHEN c.item_id IS NULL THEN c.price_cents ELSE i.price_cents * c.qty END AS price_cents,
+         CASE WHEN c.item_id IS NULL THEN c.price_cents ELSE i.price_cents * c.qty END AS price_cents, c.paid_cents,
          i.removed_at, i.restricted, l.owner_id,
          EXISTS (SELECT 1 FROM item_audience a WHERE a.item_id = i.id AND a.user_id = g.user_id) AS in_audience
        FROM claim_givers g
@@ -267,6 +269,7 @@ export function shoppingView(db: DB, userId: string): ShoppingGift[] {
     stage: Stage | null;
     title: string;
     price_cents: number | null;
+    paid_cents: number | null;
     removed_at: string | null;
     restricted: number | null;
     in_audience: number;
@@ -274,13 +277,16 @@ export function shoppingView(db: DB, userId: string): ShoppingGift[] {
   }[];
   return rows.map((r) => {
     const givers = giversOf(db, r.id);
+    // What was paid wins over the price on the list once it's been said.
+    const total = r.paid_cents ?? r.price_cents;
     return {
       claimId: r.id,
       listId: r.list_id,
       for: person(db, r.owner_id),
       title: r.title,
-      priceCents: r.price_cents,
-      myShareCents: r.price_cents == null ? null : Math.round(r.price_cents / Math.max(1, givers.length)),
+      priceCents: total,
+      paidCents: r.paid_cents,
+      myShareCents: total == null ? null : Math.round(total / Math.max(1, givers.length)),
       with: givers.filter((g) => g.id !== userId),
       status: r.status,
       stage: r.stage,

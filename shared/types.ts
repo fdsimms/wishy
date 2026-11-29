@@ -29,6 +29,8 @@ export interface Claim {
   status: ClaimStatus;
   /** Where a bought gift is. Only on your own gifts; null on everyone else's. */
   stage: Stage | null;
+  /** What you paid in total, if you said. Only on your own gifts; null on everyone else's. */
+  paidCents: number | null;
   mine: boolean;
 }
 
@@ -121,7 +123,10 @@ export interface ShoppingGift {
   listId: string;
   for: Person;
   title: string;
+  /** What you paid if you said, otherwise the price on the list. */
   priceCents: number | null;
+  /** What you paid in total, if you said. */
+  paidCents: number | null;
   /** The price split evenly between everyone splitting it. */
   myShareCents: number | null;
   with: Person[];
