@@ -1,13 +1,9 @@
 import { useEffect, useRef, useState } from "react";
-import type { Budget, Person, SavedIdea, ShoppingView, Stage } from "../../../shared/types.ts";
+import type { Budget, Person, SavedIdea, ShoppingView } from "../../../shared/types.ts";
 import { SavedIdeaSheet } from "../sheets/SavedIdeaSheet.tsx";
 import { ShoppingSkeleton } from "../skeletons.tsx";
-import type { IconName } from "../ui.tsx";
 import { api, errorText } from "../api.ts";
-import { Avatar, Icon, Nothing, PriceInput, SlowNote, TopBar, useTitle, confetti, dollars, joinNames, money, parsePrice, useToast } from "../ui.tsx";
-
-const STAGES: Stage[] = ["ordered", "arrived", "wrapped"];
-const STAGE_LABEL: Record<Stage, [IconName, string]> = { ordered: ["package", "Ordered"], arrived: ["home", "Arrived"], wrapped: ["gift", "Wrapped"] };
+import { Avatar, GiftProgress, Icon, Nothing, PriceInput, SlowNote, TopBar, useTitle, confetti, dollars, joinNames, money, parsePrice, stepBody, useToast } from "../ui.tsx";
 
 /** Everything this person is getting, for everyone, grouped by who it's for, with their budgets. */
 export function Shopping() {
@@ -70,7 +66,7 @@ export function Shopping() {
         {error ? (
           <>
             <p className="error">{error}</p>
-            <button className="btn" style={{ marginTop: 16 }} onClick={load}>
+            <button className="btn retry" onClick={load}>
               Try again
             </button>
           </>
@@ -92,11 +88,9 @@ export function Shopping() {
   return (
     <>
       <TopBar back />
-      <h1 style={{ marginTop: 4 }}>Your shopping</h1>
-      <p className="hint" style={{ margin: "4px 0 0" }}>
-        Everything you're getting, for everyone, and what you plan to spend. Only you see this page.
-      </p>
-      <div className="stack" style={{ marginTop: 16 }}>
+      <h1>Your shopping</h1>
+      <p className="hint lede">Everything you're getting, for everyone, and what you plan to spend. Only you see this page.</p>
+      <div className="stack page-body">
         {people.length === 0 && saved.length === 0 && (
           <div className="card">
             <Nothing icon="bag">You haven't picked any gifts yet. Open someone's list and tap "I'll get this" to pick one.</Nothing>
@@ -114,17 +108,19 @@ export function Shopping() {
                 <Avatar person={p} size={30} />
                 <h3 className="spacer">
                   {theirs[0] ? (
-                    <a href={`#/list/${theirs[0].listId}`} style={{ color: "inherit", textDecoration: "none", display: "inline-flex", alignItems: "center", minHeight: 44 }}>
+                    <a className="plainlink" href={`#/list/${theirs[0].listId}`}>
                       {p.name}
                     </a>
                   ) : (
                     p.name
                   )}
                 </h3>
-                <span className="price">
-                  {money(total) || "$0"}
-                  {budget != null && <span className="hint"> of {money(budget)}</span>}
-                </span>
+                {(total > 0 || budget != null) && (
+                  <span className="price">
+                    {money(total) || "$0"}
+                    {budget != null && <span className="hint"> of {money(budget)}</span>}
+                  </span>
+                )}
               </div>
               {budget != null && (
                 <div className={`bar ${total > budget ? "over" : ""}`} role="img" aria-label={`${money(total) || "$0"} of a ${money(budget)} budget`}>
@@ -136,7 +132,7 @@ export function Shopping() {
               {editing === p.id ? (
                 <BudgetForm initial={dollars(budget)} onSave={(v) => saveBudget(p.id, v)} onCancel={() => setEditing(null)} />
               ) : (
-                <button className="btn ghost small" style={{ alignSelf: "flex-start" }} onClick={() => setEditing(p.id)}>
+                <button className="btn ghost small start" onClick={() => setEditing(p.id)}>
                   {budget == null ? "Set a budget" : "Change budget"}
                 </button>
               )}
@@ -152,45 +148,25 @@ export function Shopping() {
                     </div>
                     {g.removed && <div className="removed">{g.for.name} took this off their list</div>}
                   </div>
-                  {g.status === "getting" ? (
-                    <div className="actions">
-                      <button className="btn small primary" onClick={(e) => {
-                          const r = e.currentTarget.getBoundingClientRect();
-                          change("PATCH", `/api/claims/${g.claimId}`, { status: "bought" }, "Marked as bought.").then(
-                            (ok) => ok && confetti(r.left + r.width / 2, r.top + r.height / 2),
-                          );
-                        }}
-                      >
-                        Mark as bought
-                      </button>
-                      <button className="btn ghost small" onClick={() => change("POST", `/api/claims/${g.claimId}/leave`, undefined, "It's available again.")}>
-                        {g.with.length ? "Stop splitting it" : "Not getting it"}
-                      </button>
-                    </div>
-                  ) : (
-                    <div className="actions">
-                      <div className="stage" role="group" aria-label="Where this gift is">
-                        {STAGES.map((s) => (
-                          <button
-                            key={s}
-                            className={g.stage === s ? "on" : ""}
-                            onClick={() => {
-                              // Wrapping the last gift for someone gets a little celebration.
-                              const lastOne = s === "wrapped" && theirs.every((x) => x.claimId === g.claimId || (x.status === "bought" && x.stage === "wrapped"));
-                              change("PATCH", `/api/claims/${g.claimId}`, { stage: s }, lastOne ? `Everything for ${p.name} is wrapped.` : undefined).then(
-                                (ok) => ok && lastOne && confetti(innerWidth / 2, innerHeight / 3),
-                              );
-                            }}
-                          >
-                            <Icon name={STAGE_LABEL[s][0]} size={16} /> {STAGE_LABEL[s][1]}
-                          </button>
-                        ))}
-                      </div>
-                      <button className="btn ghost small" onClick={() => change("PATCH", `/api/claims/${g.claimId}`, { status: "getting" }, "Moved back to not bought yet.")}>
-                        Not bought yet
-                      </button>
-                    </div>
-                  )}
+                  <GiftProgress
+                    title={g.title}
+                    status={g.status}
+                    stage={g.stage}
+                    onPick={(step, el) => {
+                      const r = el.getBoundingClientRect();
+                      // Wrapping the last gift for someone gets a little celebration, and so does buying one.
+                      const lastOne = step === "wrapped" && theirs.every((x) => x.claimId === g.claimId || (x.status === "bought" && x.stage === "wrapped"));
+                      const bought = g.status === "getting" && step !== "none";
+                      const done = lastOne ? `Everything for ${p.name} is wrapped.` : bought ? "Marked as bought." : step === "none" ? "Moved back to not bought." : undefined;
+                      change("PATCH", `/api/claims/${g.claimId}`, stepBody(step), done).then((ok) => {
+                        if (ok && lastOne) confetti(innerWidth / 2, innerHeight / 3);
+                        else if (ok && bought) confetti(r.left + r.width / 2, r.top + r.height / 2);
+                      });
+                    }}
+                  />
+                  <button className="btn ghost small start" onClick={() => change("POST", `/api/claims/${g.claimId}/leave`, undefined, "It's available again.")}>
+                    {g.with.length ? "Stop splitting it" : "I'm not getting it"}
+                  </button>
                 </div>
               ))}
               {ideas.length > 0 && (

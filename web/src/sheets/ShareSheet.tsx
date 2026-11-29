@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import type { Group, ListView, Person } from "../../../shared/types.ts";
 import { api, errorText } from "../api.ts";
-import { Avatar, Sheet, filledIn, useToast } from "../ui.tsx";
+import { Icon, PeoplePicker, PickRow, Sheet, filledIn, joinNames, useToast } from "../ui.tsx";
 
 /** Who the owner's list is shared with: people they already know on Wishy, plus invites by email. */
 export function ShareSheet({ view, onChanged, onClose }: { view: ListView; onChanged: (v: ListView) => void; onClose: () => void }) {
@@ -20,6 +20,9 @@ export function ShareSheet({ view, onChanged, onClose }: { view: ListView; onCha
   // People a group shares this list with stay on it until the group changes.
   const viaGroup = new Map(view.people.filter((p) => p.viaGroup).map((p) => [p.id, p.viaGroup!]));
   const myGroups = groups.filter((g) => g.mine);
+  // Offer to save the people picked as a group only when they aren't one already.
+  const sameAs = (g: Group) => g.members.length === shared.size && g.members.every((m) => shared.has(m.id));
+  const isNewSet = shared.size > 1 && !groups.some(sameAs);
 
   useEffect(() => {
     api<Person[]>("GET", "/api/people").then(setPeople, (e) => setError(errorText(e)));
@@ -82,58 +85,39 @@ export function ShareSheet({ view, onChanged, onClose }: { view: ListView; onCha
     <Sheet
       title="Who can see your list"
       onClose={onClose}
+      closeLabel={null}
       action={
-        <button className="btn primary small" onClick={onClose}>
+        <button className="btn primary" onClick={onClose}>
           Done
         </button>
       }
     >
-      <p className="hint" style={{ margin: 0 }}>
-        Everyone here can see your list and what's been bought from it. You can't.
-      </p>
+      <p className="hint">Everyone you tick can see your list and what's been bought from it. You can't. Changes are saved as you make them.</p>
       {myGroups.length > 0 && (
-        <div className="card">
+        <div className="group picker" role="group" aria-label="Your groups">
           {myGroups.map((g) => (
-            <div key={g.id} className="check">
-              <input
-                type="checkbox"
-                id={`group-${g.id}`}
-                checked={g.members.every((m) => shared.has(m.id))}
-                onChange={(e) => toggleGroup(g, e.target.checked)}
-              />
-              <label htmlFor={`group-${g.id}`} className="spacer">
-                <b>{g.name}</b>
-                <span className="hint"> · {g.members.map((m) => m.name).join(", ")}</span>
-              </label>
-            </div>
+            <PickRow
+              key={g.id}
+              lead={
+                <span className="iconchip small" aria-hidden="true">
+                  <Icon name="users" size={16} />
+                </span>
+              }
+              name={g.name}
+              note={joinNames(g.members)}
+              checked={g.members.every((m) => shared.has(m.id))}
+              onChange={(on) => toggleGroup(g, on)}
+            />
           ))}
         </div>
       )}
       {people && people.length > 0 && (
-        <div className="card">
-          {people.map((p) => (
-            <label key={p.id} className="check">
-              <Avatar person={p} size={26} />
-              <span className="spacer">{p.name}</span>
-              {viaGroup.has(p.id) && <span className="hint">via {viaGroup.get(p.id)}</span>}
-              <input type="checkbox" checked={shared.has(p.id)} disabled={viaGroup.has(p.id)} onChange={(e) => toggle(p.id, e.target.checked)} />
-            </label>
-          ))}
-        </div>
-      )}
-      {shared.size > 1 && (
-        <form className="field" onSubmit={saveGroup}>
-          <label htmlFor="group-name">Save these {shared.size} people as a group</label>
-          <div className="row">
-            <input id="group-name" style={{ flex: 1, minWidth: 0 }} className="plain-input" value={groupName} onChange={(e) => setGroupName(e.target.value)} placeholder="Group name, e.g. Family" />
-            <button className="btn small">
-              Save group
-            </button>
-          </div>
-          <label className="check">
-            <input type="checkbox" checked={autoShare} onChange={(e) => setAutoShare(e.target.checked)} /> Share everyone's lists with each other automatically
-          </label>
-        </form>
+        <PeoplePicker
+          label="People"
+          people={people.map((p) => ({ ...p, note: viaGroup.has(p.id) ? `through ${viaGroup.get(p.id)}` : undefined, locked: viaGroup.has(p.id) }))}
+          chosen={shared}
+          onToggle={toggle}
+        />
       )}
       <form className="stack" onSubmit={invite}>
         <div className="field">
@@ -144,11 +128,26 @@ export function ShareSheet({ view, onChanged, onClose }: { view: ListView; onCha
           <label htmlFor="invite-name">Their name</label>
           <input id="invite-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Nana" />
         </div>
-        <button className="btn" disabled={sending}>
+        <button className="btn start" disabled={sending}>
           {sending ? "Sending…" : "Share and send an email"}
         </button>
         <span className="hint">The email has a link that signs them in and opens your list.</span>
       </form>
+      {isNewSet && (
+        <details className="more">
+          <summary>Save these {shared.size} people as a group</summary>
+          <form className="stack" onSubmit={saveGroup}>
+            <span className="hint">Next time, share with all of them in one tap.</span>
+            <div className="row">
+              <input id="group-name" aria-label="Group name" className="plain-input grow" value={groupName} onChange={(e) => setGroupName(e.target.value)} placeholder="Group name, e.g. Family" />
+              <button className="btn small">Save group</button>
+            </div>
+            <label className="check">
+              <input type="checkbox" checked={autoShare} onChange={(e) => setAutoShare(e.target.checked)} /> Share everyone's lists with each other automatically
+            </label>
+          </form>
+        </details>
+      )}
       {error && <p className="error">{error}</p>}
     </Sheet>
   );

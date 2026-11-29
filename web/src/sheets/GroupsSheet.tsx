@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import type { Group, Person } from "../../../shared/types.ts";
 import { api, errorText } from "../api.ts";
-import { Avatar, Sheet, filledIn, joinNames, useToast } from "../ui.tsx";
+import { PeoplePicker, Sheet, filledIn, joinNames, useToast } from "../ui.tsx";
 
 /** Your groups, and the ones you're in. A group can share everyone's lists with each other automatically. */
 export function GroupsSheet({ onClose }: { onClose: () => void }) {
@@ -32,13 +32,14 @@ export function GroupsSheet({ onClose }: { onClose: () => void }) {
     <Sheet
       title="Groups"
       onClose={onClose}
+      closeLabel={null}
       action={
-        <button className="btn primary small" onClick={onClose}>
+        <button className="btn primary" onClick={onClose}>
           Done
         </button>
       }
     >
-      <p className="hint" style={{ margin: 0 }}>
+      <p className="hint">
         A group is a set of people, like Family. Turn on automatic sharing and everyone in it sees everyone else's lists, including new ones. Nobody sees what's been bought on their own list.
       </p>
       {groups?.map((g) =>
@@ -100,7 +101,7 @@ export function GroupsSheet({ onClose }: { onClose: () => void }) {
       {editing === "new" ? (
         <GroupForm people={people} onSaved={(gs) => { setGroups(gs); setEditing(null); toast("Group made"); }} onCancel={() => setEditing(null)} />
       ) : (
-        <button className="btn" onClick={() => setEditing("new")}>
+        <button className="btn start" onClick={() => setEditing("new")}>
           New group
         </button>
       )}
@@ -181,13 +182,7 @@ function GroupForm({ group, people, onSaved, onCancel }: { group?: Group; people
       <div className="field">
         <span className="fieldlabel">Who's in it?</span>
         {people.length ? (
-          people.map((p) => (
-            <label key={p.id} className="check">
-              <Avatar person={p} size={26} />
-              <span className="spacer">{p.name}</span>
-              <input type="checkbox" checked={ids.includes(p.id)} onChange={(e) => setIds(e.target.checked ? [...ids, p.id] : ids.filter((x) => x !== p.id))} />
-            </label>
-          ))
+          <PeoplePicker label="Who's in it" people={people} chosen={ids} onToggle={(id, on) => setIds(on ? [...ids, id] : ids.filter((x) => x !== id))} />
         ) : (
           <span className="hint">Nobody to pick yet. Make the group, then invite people by email.</span>
         )}

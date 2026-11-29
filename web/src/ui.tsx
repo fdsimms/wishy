@@ -1,6 +1,5 @@
 import { createContext, useContext, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
-import type { Me, Person, Priority } from "../../shared/types.ts";
-import { ICONS, guessIcon } from "../../shared/icons.ts";
+import type { ClaimStatus, Me, Person, Priority, Stage } from "../../shared/types.ts";
 import { isBusy, subscribeBusy } from "./api.ts";
 
 export const PRIORITY_LABEL: Record<Priority, string> = { really: "Really want", like: "Would like", idea: "Just an idea" };
@@ -43,6 +42,7 @@ const ICON_PATHS: Record<string, string[]> = {
   armchair: ["M19 9V6a2 2 0 0 0-2-2H7a2 2 0 0 0-2 2v3", "M3 16a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-5a2 2 0 0 0-4 0v1.5a.5.5 0 0 1-.5.5h-9a.5.5 0 0 1-.5-.5V11a2 2 0 0 0-4 0z", "M5 18v2", "M19 18v2"],
   pencil: ["M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z", "m15 5 4 4"],
   clock: ["M12 6v6l4 2", "M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0z"],
+  users: ["M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2", "M13 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0z", "M22 21v-2a4 4 0 0 0-3-3.87", "M16 3.13a4 4 0 0 1 0 7.75"],
 };
 export type IconName = keyof typeof ICON_PATHS;
 
@@ -77,33 +77,17 @@ export function Nothing({ icon = "gift", children }: { icon?: IconName; children
   );
 }
 
-export { ICONS, guessIcon };
-
-/** The line icon for each emoji an owner can pick (the emoji is what's stored; this is what's drawn). */
-const ICON_FOR: Record<string, IconName> = {
-  "🎮": "gamepad", "📚": "book", "👕": "shirt", "🧦": "sock", "🎧": "headphones", "📱": "phone", "🍳": "utensils", "☕": "coffee", "🧸": "star",
-  "🎨": "palette", "⚽": "ball", "🥾": "mountain", "💄": "sparkle", "🌱": "sprout", "🎵": "music", "💎": "gem", "🛋️": "armchair", "🎁": "gift",
-};
-export const iconFor = (emoji: string): IconName | undefined => ICON_FOR[emoji];
-
 /**
- * An item's picture, or a quiet line icon on a plain tile: the one the owner picked, else one guessed
- * from its name. With neither (and no picture) there's no tile at all, so a list of plain items
- * isn't a column of identical placeholders. A picture that won't load falls back the same way.
+ * An item's picture, when it has a real one (from its store's page). Nothing otherwise: a gray tile
+ * with a guessed icon was the biggest thing on a card and said nothing the title didn't. Sized in rem
+ * so it grows with the text for anyone who has made their text bigger. One that won't load disappears.
  */
-export function Thumb({ src, title = "", emoji = "", size = 72 }: { src: string; title?: string; emoji?: string; size?: number }) {
+export function Thumb({ src, size = 72 }: { src: string; size?: number }) {
   const [broken, setBroken] = useState(false);
   useEffect(() => setBroken(false), [src]);
-  const style = { "--t": `${size}px` } as React.CSSProperties;
-  if (src && !broken) return <img className="thumb" style={style} src={src} alt="" width={size} height={size} loading="lazy" referrerPolicy="no-referrer" onError={() => setBroken(true)} />;
-  const icon = emoji || guessIcon(title);
-  if (!icon) return null;
-  const name = iconFor(icon);
-  return (
-    <span className="thumb ph" style={style} aria-hidden="true">
-      {name ? <Icon name={name} size={size * 0.44} /> : icon}
-    </span>
-  );
+  if (!src || broken) return null;
+  const style = { "--t": `${size / 16}rem` } as React.CSSProperties;
+  return <img className="thumb" style={style} src={src} alt="" width={size} height={size} loading="lazy" referrerPolicy="no-referrer" onError={() => setBroken(true)} />;
 }
 
 export function money(cents: number | null | undefined): string {
@@ -178,13 +162,16 @@ export function joinNames(people: Person[], meId?: string): string {
 export const MeContext = createContext<Me>(null as unknown as Me);
 export const useMe = () => useContext(MeContext);
 
-const COLORS = ["#2f6f55", "#a8483a", "#44608f", "#7d5f2a", "#6a4c86", "#2f7077", "#4d5f73"];
+// Seven hues that are easy to tell apart, none of them the app's green or red (those mean "do this"
+// and "yours") and none a plain gray (which looks switched off), each dark enough for white text.
+const COLORS = ["#44608f", "#7d5f2a", "#6a4c86", "#2f7077", "#a0522d", "#56687a", "#7f4f73"];
 /** A person: their initial on a flat circle, in a color that's theirs wherever they appear. */
 export function Avatar({ person, size = 38 }: { person: Person; size?: number }) {
-  let h = 0;
-  for (const ch of person.id) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  // FNV-1a: it spreads similar ids across the colors better than a plain running sum does.
+  let h = 2166136261;
+  for (const ch of person.id) h = Math.imul(h ^ ch.charCodeAt(0), 16777619) >>> 0;
   return (
-    <span className="avatar" aria-hidden="true" style={{ "--c": COLORS[h % COLORS.length], "--s": `${size}px` } as React.CSSProperties}>
+    <span className="avatar" aria-hidden="true" style={{ "--c": COLORS[h % COLORS.length], "--s": `${size / 16}rem` } as React.CSSProperties}>
       {person.name.charAt(0).toUpperCase()}
     </span>
   );
@@ -390,8 +377,13 @@ export function useTitle(title: string) {
  * A modal sheet. Opening it moves focus into it, Tab stays inside it, the page behind it doesn't
  * scroll, Escape closes it and focus goes back to what opened it. Enter in a text box presses the
  * Save (or Done) button, as it does in any form.
+ *
+ * Its one action (Save, Done) sits at the bottom and stays there while the rest scrolls, so it's
+ * never off screen and never shown twice. `closeLabel` is the button at the top that closes it
+ * without saving; a sheet whose changes are saved as they're made passes null, since Cancel there
+ * would suggest they could be undone.
  */
-export function Sheet({ title, onClose, action, children }: { title: string; onClose: () => void; action?: ReactNode; children: ReactNode }) {
+export function Sheet({ title, onClose, action, closeLabel = "Cancel", children }: { title: string; onClose: () => void; action?: ReactNode; closeLabel?: string | null; children: ReactNode }) {
   const box = useRef<HTMLDivElement>(null);
   const close = useRef(onClose);
   close.current = onClose;
@@ -442,15 +434,76 @@ export function Sheet({ title, onClose, action, children }: { title: string; onC
     <div className="scrim">
       <div className="sheet" role="dialog" aria-modal="true" aria-label={title} ref={box} tabIndex={-1} onKeyDown={enter}>
         <div className="bar-top">
-          <button className="btn ghost small" onClick={onClose}>
-            Cancel
-          </button>
+          {closeLabel && (
+            <button className="btn ghost small" onClick={onClose}>
+              {closeLabel}
+            </button>
+          )}
           <h3>{title}</h3>
-          {action ?? <span style={{ width: 60 }} />}
         </div>
-        {children}
-        {/* The same Save or Done again at the bottom, so nobody has to scroll back up to find it. */}
+        <div className="sheet-body">{children}</div>
         {action && <div className="sheet-foot">{action}</div>}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * A list of people to tick, in a card: their picture, their name, and a checkbox on the right. The
+ * same everywhere someone picks people (sharing a list, splitting a gift, who sees an item, a group).
+ */
+export function PeoplePicker({ people, chosen, onToggle, label }: { people: (Person & { note?: string; locked?: boolean })[]; chosen: Set<string> | string[]; onToggle: (id: string, on: boolean) => void; label?: string }) {
+  const picked = chosen instanceof Set ? chosen : new Set(chosen);
+  return (
+    <div className="group picker" role="group" aria-label={label}>
+      {people.map((p) => (
+        <PickRow key={p.id} lead={<Avatar person={p} size={28} />} name={p.name} note={p.note} checked={picked.has(p.id)} disabled={p.locked} onChange={(on) => onToggle(p.id, on)} />
+      ))}
+    </div>
+  );
+}
+
+/** One row of a picker. The whole row is the checkbox's label, so it's an easy target. */
+export function PickRow({ lead, name, note, checked, disabled, onChange }: { lead: ReactNode; name: ReactNode; note?: ReactNode; checked: boolean; disabled?: boolean; onChange: (on: boolean) => void }) {
+  return (
+    <label className={`pickrow${disabled ? " locked" : ""}`}>
+      {lead}
+      <span className="spacer">
+        <span className="pickname">{name}</span>
+        {note && <span className="hint">{note}</span>}
+      </span>
+      <input type="checkbox" checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} />
+    </label>
+  );
+}
+
+/** Where a gift you're getting is: not bought yet, then ordered, arrived and wrapped. */
+export type GiftStep = "none" | Stage;
+const STEPS: [GiftStep, string][] = [
+  ["none", "Not bought"],
+  ["ordered", "Ordered"],
+  ["arrived", "Arrived"],
+  ["wrapped", "Wrapped"],
+];
+export const stepOf = (status: ClaimStatus, stage: Stage | null): GiftStep => (status === "getting" ? "none" : stage ?? "ordered");
+/** What the server needs to move a gift to a step. */
+export const stepBody = (step: GiftStep) => (step === "none" ? { status: "getting" } : { status: "bought", stage: step });
+
+/**
+ * One control for where a gift is, in place of separate "Mark as bought" and "Not bought yet"
+ * buttons. Four equal parts that wrap their words rather than run off a narrow screen.
+ */
+export function GiftProgress({ status, stage, onPick, title }: { status: ClaimStatus; stage: Stage | null; onPick: (step: GiftStep, from: Element) => void; title: string }) {
+  const now = stepOf(status, stage);
+  const at = STEPS.findIndex(([s]) => s === now);
+  return (
+    <div className="steps-box">
+      <div className="steps" role="group" aria-label={`Where ${title} is`}>
+        {STEPS.map(([s, label], i) => (
+          <button key={s} type="button" className={`${s === now ? "on" : ""}${i < at ? " done" : ""}`} aria-pressed={s === now} onClick={(e) => s !== now && onPick(s, e.currentTarget)}>
+            {label}
+          </button>
+        ))}
       </div>
     </div>
   );

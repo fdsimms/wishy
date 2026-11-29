@@ -38,7 +38,7 @@ export function SavedIdeaSheet({ person, idea, onSaved, onClose }: { person: Per
       title={idea ? "Edit idea" : `Idea for ${person.name}`}
       onClose={onClose}
       action={
-        <button className="btn primary small" onClick={save} disabled={saving}>
+        <button className="btn primary" onClick={save} disabled={saving}>
           Save
         </button>
       }

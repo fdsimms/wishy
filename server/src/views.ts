@@ -103,7 +103,9 @@ export function listView(db: DB, list: ListRow, viewerId: string, today: string)
     : [];
   const toClaim = (c: ClaimRow): Claim => {
     const givers = giversOf(db, c.id);
-    return { id: c.id, givers, qty: c.qty, status: c.status, mine: givers.some((g) => g.id === viewerId) };
+    const mine = givers.some((g) => g.id === viewerId);
+    // Where a gift is (ordered, arrived, wrapped) is the giver's own business.
+    return { id: c.id, givers, qty: c.qty, status: c.status, stage: mine ? c.stage : null, mine };
   };
 
   const items: Item[] = itemRows.map((r) => {
@@ -145,7 +147,16 @@ export function listView(db: DB, list: ListRow, viewerId: string, today: string)
     const rows = db
       .prepare("SELECT id, user_id, body, created_at FROM comments WHERE list_id = ? ORDER BY created_at, rowid")
       .all(list.id) as { id: string; user_id: string; body: string; created_at: string }[];
-    view.comments = rows.map((r): Comment => ({ id: r.id, author: person(db, r.user_id), body: r.body, createdAt: r.created_at, mine: r.user_id === viewerId }));
+    // New: written by someone else since this person last opened the list (the home screen's count).
+    const seen = (db.prepare("SELECT seen_at FROM list_reads WHERE list_id = ? AND user_id = ?").get(list.id, viewerId) as { seen_at: string } | undefined)?.seen_at ?? "";
+    view.comments = rows.map((r): Comment => ({
+      id: r.id,
+      author: person(db, r.user_id),
+      body: r.body,
+      createdAt: r.created_at,
+      mine: r.user_id === viewerId,
+      isNew: r.user_id !== viewerId && r.created_at > seen,
+    }));
   }
   if (gifts) {
     view.offList = claimRows

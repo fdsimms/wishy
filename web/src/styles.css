@@ -4,6 +4,10 @@
  * name; everything else is Inter. The festive parts (wrapped gifts, reveal day, confetti, snow)
  * are moments, not wallpaper.
  *
+ * Each color has one job. Green (--pine, --green): something you can do, or something still
+ * available. Red (--ribbon, --berry): what's yours (your gifts, wrapped), and warnings and deleting.
+ * Everything else, including other people's gifts, is ink and gray.
+ *
  * Two scales do most of the work. Type: six sizes (--fs-*) and three weights (400, 600, 800 for
  * display only). Space: a 4px grid (--s-*). Reach for those before inventing a value.
  */
@@ -19,13 +23,10 @@
   --pine-hover: #174a34;
   --pine-ink: #ffffff;
   --berry: #a8283b;
-  --gold: #7a5300;
   --green: #1d6b3f;
   --ribbon: #b8323f;
   --ribbon-dark: #8f2230;
   --paper: #fbf3ee;
-  --paper-g: #eef5ec;
-  --cap: #c9a23a;
   --hero: #1d5a40;
   --stripe-a: #a8283b;
   --stripe-b: #f8f5ef;
@@ -52,16 +53,16 @@
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     --bg: #0f1713; --surface: #16211b; --surface-2: #1d2b23; --ink: #e7eee9; --muted: #9fb1a6; --line: #263629; --line-strong: #3d5446;
-    --pine: #4aa77a; --pine-hover: #5bb98b; --pine-ink: #05140c; --berry: #ef6b7d; --gold: #f0c35a; --green: #7fd8a0;
-    --ribbon: #e0525e; --ribbon-dark: #b23a46; --paper: #231a1c; --paper-g: #17261d; --cap: #d8b552; --hero: #14402d; --stripe-a: #c23a4f; --stripe-b: #0f1713;
+    --pine: #4aa77a; --pine-hover: #5bb98b; --pine-ink: #05140c; --berry: #ef6b7d; --green: #7fd8a0;
+    --ribbon: #e0525e; --ribbon-dark: #b23a46; --paper: #231a1c; --hero: #14402d; --stripe-a: #c23a4f; --stripe-b: #0f1713;
     --scrim: rgba(0, 0, 0, 0.6); --float: 0 12px 32px -12px rgba(0, 0, 0, 0.8);
     color-scheme: dark;
   }
 }
 :root[data-theme="dark"] {
   --bg: #0f1713; --surface: #16211b; --surface-2: #1d2b23; --ink: #e7eee9; --muted: #9fb1a6; --line: #263629; --line-strong: #3d5446;
-  --pine: #4aa77a; --pine-hover: #5bb98b; --pine-ink: #05140c; --berry: #ef6b7d; --gold: #f0c35a; --green: #7fd8a0;
-  --ribbon: #e0525e; --ribbon-dark: #b23a46; --paper: #231a1c; --paper-g: #17261d; --cap: #d8b552; --hero: #14402d; --stripe-a: #c23a4f; --stripe-b: #0f1713;
+  --pine: #4aa77a; --pine-hover: #5bb98b; --pine-ink: #05140c; --berry: #ef6b7d; --green: #7fd8a0;
+  --ribbon: #e0525e; --ribbon-dark: #b23a46; --paper: #231a1c; --hero: #14402d; --stripe-a: #c23a4f; --stripe-b: #0f1713;
   --scrim: rgba(0, 0, 0, 0.6); --float: 0 12px 32px -12px rgba(0, 0, 0, 0.8);
   color-scheme: dark;
 }
@@ -74,14 +75,15 @@ b, strong { font-weight: 600; }
 h1, h2, h3 { text-wrap: balance; }
 p { text-wrap: pretty; }
 h1 { font-family: var(--font-display); font-size: var(--fs-xl); font-weight: 800; letter-spacing: -0.02em; line-height: 1.1; }
-h2 { font-size: var(--fs-lg); font-weight: 600; line-height: 1.25; }
+/* A section's name is a quiet label above its card, so the card's own rows lead. */
+h2 { font-size: var(--fs-sm); font-weight: 600; line-height: 1.3; color: var(--muted); }
 h3 { font-size: var(--fs-md); font-weight: 600; line-height: 1.3; }
 a { color: var(--pine); }
 button, input, textarea, select { font: inherit; color: inherit; }
 button { cursor: pointer; }
 /* Long names wrap anywhere, but a control's own label never breaks mid-word. */
 button, input, select, textarea { overflow-wrap: normal; }
-.btn, .stage button, .seg button, .icons button { white-space: nowrap; }
+.btn, .seg button { white-space: nowrap; }
 :focus-visible { outline: 2px solid var(--pine); outline-offset: 2px; }
 .icon { flex: none; vertical-align: middle; }
 
@@ -92,7 +94,7 @@ button, input, select, textarea { overflow-wrap: normal; }
 .brand .logo, .hero .logo { color: var(--berry); }
 .who { gap: var(--s-2); font-size: var(--fs-sm); color: var(--muted); }
 .back { display: inline-flex; align-items: center; gap: var(--s-1); min-height: 44px; margin: calc(-1 * var(--s-3)) 0 0 calc(-1 * var(--s-1)); font-size: var(--fs-sm); font-weight: 600; text-decoration: none; }
-.avatar { flex: none; width: var(--s, 40px); height: var(--s, 40px); border-radius: 50%; display: grid; place-items: center; background: var(--c); color: #fff; font-weight: 600; font-size: calc(var(--s, 40px) * 0.42); line-height: 1; }
+.avatar { flex: none; width: var(--s, 2.5rem); height: var(--s, 2.5rem); border-radius: 50%; display: grid; place-items: center; background: var(--c); color: #fff; font-weight: 600; font-size: calc(var(--s, 2.5rem) * 0.42); line-height: 1; }
 
 /* ----- Layout helpers ----- */
 .stack { display: flex; flex-direction: column; gap: var(--s-3); }
@@ -107,24 +109,36 @@ button, input, select, textarea { overflow-wrap: normal; }
 .center { min-height: 60vh; display: flex; flex-direction: column; justify-content: center; gap: var(--s-4); }
 .removed { color: var(--berry); font-size: var(--fs-sm); font-weight: 600; }
 .pagehead { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--s-4); }
-.pagehead .hint { margin-top: var(--s-1); }
+.pagehead .hint, .lede { margin-top: var(--s-1); }
 .page-body { gap: var(--s-4); margin-top: var(--s-5); }
+.start { align-self: flex-start; }
+.grow { flex: 1; min-width: 0; }
+.retry { margin-top: var(--s-4); }
+.stack.loose { gap: var(--s-4); }
 
 /* ----- Surfaces ----- */
 .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: var(--s-4); }
 .group { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; }
-.group > * + * { border-top: 1px solid var(--line); }
+/* :not(:first-child), not "* + *", so a row's own "border: 0" (.listcard) can't wipe out the line. */
+.group > :not(:first-child) { border-top: 1px solid var(--line); }
 .group > .btn.full { width: calc(100% - 2 * var(--s-4)); margin: 0 var(--s-4) var(--s-4); border-top-color: var(--pine); }
 .listcard { display: flex; align-items: center; gap: var(--s-4); width: 100%; padding: var(--s-4); text-align: left; background: transparent; border: 0; color: inherit; text-decoration: none; }
-a.listcard:hover { background: var(--surface-2); }
+.listcard:hover { background: var(--surface-2); }
+.listcard .rowtitle { font-weight: 600; }
 .listcard .meta { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: var(--s-1); }
 .listcard .sub { color: var(--muted); font-size: var(--fs-sm); }
 .listcard .bar { margin-top: var(--s-1); }
 .chev { color: var(--muted); }
-.iconchip { flex: none; width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; background: var(--surface-2); color: var(--pine); }
-.new-comments { font-size: var(--fs-sm); font-weight: 600; color: var(--berry); }
+.iconchip { flex: none; width: 2.75rem; height: 2.75rem; border-radius: 50%; display: grid; place-items: center; background: var(--surface-2); color: var(--pine); }
+.iconchip.small { width: 1.75rem; height: 1.75rem; }
+/* Something new to look at: a small filled tag. */
+.badge { display: inline-flex; align-items: center; gap: var(--s-1); align-self: flex-start; margin-right: var(--s-2); padding: 0 var(--s-2); border-radius: var(--r-sm); background: var(--pine); color: var(--pine-ink); font-size: var(--fs-xs); font-weight: 600; line-height: 1.6; }
 .groupchips, .chips { display: flex; flex-wrap: wrap; gap: var(--s-2); }
-.chip { font-size: var(--fs-sm); padding: var(--s-1) var(--s-3); border: 1px solid var(--line); background: var(--surface); border-radius: var(--r-sm); }
+.chip { display: inline-flex; align-items: center; gap: var(--s-2); min-height: 44px; padding: 0 var(--s-3); border: 1px solid var(--line); background: var(--surface); border-radius: var(--r-sm); color: var(--ink); font-size: var(--fs-sm); }
+.chip:hover { background: var(--surface-2); }
+.chip .icon { color: var(--muted); }
+.plainlink { display: inline-flex; align-items: center; min-height: 44px; color: inherit; text-decoration: none; }
+.callout { display: flex; flex-direction: column; gap: var(--s-3); border-color: var(--pine); }
 
 /* ----- Buttons: primary, secondary (.btn), text (.ghost) ----- */
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: var(--s-2); min-height: 44px; padding: 0 var(--s-4); border-radius: var(--r-sm); border: 1px solid var(--line-strong); background: var(--surface); color: var(--ink); font-size: var(--fs-sm); font-weight: 600; line-height: 1.2; text-align: center; }
@@ -148,8 +162,7 @@ a.listcard:hover { background: var(--surface-2); }
 
 /* ----- Notices ----- */
 .banner { display: flex; gap: var(--s-3); align-items: flex-start; padding: var(--s-3) var(--s-4); background: var(--surface-2); border-radius: var(--r-sm); }
-.banner .em { margin-top: var(--s-1); color: var(--pine); }
-.banner.gifter .em { color: var(--gold); }
+.banner .em { margin-top: var(--s-1); color: var(--muted); }
 .banner-text { display: flex; flex-direction: column; gap: var(--s-1); min-width: 0; }
 .inline-confirm { display: flex; flex-direction: column; gap: var(--s-3); padding: var(--s-3) var(--s-4); background: var(--surface-2); border-radius: var(--r-sm); }
 .toast { position: fixed; left: 50%; transform: translateX(-50%); top: calc(var(--s-4) + env(safe-area-inset-top, 0px)); z-index: 30; max-width: calc(100% - 32px); padding: var(--s-3) var(--s-4); border-radius: var(--r-sm); background: var(--ink); color: var(--bg); box-shadow: var(--float); font-size: var(--fs-sm); cursor: pointer; }
@@ -170,24 +183,25 @@ a.listcard:hover { background: var(--surface-2); }
 .countdown .num { position: relative; display: grid; place-items: center; min-width: 56px; font-family: var(--font-display); font-weight: 800; font-size: var(--fs-2xl); line-height: 1; letter-spacing: -0.03em; }
 .countdown .txt { position: relative; font-size: var(--fs-sm); color: #dcebe2; }
 .countdown .txt b { display: block; color: #fff; font-size: var(--fs-md); font-weight: 600; }
+.listprogress { display: flex; flex-direction: column; gap: var(--s-1); margin-top: var(--s-3); }
 
 /* ----- Items ----- */
 .items { display: flex; flex-direction: column; gap: var(--s-3); }
 .item { display: flex; flex-direction: column; gap: var(--s-3); padding: var(--s-4); background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); }
 .itembody { display: flex; gap: var(--s-4); align-items: flex-start; }
 .itext { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--s-1); }
-.thumb { flex: none; display: block; width: var(--t, 72px); height: var(--t, 72px); border-radius: var(--r-sm); object-fit: cover; background: var(--surface-2); }
-.thumb.ph { display: grid; place-items: center; color: var(--muted); }
+.thumb { flex: none; display: block; width: var(--t, 4.5rem); height: var(--t, 4.5rem); border-radius: var(--r-sm); object-fit: cover; background: var(--surface-2); }
+.itembody > .chev { align-self: center; }
 .item .head { display: flex; gap: var(--s-3); align-items: baseline; justify-content: space-between; }
 .item .head h3 { flex: 1; min-width: 0; }
 .price { font-variant-numeric: tabular-nums; font-weight: 600; white-space: nowrap; }
-.prio-pill { display: inline-flex; align-items: center; gap: var(--s-1); font-size: var(--fs-xs); font-weight: 600; letter-spacing: 0.01em; color: var(--muted); }
-.prio-pill.really { color: var(--berry); }
+/* Above an item's name: how much they want it, and whether more than one person can get it. */
+.eyebrow { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--s-4); font-size: var(--fs-xs); font-weight: 600; letter-spacing: 0.01em; color: var(--muted); }
+.prio-pill { display: inline-flex; align-items: center; gap: var(--s-1); }
+.prio-pill.really { color: var(--ink); }
 .notes { color: var(--muted); font-size: var(--fs-sm); }
-/* Links and Edit share a row. The row is 44px tall to tap; the negative margins give that height back to the card's padding. */
-.meta-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-3); min-height: 44px; margin: calc(-1 * var(--s-1)) 0 calc(-1 * var(--s-3)); }
-.meta-row > .btn { margin-left: auto; flex: none; }
-.links { display: flex; flex-wrap: wrap; gap: 0 var(--s-4); min-width: 0; }
+/* Each link is 44px tall to tap; the negative margins give that height back to the text around it. */
+.links { display: flex; flex-wrap: wrap; gap: 0 var(--s-4); min-width: 0; margin: calc(-1 * var(--s-2)) 0 calc(-1 * var(--s-3)); }
 .links a { overflow-wrap: break-word; }
 .links a { display: inline-flex; align-items: center; gap: var(--s-1); min-height: 44px; max-width: 100%; font-size: var(--fs-sm); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
 .links a:hover { text-decoration-thickness: 2px; }
@@ -198,32 +212,46 @@ a.listcard:hover { background: var(--surface-2); }
 .status::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
 .status.open { color: var(--green); }
 .status.open::before { background: var(--green); }
-.status.getting::before { background: var(--cap); }
-.status.bought::before { background: var(--green); }
+.status.other::before { background: var(--line-strong); }
+.status.given::before { background: var(--ribbon); }
 .status.mine { color: var(--ribbon); }
 .status.mine::before { background: var(--ribbon); }
 .status.none { color: var(--muted); font-weight: 400; }
 .status.none::before { background: transparent; box-shadow: inset 0 0 0 1.5px var(--muted); }
 
-/* A gift someone is getting is wrapped: a ribbon down the edge and a bow. Red for yours, green for everyone else's. */
-.item.wrapped { position: relative; overflow: hidden; padding-right: 52px; background: var(--paper); border-color: var(--ribbon); }
-.item.wrapped.other { --ribbon: var(--pine); --ribbon-dark: color-mix(in srgb, var(--pine) 65%, #000); background: var(--paper-g); }
+/* A gift you're getting is wrapped: a ribbon down the edge and a bow. Only yours: other people's are
+   quiet (.taken), so a well-shopped list isn't a wall of ribbons. */
+.item.wrapped { position: relative; overflow: hidden; padding-right: calc(var(--s-7) + var(--s-1)); background: var(--paper); border-color: var(--ribbon); }
 .item.wrapped::before { content: ""; position: absolute; top: 0; bottom: 0; right: var(--s-4); width: var(--s-3); background: var(--ribbon); }
 .item.wrapped > *:not(.bow) { position: relative; }
 .bow { position: absolute; top: var(--s-1); right: 3px; z-index: 1; width: 44px; height: 28px; }
+/* Someone else has all of it: done, so it steps back. */
+.item.taken { background: transparent; }
+/* The owner's own items: the whole card opens it. The name is the button; its ::after covers the card. */
+.item.tappable { position: relative; }
+.item.tappable:hover { border-color: var(--line-strong); }
+.opener { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; }
+.opener::after { content: ""; position: absolute; inset: 0; border-radius: var(--r); }
+.opener:focus-visible { outline: none; }
+.opener:focus-visible::after { outline: 2px solid var(--pine); outline-offset: 2px; }
+.item.tappable .links a { position: relative; z-index: 1; }
 .item.dragging { position: relative; z-index: 5; box-shadow: var(--float); cursor: grabbing; }
 .item.drop-above { box-shadow: 0 -4px 0 -1px var(--pine); }
 .item.drop-below { box-shadow: 0 4px 0 -1px var(--pine); }
 .grab { touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none; }
 
-/* Reveal day: each gift is a box to tap open. */
-.unwrap { position: relative; overflow: hidden; min-height: 112px; border: 1px solid var(--ribbon); border-radius: var(--r); }
-.unwrap .inside { display: flex; flex-direction: column; gap: var(--s-2); min-height: 112px; padding: var(--s-4); background: var(--surface); }
-.unwrap .lid { position: absolute; inset: 0; z-index: 2; width: 100%; display: grid; place-items: center; border: 0; background: var(--paper); color: var(--ink); font-weight: 600; }
-.unwrap .lid::before, .unwrap .lid::after { content: ""; position: absolute; background: var(--ribbon); }
-.unwrap .lid::before { left: 0; right: 0; top: 50%; height: 16px; margin-top: -8px; }
-.unwrap .lid::after { top: 0; bottom: 0; left: 50%; width: 16px; margin-left: -8px; }
-.unwrap .lid span { position: relative; z-index: 1; padding: var(--s-2) var(--s-4); background: var(--surface); border-radius: var(--r-sm); font-size: var(--fs-sm); }
+/* Reveal day: each gift is a box to open. Closed boxes are all the same size and show nothing, so
+   none gives away what's inside. */
+.boxes { display: grid; gap: var(--s-3); }
+.unwrap { position: relative; overflow: hidden; min-height: 7.5rem; border: 1px solid var(--ribbon); border-radius: var(--r); background: var(--surface); }
+.unwrap.opened { display: flex; flex-direction: column; justify-content: center; gap: var(--s-2); padding: var(--s-4); }
+.unwrap.lid { display: block; width: 100%; height: 7.5rem; padding: 0; background: var(--paper); color: var(--ink); font: inherit; }
+.unwrap.lid::before, .unwrap.lid::after { content: ""; position: absolute; background: var(--ribbon); }
+.unwrap.lid::before { left: 0; right: 0; top: 50%; height: var(--s-4); margin-top: calc(-1 * var(--s-2)); }
+.unwrap.lid::after { top: 0; bottom: 0; left: 50%; width: var(--s-4); margin-left: calc(-1 * var(--s-2)); }
+.unwrap.lid .bow { top: 50%; left: 50%; right: auto; width: 54px; height: 34px; margin: -30px 0 0 -27px; }
+.unwrap.lid .lidlabel { position: absolute; z-index: 2; right: var(--s-3); bottom: var(--s-3); padding: var(--s-1) var(--s-3); border-radius: var(--r-sm); background: var(--surface); font-size: var(--fs-sm); font-weight: 600; }
+.unwrap.lid:hover .lidlabel { background: var(--surface-2); }
 .from { font-family: var(--font-display); font-weight: 800; font-size: var(--fs-lg); color: var(--berry); }
 .from.nobody { color: var(--muted); }
 .allwrapped { font-weight: 600; color: var(--green); }
@@ -237,13 +265,19 @@ a.listcard:hover { background: var(--surface-2); }
 .offlist .by { color: var(--muted); font-size: var(--fs-sm); }
 .comment-body { white-space: pre-wrap; }
 .budget { display: flex; flex-direction: column; gap: var(--s-3); }
-.gift { display: flex; gap: var(--s-3); align-items: center; flex-wrap: wrap; padding: var(--s-3) 0; border-top: 1px solid var(--line); }
-.gift .what { flex: 1; min-width: 160px; }
-.stage { display: inline-flex; border: 1px solid var(--line-strong); border-radius: var(--r-sm); overflow: hidden; font-size: var(--fs-sm); }
-.stage button { display: inline-flex; align-items: center; gap: var(--s-2); min-height: 44px; padding: 0 var(--s-3); border: 0; background: var(--surface); color: var(--muted); font-weight: 600; }
-.stage button + button { border-left: 1px solid var(--line-strong); }
-.stage button.on { background: var(--pine); color: var(--pine-ink); }
-.stage button:disabled { opacity: 0.45; cursor: not-allowed; }
+.gift { display: flex; flex-direction: column; gap: var(--s-3); padding: var(--s-3) 0; border-top: 1px solid var(--line); }
+.ideas .gift { flex-direction: row; flex-wrap: wrap; align-items: center; }
+.ideas .gift .what { flex: 1; min-width: 10rem; }
+/* Where a gift you're getting is: four equal steps in a row, or two by two where that won't fit
+   (a narrow phone, a wrapped card, bigger text), so it never runs off the screen. Words wrap whole.
+   Steps already passed get a tint, the current one is filled. The 1px gaps are the lines between. */
+.steps-box { container-type: inline-size; }
+.steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1px; background: var(--line-strong); border: 1px solid var(--line-strong); border-radius: var(--r-sm); overflow: hidden; }
+@container (max-width: 18.5rem) { .steps { grid-template-columns: 1fr 1fr; } }
+.steps button { min-width: 0; min-height: 44px; padding: var(--s-1); border: 0; background: var(--surface); color: var(--muted); font-size: var(--fs-xs); font-weight: 600; line-height: 1.2; overflow-wrap: normal; }
+.steps button:hover { background: var(--surface-2); }
+.steps button.done { background: var(--surface-2); color: var(--ink); }
+.steps button.on { background: var(--pine); color: var(--pine-ink); }
 
 /* ----- A list's page ----- */
 .listhead { display: flex; align-items: center; gap: var(--s-4); }
@@ -259,16 +293,24 @@ a.listcard:hover { background: var(--surface-2); }
 
 /* ----- Sheets ----- */
 .scrim { position: fixed; inset: 0; z-index: 20; display: flex; align-items: flex-end; justify-content: center; background: var(--scrim); }
-.sheet { display: flex; flex-direction: column; gap: var(--s-4); width: 100%; max-width: 560px; max-height: 90vh; overflow-y: auto; padding: var(--s-3) max(var(--s-4), env(safe-area-inset-right, 0px)) calc(var(--s-5) + env(safe-area-inset-bottom, 0px)) max(var(--s-4), env(safe-area-inset-left, 0px)); background: var(--bg); border-radius: 16px 16px 0 0; box-shadow: var(--float); }
+/* A sheet: its title at the top, what's in it scrolling in the middle, and its one action (Save,
+   Done) pinned at the bottom, so it's always in reach and never shown twice. */
+.sheet { display: flex; flex-direction: column; width: 100%; max-width: 560px; max-height: 90vh; overflow: hidden; padding: 0 max(var(--s-4), env(safe-area-inset-right, 0px)) 0 max(var(--s-4), env(safe-area-inset-left, 0px)); background: var(--bg); border-radius: 16px 16px 0 0; box-shadow: var(--float); }
 .sheet:focus { outline: none; }
-.sheet .bar-top { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); padding-bottom: var(--s-3); border-bottom: 1px solid var(--line); }
-.sheet .bar-top h3 { text-align: center; }
+.sheet .bar-top { flex: none; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: var(--s-3); min-height: 60px; border-bottom: 1px solid var(--line); }
+.sheet .bar-top h3 { grid-column: 2; text-align: center; }
+.sheet .bar-top .btn { grid-column: 1; justify-self: start; margin-left: calc(-1 * var(--s-2)); }
+.sheet-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: var(--s-4); margin: 0 calc(-1 * var(--s-4)); padding: var(--s-4) var(--s-4) var(--s-5); }
+/* Everything in it keeps its height; the body scrolls instead of squeezing what's in it. */
+.sheet-body > * { flex-shrink: 0; }
+.sheet-body:last-child { padding-bottom: calc(var(--s-5) + env(safe-area-inset-bottom, 0px)); }
+.sheet-foot { flex: none; padding: var(--s-3) 0 calc(var(--s-4) + env(safe-area-inset-bottom, 0px)); border-top: 1px solid var(--line); }
 .sheet-foot .btn { width: 100%; min-height: 52px; font-size: var(--fs-md); }
 .remove-zone { display: flex; flex-direction: column; gap: var(--s-3); margin-top: var(--s-1); padding-top: var(--s-4); border-top: 1px solid var(--line); }
 .sheet-pic { display: flex; align-items: center; gap: var(--s-3); }
 @media (min-width: 700px) {
   .scrim { align-items: center; padding: var(--s-5); }
-  .sheet { max-height: calc(100vh - 48px); border-radius: 16px; padding-bottom: var(--s-5); }
+  .sheet { max-height: calc(100vh - 48px); border-radius: 16px; }
 }
 
 /* ----- Forms ----- */
@@ -295,10 +337,13 @@ details.more { padding: 0 var(--s-4); background: var(--surface); border: 1px so
 details.more summary { display: flex; align-items: center; min-height: 44px; cursor: pointer; font-size: var(--fs-sm); font-weight: 600; color: var(--pine); }
 details.more[open] { padding-bottom: var(--s-3); }
 details.more > .field { margin-top: var(--s-2); }
-.icons { display: flex; flex-wrap: wrap; gap: var(--s-2); }
-.icons button { display: inline-flex; align-items: center; justify-content: center; gap: var(--s-2); min-width: 44px; min-height: 44px; padding: 0 var(--s-2); background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-sm); color: var(--ink); }
-.icons button.auto { padding: 0 var(--s-3); font-size: var(--fs-sm); font-weight: 600; }
-.icons button.on { border-color: var(--pine); box-shadow: 0 0 0 2px var(--pine); }
+/* Picking people (or groups): one row each in a card, the checkbox on the right, the whole row tappable. */
+.pickrow { display: flex; align-items: center; gap: var(--s-3); min-height: 52px; padding: var(--s-2) var(--s-4); cursor: pointer; }
+.pickrow:hover { background: var(--surface-2); }
+.pickrow.locked { cursor: default; }
+.pickrow .spacer { display: flex; flex-direction: column; }
+.pickrow input { flex: none; width: 22px; height: 22px; margin: 0; accent-color: var(--pine); }
+details.more .picker { margin-top: var(--s-3); }
 .bulk-preview { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
 .bulk-preview li { display: flex; gap: var(--s-3); padding: var(--s-2) 0; border-top: 1px solid var(--line); }
 .bulk-preview li:first-child { border-top: 0; }
@@ -320,7 +365,7 @@ details.more > .field { margin-top: var(--s-2); }
   @keyframes up { from { transform: translateY(24px); opacity: 0.6; } }
   .bow { animation: pop 0.5s cubic-bezier(0.3, 1.6, 0.5, 1); }
   @keyframes pop { from { transform: scale(0.2) rotate(-25deg); opacity: 0; } }
-  .unwrap .lid.opening { animation: lidoff 0.6s ease-in forwards; }
+  .unwrap.lid.opening { animation: lidoff 0.6s ease-in forwards; }
   @keyframes lidoff { 40% { transform: translateY(-8px) rotate(-2deg); } to { transform: translateY(-120%) rotate(-8deg); opacity: 0; } }
   .bar > i { transition: width 0.5s ease-out; }
   .skeleton { animation: shimmer 1.4s linear infinite; }
@@ -343,16 +388,16 @@ details.more > .field { margin-top: var(--s-2); }
   .home-aside { grid-area: aside; }
   .greeting { margin-bottom: var(--s-5); }
 }
-/* A list: a readable width, two columns of cards. */
+/* A list: a readable width, two columns of cards (and of reveal-day boxes). */
 @media (min-width: 920px) {
   .wrap:has(.listpage) { max-width: 880px; }
-  .items:not(.arranging) { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-3); }
+  .items:not(.arranging), .boxes { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-3); }
 }
 
 /* ----- A small phone ----- */
 @media (max-width: 380px) {
   .itembody { gap: var(--s-3); }
-  .itembody .thumb { --t: 56px !important; }
+  .itembody .thumb { --t: 3.5rem !important; }
   .countdown { gap: var(--s-3); padding: var(--s-4); }
   .countdown .num { font-size: 2.75rem; min-width: 48px; }
 }
@@ -360,16 +405,16 @@ details.more > .field { margin-top: var(--s-2); }
 /* ----- On paper: the list, with the web addresses written out, and none of the buttons ----- */
 @media print {
   body { background: #fff; color: #000; font-size: 11pt; }
-  .stripe, .topbar, .back, .btn, .actions, .owner-actions, .banner, .scrim, .toast, canvas, .bar, .nothing-icon, .status.open, details, .footer, .bow, .confetti, form { display: none !important; }
+  .stripe, .topbar, .back, .btn, .actions, .owner-actions, .banner, .scrim, .toast, canvas, .bar, .nothing-icon, .status.open, details, .footer, .bow, .confetti, form, .chev, .steps, .listcard { display: none !important; }
   .wrap { max-width: none; padding: 0; }
   .item, .card, .group { background: #fff !important; border: 1px solid #999 !important; break-inside: avoid; }
   .item.wrapped::before { display: none; }
   .items { display: block !important; }
   .items > .item { margin-bottom: 8px; }
-  .meta-row { margin: 0; min-height: 0; }
+  .links { margin: 0; }
   .links a { min-height: 0; color: #000; text-decoration: none; }
   .links a::after { content: " (" attr(href) ")"; font-size: 9pt; }
-  .links .icon, .thumb.ph { display: none; }
+  .links .icon { display: none; }
 }
 
 /* Ideas you're keeping for yourself, inside a person's card on Your shopping. */
@@ -377,7 +422,7 @@ details.more > .field { margin-top: var(--s-2); }
 .ideas .gift:first-of-type { border-top: 0; padding-bottom: 0; }
 
 /* On an owner's item: who it's kept for. */
-.onlyfor { display: inline-flex; align-items: center; gap: var(--s-1); font-size: var(--fs-xs); font-weight: 600; color: var(--gold); }
+.onlyfor { display: inline-flex; align-items: center; gap: var(--s-1); font-size: var(--fs-xs); font-weight: 600; color: var(--muted); }
 details.more > :not(summary) { margin-top: var(--s-2); }
 
 /* ----- Loading ----- */

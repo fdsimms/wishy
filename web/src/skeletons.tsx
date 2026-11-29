@@ -5,7 +5,7 @@ import { Skeleton } from "./ui.tsx";
 // doesn't jump when the real thing appears.
 
 const Loading = ({ label, children }: { label: string; children: ReactNode }) => (
-  <div className="stack" role="status" aria-label={label} style={{ gap: 16 }}>
+  <div className="stack loose" role="status" aria-label={label}>
     {children}
   </div>
 );
