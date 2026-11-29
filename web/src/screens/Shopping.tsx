@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import type { Budget, Person, ShoppingView, Stage } from "../../../shared/types.ts";
+import type { Budget, Person, SavedIdea, ShoppingView, Stage } from "../../../shared/types.ts";
+import { SavedIdeaSheet } from "../sheets/SavedIdeaSheet.tsx";
 import type { IconName } from "../ui.tsx";
 import { api, errorText } from "../api.ts";
 import { Avatar, Icon, Nothing, PriceInput, TopBar, useTitle, confetti, dollars, joinNames, money, parsePrice, pick, useToast } from "../ui.tsx";
@@ -16,6 +17,9 @@ export function Shopping() {
   const [error, setError] = useState("");
   const [editing, setEditing] = useState<string | null>(null);
   const [newFor, setNewFor] = useState("");
+  const [newBudget, setNewBudget] = useState(false);
+  // The sheet for adding an idea for someone, or editing one.
+  const [sheet, setSheet] = useState<{ person: Person; idea?: SavedIdea } | null>(null);
   const busy = useRef(false);
 
   const load = () => api<ShoppingView>("GET", "/api/shopping").then(setData, (e) => setError(errorText(e)));
@@ -49,6 +53,7 @@ export function Shopping() {
       setData((d) => (d ? { ...d, budgets } : d));
       setEditing(null);
       setNewFor("");
+      setNewBudget(false);
     } catch (e) {
       toast(errorText(e));
     }
@@ -62,10 +67,10 @@ export function Shopping() {
       </>
     );
 
-  const { gifts, budgets } = data;
+  const { gifts, budgets, saved } = data;
   const budgetFor = (id: string) => budgets.find((b) => b.for.id === id)?.cents ?? null;
-  // Everyone with a gift or a budget, in the order their first gift was picked.
-  const people = [...new Map([...gifts.map((g) => [g.for.id, g.for] as const), ...budgets.map((b) => [b.for.id, b.for] as const)]).values()];
+  // Everyone with a gift, a budget or a saved idea, in the order their first gift was picked.
+  const people = [...new Map([...gifts.map((g) => [g.for.id, g.for] as const), ...budgets.map((b) => [b.for.id, b.for] as const), ...saved.map((s) => [s.for.id, s.for] as const)]).values()];
   const unbudgeted = everyone.filter((p) => budgetFor(p.id) == null);
 
   return (
@@ -76,13 +81,14 @@ export function Shopping() {
         Everything you're getting, for everyone, and what you plan to spend. Only you see this page.
       </p>
       <div className="stack" style={{ marginTop: 16 }}>
-        {people.length === 0 && (
+        {people.length === 0 && saved.length === 0 && (
           <div className="card">
             <Nothing icon="bag">The sleigh is empty. Open someone's list and tap "I'll get this" to start filling it.</Nothing>
           </div>
         )}
         {people.map((p) => {
           const theirs = gifts.filter((g) => g.for.id === p.id);
+          const ideas = saved.filter((s) => s.for.id === p.id);
           const total = theirs.reduce((n, g) => n + (g.myShareCents ?? 0), 0);
           const budget = budgetFor(p.id);
           const allWrapped = theirs.length > 0 && theirs.every((g) => g.status === "bought" && g.stage === "wrapped");
@@ -118,7 +124,7 @@ export function Shopping() {
                   {budget == null ? "Set a budget" : "Change budget"}
                 </button>
               )}
-              {theirs.length === 0 && <Nothing icon="gift">Nothing for {p.name} yet.</Nothing>}
+              {theirs.length === 0 && ideas.length === 0 && <Nothing icon="gift">Nothing for {p.name} yet.</Nothing>}
               {theirs.map((g) => (
                 <div key={g.claimId} className="gift">
                   <div className="what">
@@ -171,16 +177,69 @@ export function Shopping() {
                   )}
                 </div>
               ))}
+              {ideas.length > 0 && (
+                <div className="ideas">
+                  <h3>Ideas to buy</h3>
+                  <p className="hint">Only you see these.</p>
+                  {ideas.map((s) => (
+                    <div key={s.id} className="gift">
+                      <div className="what">
+                        <div>
+                          {s.url ? (
+                            <a href={s.url} target="_blank" rel="noopener noreferrer">
+                              {s.title} <Icon name="arrow-up-right" size={14} />
+                            </a>
+                          ) : (
+                            s.title
+                          )}
+                        </div>
+                        <div className="hint">{[s.priceCents != null ? money(s.priceCents) : "", s.note].filter(Boolean).join(" · ") || "No price"}</div>
+                      </div>
+                      <div className="actions">
+                        {s.listId && (
+                          <button
+                            className="btn small primary"
+                            onClick={(e) => {
+                              const r = e.currentTarget.getBoundingClientRect();
+                              change("POST", `/api/saved/${s.id}/get`, undefined, `Moved to your gifts. Others giving to ${p.name} can see it under Also bought.`).then(
+                                (ok) => ok && confetti(r.left + r.width / 2, r.top + r.height / 2),
+                              );
+                            }}
+                          >
+                            I'll get this
+                          </button>
+                        )}
+                        <button className="btn ghost small" onClick={() => setSheet({ person: p, idea: s })}>
+                          Edit
+                        </button>
+                        <button className="btn ghost small danger" onClick={() => change("DELETE", `/api/saved/${s.id}`, undefined, "Removed")}>
+                          Remove
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+              <button className="btn ghost small" onClick={() => setSheet({ person: p })}>
+                Add an idea for {p.name}
+              </button>
             </div>
           );
         })}
 
         {unbudgeted.filter((p) => !people.some((q) => q.id === p.id)).length > 0 && (
           <div className="card budget">
-            <h3>Plan a budget for someone else</h3>
+            <h3>Plan for someone else</h3>
             <div className="field">
               <label htmlFor="budget-person">Who for?</label>
-              <select id="budget-person" value={newFor} onChange={(e) => setNewFor(e.target.value)}>
+              <select
+                id="budget-person"
+                value={newFor}
+                onChange={(e) => {
+                  setNewFor(e.target.value);
+                  setNewBudget(false);
+                }}
+              >
                 <option value="">Choose someone</option>
                 {unbudgeted
                   .filter((p) => !people.some((q) => q.id === p.id))
@@ -191,10 +250,23 @@ export function Shopping() {
                   ))}
               </select>
             </div>
-            {newFor && <BudgetForm initial="" onSave={(v) => saveBudget(newFor, v)} onCancel={() => setNewFor("")} />}
+            {newFor && (
+              <div className="stack">
+                <div className="actions">
+                  <button className="btn small" onClick={() => setNewBudget(true)}>
+                    Set a budget
+                  </button>
+                  <button className="btn small" onClick={() => setSheet({ person: everyone.find((x) => x.id === newFor)! })}>
+                    Add an idea
+                  </button>
+                </div>
+                {newBudget && <BudgetForm initial="" onSave={(v) => saveBudget(newFor, v)} onCancel={() => setNewBudget(false)} />}
+              </div>
+            )}
           </div>
         )}
       </div>
+      {sheet && <SavedIdeaSheet person={sheet.person} idea={sheet.idea} onSaved={load} onClose={() => setSheet(null)} />}
     </>
   );
 }

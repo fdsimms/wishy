@@ -1,5 +1,5 @@
 import type { DB } from "./db.ts";
-import type { Budget, Claim, Comment, Group, HomeView, Idea, Item, Link, ListView, OffListGift, Person, Priority, ShoppingGift, Stage, ClaimStatus } from "../../shared/types.ts";
+import type { Budget, Claim, Comment, Group, HomeView, Idea, Item, Link, ListView, OffListGift, Person, Priority, SavedIdea, ShoppingGift, Stage, ClaimStatus } from "../../shared/types.ts";
 
 export interface ListRow {
   id: string;
@@ -35,7 +35,7 @@ export function canView(db: DB, list: ListRow, userId: string): boolean {
 
 const displayName = (row: { name: string | null; email: string }) => row.name || row.email.split("@")[0];
 
-function person(db: DB, id: string): Person {
+export function person(db: DB, id: string): Person {
   const row = db.prepare("SELECT id, COALESCE(name, suggested_name) AS name, email FROM users WHERE id = ?").get(id) as { id: string; name: string | null; email: string };
   return { id: row.id, name: displayName(row) };
 }
@@ -194,7 +194,12 @@ export function homeView(db: DB, userId: string): HomeView {
   return {
     mine,
     shared,
-    shopping: { gifts: gifts.length, people: new Set(gifts.map((g) => g.for.id)).size, notBought: gifts.filter((g) => g.status === "getting").length },
+    shopping: {
+      gifts: gifts.length,
+      people: new Set(gifts.map((g) => g.for.id)).size,
+      notBought: gifts.filter((g) => g.status === "getting").length,
+      saved: (db.prepare("SELECT COUNT(*) AS n FROM saved_ideas WHERE user_id = ?").get(userId) as { n: number }).n,
+    },
   };
 }
 
@@ -278,6 +283,20 @@ export function groupsOf(db: DB, userId: string): Group[] {
 }
 
 /** Only the budgets this person set. Nobody else ever sees them. */
+/** A list of this person's that the viewer can see, the newest first: where a gift for them can go. */
+export function giftableList(db: DB, viewerId: string, ownerId: string): string | null {
+  const lists = db.prepare("SELECT id, owner_id, title, reveal_on FROM lists WHERE owner_id = ? ORDER BY created_at DESC, rowid DESC").all(ownerId) as unknown as ListRow[];
+  return lists.find((l) => canView(db, l, viewerId))?.id ?? null;
+}
+
+/** The ideas this person is keeping for themselves. Never anyone else's, and never about them. */
+export function savedIdeasOf(db: DB, userId: string): SavedIdea[] {
+  const rows = db
+    .prepare("SELECT id, for_user_id, title, url, price_cents, note FROM saved_ideas WHERE user_id = ? ORDER BY created_at, rowid")
+    .all(userId) as { id: string; for_user_id: string; title: string; url: string; price_cents: number | null; note: string }[];
+  return rows.map((r) => ({ id: r.id, for: person(db, r.for_user_id), title: r.title, url: r.url, priceCents: r.price_cents, note: r.note, listId: giftableList(db, userId, r.for_user_id) }));
+}
+
 export function budgetsOf(db: DB, userId: string): Budget[] {
   const rows = db.prepare("SELECT for_user_id, cents FROM budgets WHERE user_id = ?").all(userId) as { for_user_id: string; cents: number }[];
   return rows.map((r) => ({ for: person(db, r.for_user_id), cents: r.cents }));

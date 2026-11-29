@@ -141,6 +141,7 @@ a.listcard:hover { background: var(--surface-2); }
 :is(.card, .item, .section, .banner, .footer, .remove-zone, .actions, .row) > .btn.ghost:first-child,
 .budget > .btn.ghost, .gift .stage + .btn.ghost, .stack > .btn.ghost { margin-left: calc(-1 * var(--s-2)); }
 .sechead .btn.ghost { margin-right: calc(-1 * var(--s-2)); }
+.budget > .btn.ghost { align-self: flex-start; }
 /* A button that reads as a link inside a sentence. */
 .linkbtn { display: inline; padding: var(--s-3) 0; margin: calc(-1 * var(--s-3)) 0; border: 0; background: none; color: var(--pine); font: inherit; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
 .linkbtn:hover { text-decoration-thickness: 2px; }
@@ -370,3 +371,7 @@ details.more > .field { margin-top: var(--s-2); }
   .links a::after { content: " (" attr(href) ")"; font-size: 9pt; }
   .links .icon, .thumb.ph { display: none; }
 }
+
+/* Ideas you're keeping for yourself, inside a person's card on Your shopping. */
+.ideas { display: flex; flex-direction: column; gap: var(--s-1); padding-top: var(--s-3); border-top: 1px solid var(--line); }
+.ideas .gift:first-of-type { border-top: 0; padding-bottom: 0; }

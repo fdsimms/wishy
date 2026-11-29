@@ -7,8 +7,9 @@ import { BulkSheet } from "../sheets/BulkSheet.tsx";
 import { ShareSheet } from "../sheets/ShareSheet.tsx";
 import { OffListSheet, IdeaSheet } from "../sheets/GiftSheets.tsx";
 import { ListSettingsSheet } from "../sheets/ListSettingsSheet.tsx";
+import { SavedIdeaSheet } from "../sheets/SavedIdeaSheet.tsx";
 
-type SheetState = { kind: "item"; item?: Item } | { kind: "bulk" } | { kind: "share" } | { kind: "offlist" } | { kind: "idea" } | { kind: "settings" } | null;
+type SheetState = { kind: "item"; item?: Item } | { kind: "bulk" } | { kind: "share" } | { kind: "offlist" } | { kind: "idea" } | { kind: "saved" } | { kind: "settings" } | null;
 
 export function ListScreen({ id }: { id: string }) {
   const me = useMe();
@@ -350,9 +351,14 @@ export function ListScreen({ id }: { id: string }) {
             )}
           </div>
           {!owner && (
-            <button className="btn" onClick={() => setSheet({ kind: "idea" })}>
-              Suggest an idea
-            </button>
+            <>
+              <button className="btn" onClick={() => setSheet({ kind: "idea" })}>
+                Suggest an idea
+              </button>
+              <button className="btn" onClick={() => setSheet({ kind: "saved" })}>
+                Save an idea just for me
+              </button>
+            </>
           )}
         </div>
       )}
@@ -365,6 +371,7 @@ export function ListScreen({ id }: { id: string }) {
       {sheet?.kind === "settings" && <ListSettingsSheet view={view} onSaved={setView} onClose={() => setSheet(null)} />}
       {sheet?.kind === "offlist" && <OffListSheet view={view} onSaved={setView} onClose={() => setSheet(null)} />}
       {sheet?.kind === "idea" && <IdeaSheet view={view} onSaved={setView} onClose={() => setSheet(null)} />}
+      {sheet?.kind === "saved" && <SavedIdeaSheet person={view.owner} onSaved={() => {}} onClose={() => setSheet(null)} />}
     </div>
   );
 }

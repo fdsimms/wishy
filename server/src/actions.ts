@@ -1,6 +1,6 @@
 import { type DB, newId, tx } from "./db.ts";
 import { HttpError } from "./errors.ts";
-import { type ListRow, canView, getList, peopleOf, takenQty } from "./views.ts";
+import { type ListRow, canView, getList, giftableList, peopleOf, person, takenQty } from "./views.ts";
 import { currentSeason, listSeason, revealOnForSeason, seasonRevealOn, seasonTitle, titleForSeason } from "./seasons.ts";
 import type { ClaimStatus, Link, Priority, Stage } from "../../shared/types.ts";
 
@@ -546,6 +546,65 @@ export function carryOver(db: DB, userId: string, listId: string, revealed: bool
       copied++;
     }
     return { id, copied, left: revealed ? items.length - copied : 0 };
+  });
+}
+
+// ===== ideas you're keeping for yourself =====
+
+interface SavedRow {
+  id: string;
+  for_user_id: string;
+  title: string;
+  url: string;
+  price_cents: number | null;
+  note: string;
+}
+
+/** One of your own saved ideas. Someone else's is "not here", exactly like one that doesn't exist. */
+function savedRow(db: DB, userId: string, id: string): SavedRow {
+  const row = db.prepare("SELECT id, for_user_id, title, url, price_cents, note FROM saved_ideas WHERE id = ? AND user_id = ?").get(id, userId) as SavedRow | undefined;
+  if (!row) throw new HttpError(404, "That idea isn't here.");
+  return row;
+}
+
+function savedFields(body: Record<string, unknown>) {
+  const [link] = cleanLinks(body.url ? [body.url] : []);
+  return { title: text(body.title, "The idea", 120, true), url: link?.url ?? "", priceCents: cents(body.priceCents), note: text(body.note, "The note", 300) };
+}
+
+/** Keeps an idea for someone you know on Wishy. Only you will ever see it. */
+export function addSaved(db: DB, userId: string, body: Record<string, unknown>) {
+  const [forId] = connected(db, userId, [body.forId], "to save an idea for");
+  const f = savedFields(body);
+  const id = newId();
+  db.prepare("INSERT INTO saved_ideas (id, user_id, for_user_id, title, url, price_cents, note, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)").run(id, userId, forId, f.title, f.url, f.priceCents, f.note, now());
+  return id;
+}
+
+export function updateSaved(db: DB, userId: string, id: string, body: Record<string, unknown>) {
+  savedRow(db, userId, id);
+  const f = savedFields(body);
+  db.prepare("UPDATE saved_ideas SET title = ?, url = ?, price_cents = ?, note = ? WHERE id = ? AND user_id = ?").run(f.title, f.url, f.priceCents, f.note, id, userId);
+}
+
+export function removeSaved(db: DB, userId: string, id: string) {
+  savedRow(db, userId, id);
+  db.prepare("DELETE FROM saved_ideas WHERE id = ? AND user_id = ?").run(id, userId);
+}
+
+/**
+ * "I'll get this": the idea becomes a gift you're getting, on their newest list that you can see, the
+ * same as adding a gift that wasn't on their list (so the others giving to them see it under "Also
+ * bought", and they don't). The idea is then gone.
+ */
+export function getSaved(db: DB, userId: string, id: string) {
+  const row = savedRow(db, userId, id);
+  const listId = giftableList(db, userId, row.for_user_id);
+  if (!listId) throw new HttpError(409, `${person(db, row.for_user_id).name} hasn't shared a list with you, so there's nowhere to put this gift. You can keep it as an idea.`);
+  return tx(db, () => {
+    const claimId = addOffList(db, userId, listId, { title: row.title, priceCents: row.price_cents, note: row.note }, "getting");
+    db.prepare("DELETE FROM saved_ideas WHERE id = ? AND user_id = ?").run(id, userId);
+    return claimId;
   });
 }
 

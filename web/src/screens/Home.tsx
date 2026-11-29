@@ -50,10 +50,18 @@ export function Home({ onSignedOut, onMeChanged }: { onSignedOut: () => void; on
               <h3>
                 {plural(home.shopping.gifts, "gift", "gifts")} for {plural(home.shopping.people, "person", "people")}
               </h3>
-              <span className="sub">{home.shopping.notBought ? `${home.shopping.notBought} not bought yet` : "Everything's bought. Ho ho ho!"}</span>
+              <span className="sub">
+                {home.shopping.notBought ? `${home.shopping.notBought} not bought yet` : "Everything's bought. Ho ho ho!"}
+                {home.shopping.saved > 0 && ` · ${plural(home.shopping.saved, "idea", "ideas")} to buy`}
+              </span>
               <div className="bar fun" role="img" aria-label={`${home.shopping.gifts - home.shopping.notBought} of ${home.shopping.gifts} bought`}>
                 <i style={{ width: `${((home.shopping.gifts - home.shopping.notBought) / home.shopping.gifts) * 100}%` }} />
               </div>
+            </>
+          ) : home.shopping.saved > 0 ? (
+            <>
+              <h3>{plural(home.shopping.saved, "idea", "ideas")} to buy</h3>
+              <span className="sub">Nothing picked yet. Open someone's list and tap "I'll get this" to start filling the sleigh.</span>
             </>
           ) : (
             <>
