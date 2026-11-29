@@ -382,7 +382,6 @@ function connected(db: DB, userId: string, ids: unknown, what: string): string[]
 export function saveGroup(db: DB, userId: string, groupId: string | null, body: Record<string, unknown>) {
   const name = text(body.name, "The group's name", 40, true);
   const members = connected(db, userId, body.userIds, "in the group");
-  if (!members.length) throw new HttpError(400, "Pick at least one person for the group.");
   return tx(db, () => {
     let id = groupId;
     if (id) {
@@ -405,6 +404,23 @@ export function deleteGroup(db: DB, userId: string, groupId: string) {
     const { changes } = db.prepare("DELETE FROM groups WHERE id = ? AND owner_id = ?").run(groupId, userId);
     if (!changes) throw new HttpError(404, "That group doesn't exist anymore.");
     // Its shared lists went with it (via_group cascades); another group may still cover some.
+    syncGroups(db);
+  });
+}
+
+/** The group, if this person made it. Only its owner can change who's in it. */
+export function ownedGroup(db: DB, userId: string, groupId: string) {
+  const g = db.prepare("SELECT id, name, auto_share FROM groups WHERE id = ? AND owner_id = ?").get(groupId, userId) as { id: string; name: string; auto_share: number } | undefined;
+  if (!g) throw new HttpError(404, "That group doesn't exist anymore.");
+  return g;
+}
+
+/** Puts someone in a group the user made, and shares lists if the group does that. */
+export function addGroupMember(db: DB, userId: string, groupId: string, memberId: string) {
+  tx(db, () => {
+    ownedGroup(db, userId, groupId);
+    if (memberId === userId) throw new HttpError(400, "That's your own email address.");
+    db.prepare("INSERT OR IGNORE INTO group_members (group_id, user_id) VALUES (?, ?)").run(groupId, memberId);
     syncGroups(db);
   });
 }

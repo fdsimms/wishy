@@ -113,3 +113,40 @@ describe("groups that share lists automatically", () => {
     expect(mine[0]).toMatchObject({ name: "Family", mine: false, autoShare: true, owner: { name: "Frankie" } });
   });
 });
+
+describe("inviting someone into a group by email", () => {
+  it("adds a brand new person, emails them, and shares lists if the group does", async () => {
+    const t = await family();
+    const { json: made } = await t.frankie.call("POST", "/api/groups", { name: "Friends", userIds: [], autoShare: true });
+    const id = made[0].id as string;
+    expect(made[0].members).toEqual([]);
+    const res = await t.frankie.call("POST", `/api/groups/${id}/invite`, { email: "Nana@Example.com", name: "Nana" });
+    expect(res.status).toBe(200);
+    expect(res.json[0].members.map((m: { name: string }) => m.name)).toEqual(["Nana"]);
+    const mail = t.mailer.sent.at(-1)!;
+    expect(mail.to).toBe("nana@example.com");
+    expect(mail.text).toContain('"Friends"');
+    expect(mail.text).toMatch(/signin\/[\w-]+/);
+    // Frankie's list is shared with her through the group, and she can now sign in with the emailed link.
+    const nana = (await t.app.request("/api/auth/verify", { method: "POST", headers: { Origin: "https://frankiesimms.com", "Content-Type": "application/json" }, body: JSON.stringify({ token: mail.text.match(/signin\/([\w-]+)/)![1] }) }));
+    expect(nana.status).toBe(200);
+    const cookie = nana.headers.get("set-cookie")!.split(";")[0];
+    const list = await t.app.request(`/api/lists/${t.listId}`, { headers: { Cookie: cookie } });
+    expect(list.status).toBe(200);
+  });
+
+  it("is only for the group's owner, and not for yourself", async () => {
+    const t = await family();
+    const id = (await t.frankie.call("POST", "/api/groups", { name: "Family", userIds: [t.mum.id] })).json[0].id as string;
+    expect((await t.mum.call("POST", `/api/groups/${id}/invite`, { email: "nana@example.com" })).status).toBe(404);
+    expect((await t.frankie.call("POST", `/api/groups/${id}/invite`, { email: "frankie@example.com" })).status).toBe(400);
+    expect((await t.frankie.call("POST", `/api/groups/${id}/invite`, { email: "nope" })).status).toBe(400);
+  });
+
+  it("puts someone who already has an account in the group without a second account", async () => {
+    const t = await family();
+    const id = (await t.frankie.call("POST", "/api/groups", { name: "Family", userIds: [] })).json[0].id as string;
+    const res = await t.frankie.call("POST", `/api/groups/${id}/invite`, { email: "stranger@example.com" });
+    expect(res.json[0].members).toEqual([{ id: t.stranger.id, name: "Stranger" }]);
+  });
+});
