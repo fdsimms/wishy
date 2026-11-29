@@ -7,13 +7,15 @@ export type Route =
   | { name: "home" }
   | { name: "list"; id: string; share?: boolean }
   | { name: "shopping" }
-  | { name: "signin"; token: string; listId?: string };
+  | { name: "signin"; token: string; listId?: string }
+  | { name: "stop-reminders"; token: string };
 
 export function parse(hash: string): Route {
   const [name, a, b] = hash.replace(/^#\/?/, "").split("/");
   if (name === "list" && a) return { name: "list", id: a, share: b === "share" };
   if (name === "shopping") return { name: "shopping" };
   if (name === "signin" && a) return { name: "signin", token: a, listId: b || undefined };
+  if (name === "stop-reminders" && a) return { name: "stop-reminders", token: a };
   return { name: "home" };
 }
 

@@ -233,6 +233,20 @@ const MIGRATIONS = [
   -- once they can see the gift. Null means not yet.
   ALTER TABLE claims ADD COLUMN thanked_at TEXT;
   `,
+  `
+  -- Reminder emails in November and December (an empty shared list, what's new on lists shared with you,
+  -- gifts not bought yet). reminders = 0 means the person turned them off. reminder_token is for the
+  -- "stop these emails" link, which works without signing in. reminders_sent keeps each from repeating.
+  ALTER TABLE users ADD COLUMN reminders INTEGER NOT NULL DEFAULT 1;
+  ALTER TABLE users ADD COLUMN reminder_token TEXT;
+  CREATE UNIQUE INDEX users_reminder_token ON users(reminder_token);
+  CREATE TABLE reminders_sent (
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    kind TEXT NOT NULL,
+    sent_at TEXT NOT NULL
+  );
+  CREATE INDEX reminders_sent_user ON reminders_sent(user_id, kind, sent_at);
+  `,
 ];
 
 export function openDb(path: string): DB {

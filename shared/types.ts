@@ -38,6 +38,8 @@ export interface Me extends Person {
   suggestedName?: string;
   /** True once they've closed the tour of how Wishy works, which opens by itself until then. */
   tourSeen: boolean;
+  /** They get reminder emails in November and December. */
+  reminders: boolean;
 }
 
 export interface Link {

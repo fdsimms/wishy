@@ -215,6 +215,38 @@ export function accountDeletedEmail(to: string, ownerName: string, lists: { list
   ]);
 }
 
+// ===== Reminders (November and December, and each can be turned off) =====
+
+const stopNote = (stop: string) => ({ note: `You get a few of these reminders in November and December. To stop them, open this link: ${stop}` });
+
+export function emptyListEmail(to: string, listTitle: string, sharedWith: string, link: string, stop: string): Email {
+  return compose(to, "Your Christmas list is empty", "Your list is empty", [
+    { p: `You've shared your list "${listTitle}" with ${sharedWith}, but there's nothing on it yet. Add a few things you'd like, so they know what to get you.` },
+    { button: "Add to my list", href: link },
+    stopNote(stop),
+  ]);
+}
+
+export function newItemsEmail(to: string, lists: { owner: string; items: string[] }[], link: string, stop: string): Email {
+  const one = lists.length === 1;
+  return compose(to, one ? `New on ${lists[0].owner}'s list` : `New things on ${lists.length} lists`, one ? `New on ${lists[0].owner}'s list` : "New on lists shared with you", [
+    ...lists.flatMap((l) => [{ p: `${l.owner} added:` }, { items: l.items }]),
+    { button: "Open Wishy", href: link },
+    stopNote(stop),
+  ]);
+}
+
+export function notBoughtEmail(to: string, gifts: { title: string; for: string }[], days: number, link: string, stop: string): Email {
+  const n = gifts.length;
+  return compose(to, `${n} ${n === 1 ? "gift" : "gifts"} you haven't bought yet`, `${days} ${days === 1 ? "day" : "days"} until Christmas`, [
+    { p: `You said you're getting ${n === 1 ? "this gift" : "these gifts"}, but ${n === 1 ? "it isn't" : "they aren't"} marked as bought yet:` },
+    { items: gifts.map((g) => `${g.title}, for ${g.for}`) },
+    { p: `If you've bought ${n === 1 ? "it" : "them"} already, mark ${n === 1 ? "it" : "them"} as bought in "Your shopping" so you can keep track.` },
+    { button: "Open Your shopping", href: link },
+    stopNote(stop),
+  ]);
+}
+
 export function itemChangedEmail(to: string, ownerName: string, itemTitle: string, removed: boolean, link: string): Email {
   return removed
     ? compose(to, `${ownerName} took "${itemTitle}" off their list`, `${ownerName} took something off their list`, [

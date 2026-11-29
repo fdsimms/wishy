@@ -6,6 +6,7 @@ import { createApp } from "./app.ts";
 import { ensureAllSeasons } from "./actions.ts";
 import { todayIn } from "./views.ts";
 import { LogMailer, ResendMailer, type Mailer } from "./mail.ts";
+import { dueReminders } from "./reminders.ts";
 
 const env = process.env;
 const dbPath = env.DATABASE_PATH ?? "./data/wishy.db";
@@ -30,18 +31,33 @@ const app = createApp(db, mailer, {
 });
 
 // Everyone gets a list for the current Christmas, and on December 26 each one rolls over to the next
-// year's, even for people who haven't opened the app. Checked now and every hour.
+// year's, even for people who haven't opened the app. Reminder emails go out from here too. Checked now,
+// every hour, and on any request when the last check was over an hour ago: Fly suspends this machine
+// when it's idle, and a suspended machine runs no timers. The Wake workflow requests /health every hour
+// so the checks still happen when nobody is using the app.
 const ymdOf = (d: Date) => todayIn(tz, d);
+let lastSweep = 0;
 const sweep = () => {
+  lastSweep = Date.now();
   try {
     const made = ensureAllSeasons(db, ymdOf(new Date()), ymdOf);
     if (made) console.log(`Made ${made} list${made === 1 ? "" : "s"} for the current Christmas.`);
   } catch (e) {
     console.error("Couldn't make this Christmas's lists:", e);
   }
+  // Reminder emails, checked every hour like the lists.
+  try {
+    for (const email of dueReminders(db, { webUrl, tz }, new Date())) mailer.send(email).catch((e) => console.error(`Couldn't send "${email.subject}":`, e));
+  } catch (e) {
+    console.error("Couldn't work out reminder emails:", e);
+  }
 };
 sweep();
 setInterval(sweep, 60 * 60 * 1000).unref();
 
 const port = Number(env.PORT ?? 8787);
-serve({ fetch: app.fetch, port }, () => console.log(`Wishy API on http://localhost:${port}`));
+const fetch: typeof app.fetch = (req, ...rest) => {
+  if (Date.now() - lastSweep > 60 * 60 * 1000) sweep();
+  return app.fetch(req, ...rest);
+};
+serve({ fetch, port }, () => console.log(`Wishy API on http://localhost:${port}`));

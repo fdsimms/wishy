@@ -85,6 +85,13 @@ Christmas wishlists for family and friends, at [frankiesimms.com/wishy](https://
   server), stays on until you turn it off, and a bar at the top says so with a button to show them again.
 - Reveal dates start at midnight New York time (`APP_TZ` in `fly.toml`).
 
+Reminder emails go out in November and December: to someone whose shared list for this Christmas is
+still empty (at most twice), to gifters once a week with what's new on lists shared with them, and on
+December 15 to anyone with gifts they haven't marked as bought. None ever says anything about someone's own
+gifts. Each has a link that turns them off without signing in, and the menu on your name turns them off or
+back on. The server checks every hour (`server/src/reminders.ts`). Fly suspends it when idle, so the Wake
+workflow pings it hourly.
+
 Signing in is by email: a link, or a 6-digit code from the same email for when it's opened on
 another device. It's invite-only. Only the addresses in `ADMIN_EMAILS`, and people someone has
 shared a list with, can get a sign-in email.

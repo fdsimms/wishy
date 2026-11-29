@@ -120,6 +120,14 @@ export function createApp(db: DB, mailer: Mailer, config: Config) {
     return c.json({ ok: true });
   });
 
+  // "Stop these emails", from the link in a reminder. Works without signing in: the link is the person's own.
+  app.post("/api/stop-reminders", async (c) => {
+    const token = String((await body(c)).token ?? "");
+    const { changes } = db.prepare("UPDATE users SET reminders = 0 WHERE reminder_token = ? AND reminder_token != ''").run(token);
+    if (!changes) throw new HttpError(404, "This link doesn't work. To stop reminder emails, sign in to Wishy, tap your name and choose \"Stop reminder emails\".");
+    return c.json({ ok: true });
+  });
+
   // Everything below needs a signed-in user.
   app.use("/api/*", async (c, next) => {
     const user = auth.sessionUser(db, getCookie(c, COOKIE), now());
@@ -139,7 +147,7 @@ export function createApp(db: DB, mailer: Mailer, config: Config) {
 
   app.get("/api/me", (c) => {
     const u = me(c);
-    const out: Me = { id: u.id, email: u.email, name: u.name || u.suggested_name || u.email.split("@")[0], named: !!u.name, suggestedName: u.suggested_name ?? undefined, tourSeen: !!u.tour_seen_at };
+    const out: Me = { id: u.id, email: u.email, name: u.name || u.suggested_name || u.email.split("@")[0], named: !!u.name, suggestedName: u.suggested_name ?? undefined, tourSeen: !!u.tour_seen_at, reminders: u.reminders !== 0 };
     return c.json(out);
   });
 
@@ -152,6 +160,11 @@ export function createApp(db: DB, mailer: Mailer, config: Config) {
   // The tour of how Wishy works opens by itself until it's been closed once (it can be opened again from the menu).
   app.post("/api/me/tour", (c) => {
     db.prepare("UPDATE users SET tour_seen_at = ? WHERE id = ?").run(now().toISOString(), me(c).id);
+    return c.json({ ok: true });
+  });
+
+  app.put("/api/me/reminders", async (c) => {
+    db.prepare("UPDATE users SET reminders = ? WHERE id = ?").run((await body(c)).on ? 1 : 0, me(c).id);
     return c.json({ ok: true });
   });
 

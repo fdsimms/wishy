@@ -20,6 +20,8 @@ export interface UserRow {
   tour_seen_at?: string | null;
   /** 1 for someone whose list others look after. They never sign in. */
   kept?: number;
+  /** 0 when they've turned reminder emails off. */
+  reminders?: number;
 }
 
 export function normalizeEmail(raw: unknown): string {
@@ -118,7 +120,7 @@ export function createSession(db: DB, userId: string, now: Date): string {
 export function sessionUser(db: DB, raw: string | undefined, now: Date): UserRow | null {
   if (!raw) return null;
   const row = db
-    .prepare("SELECT u.id, u.email, u.name, u.suggested_name, u.tour_seen_at FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.id_hash = ? AND s.expires_at > ?")
+    .prepare("SELECT u.id, u.email, u.name, u.suggested_name, u.tour_seen_at, u.reminders FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.id_hash = ? AND s.expires_at > ?")
     .get(sha256(raw), iso(now)) as UserRow | undefined;
   return row ?? null;
 }
