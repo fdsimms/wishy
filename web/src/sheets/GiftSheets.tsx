@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { ListView } from "../../../shared/types.ts";
 import { api, errorText } from "../api.ts";
-import { PeoplePicker, PriceInput, Sheet, dollars, filledIn, money, parsePrice, useToast } from "../ui.tsx";
+import { Icon, PeoplePicker, PriceInput, Sheet, dollars, filledIn, money, parsePrice, trackingUrl, useToast } from "../ui.tsx";
 
 /** A gift that isn't on the list, so the other gifters don't buy the same thing. */
 export function OffListSheet({ view, onSaved, onClose }: { view: ListView; onSaved: (v: ListView) => void; onClose: () => void }) {
@@ -146,6 +146,54 @@ export function PaidButton({ title, paidCents, splitting, save }: { title: strin
             <span className="hint">Include tax and shipping. Leave it blank to remove it.</span>
           </div>
           {error && <p className="error">{error}</p>}
+        </Sheet>
+      )}
+    </>
+  );
+}
+
+/**
+ * A tracking number for a gift you've ordered: a link to follow the package once there is one, and
+ * a button to add or change it. `save` answers true once it's saved (it shows its own error otherwise).
+ */
+export function TrackingButton({ title, tracking, splitting, save }: { title: string; tracking: string; splitting: boolean; save: (tracking: string) => Promise<boolean> }) {
+  const [open, setOpen] = useState(false);
+  const [value, setValue] = useState(tracking);
+
+  return (
+    <>
+      {tracking && (
+        <a className="btn ghost small" href={trackingUrl(tracking)} target="_blank" rel="noopener noreferrer">
+          Track package <Icon name="arrow-up-right" size={14} />
+        </a>
+      )}
+      <button
+        className="btn ghost small"
+        onClick={() => {
+          setValue(tracking);
+          setOpen(true);
+        }}
+      >
+        {tracking ? "Change tracking number" : "Add tracking number"}
+      </button>
+      {open && (
+        <Sheet
+          title="Tracking number"
+          onClose={() => setOpen(false)}
+          action={
+            <button className="btn primary" onClick={async () => (await save(value)) && setOpen(false)}>
+              Save
+            </button>
+          }
+        >
+          <p className="hint">
+            {title}. Only you{splitting ? " and the people splitting it with you" : ""} can see this.
+          </p>
+          <div className="field">
+            <label htmlFor="tracking-number">Tracking number or link</label>
+            <input id="tracking-number" value={value} onChange={(e) => setValue(e.target.value)} placeholder="e.g. 1Z999AA10123456784" autoFocus autoCapitalize="off" autoCorrect="off" spellCheck={false} />
+            <span className="hint">Copy it from your shipping email. Leave it blank to remove it.</span>
+          </div>
         </Sheet>
       )}
     </>

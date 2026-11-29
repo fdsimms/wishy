@@ -21,6 +21,8 @@ export function ItemSheet({ listId, listTitle, occasions, item, people, onSaved,
   const [only, setOnly] = useState(item?.onlyFor !== undefined);
   const [chosen, setChosen] = useState<string[]>(item?.onlyFor?.map((p) => p.id) ?? []);
   const [image, setImage] = useState(item?.image ?? "");
+  // A draft is still being worked out: only you see it, until you add it to your list.
+  const [draft, setDraft] = useState(item?.draft ?? false);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
   const [removing, setRemoving] = useState(false);
@@ -71,12 +73,13 @@ export function ItemSheet({ listId, listTitle, occasions, item, people, onSaved,
       // Icons aren't picked anymore; an item keeps the one it had.
       emoji: item?.emoji ?? "",
       audience: only ? chosen : null,
+      draft,
       // A link whose address changed gets a fresh name from its site.
       links: links.filter((l) => l.url.trim()).map((l) => ({ url: l.url.trim(), label: item?.links.some((o) => o.url === l.url && o.label === l.label) ? l.label : "" })),
     };
     try {
       onSaved(await api<ListView>(item ? "PATCH" : "POST", item ? `/api/items/${item.id}` : `/api/lists/${listId}/items`, body));
-      toast(item ? "Saved" : "Added to your list");
+      toast(draft ? (item?.draft ? "Draft saved" : "Saved as a draft") : item?.draft ? "Added to your list" : item ? "Saved" : "Added to your list");
       onClose();
     } catch (e) {
       setError(errorText(e));
@@ -108,7 +111,7 @@ export function ItemSheet({ listId, listTitle, occasions, item, people, onSaved,
       onClose={onClose}
       action={
         <button className="btn primary" onClick={save} disabled={saving}>
-          {saving ? "Saving…" : item ? "Save" : "Add to my list"}
+          {saving ? "Saving…" : draft ? "Save draft" : item?.draft ? "Add to my list" : item ? "Save" : "Add to my list"}
         </button>
       }
     >
@@ -202,6 +205,12 @@ export function ItemSheet({ listId, listTitle, occasions, item, people, onSaved,
       <div className="field">
         <label htmlFor="item-notes">Notes</label>
         <textarea id="item-notes" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="e.g. Size M, any color except yellow" />
+      </div>
+      <div className="field">
+        <label className="check">
+          <input id="item-draft" type="checkbox" checked={draft} onChange={(e) => setDraft(e.target.checked)} /> I'm still deciding. Keep this as a draft.
+        </label>
+        <span className="hint">{draft ? "Only you can see a draft. Nobody else knows it's there. Uncheck this when you want it on your list." : "A draft stays off your list, so nobody can see it or get it yet."}</span>
       </div>
       <details className="more" open={qty !== "1" || openEnded}>
         <summary>More than one of it?</summary>

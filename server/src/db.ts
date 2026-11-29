@@ -186,6 +186,15 @@ const MIGRATIONS = [
   ALTER TABLE items ADD COLUMN category TEXT NOT NULL DEFAULT '';
   `,
   `
+  -- A draft is an item the owner is still working out. Only the owner ever sees it: it isn't on the list
+  -- for anyone else, isn't counted, and can't be taken. Publishing it (draft = 0) puts it on the list.
+  ALTER TABLE items ADD COLUMN draft INTEGER NOT NULL DEFAULT 0;
+  `,
+  `
+  -- A shipping tracking number, or the tracking link from the store, that the givers saved. Empty means none.
+  ALTER TABLE claims ADD COLUMN tracking TEXT NOT NULL DEFAULT '';
+  `,
+  `
   -- Other occasions a list can hold gifts for besides its own ("Birthday"), each with its own reveal date.
   -- An item with no occasion_id is for the list's own occasion and reveals on the list's reveal_on.
   -- Deleting an occasion puts its items back on the list's own.

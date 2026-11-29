@@ -2,6 +2,7 @@ import { useContext, useEffect, useRef, useState, useSyncExternalStore } from "r
 import type { Group, HomeView } from "../../../shared/types.ts";
 import { api, errorText, useLastAnswer } from "../api.ts";
 import { AccountContext, Avatar, Icon, Nothing, SlowNote, TopBar, ViewSelect, useMe, useSnow, useTitle } from "../ui.tsx";
+import { useChristmasLook } from "../season.ts";
 import { go } from "../route.ts";
 import { HomeListsSkeleton } from "../skeletons.tsx";
 import { NewListSheet } from "../sheets/NewListSheet.tsx";
@@ -179,7 +180,8 @@ export function Home() {
             <span className="meta">
               <h3>{l.title}</h3>
               <span className="sub">
-                {l.itemCount ? plural(l.itemCount, "wish", "wishes") : "nothing on it yet"} · {l.viewerCount ? `shared with ${plural(l.viewerCount, "person", "people")}` : "not shared yet"}
+                {l.itemCount ? plural(l.itemCount, "wish", "wishes") : "nothing on it yet"}
+                {l.draftCount > 0 && ` · ${plural(l.draftCount, "draft", "drafts")}`} · {l.viewerCount ? `shared with ${plural(l.viewerCount, "person", "people")}` : "not shared yet"}
               </span>
             </span>
             <Icon name="chevron-right" className="chev" size={18} />
@@ -345,6 +347,7 @@ function daysUntilChristmas(now = new Date()) {
 function Countdown({ shopping }: { shopping: boolean }) {
   const snow = useRef<HTMLCanvasElement>(null);
   useSnow(snow);
+  const christmas = useChristmasLook();
   const days = daysUntilChristmas();
   const [big, line, sub] =
     days > 0
@@ -355,6 +358,7 @@ function Countdown({ shopping }: { shopping: boolean }) {
   return (
     <div className="countdown">
       <canvas ref={snow} aria-hidden="true" />
+      {christmas && <Icon name="star" size={16} fill className="countdown-star" />}
       <div className="num">{big}</div>
       <div className="txt">
         <b>{line}</b>

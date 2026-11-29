@@ -76,6 +76,7 @@ interface ItemRow {
   emoji: string;
   restricted: number;
   occasion_id: string | null;
+  draft: number;
 }
 
 interface ClaimRow {
@@ -88,6 +89,7 @@ interface ClaimRow {
   qty: number;
   status: ClaimStatus;
   stage: Stage | null;
+  tracking: string;
 }
 
 export function viewersOf(db: DB, listId: string) {
@@ -111,20 +113,21 @@ export function listView(db: DB, list: ListRow, viewerId: string, today: string)
   // An item kept from some people is simply not there for anyone who isn't one of them: not in the list, not in any count.
   const itemRows = db
     .prepare(
-      `SELECT id, title, notes, price_cents, priority, category, qty, open_ended, links, image, emoji, restricted, occasion_id FROM items
-       WHERE list_id = ? AND removed_at IS NULL ${isOwner ? "" : "AND (restricted = 0 OR id IN (SELECT item_id FROM item_audience WHERE user_id = ?))"}
+      `SELECT id, title, notes, price_cents, priority, category, qty, open_ended, links, image, emoji, restricted, draft, occasion_id FROM items
+       WHERE list_id = ? AND removed_at IS NULL ${isOwner ? "" : "AND draft = 0 AND (restricted = 0 OR id IN (SELECT item_id FROM item_audience WHERE user_id = ?))"}
        ORDER BY position`,
     )
     .all(list.id, ...(isOwner ? [] : [viewerId])) as unknown as ItemRow[];
 
   // Claims are read whenever any item might show them; each item (and the gifts not on the list) still checks its own rule below.
-  const claimRows = db.prepare("SELECT id, item_id, title, price_cents, paid_cents, note, qty, status, stage FROM claims WHERE list_id = ? ORDER BY created_at, rowid").all(list.id) as unknown as ClaimRow[];
+  const claimRows = db.prepare("SELECT id, item_id, title, price_cents, paid_cents, note, qty, status, stage, tracking FROM claims WHERE list_id = ? ORDER BY created_at, rowid").all(list.id) as unknown as ClaimRow[];
   const toClaim = (c: ClaimRow): Claim => {
     const givers = giversOf(db, c.id);
     const mine = givers.some((g) => g.id === viewerId);
     // Where a gift is (ordered, arrived, wrapped) is the giver's own business.
     // What was paid is the same: only the people giving it see it, not the others on the list.
-    return { id: c.id, givers, qty: c.qty, status: c.status, stage: mine ? c.stage : null, paidCents: mine ? c.paid_cents : null, mine };
+    // So is the tracking number.
+    return { id: c.id, givers, qty: c.qty, status: c.status, stage: mine ? c.stage : null, paidCents: mine ? c.paid_cents : null, tracking: mine ? c.tracking : "", mine };
   };
 
   const items: Item[] = itemRows.map((r) => {
@@ -142,6 +145,8 @@ export function listView(db: DB, list: ListRow, viewerId: string, today: string)
       image: r.image,
       emoji: r.emoji,
     };
+    // Drafts are only ever sent to the owner (the query above leaves them out for everyone else).
+    if (r.draft) item.draft = true;
     // Only the owner is told who an item is kept for, and only people who still see the list count.
     if (isOwner && r.restricted) {
       const ids = db
@@ -223,7 +228,8 @@ export function homeView(db: DB, userId: string): HomeView {
   const mine = db
     .prepare(
       `SELECT l.id, l.title,
-         (SELECT COUNT(*) FROM items i WHERE i.list_id = l.id AND i.removed_at IS NULL) AS itemCount,
+         (SELECT COUNT(*) FROM items i WHERE i.list_id = l.id AND i.removed_at IS NULL AND i.draft = 0) AS itemCount,
+         (SELECT COUNT(*) FROM items i WHERE i.list_id = l.id AND i.removed_at IS NULL AND i.draft = 1) AS draftCount,
          (SELECT COUNT(*) FROM list_viewers v WHERE v.list_id = l.id) AS viewerCount
        FROM lists l WHERE l.owner_id = ? ORDER BY l.created_at DESC, l.rowid DESC`,
     )
@@ -237,7 +243,7 @@ export function homeView(db: DB, userId: string): HomeView {
     .all(userId) as { id: string; title: string; owner_id: string }[];
   const shared = sharedRows.map((l) => {
     const items = db
-      .prepare("SELECT id, qty, open_ended FROM items WHERE list_id = ? AND removed_at IS NULL AND (restricted = 0 OR id IN (SELECT item_id FROM item_audience WHERE user_id = ?))")
+      .prepare("SELECT id, qty, open_ended FROM items WHERE list_id = ? AND removed_at IS NULL AND draft = 0 AND (restricted = 0 OR id IN (SELECT item_id FROM item_audience WHERE user_id = ?))")
       .all(l.id, userId) as {
       id: string;
       qty: number;
@@ -270,10 +276,10 @@ export function homeView(db: DB, userId: string): HomeView {
 export function shoppingView(db: DB, userId: string): ShoppingGift[] {
   const rows = db
     .prepare(
-      `SELECT c.id, c.list_id, c.item_id, c.qty, c.status, c.stage, c.note,
+      `SELECT c.id, c.list_id, c.item_id, c.qty, c.status, c.stage, c.tracking, c.note,
          COALESCE(i.title, c.title) AS title, COALESCE(i.category, '') AS category, COALESCE(o.name, '') AS occasion,
          CASE WHEN c.item_id IS NULL THEN c.price_cents ELSE i.price_cents * c.qty END AS price_cents, c.paid_cents,
-         i.removed_at, i.restricted, l.owner_id,
+         i.removed_at, i.restricted, i.draft, l.owner_id,
          EXISTS (SELECT 1 FROM item_audience a WHERE a.item_id = i.id AND a.user_id = g.user_id) AS in_audience
        FROM claim_givers g
        JOIN claims c ON c.id = g.claim_id
@@ -289,6 +295,7 @@ export function shoppingView(db: DB, userId: string): ShoppingGift[] {
     item_id: string | null;
     status: ClaimStatus;
     stage: Stage | null;
+    tracking: string;
     title: string;
     category: MaybeCategory;
     occasion: string;
@@ -296,6 +303,7 @@ export function shoppingView(db: DB, userId: string): ShoppingGift[] {
     paid_cents: number | null;
     removed_at: string | null;
     restricted: number | null;
+    draft: number | null;
     in_audience: number;
     owner_id: string;
   }[];
@@ -316,9 +324,10 @@ export function shoppingView(db: DB, userId: string): ShoppingGift[] {
       with: givers.filter((g) => g.id !== userId),
       status: r.status,
       stage: r.stage,
+      tracking: r.tracking,
       offList: r.item_id == null,
       // An item the owner has since kept from you looks, to you, just like one they took off their list.
-      removed: r.removed_at != null || (!!r.restricted && !r.in_audience),
+      removed: r.removed_at != null || !!r.draft || (!!r.restricted && !r.in_audience),
     };
   });
 }
@@ -376,7 +385,8 @@ export function savedIdeasOf(db: DB, userId: string): SavedIdea[] {
 /** Whether this person may see an item at all: its list's owner and anyone an owner has kept it for, or anyone, if it's for everyone. */
 export function itemVisibleTo(db: DB, itemId: string, viewerId: string, ownerId: string): boolean {
   if (viewerId === ownerId) return true;
-  const item = db.prepare("SELECT restricted FROM items WHERE id = ?").get(itemId) as { restricted: number } | undefined;
+  const item = db.prepare("SELECT restricted, draft FROM items WHERE id = ?").get(itemId) as { restricted: number; draft: number } | undefined;
+  if (item?.draft) return false;
   if (!item || !item.restricted) return true;
   return !!db.prepare("SELECT 1 FROM item_audience WHERE item_id = ? AND user_id = ?").get(itemId, viewerId);
 }

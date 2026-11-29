@@ -52,6 +52,8 @@ export interface Claim {
   stage: Stage | null;
   /** What you paid in total, if you said. Only on your own gifts; null on everyone else's. */
   paidCents: number | null;
+  /** A tracking number or link. Only on your own gifts; empty on everyone else's. */
+  tracking: string;
   mine: boolean;
 }
 
@@ -83,6 +85,8 @@ export interface Item {
   emoji: string;
   /** For the owner only, when they've kept this item from some people: the people it's for, who are the only ones who see it. Absent when everyone does. */
   onlyFor?: Person[];
+  /** For the owner only: an idea they're still working out. Nobody else sees it. Absent on everything else. */
+  draft?: true;
   /** Absent, not empty, when the viewer may not see this item's gifts (see `itemSeesGifts` on the server). */
   claims?: Claim[];
 }
@@ -139,7 +143,8 @@ export interface ListView {
 }
 
 export interface HomeView {
-  mine: { id: string; title: string; itemCount: number; viewerCount: number }[];
+  /** itemCount is what's on the list for others to see; draftCount is the owner's own drafts. */
+  mine: { id: string; title: string; itemCount: number; draftCount: number; viewerCount: number }[];
   shared: {
     id: string;
     title: string;
@@ -171,6 +176,8 @@ export interface ShoppingGift {
   with: Person[];
   status: ClaimStatus;
   stage: Stage | null;
+  /** A tracking number or link, or empty. */
+  tracking: string;
   offList: boolean;
   /** The owner took it off their list after this was claimed. */
   removed: boolean;

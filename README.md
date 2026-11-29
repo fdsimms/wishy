@@ -18,6 +18,11 @@ Christmas wishlists for family and friends, at [frankiesimms.com/wishy](https://
   for an item that's been removed. Only you see who it's for. If you narrow an item someone had
   already said they're getting, they're emailed that it came off the list for them, and your screen
   doesn't change, so it can't tell you they had. It stays kept for the same people on next year's list.
+- Keep an idea as a draft while you're still deciding ("I'm still deciding" on an item, like a water
+  bottle you want to research first). Only you see drafts: they're in their own "Drafts" section,
+  not on the list for anyone else, not in the counts, and nobody can take one. "Add to my list" puts
+  one on the list. Turning something already on your list back into a draft takes it off for whoever
+  was getting it, who's emailed like for any removed item.
 - Hold gifts for more than one occasion on a single list, like Christmas and a birthday close to it
   (Edit list, "Other occasions"). Each occasion has its own reveal date, and each item is marked for
   one of them ("What is it for?"). Everyone else sees which occasion an item is for and can narrow the

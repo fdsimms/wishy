@@ -282,6 +282,11 @@ function audienceFrom(db: DB, listId: string, body: Record<string, unknown>): { 
   return { restricted: 1, users };
 }
 
+/** Whether the item is a draft. Left out of the body, an add means published and an edit leaves it as it was. */
+function draftFrom(body: Record<string, unknown>): 0 | 1 | undefined {
+  return body.draft === undefined ? undefined : body.draft ? 1 : 0;
+}
+
 function setAudience(db: DB, itemId: string, a: { restricted: 0 | 1; users: string[] }) {
   db.prepare("UPDATE items SET restricted = ? WHERE id = ?").run(a.restricted, itemId);
   db.prepare("DELETE FROM item_audience WHERE item_id = ?").run(itemId);
@@ -293,14 +298,15 @@ export function addItem(db: DB, userId: string, listId: string, body: Record<str
   const f = itemFields(body);
   const audience = audienceFrom(db, listId, body);
   const occasion = occasionFrom(db, listId, body) ?? null;
+  const draft = draftFrom(body) ?? 0;
   const id = newId();
   return tx(db, () => {
     // New items go on top.
     const { min } = db.prepare("SELECT COALESCE(MIN(position), 0) AS min FROM items WHERE list_id = ?").get(listId) as { min: number };
     db.prepare(
-      `INSERT INTO items (id, list_id, title, notes, price_cents, priority, category, qty, open_ended, links, image, emoji, position, occasion_id, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    ).run(id, listId, f.title, f.notes, f.priceCents, f.priority, f.category ?? "", f.qty, f.openEnded, f.links, f.image, f.emoji, min - 1, occasion, now(), now());
+      `INSERT INTO items (id, list_id, title, notes, price_cents, priority, category, qty, open_ended, links, image, emoji, draft, position, occasion_id, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    ).run(id, listId, f.title, f.notes, f.priceCents, f.priority, f.category ?? "", f.qty, f.openEnded, f.links, f.image, f.emoji, draft, min - 1, occasion, now(), now());
     if (audience) setAudience(db, id, audience);
     return id;
   });
@@ -354,17 +360,20 @@ export function updateItem(db: DB, userId: string, itemId: string, body: Record<
   const f = itemFields(body);
   const audience = audienceFrom(db, item.list_id, body);
   const occasion = occasionFrom(db, item.list_id, body);
+  const draft = draftFrom(body);
   tx(db, () => {
     if (occasion !== undefined) db.prepare("UPDATE items SET occasion_id = ? WHERE id = ?").run(occasion, itemId);
     db.prepare(
       "UPDATE items SET title = ?, notes = ?, price_cents = ?, priority = ?, category = COALESCE(?, category), qty = ?, open_ended = ?, links = ?, image = ?, emoji = ?, updated_at = ? WHERE id = ?",
     ).run(f.title, f.notes, f.priceCents, f.priority, f.category ?? null, f.qty, f.openEnded, f.links, f.image, f.emoji, now(), itemId);
+    if (draft !== undefined) db.prepare("UPDATE items SET draft = ? WHERE id = ?").run(draft, itemId);
     if (audience) setAudience(db, itemId, audience);
   });
   const claimers = claimersOf(db, itemId);
   // Anyone who'd said they're getting it and is no longer someone it's for hears that it came off the list for them,
   // the same as if the owner had removed it. The owner's own answer is the same either way.
-  const dropped = audience && audience.restricted ? claimers.filter((u) => !audience.users.includes(u.id)) : [];
+  // The same goes for a gift the owner turns back into a draft: for whoever was getting it, it came off the list.
+  const dropped = draft ? claimers : audience && audience.restricted ? claimers.filter((u) => !audience.users.includes(u.id)) : [];
   return { item, claimers, dropped };
 }
 
@@ -445,7 +454,34 @@ export function updateClaim(db: DB, userId: string, claimId: string, body: Recor
     if (paid != null && status === "getting") throw new HttpError(400, "Mark it as bought before saying what you paid.");
   }
   if (status === "getting") paid = null;
-  db.prepare("UPDATE claims SET status = ?, stage = ?, paid_cents = ? WHERE id = ?").run(status, stage, paid, claimId);
+  // A tracking number only means something once the gift is ordered, so moving it back clears it.
+  let tracking = (db.prepare("SELECT tracking FROM claims WHERE id = ?").get(claimId) as { tracking: string }).tracking;
+  if (body.tracking !== undefined) {
+    tracking = cleanTracking(body.tracking);
+    if (tracking && status === "getting") throw new HttpError(400, "Mark it as bought before adding a tracking number.");
+  }
+  if (status === "getting") tracking = "";
+  db.prepare("UPDATE claims SET status = ?, stage = ?, paid_cents = ?, tracking = ? WHERE id = ?").run(status, stage, paid, tracking, claimId);
+}
+
+/**
+ * A tracking number or the store's tracking link, kept as typed apart from stray spaces. It is only
+ * ever stored and shown back to the people giving the gift: the server never fetches it.
+ */
+function cleanTracking(v: unknown): string {
+  const s = text(v, "The tracking number", 300);
+  if (!s) return "";
+  if (/^https?:\/\//i.test(s)) {
+    try {
+      new URL(s);
+    } catch {
+      throw new HttpError(400, "That link doesn't work. Paste the whole link from your shipping email, or just the tracking number.");
+    }
+    return s;
+  }
+  const number = s.replace(/[\s-]/g, "");
+  if (!/^[A-Za-z0-9]{6,40}$/.test(number)) throw new HttpError(400, "That doesn't look like a tracking number. Paste the number or the link from your shipping email.");
+  return number;
 }
 
 export function addOffList(db: DB, userId: string, listId: string, body: Record<string, unknown>, status: ClaimStatus = "bought") {
@@ -665,8 +701,8 @@ export function carryOver(db: DB, userId: string, listId: string, today: string,
       newOccasion.set(o.id, copy);
     }
     const items = db
-      .prepare("SELECT id, title, notes, price_cents, priority, category, qty, open_ended, links, image, emoji, restricted, position, occasion_id FROM items WHERE list_id = ? AND removed_at IS NULL ORDER BY position")
-      .all(listId) as { id: string; title: string; notes: string; price_cents: number | null; priority: string; category: string; qty: number; open_ended: number; links: string; image: string; emoji: string; restricted: number; position: number; occasion_id: string | null }[];
+      .prepare("SELECT id, title, notes, price_cents, priority, category, qty, open_ended, links, image, emoji, restricted, draft, position, occasion_id FROM items WHERE list_id = ? AND removed_at IS NULL ORDER BY position")
+      .all(listId) as { id: string; title: string; notes: string; price_cents: number | null; priority: string; category: string; qty: number; open_ended: number; links: string; image: string; emoji: string; restricted: number; draft: number; position: number; occasion_id: string | null }[];
     let copied = 0;
     for (const it of items) {
       const revealed = itemSeesGifts(list, occasions.find((o) => o.id === it.occasion_id)?.revealOn ?? null, userId, today);
@@ -674,9 +710,9 @@ export function carryOver(db: DB, userId: string, listId: string, today: string,
       if (qty <= 0) continue;
       const copy = newId();
       db.prepare(
-        `INSERT INTO items (id, list_id, title, notes, price_cents, priority, category, qty, open_ended, links, image, emoji, restricted, position, occasion_id, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      ).run(copy, id, it.title, it.notes, it.price_cents, it.priority, it.category, qty, it.open_ended, it.links, it.image, it.emoji, it.restricted, it.position, it.occasion_id ? (newOccasion.get(it.occasion_id) ?? null) : null, now(), now());
+        `INSERT INTO items (id, list_id, title, notes, price_cents, priority, category, qty, open_ended, links, image, emoji, restricted, draft, position, occasion_id, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      ).run(copy, id, it.title, it.notes, it.price_cents, it.priority, it.category, qty, it.open_ended, it.links, it.image, it.emoji, it.restricted, it.draft, it.position, it.occasion_id ? (newOccasion.get(it.occasion_id) ?? null) : null, now(), now());
       // An item kept from some people stays kept from them next year.
       db.prepare("INSERT INTO item_audience (item_id, user_id) SELECT ?, user_id FROM item_audience WHERE item_id = ?").run(copy, it.id);
       copied++;
