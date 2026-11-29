@@ -375,3 +375,7 @@ details.more > .field { margin-top: var(--s-2); }
 /* Ideas you're keeping for yourself, inside a person's card on Your shopping. */
 .ideas { display: flex; flex-direction: column; gap: var(--s-1); padding-top: var(--s-3); border-top: 1px solid var(--line); }
 .ideas .gift:first-of-type { border-top: 0; padding-bottom: 0; }
+
+/* On an owner's item: who it's kept for. */
+.onlyfor { display: inline-flex; align-items: center; gap: var(--s-1); font-size: var(--fs-xs); font-weight: 600; color: var(--gold); }
+details.more > :not(summary) { margin-top: var(--s-2); }

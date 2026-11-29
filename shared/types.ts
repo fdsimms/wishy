@@ -44,6 +44,8 @@ export interface Item {
   image: string;
   /** An emoji the owner picked as its icon, or "" to let the app choose one from its name. */
   emoji: string;
+  /** For the owner only, when they've kept this item from some people: the people it's for, who are the only ones who see it. Absent when everyone does. */
+  onlyFor?: Person[];
   /** Absent, not empty, when the viewer may not see gifts (see `seesGifts` on the server). */
   claims?: Claim[];
 }

@@ -1,6 +1,6 @@
 import { type DB, newId, tx } from "./db.ts";
 import { HttpError } from "./errors.ts";
-import { type ListRow, canView, getList, giftableList, peopleOf, person, takenQty } from "./views.ts";
+import { type ListRow, canView, getList, giftableList, itemVisibleTo, peopleOf, person, takenQty } from "./views.ts";
 import { currentSeason, listSeason, revealOnForSeason, seasonRevealOn, seasonTitle, titleForSeason } from "./seasons.ts";
 import type { ClaimStatus, Link, Priority, Stage } from "../../shared/types.ts";
 
@@ -199,17 +199,44 @@ export function cleanImage(v: unknown): string {
   }
 }
 
+/**
+ * Who an item is for. Left out of the body, an add means everyone and an edit leaves it as it was (so an
+ * out-of-date copy of the app can never turn a hidden item back into a visible one). null means everyone.
+ * A list of people means only them, and every one must be someone the list is shared with.
+ */
+function audienceFrom(db: DB, listId: string, body: Record<string, unknown>): { restricted: 0 | 1; users: string[] } | undefined {
+  if (body.audience === undefined) return undefined;
+  if (body.audience === null) return { restricted: 0, users: [] };
+  if (!Array.isArray(body.audience)) throw new HttpError(400, "Send who can see this as a list of people, or null for everyone.");
+  const users = [...new Set(body.audience.map(String))];
+  if (!users.length) throw new HttpError(400, "Pick at least one person, or choose everyone.");
+  for (const id of users) {
+    if (!db.prepare("SELECT 1 FROM list_viewers WHERE list_id = ? AND user_id = ?").get(listId, id)) throw new HttpError(400, "You can only pick people this list is shared with.");
+  }
+  return { restricted: 1, users };
+}
+
+function setAudience(db: DB, itemId: string, a: { restricted: 0 | 1; users: string[] }) {
+  db.prepare("UPDATE items SET restricted = ? WHERE id = ?").run(a.restricted, itemId);
+  db.prepare("DELETE FROM item_audience WHERE item_id = ?").run(itemId);
+  for (const u of a.users) db.prepare("INSERT INTO item_audience (item_id, user_id) VALUES (?, ?)").run(itemId, u);
+}
+
 export function addItem(db: DB, userId: string, listId: string, body: Record<string, unknown>) {
   ownedList(db, listId, userId);
   const f = itemFields(body);
+  const audience = audienceFrom(db, listId, body);
   const id = newId();
-  // New items go on top.
-  const { min } = db.prepare("SELECT COALESCE(MIN(position), 0) AS min FROM items WHERE list_id = ?").get(listId) as { min: number };
-  db.prepare(
-    `INSERT INTO items (id, list_id, title, notes, price_cents, priority, qty, open_ended, links, image, emoji, position, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-  ).run(id, listId, f.title, f.notes, f.priceCents, f.priority, f.qty, f.openEnded, f.links, f.image, f.emoji, min - 1, now(), now());
-  return id;
+  return tx(db, () => {
+    // New items go on top.
+    const { min } = db.prepare("SELECT COALESCE(MIN(position), 0) AS min FROM items WHERE list_id = ?").get(listId) as { min: number };
+    db.prepare(
+      `INSERT INTO items (id, list_id, title, notes, price_cents, priority, qty, open_ended, links, image, emoji, position, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    ).run(id, listId, f.title, f.notes, f.priceCents, f.priority, f.qty, f.openEnded, f.links, f.image, f.emoji, min - 1, now(), now());
+    if (audience) setAudience(db, id, audience);
+    return id;
+  });
 }
 
 /** Adds several items at once, in the order given, at the top of the list. All or none. */
@@ -217,9 +244,12 @@ export function addItems(db: DB, userId: string, listId: string, items: unknown)
   ownedList(db, listId, userId);
   if (!Array.isArray(items) || !items.length) throw new HttpError(400, "Add at least one item.");
   if (items.length > MAX_BULK) throw new HttpError(400, `Add up to ${MAX_BULK} items at a time.`);
+  const audiences: ({ restricted: 0 | 1; users: string[] } | undefined)[] = [];
   const fields = items.map((b, i) => {
     try {
-      return itemFields(b && typeof b === "object" ? (b as Record<string, unknown>) : {});
+      const one = b && typeof b === "object" ? (b as Record<string, unknown>) : {};
+      audiences.push(audienceFrom(db, listId, one));
+      return itemFields(one);
     } catch (e) {
       if (e instanceof HttpError) throw new HttpError(e.status, `Item ${i + 1}: ${e.message}`);
       throw e;
@@ -228,10 +258,13 @@ export function addItems(db: DB, userId: string, listId: string, items: unknown)
   tx(db, () => {
     const { min } = db.prepare("SELECT COALESCE(MIN(position), 0) AS min FROM items WHERE list_id = ?").get(listId) as { min: number };
     fields.forEach((f, i) => {
+      const id = newId();
       db.prepare(
         `INSERT INTO items (id, list_id, title, notes, price_cents, priority, qty, open_ended, links, image, emoji, position, created_at, updated_at)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      ).run(newId(), listId, f.title, f.notes, f.priceCents, f.priority, f.qty, f.openEnded, f.links, f.image, f.emoji, min - fields.length + i, now(), now());
+      ).run(id, listId, f.title, f.notes, f.priceCents, f.priority, f.qty, f.openEnded, f.links, f.image, f.emoji, min - fields.length + i, now(), now());
+      const a = audiences[i];
+      if (a) setAudience(db, id, a);
     });
   });
   return fields.length;
@@ -250,10 +283,18 @@ export function updateItem(db: DB, userId: string, itemId: string, body: Record<
   // Accepted even when it leaves more claimed than wanted: refusing would tell the owner that
   // something's been bought. Whoever is getting it hears about the change by email.
   const f = itemFields(body);
-  db.prepare(
-    "UPDATE items SET title = ?, notes = ?, price_cents = ?, priority = ?, qty = ?, open_ended = ?, links = ?, image = ?, emoji = ?, updated_at = ? WHERE id = ?",
-  ).run(f.title, f.notes, f.priceCents, f.priority, f.qty, f.openEnded, f.links, f.image, f.emoji, now(), itemId);
-  return { item, claimers: claimersOf(db, itemId) };
+  const audience = audienceFrom(db, item.list_id, body);
+  tx(db, () => {
+    db.prepare(
+      "UPDATE items SET title = ?, notes = ?, price_cents = ?, priority = ?, qty = ?, open_ended = ?, links = ?, image = ?, emoji = ?, updated_at = ? WHERE id = ?",
+    ).run(f.title, f.notes, f.priceCents, f.priority, f.qty, f.openEnded, f.links, f.image, f.emoji, now(), itemId);
+    if (audience) setAudience(db, itemId, audience);
+  });
+  const claimers = claimersOf(db, itemId);
+  // Anyone who'd said they're getting it and is no longer someone it's for hears that it came off the list for them,
+  // the same as if the owner had removed it. The owner's own answer is the same either way.
+  const dropped = audience && audience.restricted ? claimers.filter((u) => !audience.users.includes(u.id)) : [];
+  return { item, claimers, dropped };
 }
 
 /** Hides the item but keeps it, so whoever bought it still sees it in their shopping. */
@@ -269,7 +310,9 @@ export function removeItem(db: DB, userId: string, itemId: string) {
 export function claimItem(db: DB, userId: string, itemId: string) {
   return tx(db, () => {
     const item = itemRow(db, itemId);
-    giftingList(db, item.list_id, userId);
+    const list = giftingList(db, item.list_id, userId);
+    // An item kept from you is, to you, exactly an item that isn't there: no different error, nothing about who has it.
+    if (!itemVisibleTo(db, itemId, userId, list.owner_id)) throw new HttpError(404, "That item isn't on the list anymore.");
     if (!item.open_ended && takenQty(db, itemId) >= item.qty) {
       const last = db
         .prepare(
@@ -296,7 +339,8 @@ export function claimItem(db: DB, userId: string, itemId: string) {
 
 export function joinClaim(db: DB, userId: string, claimId: string) {
   const c = claimRow(db, claimId);
-  giftingList(db, c.list_id, userId);
+  const list = giftingList(db, c.list_id, userId);
+  if (c.item_id && !itemVisibleTo(db, c.item_id, userId, list.owner_id)) throw new HttpError(404, "That gift isn't there anymore. Someone may have just removed it.");
   if (isGiver(db, claimId, userId)) throw new HttpError(409, "You're already splitting this.");
   db.prepare("INSERT INTO claim_givers (claim_id, user_id) VALUES (?, ?)").run(claimId, userId);
 }
@@ -533,16 +577,19 @@ export function carryOver(db: DB, userId: string, listId: string, revealed: bool
     db.prepare("INSERT INTO list_viewers (list_id, user_id, added_at) SELECT ?, user_id, ? FROM list_viewers WHERE list_id = ? AND via_group IS NULL").run(id, now(), listId);
     syncGroups(db);
     const items = db
-      .prepare("SELECT id, title, notes, price_cents, priority, qty, open_ended, links, image, emoji, position FROM items WHERE list_id = ? AND removed_at IS NULL ORDER BY position")
-      .all(listId) as { id: string; title: string; notes: string; price_cents: number | null; priority: string; qty: number; open_ended: number; links: string; image: string; emoji: string; position: number }[];
+      .prepare("SELECT id, title, notes, price_cents, priority, qty, open_ended, links, image, emoji, restricted, position FROM items WHERE list_id = ? AND removed_at IS NULL ORDER BY position")
+      .all(listId) as { id: string; title: string; notes: string; price_cents: number | null; priority: string; qty: number; open_ended: number; links: string; image: string; emoji: string; restricted: number; position: number }[];
     let copied = 0;
     for (const it of items) {
       const qty = revealed && !it.open_ended ? it.qty - takenQty(db, it.id) : it.qty;
       if (qty <= 0) continue;
+      const copy = newId();
       db.prepare(
-        `INSERT INTO items (id, list_id, title, notes, price_cents, priority, qty, open_ended, links, image, emoji, position, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      ).run(newId(), id, it.title, it.notes, it.price_cents, it.priority, qty, it.open_ended, it.links, it.image, it.emoji, it.position, now(), now());
+        `INSERT INTO items (id, list_id, title, notes, price_cents, priority, qty, open_ended, links, image, emoji, restricted, position, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      ).run(copy, id, it.title, it.notes, it.price_cents, it.priority, qty, it.open_ended, it.links, it.image, it.emoji, it.restricted, it.position, now(), now());
+      // An item kept from some people stays kept from them next year.
+      db.prepare("INSERT INTO item_audience (item_id, user_id) SELECT ?, user_id FROM item_audience WHERE item_id = ?").run(copy, it.id);
       copied++;
     }
     return { id, copied, left: revealed ? items.length - copied : 0 };

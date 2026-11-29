@@ -1,10 +1,10 @@
 import { useRef, useState } from "react";
-import type { Item, LinkPreview, ListView, Priority } from "../../../shared/types.ts";
+import type { Item, LinkPreview, ListView, Person, Priority } from "../../../shared/types.ts";
 import { api, errorText } from "../api.ts";
 import { ICONS, Icon, PRIORITY_LABEL, PriceInput, Sheet, Thumb, filledIn, guessIcon, iconFor, dollars, parsePrice, useToast } from "../ui.tsx";
 
 /** Adds an item to the owner's list, or edits one. */
-export function ItemSheet({ listId, item, onSaved, onClose }: { listId: string; item?: Item; onSaved: (v: ListView) => void; onClose: () => void }) {
+export function ItemSheet({ listId, item, people, onSaved, onClose }: { listId: string; item?: Item; people: Person[]; onSaved: (v: ListView) => void; onClose: () => void }) {
   const toast = useToast();
   const [title, setTitle] = useState(item?.title ?? "");
   const [price, setPrice] = useState(dollars(item?.priceCents ?? null));
@@ -14,6 +14,10 @@ export function ItemSheet({ listId, item, onSaved, onClose }: { listId: string; 
   const [notes, setNotes] = useState(item?.notes ?? "");
   // Each link keeps its name, so editing an item doesn't lose a name the owner gave it.
   const [links, setLinks] = useState(item?.links.length ? item.links.map((l) => ({ ...l })) : [{ url: "", label: "" }]);
+  // Who sees it: everyone the list is shared with, or only the people picked here. An item already kept
+  // from some people starts with them picked.
+  const [only, setOnly] = useState(item?.onlyFor !== undefined);
+  const [chosen, setChosen] = useState<string[]>(item?.onlyFor?.map((p) => p.id) ?? []);
   const [image, setImage] = useState(item?.image ?? "");
   // "" means the app picks an icon from the name.
   const [emoji, setEmoji] = useState(item?.emoji ?? "");
@@ -50,6 +54,7 @@ export function ItemSheet({ listId, item, onSaved, onClose }: { listId: string; 
     if (!filledIn(title, "item-title", "Give it a name first, under What is it?", setError)) return;
     const priceCents = parsePrice(price);
     if (priceCents === undefined) return setError("The price should be a number, like 30 or 29.99.");
+    if (only && !chosen.length) return setError("Pick at least one person, or choose Everyone.");
     setSaving(true);
     setError("");
     const body = {
@@ -61,6 +66,7 @@ export function ItemSheet({ listId, item, onSaved, onClose }: { listId: string; 
       notes,
       image,
       emoji,
+      audience: only ? chosen : null,
       // A link whose address changed gets a fresh name from its site.
       links: links.filter((l) => l.url.trim()).map((l) => ({ url: l.url.trim(), label: item?.links.some((o) => o.url === l.url && o.label === l.label) ? l.label : "" })),
     };
@@ -187,6 +193,38 @@ export function ItemSheet({ listId, item, onSaved, onClose }: { listId: string; 
         <input id="item-open" type="checkbox" checked={openEnded} onChange={(e) => setOpenEnded(e.target.checked)} /> More than one person can get this (e.g. "any book by this author")
       </label>
       </details>
+      {people.length > 0 && (
+        <details className="more" open={only}>
+          <summary>Who can see this?</summary>
+          <div className="seg" role="group" aria-label="Who can see this">
+            <button type="button" className={only ? "" : "on"} aria-pressed={!only} onClick={() => {
+                setOnly(false);
+                setError("");
+              }}>
+              Everyone
+            </button>
+            <button type="button" className={only ? "on" : ""} aria-pressed={only} onClick={() => setOnly(true)}>
+              Only some people
+            </button>
+          </div>
+          {only ? (
+            <>
+              {people.map((p) => (
+                <label key={p.id} className="check">
+                  <input type="checkbox" checked={chosen.includes(p.id)} onChange={(e) => {
+                      setChosen(e.target.checked ? [...chosen, p.id] : chosen.filter((x) => x !== p.id));
+                      setError("");
+                    }}
+                  /> {p.name}
+                </label>
+              ))}
+              <span className="hint">The people you pick are the only ones who'll see this on your list. Everyone else won't know it's there.</span>
+            </>
+          ) : (
+            <span className="hint">Everyone this list is shared with sees it.</span>
+          )}
+        </details>
+      )}
       <div className="field">
         <label htmlFor="item-notes">Notes</label>
         <textarea id="item-notes" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="e.g. Size M, any color except yellow" />
