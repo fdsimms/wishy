@@ -136,13 +136,19 @@ export function createApp(db: DB, mailer: Mailer, config: Config) {
 
   app.get("/api/me", (c) => {
     const u = me(c);
-    const out: Me = { id: u.id, email: u.email, name: u.name || u.suggested_name || u.email.split("@")[0], named: !!u.name, suggestedName: u.suggested_name ?? undefined };
+    const out: Me = { id: u.id, email: u.email, name: u.name || u.suggested_name || u.email.split("@")[0], named: !!u.name, suggestedName: u.suggested_name ?? undefined, tourSeen: !!u.tour_seen_at };
     return c.json(out);
   });
 
   app.patch("/api/me", async (c) => {
     const name = act.text((await body(c)).name, "Your name", 40, true);
     db.prepare("UPDATE users SET name = ? WHERE id = ?").run(name, me(c).id);
+    return c.json({ ok: true });
+  });
+
+  // The tour of how Wishy works opens by itself until it's been closed once (it can be opened again from the menu).
+  app.post("/api/me/tour", (c) => {
+    db.prepare("UPDATE users SET tour_seen_at = ? WHERE id = ?").run(now().toISOString(), me(c).id);
     return c.json({ ok: true });
   });
 

@@ -10,6 +10,7 @@ import { ListScreen } from "./screens/ListScreen.tsx";
 import { Shopping } from "./screens/Shopping.tsx";
 import { NameSheet } from "./sheets/NameSheet.tsx";
 import { DeleteAccountSheet } from "./sheets/DeleteAccountSheet.tsx";
+import { TourSheet } from "./sheets/TourSheet.tsx";
 
 type State = { kind: "loading" } | { kind: "out" } | { kind: "in"; me: Me } | { kind: "error"; message: string };
 
@@ -18,6 +19,7 @@ export function App() {
   const [state, setState] = useState<State>({ kind: "loading" });
   const [naming, setNaming] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [touring, setTouring] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -31,6 +33,7 @@ export function App() {
   const account = useMemo(
     () => ({
       rename: () => setNaming(true),
+      tour: () => setTouring(true),
       remove: () => setDeleting(true),
       signOut: async () => {
         await api("POST", "/api/auth/signout").catch(() => {});
@@ -44,6 +47,17 @@ export function App() {
     // A sign-in link is handled by its own screen, which signs in first.
     if (route.name !== "signin") load();
   }, [load, route.name === "signin"]);
+
+  // The tour opens by itself for someone who hasn't closed it yet, once they've picked a name.
+  const firstTour = state.kind === "in" && state.me.named && !state.me.tourSeen;
+  const closeTour = () => {
+    setTouring(false);
+    if (state.kind !== "in" || state.me.tourSeen) return;
+    // Seen from now on, here at once and on the server for next time (and other devices). If saving
+    // fails, the worst that happens is that it opens again next time.
+    setState({ kind: "in", me: { ...state.me, tourSeen: true } });
+    api("POST", "/api/me/tour").catch(() => {});
+  };
 
   let screen;
   if (route.name === "signin") screen = <SignIn token={route.token} listId={route.listId} onSignedIn={load} />;
@@ -72,6 +86,7 @@ export function App() {
       <MeContext.Provider value={state.me}>
         <AccountContext.Provider value={account}>
           {route.name === "list" ? <ListScreen key={route.id} id={route.id} share={route.share} /> : route.name === "shopping" ? <Shopping /> : <Home />}
+          {(touring || firstTour) && <TourSheet onClose={closeTour} />}
           {naming && <NameSheet onSaved={load} onClose={() => setNaming(false)} />}
           {deleting && (
             <DeleteAccountSheet

@@ -337,6 +337,37 @@ button, input, select, textarea { overflow-wrap: normal; }
   .sheet { max-height: calc(100vh - 48px); border-radius: 16px; }
 }
 
+/* ----- The tour (TourSheet) ----- */
+/* Every step sits in the same grid cell, so the sheet is as tall as the tallest step and Back and
+   Next stay put. Each step's words and picture are rows of a subgrid, so every step's picture
+   starts at the same height and is as tall as the tallest, its contents centered in it. */
+.tour-steps { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto; row-gap: var(--s-4); }
+.tour-step { grid-column: 1; grid-row: 1 / span 2; display: grid; grid-template-rows: subgrid; row-gap: var(--s-4); min-width: 0; visibility: hidden; }
+.tour-step.on { visibility: visible; }
+.tour-pic { display: flex; flex-direction: column; justify-content: center; gap: var(--s-3); min-width: 0; padding: var(--s-4); background: var(--surface-2); border-radius: var(--r); pointer-events: none; user-select: none; -webkit-user-select: none; }
+.tour-pic .item, .tour-pic .group, .tour-pic .banner, .tour-pic .card { background: var(--surface); }
+.tour-pic .item.taken { background: transparent; }
+.tour-words { display: flex; flex-direction: column; gap: var(--s-3); }
+.tour-title { font-size: var(--fs-lg); font-weight: 600; color: var(--ink); }
+.tour-hero { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--s-2); flex: 1; margin: calc(-1 * var(--s-4)); padding: var(--s-6) var(--s-5); border-radius: var(--r); background: var(--hero); color: #dcebe2; text-align: center; font-size: var(--fs-sm); }
+.tour-hero .logo { --bg: var(--hero); color: #fff; }
+.tour-brand { font-family: var(--font-display); font-weight: 800; font-size: var(--fs-xl); letter-spacing: -0.02em; line-height: 1.1; color: #fff; }
+.tour-menu { display: flex; flex-direction: column; align-items: flex-end; gap: var(--s-1); }
+.tour-menu .who { margin: 0; background: var(--surface); color: var(--ink); }
+.tour-menu .menu { position: static; min-width: 0; max-width: 100%; }
+/* The row the step is about. */
+.tour-menu .here { background: var(--surface-2); box-shadow: inset 3px 0 0 var(--pine); }
+.tour-count { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-3); margin-bottom: var(--s-3); color: var(--muted); font-size: var(--fs-sm); font-weight: 600; }
+.tour-dots { display: flex; gap: var(--s-2); }
+.tour-dots i { width: var(--s-2); height: var(--s-2); border-radius: 50%; background: var(--line-strong); }
+.tour-dots i.done { background: var(--muted); }
+.tour-dots i.on { background: var(--pine); }
+/* Back beside Next, Next the bigger of the two; Next alone on the first step. */
+.tour-foot { display: grid; grid-template-columns: 1fr 2fr; gap: var(--s-3); }
+.tour-foot > :only-child { grid-column: 1 / -1; }
+/* Words only a screen reader reads. */
+.sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+
 /* ----- Forms ----- */
 .field { display: flex; flex-direction: column; gap: var(--s-2); }
 .field label, .fieldlabel { font-size: var(--fs-sm); font-weight: 600; }
@@ -392,6 +423,8 @@ details.more .picker { margin-top: var(--s-3); }
   .unwrap.lid.opening { animation: lidoff 0.6s ease-in forwards; }
   @keyframes lidoff { 40% { transform: translateY(-8px) rotate(-2deg); } to { transform: translateY(-120%) rotate(-8deg); opacity: 0; } }
   .bar > i { transition: width 0.5s ease-out; }
+  .tour-step.on { animation: tourin 0.2s ease-out; }
+  @keyframes tourin { from { opacity: 0; transform: translateX(12px); } }
   .skeleton { animation: shimmer 1.4s linear infinite; }
   @keyframes shimmer { to { background-position: -200% 0; } }
 }
