@@ -3,9 +3,10 @@ import { CATEGORIES, type Item, type LinkPreview, type ListView, type MaybeCateg
 import { api, errorText } from "../api.ts";
 import { PRIORITY_LABEL, PeoplePicker, PriceInput, Sheet, Thumb, filledIn, dollars, parsePrice, useToast } from "../ui.tsx";
 
-/** Adds an item to the owner's list, or edits one. */
-export function ItemSheet({ listId, item, people, onSaved, onClose }: { listId: string; item?: Item; people: Person[]; onSaved: (v: ListView) => void; onClose: () => void }) {
+/** Adds an item to the owner's list, or edits one. `forName`: whose list it is, when you look after it for them. */
+export function ItemSheet({ listId, item, people, forName, onSaved, onClose }: { listId: string; item?: Item; people: Person[]; forName?: string; onSaved: (v: ListView) => void; onClose: () => void }) {
   const toast = useToast();
+  const yourList = forName ? `${forName}'s list` : "your list";
   const [title, setTitle] = useState(item?.title ?? "");
   const [price, setPrice] = useState(dollars(item?.priceCents ?? null));
   const [category, setCategory] = useState<MaybeCategory>(item?.category ?? "");
@@ -76,7 +77,7 @@ export function ItemSheet({ listId, item, people, onSaved, onClose }: { listId: 
     };
     try {
       onSaved(await api<ListView>(item ? "PATCH" : "POST", item ? `/api/items/${item.id}` : `/api/lists/${listId}/items`, body));
-      toast(draft ? (item?.draft ? "Draft saved" : "Saved as a draft") : item?.draft ? "Added to your list" : item ? "Saved" : "Added to your list");
+      toast(draft ? (item?.draft ? "Draft saved" : "Saved as a draft") : item?.draft ? `Added to ${yourList}` : item ? "Saved" : `Added to ${yourList}`);
       onClose();
     } catch (e) {
       setError(errorText(e));
@@ -193,7 +194,9 @@ export function ItemSheet({ listId, item, people, onSaved, onClose }: { listId: 
         <label className="check">
           <input id="item-draft" type="checkbox" checked={draft} onChange={(e) => setDraft(e.target.checked)} /> I'm still deciding. Keep this as a draft.
         </label>
-        <span className="hint">{draft ? "Only you can see a draft. Nobody else knows it's there. Uncheck this when you want it on your list." : "A draft stays off your list, so nobody can see it or get it yet."}</span>
+        <span className="hint">{draft
+            ? `${forName ? "Only the people who look after the list" : "Only you"} can see a draft. Nobody else knows it's there. Uncheck this when you want it on ${yourList}.`
+            : `A draft stays off ${yourList}, so nobody can see it or get it yet.`}</span>
       </div>
       <details className="more" open={qty !== "1" || openEnded}>
         <summary>More than one of it?</summary>
@@ -237,7 +240,7 @@ export function ItemSheet({ listId, item, people, onSaved, onClose }: { listId: 
                   setError("");
                 }}
               />
-              <span className="hint">The people you pick are the only ones who'll see this on your list. Everyone else won't know it's there.</span>
+              <span className="hint">The people you pick are the only ones who'll see this on {yourList}. Everyone else won't know it's there.</span>
             </>
           ) : (
             <span className="hint">Everyone this list is shared with sees it.</span>

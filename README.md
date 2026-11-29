@@ -26,6 +26,11 @@ Christmas wishlists for family and friends, at [frankiesimms.com/wishy](https://
 - Add things one at a time, or tap "Add several" and paste a pile, one per line (`Wool socks $30`;
   a pasted link becomes the item's link). Prices are dollars only: the box takes digits and a
   decimal point, nothing else.
+- Make a list for someone who won't use Wishy themselves, like a young child or a grandparent ("Lists you
+  look after" on the home screen, "Add someone"). You add to it and share it, and, unlike an owner, you see
+  what's been bought for them, like everyone you share it with. They never get a sign-in email. Others can look
+  after it too (Edit list, "Who looks after"), it rolls over each Christmas like anyone's, and "Take them off
+  Wishy" deletes it. If the only person looking after it deletes their account, it goes too.
 - Everyone else marks what they're getting or have bought, splits a gift with others, records
   gifts that weren't on the list, and suggests ideas.
 - Keep gift ideas for yourself: on Your shopping, "Add an idea" under anyone you know saves a name,

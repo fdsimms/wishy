@@ -10,6 +10,7 @@ import { ShareSheet } from "../sheets/ShareSheet.tsx";
 import { OffListSheet, IdeaSheet, PaidButton } from "../sheets/GiftSheets.tsx";
 import { ListSettingsSheet } from "../sheets/ListSettingsSheet.tsx";
 import { SavedIdeaSheet } from "../sheets/SavedIdeaSheet.tsx";
+import { KeeperBanner } from "../sheets/KeptSheets.tsx";
 
 type SheetState = { kind: "item"; item?: Item } | { kind: "bulk" } | { kind: "share" } | { kind: "offlist" } | { kind: "idea" } | { kind: "saved" } | { kind: "settings" } | null;
 
@@ -61,7 +62,7 @@ export function ListScreen({ id, share }: { id: string; share?: boolean }) {
     if (!asked.current || !view) return;
     asked.current = false;
     history.replaceState(null, "", `#/list/${id}`);
-    if (view.isOwner) setSheet({ kind: "share" });
+    if (view.isOwner || view.keeper) setSheet({ kind: "share" });
   }, [view]);
 
   /**
@@ -173,6 +174,8 @@ export function ListScreen({ id, share }: { id: string; share?: boolean }) {
   const ownerName = view.owner.name;
   const revealing = owner && view.seesGifts && !plainView;
   const gifter = !owner;
+  // Someone who looks after the list for its person changes it like an owner, and gives gifts like everyone else.
+  const editor = owner || !!view.keeper;
 
   // Hide the priority badge when every item has the same one: it says nothing then.
   // Drafts are the owner's alone, so they aren't part of the list as everyone else sees it.
@@ -205,7 +208,7 @@ export function ListScreen({ id, share }: { id: string; share?: boolean }) {
   const card = ({ it, i }: { it: Item; i: number }) => {
     const isDraft = !!it.draft;
     const mine = !!it.claims?.some((c) => c.mine);
-    const editable = owner && !arranging;
+    const editable = editor && !arranging;
     const cls = ["item", mine && view.seesGifts ? "wrapped" : "", doneByOthers(it) ? "taken" : "", editable ? "tappable" : "", drag?.from === i ? "dragging" : "", drag && drag.to !== drag.from && drag.to === i ? (drag.to > drag.from ? "drop-below" : "drop-above") : ""];
     return (
       <div
@@ -222,11 +225,11 @@ export function ListScreen({ id, share }: { id: string; share?: boolean }) {
         {view.seesGifts && it.claims && !isDraft && <ClaimTags item={it} meId={me.id} owner={owner} />}
         {isDraft ? (
           <div className="actions">
-            <button className="btn small" onClick={() => run("PATCH", `/api/items/${it.id}`, publishBody(it), "Added to your list")}>
-              Add to my list
+            <button className="btn small" onClick={() => run("PATCH", `/api/items/${it.id}`, publishBody(it), owner ? "Added to your list" : "Added to the list")}>
+              {owner ? "Add to my list" : "Add to the list"}
             </button>
           </div>
-        ) : owner && arranging ? (
+        ) : editor && arranging ? (
           <div className="actions">
             <button
               className="btn small grab"
@@ -344,9 +347,11 @@ export function ListScreen({ id, share }: { id: string; share?: boolean }) {
           </div>
         )}
 
+        {view.keeper && <KeeperBanner name={ownerName} onShare={() => setSheet({ kind: "share" })} onSettings={() => setSheet({ kind: "settings" })} />}
+
         {revealing && <Reveal view={view} meId={me.id} onPlain={() => setPlainView(true)} />}
 
-        {owner && !arranging && !revealing && (
+        {editor && !arranging && !revealing && (
           <div className="owner-actions">
             <button className="btn primary full" onClick={() => setSheet({ kind: "item" })}>
               Add something
@@ -363,7 +368,7 @@ export function ListScreen({ id, share }: { id: string; share?: boolean }) {
             </div>
           </div>
         )}
-        {owner && arranging && (
+        {editor && arranging && (
           <div className="row">
             <span className="hint spacer">Use Drag, Up or Down to put what you want most at the top. Everyone sees this order.</span>
             <button className="btn primary" onClick={() => setArranging(false)}>
@@ -374,7 +379,7 @@ export function ListScreen({ id, share }: { id: string; share?: boolean }) {
 
         {!revealing && listed.length === 0 && (
           <div className="card">
-            <Nothing icon={owner ? "gift" : "clock"}>{owner ? "Nothing on your list yet. Add the first thing you'd like." : `${ownerName} hasn't added anything yet. Check back soon.`}</Nothing>
+            <Nothing icon={editor ? "gift" : "clock"}>{owner ? "Nothing on your list yet. Add the first thing you'd like." : editor ? `Nothing on ${ownerName}'s list yet. Add the first thing for them.` : `${ownerName} hasn't added anything yet. Check back soon.`}</Nothing>
           </div>
         )}
 
@@ -427,10 +432,10 @@ export function ListScreen({ id, share }: { id: string; share?: boolean }) {
         {!revealing && open.length > 0 && <div className={`items${arranging ? " arranging" : ""}`}>{open.map(card)}</div>}
       </div>
 
-      {owner && !arranging && !revealing && drafts.length > 0 && (
+      {editor && !arranging && !revealing && drafts.length > 0 && (
         <div className="section">
           <h2>Drafts</h2>
-          <p className="hint">Only you can see these. Add one to your list when you've decided.</p>
+          <p className="hint">{owner ? "Only you can see these. Add one to your list when you've decided." : "Only the people who look after this list can see these."}</p>
           <div className="items">{drafts.map((it) => card({ it, i: -1 }))}</div>
         </div>
       )}
@@ -516,7 +521,7 @@ export function ListScreen({ id, share }: { id: string; share?: boolean }) {
 
       {gifter && view.comments && <Comments comments={view.comments} newIds={newIds} ownerName={ownerName} run={run} listId={view.id} />}
 
-      {sheet?.kind === "item" && <ItemSheet listId={view.id} item={sheet.item} people={view.people} onSaved={setView} onClose={() => setSheet(null)} />}
+      {sheet?.kind === "item" && <ItemSheet listId={view.id} item={sheet.item} people={view.people} forName={view.keeper ? ownerName : undefined} onSaved={setView} onClose={() => setSheet(null)} />}
       {sheet?.kind === "bulk" && <BulkSheet listId={view.id} onSaved={setView} onClose={() => setSheet(null)} />}
       {sheet?.kind === "share" && <ShareSheet view={view} onChanged={setView} onClose={() => setSheet(null)} />}
       {sheet?.kind === "settings" && <ListSettingsSheet view={view} onSaved={setView} onClose={() => setSheet(null)} />}

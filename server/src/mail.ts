@@ -149,16 +149,22 @@ export function signInEmail(to: string, link: string, code: string): Email {
 // Invites are notes from the person inviting, through Wishy: their name as the sender, replies to
 // them, short, and with nothing that reads like an advert.
 
-export function inviteEmail(to: string, fromName: string, listTitle: string, link: string, home: string, fromEmail?: string): Email {
+/** `forName`: whose list it is, when the person sharing it looks after it for them (a child's list). */
+export function inviteEmail(to: string, fromName: string, listTitle: string, link: string, home: string, fromEmail?: string, forName?: string): Email {
+  const whose = forName ? `${forName}'s` : `${fromName}'s`;
   return {
     ...compose(
       to,
       `${fromName} shared a wishlist with you`,
-      `${fromName} shared their wishlist with you`,
+      forName ? `${fromName} shared ${forName}'s wishlist with you` : `${fromName} shared their wishlist with you`,
       [
-        { p: `${fromName} shared their list "${listTitle}" with you on Wishy, so you can see what they'd like and say what you're getting.` },
-        { button: `See ${fromName}'s list`, href: link },
-        { p: `${fromName} won't see what you mark as bought. You have a list there too, for what you'd like.` },
+        {
+          p: forName
+            ? `${fromName} shared ${forName}'s list "${listTitle}" with you on Wishy, so you can see what ${forName} would like and say what you're getting.`
+            : `${fromName} shared their list "${listTitle}" with you on Wishy, so you can see what they'd like and say what you're getting.`,
+        },
+        { button: `See ${whose} list`, href: link },
+        { p: forName ? `${forName} won't see what you mark as bought. You have a list there too, for what you'd like.` : `${fromName} won't see what you mark as bought. You have a list there too, for what you'd like.` },
         { note: `The link signs you in and works once, in the next ${INVITE_DAYS} days. After that, go to ${home} and sign in with this email address.${fromEmail ? ` To reach ${fromName}, reply to this email.` : ""}` },
       ],
       true,
@@ -198,10 +204,12 @@ export function listDeletedEmail(to: string, ownerName: string, listTitle: strin
   ]);
 }
 
-export function accountDeletedEmail(to: string, ownerName: string, lists: { list: string; gifts: string[] }[], shopping: string): Email {
+/** `kept`: the person's list was looked after by others, and one of them took it off Wishy. */
+export function accountDeletedEmail(to: string, ownerName: string, lists: { list: string; gifts: string[] }[], shopping: string, kept = false): Email {
   const several = lists.length > 1;
-  return compose(to, `${ownerName} deleted their Wishy account`, `${ownerName} deleted their account`, [
-    { p: `${ownerName} deleted their Wishy account, so their wishlist${several ? "s are" : " is"} gone, and the gifts you'd marked on ${several ? "them" : "it"} are gone from "Your shopping". Here's what they were, in case you need them:` },
+  const gone = `${several ? "s are" : " is"} gone, and the gifts you'd marked on ${several ? "them" : "it"} are gone from "Your shopping". Here's what they were, in case you need them:`;
+  return compose(to, kept ? `${ownerName}'s wishlist was taken off Wishy` : `${ownerName} deleted their Wishy account`, kept ? `${ownerName}'s list is gone` : `${ownerName} deleted their account`, [
+    { p: kept ? `${ownerName}'s wishlist was taken off Wishy by the person who looked after it, so the list${gone}` : `${ownerName} deleted their Wishy account, so their wishlist${gone}` },
     { items: lists.flatMap((l) => l.gifts.map((g) => (several ? `${g} (on "${l.list}")` : g))) },
     { button: "Open Your shopping", href: shopping },
   ]);

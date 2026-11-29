@@ -21,13 +21,17 @@ export function ShareSheet({ view, onChanged, onClose }: { view: ListView; onCha
   const shared = new Set(pending ?? view.people.map((p) => p.id));
   // People a group shares this list with stay on it until the group changes.
   const viaGroup = new Map(view.people.filter((p) => p.viaGroup).map((p) => [p.id, p.viaGroup!]));
+  // On a list you look after for someone: the others who look after it stay on it, and it's theirs, not yours.
+  const keepers = new Set(view.people.filter((p) => p.keeper).map((p) => p.id));
+  const whose = view.isOwner ? "your list" : `${view.owner.name}'s list`;
   const myGroups = groups.filter((g) => g.mine);
   // Offer to save the people picked as a group only when they aren't one already.
   const sameAs = (g: Group) => g.members.length === shared.size && g.members.every((m) => shared.has(m.id));
   const isNewSet = shared.size > 1 && !groups.some(sameAs);
 
   useEffect(() => {
-    api<Person[]>("GET", "/api/people").then(setPeople, (e) => setError(errorText(e)));
+    // Not the list's own person, and not anyone who doesn't use Wishy themselves.
+    api<Person[]>("GET", "/api/people").then((ps) => setPeople(ps.filter((p) => !p.kept && p.id !== view.owner.id)), (e) => setError(errorText(e)));
   }, [view.people.length]);
   useEffect(() => {
     api<Group[]>("GET", "/api/groups").then(setGroups, (e) => setError(errorText(e)));
@@ -85,7 +89,7 @@ export function ShareSheet({ view, onChanged, onClose }: { view: ListView; onCha
 
   return (
     <Sheet
-      title="Who can see your list"
+      title={`Who can see ${whose}`}
       onClose={onClose}
       closeLabel={null}
       action={
@@ -94,7 +98,11 @@ export function ShareSheet({ view, onChanged, onClose }: { view: ListView; onCha
         </button>
       }
     >
-      <p className="hint">Everyone you check can see your list and what's been bought from it. You can't. Changes are saved as you make them.</p>
+      <p className="hint">
+        {view.isOwner
+          ? "Everyone you check can see your list and what's been bought from it. You can't. Changes are saved as you make them."
+          : `Everyone you check can see ${whose} and what's been bought from it. Changes are saved as you make them.`}
+      </p>
       {myGroups.length > 0 && (
         <div className="group picker" role="group" aria-label="Your groups">
           {myGroups.map((g) => (
@@ -116,7 +124,11 @@ export function ShareSheet({ view, onChanged, onClose }: { view: ListView; onCha
       {people && people.length > 0 && (
         <PeoplePicker
           label="People"
-          people={people.map((p) => ({ ...p, note: viaGroup.has(p.id) ? `through ${viaGroup.get(p.id)}` : undefined, locked: viaGroup.has(p.id) }))}
+          people={people.map((p) => ({
+            ...p,
+            note: keepers.has(p.id) ? "looks after this list" : viaGroup.has(p.id) ? `through ${viaGroup.get(p.id)}` : undefined,
+            locked: viaGroup.has(p.id) || keepers.has(p.id),
+          }))}
           chosen={shared}
           onToggle={toggle}
         />
@@ -133,9 +145,9 @@ export function ShareSheet({ view, onChanged, onClose }: { view: ListView; onCha
         <button className="btn start" disabled={sending}>
           {sending ? "Sending…" : "Share and send an email"}
         </button>
-        <span className="hint">The email has a link that signs them in and opens your list.</span>
+        <span className="hint">The email has a link that signs them in and opens {whose}.</span>
       </form>
-      {sent && <SendItYourself who={sent.who} message={`I've shared my wishlist with you on Wishy. Go to ${homeAddress()} and sign in with ${sent.email}.`} />}
+      {sent && <SendItYourself who={sent.who} message={`I've shared ${view.isOwner ? "my" : `${view.owner.name}'s`} wishlist with you on Wishy. Go to ${homeAddress()} and sign in with ${sent.email}.`} />}
       {isNewSet && (
         <details className="more">
           <summary>Save these {shared.size} people as a group</summary>

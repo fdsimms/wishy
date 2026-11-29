@@ -190,6 +190,19 @@ const MIGRATIONS = [
   -- for anyone else, isn't counted, and can't be taken. Publishing it (draft = 0) puts it on the list.
   ALTER TABLE items ADD COLUMN draft INTEGER NOT NULL DEFAULT 0;
   `,
+  `
+  -- Someone who doesn't use Wishy themselves (a young child, a grandparent who won't use an app), whose
+  -- list is looked after by one or more people who do (their keepers). kept = 1 never signs in and never
+  -- gets an email; their address is a placeholder. Keepers change the list and share it, and see what's
+  -- been bought for it, like everyone else it's shared with.
+  ALTER TABLE users ADD COLUMN kept INTEGER NOT NULL DEFAULT 0;
+  CREATE TABLE keepers (
+    person_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    keeper_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    PRIMARY KEY (person_id, keeper_id)
+  );
+  CREATE INDEX keepers_keeper ON keepers(keeper_id);
+  `,
 ];
 
 export function openDb(path: string): DB {

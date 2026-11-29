@@ -16,7 +16,8 @@ export function GroupsSheet({ onClose, openId = null }: { onClose: () => void; o
 
   useEffect(() => {
     api<Group[]>("GET", "/api/groups").then(setGroups, (e) => setError(errorText(e)));
-    api<Person[]>("GET", "/api/people").then(setPeople, (e) => setError(errorText(e)));
+    // Someone whose list others look after can't be in a group.
+    api<Person[]>("GET", "/api/people").then((ps) => setPeople(ps.filter((p) => !p.kept)), (e) => setError(errorText(e)));
   }, []);
 
   const act = async (method: string, path: string, done: string) => {

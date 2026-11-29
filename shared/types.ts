@@ -26,6 +26,8 @@ export const CATEGORY_LABEL: Record<Category, string> = Object.fromEntries(CATEG
 export interface Person {
   id: string;
   name: string;
+  /** Someone who doesn't use Wishy themselves; others look after their list. Only set in /api/people. */
+  kept?: true;
 }
 
 export interface Me extends Person {
@@ -117,8 +119,16 @@ export interface ListView {
   isOwner: boolean;
   /** True when this viewer sees who's getting what. Always true for gifters. */
   seesGifts: boolean;
-  /** The owner sees everyone it's shared with; a gifter sees the other gifters. */
-  people: (Person & { email?: string; viaGroup?: string })[];
+  /**
+   * The owner sees everyone it's shared with; a gifter sees the other gifters. Someone who looks after the
+   * list sees everyone else it's shared with, and `keeper` marks the others who look after it too.
+   */
+  people: (Person & { email?: string; viaGroup?: string; keeper?: true })[];
+  /**
+   * You look after this list for its owner, who doesn't use Wishy themselves: you can change it and share it
+   * like an owner, and you see what's been bought like everyone else. Absent otherwise.
+   */
+  keeper?: true;
   /** The groups you and the list's owner are both in. Always empty on your own list. */
   ownerGroups: string[];
   items: Item[];
@@ -140,6 +150,8 @@ export interface HomeView {
     newComments: number;
     /** The names of the groups you and the list's owner are both in. Empty when there are none. */
     groups: string[];
+    /** You look after this list for its owner. */
+    keeper: boolean;
   }[];
   shopping: { gifts: number; people: number; notBought: number; saved: number };
 }

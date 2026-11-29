@@ -6,6 +6,7 @@ import { go } from "../route.ts";
 import { HomeListsSkeleton } from "../skeletons.tsx";
 import { NewListSheet } from "../sheets/NewListSheet.tsx";
 import { GroupsSheet } from "../sheets/GroupsSheet.tsx";
+import { KeptLists, NewKeptSheet } from "../sheets/KeptSheets.tsx";
 
 export function Home() {
   useTitle("");
@@ -14,6 +15,7 @@ export function Home() {
   const [home, setHome] = useLastAnswer<HomeView>("/api/home");
   const [error, setError] = useState("");
   const [creating, setCreating] = useState(false);
+  const [addingKept, setAddingKept] = useState(false);
   const [groupsAnswer, setGroups] = useLastAnswer<Group[]>("/api/groups");
   const groups = groupsAnswer ?? [];
   /** The Groups sheet is open: true for all groups, or a group's id to show who is in it. */
@@ -82,7 +84,9 @@ export function Home() {
   );
 
   // Sorting and narrowing down apply inside each group. The server's order (newest first) is the default.
-  const shared = home?.shared ?? [];
+  // Lists you look after for someone have their own section, so they aren't among the ones shared with you.
+  const shared = home?.shared.filter((l) => !l.keeper) ?? [];
+  const kept = home?.shared.filter((l) => l.keeper) ?? [];
   const shownLists = shared
     .filter((l) => listShow === "all" || (listShow === "available" ? l.availableCount > 0 : l.newComments > 0))
     .sort((a, b) => (listSort === "name" ? a.owner.name.localeCompare(b.owner.name, undefined, { sensitivity: "base" }) : listSort === "available" ? b.availableCount - a.availableCount : 0));
@@ -221,6 +225,8 @@ export function Home() {
       </div>
     ) : null);
 
+  const keptBlock = home && <KeptLists lists={kept} onAdd={() => setAddingKept(true)} />;
+
   const groupsBlock = home && (
     <div className="section">
       <div className="sechead">
@@ -276,10 +282,12 @@ export function Home() {
               {!wide && shoppingBlock}
               {sharedBlock}
               {mineBlock}
+              {keptBlock}
             </>
           ) : (
             <>
               {mineBlock}
+              {keptBlock}
               {sharedBlock}
             </>
           ))}
@@ -298,6 +306,7 @@ export function Home() {
         )}
       </div>
       {creating && <NewListSheet onClose={() => setCreating(false)} />}
+      {addingKept && <NewKeptSheet onClose={() => setAddingKept(false)} />}
       {managing && (
         <GroupsSheet
           openId={typeof managing === "string" ? managing : null}

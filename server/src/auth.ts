@@ -18,6 +18,8 @@ export interface UserRow {
   name: string | null;
   suggested_name?: string | null;
   tour_seen_at?: string | null;
+  /** 1 for someone whose list others look after. They never sign in. */
+  kept?: number;
 }
 
 export function normalizeEmail(raw: unknown): string {
@@ -29,7 +31,7 @@ export function normalizeEmail(raw: unknown): string {
 }
 
 export function findUserByEmail(db: DB, email: string): UserRow | undefined {
-  return db.prepare("SELECT id, email, name FROM users WHERE email = ?").get(email) as UserRow | undefined;
+  return db.prepare("SELECT id, email, name, kept FROM users WHERE email = ?").get(email) as UserRow | undefined;
 }
 
 export function createUser(

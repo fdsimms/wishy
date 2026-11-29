@@ -6,7 +6,7 @@ import { HttpError } from "./errors.ts";
 import { type Mailer, accountDeletedEmail, groupInviteEmail, inviteEmail, itemChangedEmail, listDeletedEmail, signInEmail } from "./mail.ts";
 import * as auth from "./auth.ts";
 import * as act from "./actions.ts";
-import { getList, canView, budgetsOf, groupsOf, homeView, listView, peopleOf, savedIdeasOf, seesGifts, shoppingView, todayIn } from "./views.ts";
+import { getList, canView, budgetsOf, groupsOf, homeView, listView, peopleOf, person, savedIdeasOf, seesGifts, shoppingView, todayIn } from "./views.ts";
 import { fetchPreview } from "./preview.ts";
 import type { Me, ShoppingView } from "../../shared/types.ts";
 
@@ -80,6 +80,8 @@ export function createApp(db: DB, mailer: Mailer, config: Config) {
     const email = auth.normalizeEmail((await body(c)).email);
     let user = auth.findUserByEmail(db, email);
     if (!user && config.adminEmails.has(email)) user = auth.createUser(db, email, now());
+    // Someone whose list others look after never signs in.
+    if (user?.kept) user = undefined;
     // Unknown addresses get the same answer, so the page doesn't say who has an account.
     if (user) {
       const { token, code } = auth.issueLoginToken(db, user.id, now(), auth.SIGN_IN_MINUTES * 60_000);
@@ -247,13 +249,14 @@ export function createApp(db: DB, mailer: Mailer, config: Config) {
   app.post("/api/lists/:id/next-year", (c) => {
     const list = act.ownedList(db, c.req.param("id"), me(c).id);
     // Once a list has rolled over by itself (or was started already), this goes to it instead of making a second.
-    const existing = act.existingNextList(db, me(c).id, list.id, ymdOf);
+    const existing = act.existingNextList(db, list.owner_id, list.id, ymdOf);
     if (existing) return c.json({ id: existing, copied: 0, left: 0, existing: true });
     return c.json(act.carryOver(db, me(c).id, list.id, seesGifts(list, me(c).id, today())));
   });
   app.delete("/api/lists/:id", (c) => {
     const { list, giftsByEmail } = act.deleteList(db, me(c).id, c.req.param("id"));
-    const name = me(c).name || me(c).email.split("@")[0];
+    // The list's person, who may not be the one deleting it (someone who looks after it).
+    const name = person(db, list.owner_id).name;
     for (const [email, gifts] of giftsByEmail) sendQuietly(listDeletedEmail(email, name, list.title, gifts, linkTo("shopping")));
     // Says nothing about whether anyone had marked gifts: the owner mustn't learn that.
     return c.json({ ok: true });
@@ -271,15 +274,34 @@ export function createApp(db: DB, mailer: Mailer, config: Config) {
     if (email === owner.email.toLowerCase()) throw new HttpError(400, "That's your own email address. Type someone else's.");
     const name = act.text(b.name, "Their name", 40) || null;
     const user = auth.findUserByEmail(db, email) ?? auth.createUser(db, email, now(), { invitedBy: owner.id, suggestedName: name });
+    if (user.kept) throw new HttpError(400, "That address can't be invited.");
     act.addViewer(db, list.id, user.id);
     const { token } = auth.issueLoginToken(db, user.id, now(), auth.INVITE_DAYS * 86400_000);
     try {
-      await mailer.send(inviteEmail(email, owner.name || owner.email, list.title, linkTo(`signin/${token}/${list.id}`), config.webUrl, owner.email));
+      const forName = list.owner_id === owner.id ? undefined : person(db, list.owner_id).name;
+      await mailer.send(inviteEmail(email, owner.name || owner.email, list.title, linkTo(`signin/${token}/${list.id}`), config.webUrl, owner.email, forName));
     } catch (e) {
       console.error("Couldn't send an invite:", e);
       throw new HttpError(502, `Your list is shared with ${email}, but the email didn't send. Ask them to sign in at ${config.webUrl} with that address.`);
     }
     return c.json(viewOf(list.id, owner.id));
+  });
+
+  // ===== people whose lists others look after =====
+
+  app.post("/api/kept", async (c) => c.json(act.addKept(db, me(c).id, await body(c), today(), ymdOf)));
+  app.patch("/api/kept/:id", async (c) => {
+    act.renameKept(db, me(c).id, c.req.param("id"), await body(c));
+    return c.json({ ok: true });
+  });
+  app.put("/api/kept/:id/keepers", async (c) => {
+    act.setKeepers(db, me(c).id, c.req.param("id"), (await body(c)).userIds);
+    return c.json({ ok: true });
+  });
+  app.delete("/api/kept/:id", (c) => {
+    const { name, told } = act.removeKept(db, me(c).id, c.req.param("id"));
+    for (const [email, lists] of told) sendQuietly(accountDeletedEmail(email, name, lists, linkTo("shopping"), true));
+    return c.json({ ok: true });
   });
 
   // ===== items =====
@@ -294,20 +316,21 @@ export function createApp(db: DB, mailer: Mailer, config: Config) {
     return c.json({ added: n, view: viewOf(c.req.param("id"), me(c).id) });
   });
 
-  const ownerName = (c: Context<Env>) => me(c).name || me(c).email.split("@")[0];
+  /** The name of the person whose list it is, for emails about it. */
+  const ownerName = (listId: string) => person(db, getList(db, listId)!.owner_id).name;
 
   app.patch("/api/items/:id", async (c) => {
     const { item, claimers, dropped } = act.updateItem(db, me(c).id, c.req.param("id"), await body(c));
     const gone = new Set(dropped.map((u) => u.id));
     for (const u of claimers) {
-      sendQuietly(gone.has(u.id) ? itemChangedEmail(u.email, ownerName(c), item.title, true, linkTo("shopping")) : itemChangedEmail(u.email, ownerName(c), item.title, false, linkTo(`list/${item.list_id}`)));
+      sendQuietly(gone.has(u.id) ? itemChangedEmail(u.email, ownerName(item.list_id), item.title, true, linkTo("shopping")) : itemChangedEmail(u.email, ownerName(item.list_id), item.title, false, linkTo(`list/${item.list_id}`)));
     }
     return c.json(viewOf(item.list_id, me(c).id));
   });
 
   app.delete("/api/items/:id", (c) => {
     const { item, claimers } = act.removeItem(db, me(c).id, c.req.param("id"));
-    for (const u of claimers) sendQuietly(itemChangedEmail(u.email, ownerName(c), item.title, true, linkTo("shopping")));
+    for (const u of claimers) sendQuietly(itemChangedEmail(u.email, ownerName(item.list_id), item.title, true, linkTo("shopping")));
     return c.json(viewOf(item.list_id, me(c).id));
   });
 
