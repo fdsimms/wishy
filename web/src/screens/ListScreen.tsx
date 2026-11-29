@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from "react";
-import type { Claim, Comment, Item, ListView, OffListGift } from "../../../shared/types.ts";
+import { CATEGORY_LABEL, type Claim, type Comment, type Item, type ListView, type OffListGift } from "../../../shared/types.ts";
 import { ApiError, api, errorText, useLastAnswer } from "../api.ts";
 import { ListSkeleton } from "../skeletons.tsx";
-import { Avatar, Bow, GiftProgress, Icon, Nothing, PriorityBadge, Thumb, SlowNote, TopBar, confetti, useTitle, filledIn, joinNames, longDate, money, stepBody, useMe, useToast, type IconName } from "../ui.tsx";
+import { Avatar, Bow, GiftProgress, Icon, Nothing, PriorityBadge, Thumb, SlowNote, TopBar, confetti, useTitle, filledIn, joinNames, longDate, money, stepBody, useMe, useToast, ViewSelect, type IconName } from "../ui.tsx";
+import { ITEM_SORT_LABEL, categoryOptions, inCategory, sortItems, type ItemSort } from "../viewing.ts";
 import { ItemSheet } from "../sheets/ItemSheet.tsx";
 import { BulkSheet } from "../sheets/BulkSheet.tsx";
 import { ShareSheet } from "../sheets/ShareSheet.tsx";
@@ -29,6 +30,15 @@ export function ListScreen({ id, share }: { id: string; share?: boolean }) {
   const [error, setError] = useState("");
   const [sheet, setSheet] = useState<SheetState>(null);
   const [arranging, setArranging] = useState(false);
+  // How the list is shown. The owner's order is the default; these only change what this person sees.
+  const [sort, setSort] = useState<ItemSort>("order");
+  const [category, setCategory] = useState("");
+  const [show, setShow] = useState<"all" | "available" | "mine">("all");
+  useEffect(() => {
+    setSort("order");
+    setCategory("");
+    setShow("all");
+  }, [id]);
   // On and after the reveal date, the owner's list opens as boxes to unwrap; this shows it as usual.
   const [plainView, setPlainView] = useState(false);
   const busy = useRef(false);
@@ -170,8 +180,20 @@ export function ListScreen({ id, share }: { id: string; share?: boolean }) {
   // open a list is to find what isn't.
   const order = view.items.map((it, i) => ({ it, i }));
   const doneByOthers = (it: Item) => gifter && isTaken(it) && !it.claims?.some((c) => c.mine);
-  const open = order.filter(({ it }) => !doneByOthers(it));
-  const done = order.filter(({ it }) => doneByOthers(it));
+  // Sorting and filtering never apply while arranging: the order being arranged is the whole list's.
+  const categories = categoryOptions(view.items.map((i) => i.category));
+  const chosenCategory = categories.some((c) => c.value === category) ? category : "";
+  const chosenShow = gifter ? show : "all";
+  const narrowed = arranging
+    ? order
+    : sortItems(
+        order.filter(({ it }) => inCategory(it.category, chosenCategory) && (chosenShow === "all" || (chosenShow === "available" ? !isTaken(it) : !!it.claims?.some((c) => c.mine)))),
+        sort,
+      );
+  const narrowing = !arranging && (chosenCategory !== "" || chosenShow !== "all");
+  const open = narrowed.filter(({ it }) => !doneByOthers(it));
+  const done = narrowed.filter(({ it }) => doneByOthers(it));
+  const showControls = !revealing && !arranging && view.items.length >= 3;
   const available = view.items.filter((i) => !isTaken(i)).length;
   const newComments = view.comments?.filter((c) => newIds.has(c.id)).length ?? 0;
 
@@ -344,7 +366,53 @@ export function ListScreen({ id, share }: { id: string; share?: boolean }) {
           </div>
         )}
 
-        {!revealing && open.length > 0 && <div className={`items${arranging ? " arranging" : ""}`}>{(owner ? order : open).map(card)}</div>}
+        {showControls && (
+          <div className="stack">
+            <div className="viewbar">
+              <ViewSelect
+                label="Sort by"
+                value={sort}
+                onChange={(v) => setSort(v as ItemSort)}
+                options={[{ value: "order", label: owner ? "My order" : `${ownerName}'s order` }, ...Object.entries(ITEM_SORT_LABEL).map(([value, label]) => ({ value, label }))]}
+              />
+              {categories.length > 0 && <ViewSelect label="Category" value={chosenCategory} onChange={setCategory} options={categories} />}
+              {gifter && (
+                <ViewSelect
+                  label="Show"
+                  value={chosenShow}
+                  onChange={(v) => setShow(v as typeof show)}
+                  options={[
+                    { value: "all", label: "Everything" },
+                    { value: "available", label: "Still available" },
+                    { value: "mine", label: "What I'm getting" },
+                  ]}
+                />
+              )}
+            </div>
+            {narrowing && (
+              <p className="hint">
+                Showing {narrowed.length} of {view.items.length} ·{" "}
+                <button
+                  className="linkbtn"
+                  onClick={() => {
+                    setCategory("");
+                    setShow("all");
+                  }}
+                >
+                  Show everything
+                </button>
+              </p>
+            )}
+          </div>
+        )}
+
+        {!revealing && view.items.length > 0 && narrowed.length === 0 && (
+          <div className="card">
+            <Nothing icon="gift">Nothing here matches. Choose "Everything" and "All categories" to see the whole list.</Nothing>
+          </div>
+        )}
+
+        {!revealing && open.length > 0 && <div className={`items${arranging ? " arranging" : ""}`}>{open.map(card)}</div>}
       </div>
 
       {!revealing && done.length > 0 && (
@@ -463,7 +531,7 @@ const isTaken = (it: Item) => !it.openEnded && taken(it) >= it.qty;
  * stretched over the card (styles.css, ".tappable"), so links inside still work on their own.
  */
 function ItemBody({ item: it, showPriority, secret, onOpen }: { item: Item; showPriority: boolean; secret?: boolean; onOpen?: () => void }) {
-  const eyebrow = showPriority || it.openEnded;
+  const eyebrow = showPriority || it.openEnded || !!it.category;
   // On someone else's list, what the item is can be hidden (account menu, "Hide gift details").
   const hide = secret ? "gift-private" : undefined;
   return (
@@ -473,6 +541,7 @@ function ItemBody({ item: it, showPriority, secret, onOpen }: { item: Item; show
         {eyebrow && (
           <span className="eyebrow">
             {showPriority && <PriorityBadge priority={it.priority} />}
+            {it.category && <span className={hide}>{CATEGORY_LABEL[it.category]}</span>}
             {it.openEnded && <span>More than one person can get this</span>}
           </span>
         )}

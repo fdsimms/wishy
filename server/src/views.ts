@@ -1,5 +1,5 @@
 import type { DB } from "./db.ts";
-import type { Budget, Claim, Comment, Group, HomeView, Idea, Item, Link, ListView, OffListGift, Person, Priority, SavedIdea, ShoppingGift, Stage, ClaimStatus } from "../../shared/types.ts";
+import type { Budget, Claim, Comment, Group, HomeView, Idea, Item, Link, ListView, OffListGift, Person, Priority, SavedIdea, ShoppingGift, Stage, ClaimStatus, MaybeCategory } from "../../shared/types.ts";
 
 export interface ListRow {
   id: string;
@@ -53,6 +53,7 @@ interface ItemRow {
   notes: string;
   price_cents: number | null;
   priority: Priority;
+  category: MaybeCategory;
   qty: number;
   open_ended: number;
   links: string;
@@ -93,7 +94,7 @@ export function listView(db: DB, list: ListRow, viewerId: string, today: string)
   // An item kept from some people is simply not there for anyone who isn't one of them: not in the list, not in any count.
   const itemRows = db
     .prepare(
-      `SELECT id, title, notes, price_cents, priority, qty, open_ended, links, image, emoji, restricted FROM items
+      `SELECT id, title, notes, price_cents, priority, category, qty, open_ended, links, image, emoji, restricted FROM items
        WHERE list_id = ? AND removed_at IS NULL ${isOwner ? "" : "AND (restricted = 0 OR id IN (SELECT item_id FROM item_audience WHERE user_id = ?))"}
        ORDER BY position`,
     )
@@ -117,6 +118,7 @@ export function listView(db: DB, list: ListRow, viewerId: string, today: string)
       notes: r.notes,
       priceCents: r.price_cents,
       priority: r.priority,
+      category: r.category,
       qty: r.qty,
       openEnded: !!r.open_ended,
       links: JSON.parse(r.links) as Link[],
@@ -250,7 +252,7 @@ export function shoppingView(db: DB, userId: string): ShoppingGift[] {
   const rows = db
     .prepare(
       `SELECT c.id, c.list_id, c.item_id, c.qty, c.status, c.stage, c.note,
-         COALESCE(i.title, c.title) AS title,
+         COALESCE(i.title, c.title) AS title, COALESCE(i.category, '') AS category,
          CASE WHEN c.item_id IS NULL THEN c.price_cents ELSE i.price_cents * c.qty END AS price_cents, c.paid_cents,
          i.removed_at, i.restricted, l.owner_id,
          EXISTS (SELECT 1 FROM item_audience a WHERE a.item_id = i.id AND a.user_id = g.user_id) AS in_audience
@@ -268,6 +270,7 @@ export function shoppingView(db: DB, userId: string): ShoppingGift[] {
     status: ClaimStatus;
     stage: Stage | null;
     title: string;
+    category: MaybeCategory;
     price_cents: number | null;
     paid_cents: number | null;
     removed_at: string | null;
@@ -284,6 +287,7 @@ export function shoppingView(db: DB, userId: string): ShoppingGift[] {
       listId: r.list_id,
       for: person(db, r.owner_id),
       title: r.title,
+      category: r.category,
       priceCents: total,
       paidCents: r.paid_cents,
       myShareCents: total == null ? null : Math.round(total / Math.max(1, givers.length)),
