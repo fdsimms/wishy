@@ -7,11 +7,17 @@ Christmas wishlists for family and friends, at [frankiesimms.com/wishy](https://
   the store sees the server, not you; some stores, Amazon especially, refuse and you type it).
 - Choose who can see it, one by one or by a group you saved ("Family"). New people get an email
   that signs them in and opens your list.
+- Turn on automatic sharing for a group and everyone in it sees everyone else's lists, including
+  new ones, with nothing to set up per list. Whoever made the group edits it; anyone in it can
+  leave. Lists you shared by hand stay shared if you leave.
+- Add things one at a time, or tap "Add several" and paste a pile, one per line (`Wool socks $30`;
+  a pasted link becomes the item's link). Prices are dollars only: the box takes digits and a
+  decimal point, nothing else.
 - Everyone else marks what they're getting or have bought, splits a gift with others, records
   gifts that weren't on the list, and suggests ideas.
 - Gifters can leave comments on a list to plan together ("Should we all split the bike?"). The
   home screen shows how many are new.
-- You can arrange your list so what you want most is at the top.
+- You can arrange your list so what you want most is at the top: drag the handle, or use the arrows.
 - **You never see any of that on your own list** until its reveal date (December 26 by default).
   Everyone you shared with does.
 - Your shopping: everything you're getting for everyone, your share of each price, whether each

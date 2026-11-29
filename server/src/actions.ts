@@ -128,6 +128,8 @@ export function createList(db: DB, userId: string, body: Record<string, unknown>
     dateOrNull(body.revealOn),
     now(),
   );
+  // A new list goes straight to anyone in an auto-sharing group with its owner.
+  syncGroups(db);
   return id;
 }
 
@@ -138,14 +140,20 @@ export function updateList(db: DB, userId: string, listId: string, body: Record<
   db.prepare("UPDATE lists SET title = ?, reveal_on = ? WHERE id = ?").run(title, reveal, listId);
 }
 
-/** Replaces who the list is shared with. Only people already connected to the owner (see peopleOf). */
+/**
+ * Replaces who the list is shared with. Only people already connected to the owner (see peopleOf).
+ * People it's shared with through a group stay: take them off by changing the group.
+ */
 export function setViewers(db: DB, userId: string, listId: string, ids: unknown) {
   ownedList(db, listId, userId);
   const wanted = connected(db, userId, ids, "to share with");
   tx(db, () => {
-    const current = (db.prepare("SELECT user_id FROM list_viewers WHERE list_id = ?").all(listId) as { user_id: string }[]).map((r) => r.user_id);
-    for (const id of current) if (!wanted.includes(id)) db.prepare("DELETE FROM list_viewers WHERE list_id = ? AND user_id = ?").run(listId, id);
+    const rows = db.prepare("SELECT user_id, via_group FROM list_viewers WHERE list_id = ?").all(listId) as { user_id: string; via_group: string | null }[];
+    const current = rows.map((r) => r.user_id);
+    for (const r of rows) if (!r.via_group && !wanted.includes(r.user_id)) db.prepare("DELETE FROM list_viewers WHERE list_id = ? AND user_id = ?").run(listId, r.user_id);
     for (const id of wanted) if (!current.includes(id)) db.prepare("INSERT INTO list_viewers (list_id, user_id, added_at) VALUES (?, ?, ?)").run(listId, id, now());
+    // Someone taken off by hand who a group still covers goes back on, as the group's.
+    syncGroups(db);
   });
 }
 
@@ -154,6 +162,8 @@ export function addViewer(db: DB, listId: string, userId: string) {
 }
 
 // ===== items (the owner's) =====
+
+export const MAX_BULK = 50;
 
 function itemFields(body: Record<string, unknown>) {
   return {
@@ -178,6 +188,31 @@ export function addItem(db: DB, userId: string, listId: string, body: Record<str
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   ).run(id, listId, f.title, f.notes, f.priceCents, f.priority, f.qty, f.openEnded, f.links, min - 1, now(), now());
   return id;
+}
+
+/** Adds several items at once, in the order given, at the top of the list. All or none. */
+export function addItems(db: DB, userId: string, listId: string, items: unknown) {
+  ownedList(db, listId, userId);
+  if (!Array.isArray(items) || !items.length) throw new HttpError(400, "Add at least one item.");
+  if (items.length > MAX_BULK) throw new HttpError(400, `Add up to ${MAX_BULK} items at a time.`);
+  const fields = items.map((b, i) => {
+    try {
+      return itemFields(b && typeof b === "object" ? (b as Record<string, unknown>) : {});
+    } catch (e) {
+      if (e instanceof HttpError) throw new HttpError(e.status, `Item ${i + 1}: ${e.message}`);
+      throw e;
+    }
+  });
+  tx(db, () => {
+    const { min } = db.prepare("SELECT COALESCE(MIN(position), 0) AS min FROM items WHERE list_id = ?").get(listId) as { min: number };
+    fields.forEach((f, i) => {
+      db.prepare(
+        `INSERT INTO items (id, list_id, title, notes, price_cents, priority, qty, open_ended, links, position, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      ).run(newId(), listId, f.title, f.notes, f.priceCents, f.priority, f.qty, f.openEnded, f.links, min - fields.length + i, now(), now());
+    });
+  });
+  return fields.length;
 }
 
 /** Who has claimed an item, for telling them it changed. */
@@ -351,22 +386,70 @@ export function saveGroup(db: DB, userId: string, groupId: string | null, body: 
   return tx(db, () => {
     let id = groupId;
     if (id) {
-      const g = db.prepare("SELECT owner_id FROM groups WHERE id = ?").get(id) as { owner_id: string } | undefined;
+      const g = db.prepare("SELECT owner_id, auto_share FROM groups WHERE id = ?").get(id) as { owner_id: string; auto_share: number } | undefined;
       if (!g || g.owner_id !== userId) throw new HttpError(404, "That group doesn't exist anymore.");
-      db.prepare("UPDATE groups SET name = ? WHERE id = ?").run(name, id);
+      db.prepare("UPDATE groups SET name = ?, auto_share = ? WHERE id = ?").run(name, body.autoShare === undefined ? g.auto_share : body.autoShare ? 1 : 0, id);
       db.prepare("DELETE FROM group_members WHERE group_id = ?").run(id);
     } else {
       id = newId();
-      db.prepare("INSERT INTO groups (id, owner_id, name, created_at) VALUES (?, ?, ?, ?)").run(id, userId, name, now());
+      db.prepare("INSERT INTO groups (id, owner_id, name, auto_share, created_at) VALUES (?, ?, ?, ?, ?)").run(id, userId, name, body.autoShare ? 1 : 0, now());
     }
     for (const u of members) db.prepare("INSERT INTO group_members (group_id, user_id) VALUES (?, ?)").run(id, u);
+    syncGroups(db);
     return id;
   });
 }
 
 export function deleteGroup(db: DB, userId: string, groupId: string) {
-  const { changes } = db.prepare("DELETE FROM groups WHERE id = ? AND owner_id = ?").run(groupId, userId);
-  if (!changes) throw new HttpError(404, "That group doesn't exist anymore.");
+  tx(db, () => {
+    const { changes } = db.prepare("DELETE FROM groups WHERE id = ? AND owner_id = ?").run(groupId, userId);
+    if (!changes) throw new HttpError(404, "That group doesn't exist anymore.");
+    // Its shared lists went with it (via_group cascades); another group may still cover some.
+    syncGroups(db);
+  });
+}
+
+/** A member leaves a group someone else made. Their lists stop going to it, and its lists stop coming to them. */
+export function leaveGroup(db: DB, userId: string, groupId: string) {
+  tx(db, () => {
+    const { changes } = db.prepare("DELETE FROM group_members WHERE group_id = ? AND user_id = ?").run(groupId, userId);
+    if (!changes) throw new HttpError(404, "You're not in that group.");
+    syncGroups(db);
+  });
+}
+
+/**
+ * Makes list_viewers match the auto-sharing groups: everyone in one (its owner and members) sees
+ * every list the others own. Rows a group made are removed when nothing wants them anymore; rows
+ * someone shared by hand are never touched.
+ */
+export function syncGroups(db: DB) {
+  tx(db, () => {
+    const wanted = new Map<string, { listId: string; userId: string; groupId: string }>();
+    const rows = db
+      .prepare(
+        `WITH people AS (SELECT group_id, user_id FROM group_members UNION SELECT id, owner_id FROM groups)
+         SELECT l.id AS list_id, q.user_id, g.id AS group_id FROM groups g
+         JOIN people p ON p.group_id = g.id JOIN lists l ON l.owner_id = p.user_id
+         JOIN people q ON q.group_id = g.id AND q.user_id != l.owner_id
+         WHERE g.auto_share = 1 ORDER BY g.created_at, g.id`,
+      )
+      .all() as { list_id: string; user_id: string; group_id: string }[];
+    for (const r of rows) if (!wanted.has(`${r.list_id}/${r.user_id}`)) wanted.set(`${r.list_id}/${r.user_id}`, { listId: r.list_id, userId: r.user_id, groupId: r.group_id });
+
+    const have = db.prepare("SELECT list_id, user_id, via_group FROM list_viewers").all() as { list_id: string; user_id: string; via_group: string | null }[];
+    const existing = new Set<string>();
+    for (const h of have) {
+      const key = `${h.list_id}/${h.user_id}`;
+      existing.add(key);
+      const w = wanted.get(key);
+      if (h.via_group && (!w || w.groupId !== h.via_group)) {
+        db.prepare("DELETE FROM list_viewers WHERE list_id = ? AND user_id = ?").run(h.list_id, h.user_id);
+        existing.delete(key);
+      }
+    }
+    for (const [key, w] of wanted) if (!existing.has(key)) db.prepare("INSERT INTO list_viewers (list_id, user_id, added_at, via_group) VALUES (?, ?, ?, ?)").run(w.listId, w.userId, now(), w.groupId);
+  });
 }
 
 // ===== budgets =====
@@ -409,7 +492,8 @@ export function carryOver(db: DB, userId: string, listId: string, revealed: bool
       nextYearDate(list.reveal_on),
       now(),
     );
-    db.prepare("INSERT INTO list_viewers (list_id, user_id, added_at) SELECT ?, user_id, ? FROM list_viewers WHERE list_id = ?").run(id, now(), listId);
+    db.prepare("INSERT INTO list_viewers (list_id, user_id, added_at) SELECT ?, user_id, ? FROM list_viewers WHERE list_id = ? AND via_group IS NULL").run(id, now(), listId);
+    syncGroups(db);
     const items = db
       .prepare("SELECT id, title, notes, price_cents, priority, qty, open_ended, links, position FROM items WHERE list_id = ? AND removed_at IS NULL ORDER BY position")
       .all(listId) as { id: string; title: string; notes: string; price_cents: number | null; priority: string; qty: number; open_ended: number; links: string; position: number }[];

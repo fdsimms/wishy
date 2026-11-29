@@ -71,8 +71,11 @@ interface ClaimRow {
 
 export function viewersOf(db: DB, listId: string) {
   return db
-    .prepare("SELECT u.id, COALESCE(u.name, u.suggested_name) AS name, u.email FROM list_viewers v JOIN users u ON u.id = v.user_id WHERE v.list_id = ? ORDER BY v.added_at, name")
-    .all(listId) as { id: string; name: string | null; email: string }[];
+    .prepare(
+      `SELECT u.id, COALESCE(u.name, u.suggested_name) AS name, u.email, g.name AS via_group FROM list_viewers v
+       JOIN users u ON u.id = v.user_id LEFT JOIN groups g ON g.id = v.via_group WHERE v.list_id = ? ORDER BY v.added_at, name`,
+    )
+    .all(listId) as { id: string; name: string | null; email: string; via_group: string | null }[];
 }
 
 export function listView(db: DB, list: ListRow, viewerId: string, today: string): ListView {
@@ -80,7 +83,7 @@ export function listView(db: DB, list: ListRow, viewerId: string, today: string)
   const gifts = seesGifts(list, viewerId, today);
   const viewers = viewersOf(db, list.id);
   const people = isOwner
-    ? viewers.map((v) => ({ id: v.id, name: displayName(v), email: v.email }))
+    ? viewers.map((v) => ({ id: v.id, name: displayName(v), email: v.email, ...(v.via_group ? { viaGroup: v.via_group } : {}) }))
     : viewers.filter((v) => v.id !== viewerId).map((v) => ({ id: v.id, name: displayName(v) }));
 
   const itemRows = db
@@ -254,13 +257,19 @@ export function peopleOf(db: DB, userId: string): Person[] {
   return rows.map((r) => ({ id: r.id, name: displayName(r) }));
 }
 
+/** The groups this person made, and the ones they're in. */
 export function groupsOf(db: DB, userId: string): Group[] {
-  const groups = db.prepare("SELECT id, name FROM groups WHERE owner_id = ? ORDER BY name").all(userId) as { id: string; name: string }[];
+  const groups = db
+    .prepare(
+      `SELECT g.id, g.name, g.auto_share, g.owner_id FROM groups g
+       WHERE g.owner_id = ? OR g.id IN (SELECT group_id FROM group_members WHERE user_id = ?) ORDER BY g.name`,
+    )
+    .all(userId, userId) as { id: string; name: string; auto_share: number; owner_id: string }[];
   return groups.map((g) => {
     const members = db
       .prepare("SELECT u.id, COALESCE(u.name, u.suggested_name) AS name, u.email FROM group_members m JOIN users u ON u.id = m.user_id WHERE m.group_id = ? ORDER BY name")
       .all(g.id) as { id: string; name: string | null; email: string }[];
-    return { id: g.id, name: g.name, members: members.map((m) => ({ id: m.id, name: displayName(m) })) };
+    return { id: g.id, name: g.name, members: members.map((m) => ({ id: m.id, name: displayName(m) })), owner: person(db, g.owner_id), mine: g.owner_id === userId, autoShare: !!g.auto_share };
   });
 }
 

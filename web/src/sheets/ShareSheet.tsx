@@ -9,6 +9,7 @@ export function ShareSheet({ view, onChanged, onClose }: { view: ListView; onCha
   const [people, setPeople] = useState<Person[] | null>(null);
   const [groups, setGroups] = useState<Group[]>([]);
   const [groupName, setGroupName] = useState("");
+  const [autoShare, setAutoShare] = useState(false);
   const [email, setEmail] = useState("");
   const [name, setName] = useState("");
   const [error, setError] = useState("");
@@ -16,6 +17,9 @@ export function ShareSheet({ view, onChanged, onClose }: { view: ListView; onCha
   // Checkboxes show a change at once and go back only if the server refuses it.
   const [pending, setPending] = useState<string[] | null>(null);
   const shared = new Set(pending ?? view.people.map((p) => p.id));
+  // People a group shares this list with stay on it until the group changes.
+  const viaGroup = new Map(view.people.filter((p) => p.viaGroup).map((p) => [p.id, p.viaGroup!]));
+  const myGroups = groups.filter((g) => g.mine);
 
   useEffect(() => {
     api<Person[]>("GET", "/api/people").then(setPeople, (e) => setError(errorText(e)));
@@ -36,9 +40,11 @@ export function ShareSheet({ view, onChanged, onClose }: { view: ListView; onCha
     e.preventDefault();
     if (!filledIn(groupName, "group-name", "Type a name for the group first, e.g. Family.", setError)) return;
     try {
-      setGroups(await api<Group[]>("POST", "/api/groups", { name: groupName, userIds: [...shared] }));
-      toast(`Saved the group ${groupName.trim()}`);
+      setGroups(await api<Group[]>("POST", "/api/groups", { name: groupName, userIds: [...shared], autoShare }));
+      toast(autoShare ? `Saved the group ${groupName.trim()}. Everyone in it now sees each other's lists.` : `Saved the group ${groupName.trim()}`);
       setGroupName("");
+      setAutoShare(false);
+      onChanged(await api<ListView>("GET", `/api/lists/${view.id}`));
     } catch (err) {
       setError(errorText(err));
     }
@@ -94,9 +100,9 @@ export function ShareSheet({ view, onChanged, onClose }: { view: ListView; onCha
       <p className="hint" style={{ margin: 0 }}>
         Everyone here can see your list and what's been bought from it. You can't.
       </p>
-      {groups.length > 0 && (
+      {myGroups.length > 0 && (
         <div className="card">
-          {groups.map((g) => (
+          {myGroups.map((g) => (
             <div key={g.id} className="check">
               <input
                 type="checkbox"
@@ -121,7 +127,8 @@ export function ShareSheet({ view, onChanged, onClose }: { view: ListView; onCha
             <label key={p.id} className="check">
               <Avatar person={p} size={26} />
               <span className="spacer">{p.name}</span>
-              <input type="checkbox" checked={shared.has(p.id)} onChange={(e) => toggle(p.id, e.target.checked)} />
+              {viaGroup.has(p.id) && <span className="hint">via {viaGroup.get(p.id)}</span>}
+              <input type="checkbox" checked={shared.has(p.id)} disabled={viaGroup.has(p.id)} onChange={(e) => toggle(p.id, e.target.checked)} />
             </label>
           ))}
         </div>
@@ -135,6 +142,9 @@ export function ShareSheet({ view, onChanged, onClose }: { view: ListView; onCha
               Save group
             </button>
           </div>
+          <label className="check">
+            <input type="checkbox" checked={autoShare} onChange={(e) => setAutoShare(e.target.checked)} /> Share everyone's lists with each other automatically
+          </label>
         </form>
       )}
       <form className="stack" onSubmit={invite}>

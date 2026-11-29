@@ -227,3 +227,20 @@ a.back { text-decoration: none; }
 
 .allwrapped { font-family: var(--font-display); font-weight: 800; color: var(--berry); }
 .confetti { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 40; }
+
+/* A price box: a $ in front of a field that only takes digits and a decimal point. */
+.money { display: flex; align-items: center; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding-left: 12px; }
+.money:focus-within { border-color: var(--pine); }
+.money > span { color: var(--muted); font-weight: 600; }
+.money input, .field .money input { border: 0; background: transparent; flex: 1; min-width: 0; padding: 10px 12px 10px 4px; width: 100%; font-variant-numeric: tabular-nums; }
+.money input:focus { outline: none; }
+
+/* Arranging: a handle to drag, and a line where it would land. */
+.grab { touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none; }
+.item.dragging { position: relative; z-index: 5; box-shadow: 0 10px 28px rgba(0, 0, 0, 0.28); cursor: grabbing; }
+.item.drop-above { box-shadow: 0 -5px 0 -1px var(--pine); }
+.item.drop-below { box-shadow: 0 5px 0 -1px var(--pine); }
+.bulk-preview { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.bulk-preview li { display: flex; gap: 10px; padding: 6px 0; border-top: 1px solid var(--line); }
+.bulk-preview li:first-child { border-top: 0; }
+.bulk-preview .t { flex: 1; min-width: 0; overflow-wrap: anywhere; }

@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import type { Item, LinkPreview, ListView, Priority } from "../../../shared/types.ts";
 import { api, errorText } from "../api.ts";
-import { PRIORITY_LABEL, Sheet, filledIn, dollars, parsePrice, useToast } from "../ui.tsx";
+import { PRIORITY_LABEL, PriceInput, Sheet, filledIn, dollars, parsePrice, useToast } from "../ui.tsx";
 
 /** Adds an item to the owner's list, or edits one. */
 export function ItemSheet({ listId, item, onSaved, onClose }: { listId: string; item?: Item; onSaved: (v: ListView) => void; onClose: () => void }) {
@@ -31,7 +31,7 @@ export function ItemSheet({ listId, item, onSaved, onClose }: { listId: string; 
       const p = await api<LinkPreview>("POST", "/api/preview", { url });
       if (firstLink.current.trim() !== url) return;
       setTitle(p.title);
-      if (p.priceCents != null) setPrice(String(p.priceCents / 100));
+      if (p.priceCents != null) setPrice(dollars(p.priceCents));
       const site = new URL(url).hostname.replace(/^www\./, "");
       setFillNote(p.priceCents != null ? `Filled in from ${site}. Check it before you save.` : `Filled in the name from ${site}. It didn't list a price, so add one yourself.`);
     } catch (e) {
@@ -118,7 +118,7 @@ export function ItemSheet({ listId, item, onSaved, onClose }: { listId: string; 
       </div>
       <div className="field">
         <label htmlFor="item-price">Price</label>
-        <input id="item-price" value={price} onChange={(e) => setPrice(e.target.value)} inputMode="decimal" placeholder="e.g. 30" />
+        <PriceInput id="item-price" value={price} onChange={setPrice} placeholder="Optional, e.g. 30.00" />
       </div>
       <div className="field">
         <span className="fieldlabel">How much do you want it?</span>

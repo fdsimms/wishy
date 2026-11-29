@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { Budget, Person, ShoppingView, Stage } from "../../../shared/types.ts";
 import { api, errorText } from "../api.ts";
-import { Avatar, TopBar, confetti, dollars, joinNames, money, parsePrice, pick, useToast } from "../ui.tsx";
+import { Avatar, PriceInput, TopBar, confetti, dollars, joinNames, money, parsePrice, pick, useToast } from "../ui.tsx";
 
 const STAGES: Stage[] = ["ordered", "arrived", "wrapped"];
 const STAGE_LABEL: Record<Stage, [string, string]> = { ordered: ["📦", "Ordered"], arrived: ["🏠", "Arrived"], wrapped: ["🎁", "Wrapped"] };
@@ -203,16 +203,7 @@ function BudgetForm({ initial, onSave, onCancel }: { initial: string; onSave: (v
         onSave(value);
       }}
     >
-      <input
-        className="plain-input"
-        aria-label="Budget in dollars"
-        inputMode="decimal"
-        placeholder="e.g. 100"
-        autoFocus
-        style={{ width: 110 }}
-        value={value}
-        onChange={(e) => setValue(e.target.value)}
-      />
+      <PriceInput label="Budget in dollars" placeholder="e.g. 100" autoFocus width={130} value={value} onChange={setValue} />
       <button className="btn small primary">Save</button>
       {initial && (
         <button type="button" className="btn ghost small danger" onClick={() => onSave("")}>

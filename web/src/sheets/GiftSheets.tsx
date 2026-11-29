@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { ListView } from "../../../shared/types.ts";
 import { api, errorText } from "../api.ts";
-import { Avatar, Sheet, filledIn, parsePrice, useToast } from "../ui.tsx";
+import { Avatar, PriceInput, Sheet, filledIn, parsePrice, useToast } from "../ui.tsx";
 
 /** A gift that isn't on the list, so the other gifters don't buy the same thing. */
 export function OffListSheet({ view, onSaved, onClose }: { view: ListView; onSaved: (v: ListView) => void; onClose: () => void }) {
@@ -44,7 +44,7 @@ export function OffListSheet({ view, onSaved, onClose }: { view: ListView; onSav
       </div>
       <div className="field">
         <label htmlFor="off-price">Price</label>
-        <input id="off-price" value={price} onChange={(e) => setPrice(e.target.value)} inputMode="decimal" placeholder="Optional" />
+        <PriceInput id="off-price" value={price} onChange={setPrice} placeholder="Optional" />
       </div>
       <div className="field">
         <label htmlFor="off-note">Note for the others</label>
