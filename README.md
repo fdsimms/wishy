@@ -10,6 +10,12 @@ Christmas wishlists for family and friends, at [frankiesimms.com/wishy](https://
 - Turn on automatic sharing for a group and everyone in it sees everyone else's lists, including
   new ones, with nothing to set up per list. Whoever made the group edits it and can invite people to it by email (no list
   needed first); anyone in it can leave. Lists you shared by hand stay shared if you leave.
+- Keep an item for only some of the people a list is shared with (Edit item, "Who can see this?"),
+  like something for the house you only want your wife to see. To everyone else it isn't there: not
+  on the list, not in the "x of y still up for grabs" counts, and trying to take it says what it says
+  for an item that's been removed. Only you see who it's for. If you narrow an item someone had
+  already said they're getting, they're emailed that it came off the list for them, and your screen
+  doesn't change, so it can't tell you they had. It stays kept for the same people on next year's list.
 - Add things one at a time, or tap "Add several" and paste a pile, one per line (`Wool socks $30`;
   a pasted link becomes the item's link). Prices are dollars only: the box takes digits and a
   decimal point, nothing else.

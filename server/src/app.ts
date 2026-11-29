@@ -279,8 +279,11 @@ export function createApp(db: DB, mailer: Mailer, config: Config) {
   const ownerName = (c: Context<Env>) => me(c).name || me(c).email.split("@")[0];
 
   app.patch("/api/items/:id", async (c) => {
-    const { item, claimers } = act.updateItem(db, me(c).id, c.req.param("id"), await body(c));
-    for (const u of claimers) sendQuietly(itemChangedEmail(u.email, ownerName(c), item.title, false, linkTo(`list/${item.list_id}`)));
+    const { item, claimers, dropped } = act.updateItem(db, me(c).id, c.req.param("id"), await body(c));
+    const gone = new Set(dropped.map((u) => u.id));
+    for (const u of claimers) {
+      sendQuietly(gone.has(u.id) ? itemChangedEmail(u.email, ownerName(c), item.title, true, linkTo("shopping")) : itemChangedEmail(u.email, ownerName(c), item.title, false, linkTo(`list/${item.list_id}`)));
+    }
     return c.json(viewOf(item.list_id, me(c).id));
   });
 

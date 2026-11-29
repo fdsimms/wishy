@@ -365,7 +365,7 @@ export function ListScreen({ id }: { id: string }) {
 
       {!owner && view.comments && <Comments comments={view.comments} ownerName={ownerName} run={run} listId={view.id} />}
 
-      {sheet?.kind === "item" && <ItemSheet listId={view.id} item={sheet.item} onSaved={setView} onClose={() => setSheet(null)} />}
+      {sheet?.kind === "item" && <ItemSheet listId={view.id} item={sheet.item} people={view.people} onSaved={setView} onClose={() => setSheet(null)} />}
       {sheet?.kind === "bulk" && <BulkSheet listId={view.id} onSaved={setView} onClose={() => setSheet(null)} />}
       {sheet?.kind === "share" && <ShareSheet view={view} onChanged={setView} onClose={() => setSheet(null)} />}
       {sheet?.kind === "settings" && <ListSettingsSheet view={view} onSaved={setView} onClose={() => setSheet(null)} />}
@@ -387,6 +387,12 @@ function ItemBody({ item: it, showPriority, after }: { item: Item; showPriority:
       <Thumb src={it.image} title={it.title} emoji={it.emoji} />
       <div className="itext">
         {showPriority && <PriorityBadge priority={it.priority} />}
+        {/* Only the owner is ever sent this: who the item is kept for. */}
+        {it.onlyFor && (
+          <span className="onlyfor">
+            <Icon name="lock" size={13} /> Only {it.onlyFor.length === 0 ? "you" : it.onlyFor.length > 3 ? `${it.onlyFor.length} people` : joinNames(it.onlyFor)}
+          </span>
+        )}
         <div className="head">
           <h3 className="title">{it.title}</h3>
           <span className="price">

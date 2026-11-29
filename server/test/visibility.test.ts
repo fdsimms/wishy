@@ -132,3 +132,22 @@ describe("ideas people keep for themselves", () => {
   });
 });
 
+describe("an item kept for only some of the people a list is shared with", () => {
+  it("is nowhere in anything its owner's other viewers get, before or after the reveal date", async () => {
+    const t = await family();
+    const added = await t.frankie.call("POST", `/api/lists/${t.listId}/items`, { title: "Bedroom wallpaper", audience: [t.mum.id] });
+    const id = added.json.items.find((i: { title: string }) => i.title === "Bedroom wallpaper").id as string;
+    await t.mum.call("POST", `/api/items/${id}/claim`);
+    for (const day of [new Date(2026, 11, 2, 9), new Date(2026, 11, 28, 9)]) {
+      t.clock.now = day;
+      for (const r of [
+        await t.dad.call("GET", `/api/lists/${t.listId}`),
+        await t.dad.call("GET", "/api/home"),
+        await t.dad.call("GET", "/api/shopping"),
+        await t.dad.call("POST", `/api/items/${id}/claim`),
+        await t.stranger.call("GET", `/api/lists/${t.listId}`),
+      ]) expect(JSON.stringify(r.json)).not.toMatch(/wallpaper/i);
+    }
+  });
+});
+

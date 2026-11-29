@@ -160,6 +160,18 @@ const MIGRATIONS = [
   );
   CREATE INDEX saved_ideas_user ON saved_ideas(user_id, for_user_id);
   `,
+  `
+  -- An item can be kept from some of the people a list is shared with. restricted = 1 means only the
+  -- people in item_audience (and the owner) can see it at all. restricted = 0, the default, means
+  -- everyone the list is shared with. A restricted item with nobody in item_audience is seen by no one
+  -- but its owner, so people leaving the list can never make it visible to everyone else.
+  ALTER TABLE items ADD COLUMN restricted INTEGER NOT NULL DEFAULT 0;
+  CREATE TABLE item_audience (
+    item_id TEXT NOT NULL REFERENCES items(id) ON DELETE CASCADE,
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    PRIMARY KEY (item_id, user_id)
+  );
+  `,
 ];
 
 export function openDb(path: string): DB {
