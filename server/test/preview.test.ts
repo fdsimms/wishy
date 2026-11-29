@@ -28,6 +28,10 @@ describe("reading a store page", () => {
     });
   });
 
+  it("drops trademark signs from the name", () => {
+    expect(parsePreview(`<meta property="og:title" content="Fire Emblem™: Fortune&#39;s Weave® (Switch 2)">`).title).toBe("Fire Emblem: Fortune's Weave (Switch 2)");
+  });
+
   it("finds the page's picture, as an https address only", () => {
     const base = new URL("https://shop.example.com/p/1");
     expect(parsePreview(`<title>X</title><meta property="og:image" content="/img/a.jpg">`, base).image).toBe("https://shop.example.com/img/a.jpg");

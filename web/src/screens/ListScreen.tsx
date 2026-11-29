@@ -125,15 +125,19 @@ export function ListScreen({ id }: { id: string }) {
   const ownerName = view.owner.name;
   const revealing = owner && view.seesGifts && !plainView;
 
+  // Hide the priority badge when every item has the same one: it says nothing then.
+  const mixedPriorities = new Set(view.items.map((i) => i.priority)).size > 1 || view.items.length === 1;
+
   return (
-    <>
+    <div className="listpage">
       <TopBar back />
       {owner ? (
         <div className="row" style={{ marginTop: 4, alignItems: "flex-start" }}>
           <div className="spacer">
             <h1>Your wish list</h1>
             <p className="hint" style={{ margin: "4px 0 0" }}>
-              {view.title}
+              {view.title} · {view.items.length === 1 ? "1 wish" : `${view.items.length} wishes`}
+              {view.items.length > 1 && ". Use Arrange to put your favorites first."}
             </p>
           </div>
           <button className="btn small" onClick={() => setSheet({ kind: "settings" })}>
@@ -179,12 +183,12 @@ export function ListScreen({ id }: { id: string }) {
                   {view.revealOn ? `You'll find out on ${longDate(view.revealOn)}.` : "You've chosen never to find out."}
                 </>
               )}
-              <div className="row wrapok" style={{ marginTop: 8 }}>
-                <span className="hint">{view.people.length ? `Shared with ${joinNames(view.people)}` : "Not shared with anyone yet"}</span>
-                <button className="btn small" onClick={() => setSheet({ kind: "share" })}>
-                  {view.people.length ? "Change who sees it" : "Share"}
-                </button>
+              <div className="hint" style={{ marginTop: 8 }}>
+                {view.people.length ? `Shared with ${joinNames(view.people)}` : "Not shared with anyone yet"}
               </div>
+              <button className="btn ghost small" style={{ marginLeft: -8 }} onClick={() => setSheet({ kind: "share" })}>
+                {view.people.length ? "Change who sees it" : "Share"}
+              </button>
             </div>
           </div>
         ) : (
@@ -232,7 +236,9 @@ export function ListScreen({ id }: { id: string }) {
           </div>
         )}
 
-        {!revealing && view.items.map((it, i) => (
+        {!revealing && (
+        <div className={`items${arranging ? " arranging" : ""}`}>
+        {view.items.map((it, i) => (
           <div
             key={it.id}
             ref={(el) => {
@@ -243,7 +249,7 @@ export function ListScreen({ id }: { id: string }) {
           >
             {/* A gift someone is getting is wrapped, with a bow: red for yours, green for everyone else's (styles.css, "Wrapped gifts"). */}
             {wrapped(it, view.seesGifts) && <Bow />}
-            <ItemBody item={it} />
+            <ItemBody item={it} showPriority={mixedPriorities} after={owner && !arranging ? <button className="btn small" style={{ alignSelf: "flex-start" }} onClick={() => setSheet({ kind: "item", item: it })}>Edit</button> : undefined} />
             {view.seesGifts && it.claims && <ClaimTags item={it} meId={me.id} />}
             {owner && arranging ? (
               <div className="actions">
@@ -271,17 +277,13 @@ export function ListScreen({ id }: { id: string }) {
                   </button>
                 )}
               </div>
-            ) : owner ? (
-              <div className="actions">
-                <button className="btn small" onClick={() => setSheet({ kind: "item", item: it })}>
-                  Edit
-                </button>
-              </div>
-            ) : (
+            ) : owner ? null : (
               <GifterActions item={it} run={run} ownerName={ownerName} />
             )}
           </div>
         ))}
+        </div>
+        )}
       </div>
 
       {view.seesGifts && view.offList && !revealing && (
@@ -363,7 +365,7 @@ export function ListScreen({ id }: { id: string }) {
       {sheet?.kind === "settings" && <ListSettingsSheet view={view} onSaved={setView} onClose={() => setSheet(null)} />}
       {sheet?.kind === "offlist" && <OffListSheet view={view} onSaved={setView} onClose={() => setSheet(null)} />}
       {sheet?.kind === "idea" && <IdeaSheet view={view} onSaved={setView} onClose={() => setSheet(null)} />}
-    </>
+    </div>
   );
 }
 
@@ -372,12 +374,12 @@ const isTaken = (it: Item) => !it.openEnded && taken(it) >= it.qty;
 
 const wrapped = (it: Item, seesGifts: boolean) => seesGifts && (it.claims?.length ?? 0) > 0;
 
-function ItemBody({ item: it }: { item: Item }) {
+function ItemBody({ item: it, showPriority, after }: { item: Item; showPriority: boolean; after?: React.ReactNode }) {
   return (
     <div className="itembody">
-      <Thumb src={it.image} priority={it.priority} />
+      <Thumb src={it.image} priority={it.priority} title={it.title} emoji={it.emoji} />
       <div className="itext">
-        <PriorityBadge priority={it.priority} />
+        {showPriority && <PriorityBadge priority={it.priority} />}
         <div className="head">
           <h3 className="title">{it.title}</h3>
           <span className="price">
@@ -396,6 +398,7 @@ function ItemBody({ item: it }: { item: Item }) {
             ))}
           </div>
         )}
+        {after}
       </div>
     </div>
   );
@@ -575,7 +578,7 @@ function Reveal({ view, meId, onPlain }: { view: ListView; meId: string; onPlain
         id: it.id,
         inside: (
           <div className="itembody">
-            <Thumb src={it.image} priority={it.priority} size={72} />
+            <Thumb src={it.image} priority={it.priority} title={it.title} emoji={it.emoji} size={72} />
             <div className="itext">
               {givers.length ? (
                 <>

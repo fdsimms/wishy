@@ -42,6 +42,8 @@ export interface Item {
   links: Link[];
   /** A picture of it (an https address on the store's site), or "" for none. */
   image: string;
+  /** An emoji the owner picked as its icon, or "" to let the app choose one from its name. */
+  emoji: string;
   /** Absent, not empty, when the viewer may not see gifts (see `seesGifts` on the server). */
   claims?: Claim[];
 }

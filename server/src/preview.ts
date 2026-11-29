@@ -193,7 +193,8 @@ export function parsePreview(html: string, base?: URL): LinkPreview {
     toCents(meta(html, "product:price:amount", "og:price:amount", "price")) ??
     null;
   const image = pageImage(html, product, base);
-  return { title: title.slice(0, 120), priceCents, image };
+  // Stores put trademark signs in names ("Fire Emblem™"); a wishlist reads better without them.
+  return { title: title.replace(/[™®℠©]/g, "").replace(/\s+/g, " ").trim().slice(0, 120), priceCents, image };
 }
 
 /** The page's main picture as an https address: Open Graph first, then the Product's own. Never fetched here, only passed on. */

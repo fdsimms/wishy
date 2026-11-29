@@ -57,6 +57,7 @@ interface ItemRow {
   open_ended: number;
   links: string;
   image: string;
+  emoji: string;
 }
 
 interface ClaimRow {
@@ -88,7 +89,7 @@ export function listView(db: DB, list: ListRow, viewerId: string, today: string)
     : viewers.filter((v) => v.id !== viewerId).map((v) => ({ id: v.id, name: displayName(v) }));
 
   const itemRows = db
-    .prepare("SELECT id, title, notes, price_cents, priority, qty, open_ended, links, image FROM items WHERE list_id = ? AND removed_at IS NULL ORDER BY position")
+    .prepare("SELECT id, title, notes, price_cents, priority, qty, open_ended, links, image, emoji FROM items WHERE list_id = ? AND removed_at IS NULL ORDER BY position")
     .all(list.id) as unknown as ItemRow[];
 
   const claimRows = gifts
@@ -110,6 +111,7 @@ export function listView(db: DB, list: ListRow, viewerId: string, today: string)
       openEnded: !!r.open_ended,
       links: JSON.parse(r.links) as Link[],
       image: r.image,
+      emoji: r.emoji,
     };
     if (gifts) item.claims = claimRows.filter((c) => c.item_id === r.id).map(toClaim);
     return item;

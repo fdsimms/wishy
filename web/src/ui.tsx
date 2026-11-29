@@ -41,15 +41,50 @@ export function Nothing({ icon = "🎁", children }: { icon?: string; children: 
   );
 }
 
-/** An item's picture, or a stand-in present tinted by how much it's wanted. A picture that won't load falls back to the stand-in. */
-export function Thumb({ src, priority, size = 88 }: { src: string; priority: Priority; size?: number }) {
+/** Icons an owner can pick for an item with no picture, with what to call each. */
+export const ICONS: [string, string][] = [
+  ["🎮", "Video games"], ["📚", "Books"], ["👕", "Clothes"], ["🧦", "Socks"], ["🎧", "Headphones"], ["📱", "Gadgets"],
+  ["🍳", "Kitchen"], ["☕", "Coffee"], ["🧸", "Toys"], ["🎨", "Art"], ["⚽", "Sports"], ["🥾", "Outdoors"],
+  ["💄", "Beauty"], ["🌱", "Garden"], ["🎵", "Music"], ["💎", "Jewelry"], ["🛋️", "Home"], ["🎁", "Something else"],
+];
+
+const GUESSES: [RegExp, string][] = [
+  [/switch|nintendo|playstation|ps5|xbox|zelda|mario|pokemon|video game|game\b|lego/i, "🎮"],
+  [/book|novel|atlas|paperback|kindle|magazine/i, "📚"],
+  [/sock/i, "🧦"],
+  [/headphone|earbud|airpod|speaker/i, "🎧"],
+  [/phone|tablet|ipad|laptop|charger|camera|watch|drone/i, "📱"],
+  [/coffee|espresso|aeropress|kettle|tea\b|mug/i, "☕"],
+  [/pan\b|pot\b|knife|oven|cook|bake|kitchen|blender|apron/i, "🍳"],
+  [/toy|plush|doll|puzzle|stuffed/i, "🧸"],
+  [/paint|sketch|craft|knit|yarn|art\b|pencil/i, "🎨"],
+  [/ball|bike|yoga|golf|tennis|soccer|gym|running|ski/i, "⚽"],
+  [/hik|boot|tent|camp|backpack|jacket/i, "🥾"],
+  [/perfume|makeup|lipstick|skincare|lotion|candle|soap/i, "💄"],
+  [/garden|plant|seed|glove|flower/i, "🌱"],
+  [/guitar|piano|vinyl|record|ukulele|album/i, "🎵"],
+  [/ring|necklace|earring|bracelet|jewel/i, "💎"],
+  [/shirt|sweater|hoodie|scarf|hat\b|coat|dress|jeans|pajama|slipper/i, "👕"],
+  [/blanket|pillow|lamp|rug|towel|sheet|chair|shelf/i, "🛋️"],
+];
+
+/** An icon for an item, from its name; "" when nothing fits. */
+export function guessIcon(title: string): string {
+  return GUESSES.find(([re]) => re.test(title))?.[1] ?? "";
+}
+
+/**
+ * An item's picture, or a stand-in tile tinted by how much it's wanted: the icon the owner picked,
+ * else one guessed from its name, else a little present. A picture that won't load falls back to the tile.
+ */
+export function Thumb({ src, priority, title = "", emoji = "", size = 88 }: { src: string; priority: Priority; title?: string; emoji?: string; size?: number }) {
   const [broken, setBroken] = useState(false);
   useEffect(() => setBroken(false), [src]);
-  return src && !broken ? (
-    <img className="thumb" src={src} alt="" width={size} height={size} loading="lazy" referrerPolicy="no-referrer" onError={() => setBroken(true)} />
-  ) : (
-    <span className={`thumb ph ${priority}`} style={{ width: size, height: size }} aria-hidden="true">
-      <GiftBox size={size * 0.6} />
+  if (src && !broken) return <img className="thumb" src={src} alt="" width={size} height={size} loading="lazy" referrerPolicy="no-referrer" onError={() => setBroken(true)} />;
+  const icon = emoji || guessIcon(title);
+  return (
+    <span className={`thumb ph ${priority}`} style={{ width: size, height: size, fontSize: size * 0.5 }} aria-hidden="true">
+      {icon || <GiftBox size={size * 0.6} />}
     </span>
   );
 }
