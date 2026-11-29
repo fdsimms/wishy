@@ -92,6 +92,8 @@ export interface ListView {
   seesGifts: boolean;
   /** The owner sees everyone it's shared with; a gifter sees the other gifters. */
   people: (Person & { email?: string; viaGroup?: string })[];
+  /** The groups you and the list's owner are both in. Always empty on your own list. */
+  ownerGroups: string[];
   items: Item[];
   offList?: OffListGift[];
   ideas?: Idea[];
@@ -101,7 +103,16 @@ export interface ListView {
 
 export interface HomeView {
   mine: { id: string; title: string; itemCount: number; viewerCount: number }[];
-  shared: { id: string; title: string; owner: Person; itemCount: number; availableCount: number; newComments: number }[];
+  shared: {
+    id: string;
+    title: string;
+    owner: Person;
+    itemCount: number;
+    availableCount: number;
+    newComments: number;
+    /** The names of the groups you and the list's owner are both in. Empty when there are none. */
+    groups: string[];
+  }[];
   shopping: { gifts: number; people: number; notBought: number; saved: number };
 }
 

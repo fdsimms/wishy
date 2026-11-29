@@ -247,6 +247,11 @@ export function ListScreen({ id, share }: { id: string; share?: boolean }) {
             <div>
               <h1>{ownerName}'s list</h1>
               <p className="hint">{view.title}</p>
+              {view.ownerGroups.length > 0 && (
+                <p className="hint groupline">
+                  <Icon name="users" size={13} /> {view.ownerGroups.join(", ")}
+                </p>
+              )}
             </div>
           </div>
           {view.items.length > 0 && (
