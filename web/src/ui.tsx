@@ -1,6 +1,7 @@
-import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import type { Me, Person, Priority } from "../../shared/types.ts";
 import { ICONS, guessIcon } from "../../shared/icons.ts";
+import { isBusy, subscribeBusy } from "./api.ts";
 
 export const PRIORITY_LABEL: Record<Priority, string> = { really: "Really want", like: "Would like", idea: "Just an idea" };
 
@@ -290,6 +291,67 @@ export function Logo({ size = 22 }: { size?: number }) {
       <path d="M12 7.5C12 7.5 9.5 7.5 8.3 6.4 7.2 5.4 7.4 3.6 8.8 3.4 10.4 3.2 11.6 5.4 12 7.5z" fill="currentColor" />
       <path d="M12 7.5C12 7.5 14.5 7.5 15.7 6.4 16.8 5.4 16.6 3.6 15.2 3.4 13.6 3.2 12.4 5.4 12 7.5z" fill="currentColor" />
     </svg>
+  );
+}
+
+/** True once `active` has stayed true for `ms`, so a note or a bar shows only when something is slow. */
+export function useAfter(active: boolean, ms: number): boolean {
+  const [late, setLate] = useState(false);
+  useEffect(() => {
+    if (!active) return setLate(false);
+    const t = setTimeout(() => setLate(true), ms);
+    return () => clearTimeout(t);
+  }, [active, ms]);
+  return late;
+}
+
+/** A gray block where something will be, while it loads. */
+export function Skeleton({ h = 16, w, r }: { h?: number; w?: number | string; r?: number }) {
+  return <div className="skeleton" style={{ height: h, width: w, borderRadius: r }} />;
+}
+
+/**
+ * Under a screen that's loading. It says nothing for the first few seconds. After that it explains,
+ * since the server stops when nobody's using it and takes a few seconds to start; after a long time it
+ * says so and, if given a way to, offers Try again.
+ */
+export function SlowNote({ onRetry }: { onRetry?: () => void }) {
+  const slow = useAfter(true, 3500);
+  const stuck = useAfter(true, 12000);
+  if (!slow) return null;
+  return (
+    <div className="slow-note" role="status">
+      <p>{stuck ? "This is taking longer than it should. Check your connection, then try again." : "Still loading. If no one has used Wishy for a while, it can take a few seconds to start."}</p>
+      {stuck && onRetry && (
+        <button className="btn small" onClick={onRetry}>
+          Try again
+        </button>
+      )}
+    </div>
+  );
+}
+
+/** A thin bar across the top while anything is waiting for the server for more than a moment. */
+export function NetworkBar() {
+  const busy = useSyncExternalStore(subscribeBusy, isBusy);
+  const show = useAfter(busy, 400);
+  useEffect(() => {
+    document.body.classList.toggle("is-busy", busy);
+    return () => document.body.classList.remove("is-busy");
+  }, [busy]);
+  return busy && show ? <div className="netbar" role="progressbar" aria-label="Working" /> : null;
+}
+
+/** The header before we know who you are: the name, and a gray block where you'll be. */
+export function ShellBar() {
+  return (
+    <header className="topbar">
+      <span className="brand">
+        <Logo />
+        Wishy
+      </span>
+      <Skeleton h={28} w={88} r={14} />
+    </header>
   );
 }
 

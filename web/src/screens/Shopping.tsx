@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import type { Budget, Person, SavedIdea, ShoppingView, Stage } from "../../../shared/types.ts";
 import { SavedIdeaSheet } from "../sheets/SavedIdeaSheet.tsx";
+import { ShoppingSkeleton } from "../skeletons.tsx";
 import type { IconName } from "../ui.tsx";
 import { api, errorText } from "../api.ts";
-import { Avatar, Icon, Nothing, PriceInput, TopBar, useTitle, confetti, dollars, joinNames, money, parsePrice, useToast } from "../ui.tsx";
+import { Avatar, Icon, Nothing, PriceInput, SlowNote, TopBar, useTitle, confetti, dollars, joinNames, money, parsePrice, useToast } from "../ui.tsx";
 
 const STAGES: Stage[] = ["ordered", "arrived", "wrapped"];
 const STAGE_LABEL: Record<Stage, [IconName, string]> = { ordered: ["package", "Ordered"], arrived: ["home", "Arrived"], wrapped: ["gift", "Wrapped"] };
@@ -22,7 +23,10 @@ export function Shopping() {
   const [sheet, setSheet] = useState<{ person: Person; idea?: SavedIdea } | null>(null);
   const busy = useRef(false);
 
-  const load = () => api<ShoppingView>("GET", "/api/shopping").then(setData, (e) => setError(errorText(e)));
+  const load = () => {
+    setError("");
+    return api<ShoppingView>("GET", "/api/shopping").then(setData, (e) => setError(errorText(e)));
+  };
   useEffect(() => {
     load();
     api<Person[]>("GET", "/api/people").then(setEveryone, () => {});
@@ -63,7 +67,19 @@ export function Shopping() {
     return (
       <>
         <TopBar back />
-        {error ? <p className="error">{error}</p> : <p className="empty">Loading…</p>}
+        {error ? (
+          <>
+            <p className="error">{error}</p>
+            <button className="btn" style={{ marginTop: 16 }} onClick={load}>
+              Try again
+            </button>
+          </>
+        ) : (
+          <>
+            <ShoppingSkeleton />
+            <SlowNote onRetry={load} />
+          </>
+        )}
       </>
     );
 

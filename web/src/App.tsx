@@ -2,7 +2,8 @@ import { useCallback, useEffect, useState } from "react";
 import type { Me } from "../../shared/types.ts";
 import { api, ApiError, errorText } from "./api.ts";
 import { useRoute } from "./route.ts";
-import { MeContext, ToastProvider } from "./ui.tsx";
+import { MeContext, NetworkBar, ShellBar, SlowNote, ToastProvider } from "./ui.tsx";
+import { HomeSkeleton, ListSkeleton, ShoppingSkeleton } from "./skeletons.tsx";
 import { SignIn, NamePrompt } from "./screens/SignIn.tsx";
 import { Home } from "./screens/Home.tsx";
 import { ListScreen } from "./screens/ListScreen.tsx";
@@ -29,7 +30,15 @@ export function App() {
 
   let screen;
   if (route.name === "signin") screen = <SignIn token={route.token} listId={route.listId} onSignedIn={load} />;
-  else if (state.kind === "loading") screen = <p className="empty center">Loading…</p>;
+  else if (state.kind === "loading")
+    // Before we know who you are: the page's shape, so nothing jumps, and a note if it takes a while.
+    screen = (
+      <>
+        <ShellBar />
+        {route.name === "list" ? <ListSkeleton /> : route.name === "shopping" ? <ShoppingSkeleton /> : <HomeSkeleton />}
+        <SlowNote onRetry={load} />
+      </>
+    );
   else if (state.kind === "error")
     screen = (
       <div className="center">
@@ -48,5 +57,10 @@ export function App() {
       </MeContext.Provider>
     );
 
-  return <ToastProvider>{screen}</ToastProvider>;
+  return (
+    <ToastProvider>
+      <NetworkBar />
+      {screen}
+    </ToastProvider>
+  );
 }

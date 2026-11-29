@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import type { Group, HomeView } from "../../../shared/types.ts";
 import { api, errorText } from "../api.ts";
-import { Avatar, Icon, Nothing, TopBar, useMe, useSnow, useTitle } from "../ui.tsx";
+import { Avatar, Icon, Nothing, SlowNote, TopBar, useMe, useSnow, useTitle } from "../ui.tsx";
+import { HomeListsSkeleton } from "../skeletons.tsx";
 import { NewListSheet } from "../sheets/NewListSheet.tsx";
 import { NameSheet } from "../sheets/NameSheet.tsx";
 import { GroupsSheet } from "../sheets/GroupsSheet.tsx";
@@ -194,11 +195,10 @@ export function Home({ onSignedOut, onMeChanged }: { onSignedOut: () => void; on
             </div>
           )}
           {!home && !error && (
-            <div className="section" role="status" aria-label="Loading your lists">
-              <div className="skeleton" style={{ height: 24, width: "50%" }} />
-              <div className="skeleton" style={{ height: 80 }} />
-              <div className="skeleton" style={{ height: 80 }} />
-            </div>
+            <>
+              <HomeListsSkeleton />
+              <SlowNote onRetry={load} />
+            </>
           )}
           {home && (sharedFirst ? (
             <>
