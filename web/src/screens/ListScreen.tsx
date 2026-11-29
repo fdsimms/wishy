@@ -197,7 +197,7 @@ export function ListScreen({ id }: { id: string }) {
             <Icon name="lock" className="em" size={20} />
             <div className="banner-text">
               <p>
-                <b>Shh!</b> {ownerName} can't see what's been bought, the gifts not on the list, the ideas or the comments.
+                <b>Shh!</b> {ownerName} can't see what's been bought, any gifts that aren't on the list, or the ideas and comments.
               </p>
             </div>
           </div>
@@ -224,7 +224,7 @@ export function ListScreen({ id }: { id: string }) {
         )}
         {owner && arranging && (
           <div className="row">
-            <span className="hint spacer">Drag a card by its Drag button, or use the Up and Down buttons, to put what you want most at the top. Everyone sees this order.</span>
+            <span className="hint spacer">Use Drag, Up or Down to put what you want most at the top. Everyone sees this order.</span>
             <button className="btn primary" onClick={() => setArranging(false)}>
               Done
             </button>
@@ -483,7 +483,7 @@ function GifterActions({ item: it, run, ownerName }: { item: Item; run: (m: stri
     // Separate from leaving the gift: "Undo" here used to take you off it altogether.
     if (mine.status === "bought")
       buttons.push(
-        <button key="nb" className="btn small" onClick={() => run("PATCH", `/api/claims/${mine.id}`, { status: "getting" }, "Marked as not bought yet")}>
+        <button key="nb" className="btn small" onClick={() => run("PATCH", `/api/claims/${mine.id}`, { status: "getting" }, "Moved back to not bought yet.")}>
           Not bought yet
         </button>,
       );
@@ -567,7 +567,7 @@ function Comments({ comments, ownerName, listId, run }: { comments: Comment[]; o
 }
 
 /**
- * Reveal day: every gift is a box to tap open, "From Mum" inside. Items nobody got are boxes too,
+ * Reveal day: every gift is a box to tap open, "From Mom" inside. Items nobody got are boxes too,
  * so the owner sees what's coming to next year's list. Which boxes are open is remembered on this
  * phone only, as a convenience.
  */
@@ -619,7 +619,7 @@ function Reveal({ view, meId, onPlain }: { view: ListView; meId: string; onPlain
                 <>
                   <div className="from nobody">Nobody got this one</div>
                   <h3>{it.title}</h3>
-                  <div className="hint">"Start next year's list" (in Edit list) will bring it along.</div>
+                  <div className="hint">Use "Start next year's list" (in Edit list) to bring it along.</div>
                 </>
               )}
             </div>

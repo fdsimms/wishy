@@ -60,7 +60,7 @@ export function SignIn({ token, listId, onSignedIn }: { token?: string; listId?:
   const verify = async (e: React.FormEvent) => {
     e.preventDefault();
     if (code.length !== 6) {
-      setError("The code is 6 numbers. You'll find it in the newest email from Wishy.");
+      setError("The code has 6 digits. You'll find it in the newest email from Wishy.");
       document.getElementById("signin-code")?.focus();
       return;
     }
@@ -98,12 +98,12 @@ export function SignIn({ token, listId, onSignedIn }: { token?: string; listId?:
           <button className="btn primary full" disabled={busy}>
             {busy ? "Sending…" : "Send sign-in link"}
           </button>
-          <p className="hint">Wishy is invite-only. If nobody has shared a list with this address yet, no email is sent.</p>
+          <p className="hint">Wishy is invite-only. If no one has shared a list with this address yet, we won't send an email.</p>
         </form>
       ) : (
         <form onSubmit={verify}>
           <p style={{ margin: 0 }}>
-            If {email} has an account, we've sent it a link. Open it on this device, or type the 6-digit code from the email here.
+            If {email} has an account, we just sent it a sign-in link. Open it on this device, or type the 6-digit code from the email below.
           </p>
           <div className="field">
             <label htmlFor="signin-code">Code</label>
@@ -128,7 +128,7 @@ export function NamePrompt({ suggested, onDone }: { suggested?: string; onDone: 
   const [error, setError] = useState("");
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!filledIn(name, "your-name", "Type the name people should see.", setError)) return;
+    if (!filledIn(name, "your-name", "Type a name so people know it's you.", setError)) return;
     try {
       await api("PATCH", "/api/me", { name });
       onDone();
@@ -138,7 +138,7 @@ export function NamePrompt({ suggested, onDone }: { suggested?: string; onDone: 
   };
   return (
     <form className="welcome" onSubmit={save}>
-      <Hero title="Welcome to Wishy" line="Let's get you set up. It takes a few seconds." />
+      <Hero title="Welcome to Wishy" line="Let's get you set up. It only takes a moment." />
       <div className="field">
         <label htmlFor="your-name">What should people call you?</label>
         <input id="your-name" autoComplete="given-name" placeholder="e.g. Mom, or Frankie" value={name} onChange={(e) => setName(e.target.value)} />

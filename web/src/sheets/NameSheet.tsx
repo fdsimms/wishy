@@ -8,7 +8,7 @@ export function NameSheet({ onSaved, onClose }: { onSaved: () => void; onClose: 
   const [name, setName] = useState(me.name);
   const [error, setError] = useState("");
   const save = async () => {
-    if (!filledIn(name, "change-name", "Type the name people should see.", setError)) return;
+    if (!filledIn(name, "change-name", "Type a name so people know it's you.", setError)) return;
     try {
       await api("PATCH", "/api/me", { name });
       toast("Saved. Everyone now sees your new name.");

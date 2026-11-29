@@ -13,9 +13,9 @@ export function OffListSheet({ view, onSaved, onClose }: { view: ListView; onSav
   const [error, setError] = useState("");
 
   const save = async () => {
-    if (!filledIn(title, "off-title", "Say what you got first, under What did you get?", setError)) return;
+    if (!filledIn(title, "off-title", "Say what you got first.", setError)) return;
     const priceCents = parsePrice(price);
-    if (priceCents === undefined) return setError("The price should be a number, like 30 or 29.99.");
+    if (priceCents === undefined) return setError("That doesn't look like a price. Try 30 or 29.99.");
     try {
       onSaved(await api<ListView>("POST", `/api/lists/${view.id}/offlist`, { title, priceCents, note, withUserIds: withIds }));
       toast("Added. Everyone else can see it now.");
@@ -76,7 +76,7 @@ export function IdeaSheet({ view, onSaved, onClose }: { view: ListView; onSaved:
   const [url, setUrl] = useState("");
   const [error, setError] = useState("");
   const save = async () => {
-    if (!filledIn(title, "idea-title", "Type the idea first.", setError)) return;
+    if (!filledIn(title, "idea-title", "Type your idea first.", setError)) return;
     try {
       onSaved(await api<ListView>("POST", `/api/lists/${view.id}/ideas`, { title, url }));
       onClose();
@@ -95,7 +95,7 @@ export function IdeaSheet({ view, onSaved, onClose }: { view: ListView; onSaved:
       }
     >
       <p className="hint" style={{ margin: 0 }}>
-        Ideas show to everyone except {view.owner.name}. Anyone can pick one up.
+        Everyone except {view.owner.name} can see ideas, and anyone can pick one up.
       </p>
       <div className="field">
         <label htmlFor="idea-title">Idea</label>

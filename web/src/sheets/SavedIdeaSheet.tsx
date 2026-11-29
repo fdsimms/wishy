@@ -16,7 +16,7 @@ export function SavedIdeaSheet({ person, idea, onSaved, onClose }: { person: Per
   const save = async () => {
     if (!filledIn(title, "saved-title", "Give the idea a name first.", setError)) return;
     const priceCents = parsePrice(price);
-    if (priceCents === undefined) return setError("The price should be a number, like 30 or 29.99.");
+    if (priceCents === undefined) return setError("That doesn't look like a price. Try 30 or 29.99.");
     setSaving(true);
     setError("");
     try {

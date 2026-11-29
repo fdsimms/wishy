@@ -16,7 +16,7 @@ export function BulkSheet({ listId, onSaved, onClose }: { listId: string; onSave
 
   const save = async () => {
     if (!drafts.length) {
-      setError("Type or paste at least one thing first, one per line.");
+      setError("Type or paste at least one thing first, with one item on each line.");
       document.getElementById("bulk-text")?.focus();
       return;
     }
@@ -55,7 +55,7 @@ export function BulkSheet({ listId, onSaved, onClose }: { listId: string; onSave
           onChange={(e) => setText(e.target.value)}
           placeholder={"Wool hiking socks $30\nCascadia board game $29.99\nhttps://www.rei.com/product/aeropress-go"}
         />
-        <span className="hint">Put a price at the end of a line with a $. A pasted link becomes that item's link. You can fix names, quantities and notes after.</span>
+        <span className="hint">Put a price at the end of a line with a $. A pasted link becomes that item's link. You can fix names, quantities and notes afterward.</span>
       </div>
       {drafts.length > 0 && (
         <div className="card">

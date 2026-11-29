@@ -51,9 +51,9 @@ export function ItemSheet({ listId, item, people, onSaved, onClose }: { listId: 
   };
 
   const save = async () => {
-    if (!filledIn(title, "item-title", "Give it a name first, under What is it?", setError)) return;
+    if (!filledIn(title, "item-title", "Give it a name first.", setError)) return;
     const priceCents = parsePrice(price);
-    if (priceCents === undefined) return setError("The price should be a number, like 30 or 29.99.");
+    if (priceCents === undefined) return setError("That doesn't look like a price. Try 30 or 29.99.");
     if (only && !chosen.length) return setError("Pick at least one person, or choose Everyone.");
     setSaving(true);
     setError("");
