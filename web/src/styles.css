@@ -264,6 +264,7 @@ button, input, select, textarea { overflow-wrap: normal; }
 .opener:focus-visible { outline: none; }
 .opener:focus-visible::after { outline: 2px solid var(--pine); outline-offset: 2px; }
 .item.tappable .links a { position: relative; z-index: 1; }
+.item.tappable .actions { position: relative; z-index: 1; }
 .item.dragging { position: relative; z-index: 5; box-shadow: var(--float); cursor: grabbing; }
 .item.drop-above { box-shadow: 0 -4px 0 -1px var(--pine); }
 .item.drop-below { box-shadow: 0 4px 0 -1px var(--pine); }

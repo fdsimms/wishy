@@ -92,11 +92,13 @@ export function ListScreen({ id, share }: { id: string; share?: boolean }) {
    */
   const move = (index: number, delta: number) => {
     if (!view) return;
-    const items = [...view.items];
+    // Only what's on the list is arranged; drafts stay after it.
+    const items = view.items.filter((x) => !x.draft);
     const [item] = items.splice(index, 1);
     items.splice(index + delta, 0, item);
-    setView({ ...view, items });
-    api("PUT", `/api/lists/${id}/order`, { itemIds: items.map((x) => x.id) }).catch((e) => {
+    const all = [...items, ...view.items.filter((x) => x.draft)];
+    setView({ ...view, items: all });
+    api("PUT", `/api/lists/${id}/order`, { itemIds: all.map((x) => x.id) }).catch((e) => {
       toast(errorText(e));
       api<ListView>("GET", `/api/lists/${id}`).then(setView, () => {});
     });
@@ -128,7 +130,7 @@ export function ListScreen({ id, share }: { id: string; share?: boolean }) {
   const startDrag = (e: React.PointerEvent, from: number) => {
     if (e.button !== 0 || dragging.current) return;
     e.currentTarget.setPointerCapture(e.pointerId);
-    const mids = itemEls.current.slice(0, view?.items.length).map((el) => {
+    const mids = itemEls.current.slice(0, view?.items.filter((x) => !x.draft).length).map((el) => {
       const r = el!.getBoundingClientRect();
       return r.top + window.scrollY + r.height / 2;
     });
@@ -173,15 +175,18 @@ export function ListScreen({ id, share }: { id: string; share?: boolean }) {
   const gifter = !owner;
 
   // Hide the priority badge when every item has the same one: it says nothing then.
-  const mixedPriorities = new Set(view.items.map((i) => i.priority)).size > 1 || view.items.length === 1;
+  // Drafts are the owner's alone, so they aren't part of the list as everyone else sees it.
+  const listed = view.items.filter((i) => !i.draft);
+  const drafts = view.items.filter((i) => i.draft);
+  const mixedPriorities = new Set(listed.map((i) => i.priority)).size > 1 || listed.length === 1;
 
   // A gifter sees what they can still get first, in the owner's order, with their own gifts among
   // them. What someone else has fully taken goes underneath, quietly: it's done, and the reason to
   // open a list is to find what isn't.
-  const order = view.items.map((it, i) => ({ it, i }));
+  const order = listed.map((it, i) => ({ it, i }));
   const doneByOthers = (it: Item) => gifter && isTaken(it) && !it.claims?.some((c) => c.mine);
   // Sorting and filtering never apply while arranging: the order being arranged is the whole list's.
-  const categories = categoryOptions(view.items.map((i) => i.category));
+  const categories = categoryOptions(listed.map((i) => i.category));
   const chosenCategory = categories.some((c) => c.value === category) ? category : "";
   const chosenShow = gifter ? show : "all";
   const narrowed = arranging
@@ -193,11 +198,12 @@ export function ListScreen({ id, share }: { id: string; share?: boolean }) {
   const narrowing = !arranging && (chosenCategory !== "" || chosenShow !== "all");
   const open = narrowed.filter(({ it }) => !doneByOthers(it));
   const done = narrowed.filter(({ it }) => doneByOthers(it));
-  const showControls = !revealing && !arranging && view.items.length >= 3;
-  const available = view.items.filter((i) => !isTaken(i)).length;
+  const showControls = !revealing && !arranging && listed.length >= 3;
+  const available = listed.filter((i) => !isTaken(i)).length;
   const newComments = view.comments?.filter((c) => newIds.has(c.id)).length ?? 0;
 
   const card = ({ it, i }: { it: Item; i: number }) => {
+    const isDraft = !!it.draft;
     const mine = !!it.claims?.some((c) => c.mine);
     const editable = owner && !arranging;
     const cls = ["item", mine && view.seesGifts ? "wrapped" : "", doneByOthers(it) ? "taken" : "", editable ? "tappable" : "", drag?.from === i ? "dragging" : "", drag && drag.to !== drag.from && drag.to === i ? (drag.to > drag.from ? "drop-below" : "drop-above") : ""];
@@ -205,16 +211,22 @@ export function ListScreen({ id, share }: { id: string; share?: boolean }) {
       <div
         key={it.id}
         ref={(el) => {
-          itemEls.current[i] = el;
+          if (!isDraft) itemEls.current[i] = el;
         }}
         className={cls.filter(Boolean).join(" ")}
         style={drag?.from === i ? { transform: `translateY(${drag.dy}px)` } : undefined}
       >
         {/* A gift you're getting is wrapped, with a bow (styles.css, "Wrapped gifts"). */}
         {mine && view.seesGifts && <Bow />}
-        <ItemBody item={it} showPriority={mixedPriorities} secret={gifter} onOpen={editable ? () => setSheet({ kind: "item", item: it }) : undefined} />
-        {view.seesGifts && it.claims && <ClaimTags item={it} meId={me.id} owner={owner} />}
-        {owner && arranging ? (
+        <ItemBody item={it} showPriority={mixedPriorities && !isDraft} secret={gifter} onOpen={editable ? () => setSheet({ kind: "item", item: it }) : undefined} />
+        {view.seesGifts && it.claims && !isDraft && <ClaimTags item={it} meId={me.id} owner={owner} />}
+        {isDraft ? (
+          <div className="actions">
+            <button className="btn small" onClick={() => run("PATCH", `/api/items/${it.id}`, publishBody(it), "Added to your list")}>
+              Add to my list
+            </button>
+          </div>
+        ) : owner && arranging ? (
           <div className="actions">
             <button
               className="btn small grab"
@@ -231,7 +243,7 @@ export function ListScreen({ id, share }: { id: string; share?: boolean }) {
             <button className="btn small" disabled={i === 0} onClick={() => move(i, -1)} aria-label={`Move ${it.title} up`}>
               <Icon name="arrow-up" size={16} /> Up
             </button>
-            <button className="btn small" disabled={i === view.items.length - 1} onClick={() => move(i, 1)} aria-label={`Move ${it.title} down`}>
+            <button className="btn small" disabled={i === listed.length - 1} onClick={() => move(i, 1)} aria-label={`Move ${it.title} down`}>
               <Icon name="arrow-down" size={16} /> Down
             </button>
             {i > 0 && (
@@ -255,7 +267,7 @@ export function ListScreen({ id, share }: { id: string; share?: boolean }) {
           <div className="spacer">
             <h1>Your wish list</h1>
             <p className="hint">
-              {view.title} · {view.items.length === 1 ? "1 wish" : `${view.items.length} wishes`}
+              {view.title} · {listed.length === 1 ? "1 wish" : `${listed.length} wishes`}
             </p>
           </div>
           <button className="btn small" onClick={() => setSheet({ kind: "settings" })}>
@@ -276,13 +288,13 @@ export function ListScreen({ id, share }: { id: string; share?: boolean }) {
               )}
             </div>
           </div>
-          {view.items.length > 0 && (
+          {listed.length > 0 && (
             <div className="listprogress">
               {/* The bar is what the words say: how much is still available. */}
-              <div className="bar" role="img" aria-label={`${available} of ${view.items.length} still available`}>
-                <i style={{ width: `${(available / view.items.length) * 100}%` }} />
+              <div className="bar" role="img" aria-label={`${available} of ${listed.length} still available`}>
+                <i style={{ width: `${(available / listed.length) * 100}%` }} />
               </div>
-              <p className="hint">{available === 0 ? "Someone is getting every gift." : `${available} of ${view.items.length} still available`}</p>
+              <p className="hint">{available === 0 ? "Someone is getting every gift." : `${available} of ${listed.length} still available`}</p>
             </div>
           )}
         </>
@@ -343,7 +355,7 @@ export function ListScreen({ id, share }: { id: string; share?: boolean }) {
               <button className="btn small" onClick={() => setSheet({ kind: "bulk" })}>
                 Add several
               </button>
-              {view.items.length > 1 && (
+              {listed.length > 1 && (
                 <button className="btn small" onClick={() => setArranging(true)}>
                   Arrange
                 </button>
@@ -360,7 +372,7 @@ export function ListScreen({ id, share }: { id: string; share?: boolean }) {
           </div>
         )}
 
-        {!revealing && view.items.length === 0 && (
+        {!revealing && listed.length === 0 && (
           <div className="card">
             <Nothing icon={owner ? "gift" : "clock"}>{owner ? "Nothing on your list yet. Add the first thing you'd like." : `${ownerName} hasn't added anything yet. Check back soon.`}</Nothing>
           </div>
@@ -391,7 +403,7 @@ export function ListScreen({ id, share }: { id: string; share?: boolean }) {
             </div>
             {narrowing && (
               <p className="hint">
-                Showing {narrowed.length} of {view.items.length} ·{" "}
+                Showing {narrowed.length} of {listed.length} ·{" "}
                 <button
                   className="linkbtn"
                   onClick={() => {
@@ -406,7 +418,7 @@ export function ListScreen({ id, share }: { id: string; share?: boolean }) {
           </div>
         )}
 
-        {!revealing && view.items.length > 0 && narrowed.length === 0 && (
+        {!revealing && listed.length > 0 && narrowed.length === 0 && (
           <div className="card">
             <Nothing icon="gift">Nothing here matches. Choose "Everything" and "All categories" to see the whole list.</Nothing>
           </div>
@@ -414,6 +426,14 @@ export function ListScreen({ id, share }: { id: string; share?: boolean }) {
 
         {!revealing && open.length > 0 && <div className={`items${arranging ? " arranging" : ""}`}>{open.map(card)}</div>}
       </div>
+
+      {owner && !arranging && !revealing && drafts.length > 0 && (
+        <div className="section">
+          <h2>Drafts</h2>
+          <p className="hint">Only you can see these. Add one to your list when you've decided.</p>
+          <div className="items">{drafts.map((it) => card({ it, i: -1 }))}</div>
+        </div>
+      )}
 
       {!revealing && done.length > 0 && (
         <div className="section">
@@ -523,6 +543,20 @@ function RowButton({ icon, title, sub, onClick }: { icon: IconName; title: strin
   );
 }
 
+/** What an edit sends to put a draft on the list as it is. */
+const publishBody = (it: Item) => ({
+  title: it.title,
+  notes: it.notes,
+  priceCents: it.priceCents,
+  priority: it.priority,
+  qty: it.qty,
+  openEnded: it.openEnded,
+  image: it.image,
+  emoji: it.emoji,
+  links: it.links,
+  draft: false,
+});
+
 const taken = (it: Item) => (it.claims ?? []).reduce((n, c) => n + c.qty, 0);
 const isTaken = (it: Item) => !it.openEnded && taken(it) >= it.qty;
 
@@ -543,6 +577,11 @@ function ItemBody({ item: it, showPriority, secret, onOpen }: { item: Item; show
             {showPriority && <PriorityBadge priority={it.priority} />}
             {it.category && <span className={hide}>{CATEGORY_LABEL[it.category]}</span>}
             {it.openEnded && <span>More than one person can get this</span>}
+          </span>
+        )}
+        {it.draft && (
+          <span className="onlyfor">
+            <Icon name="eye-off" size={13} /> Draft. Only you can see it.
           </span>
         )}
         {/* Only the owner is ever sent this: who the item is kept for. */}
@@ -774,8 +813,8 @@ function Reveal({ view, meId, onPlain }: { view: ListView; meId: string; onPlain
     }, still ? 0 : 550);
   };
   const giversOf = (it: Item) => [...new Map((it.claims ?? []).flatMap((c) => c.givers).map((g) => [g.id, g])).values()];
-  const given = view.items.filter((it) => giversOf(it).length > 0);
-  const notGiven = view.items.filter((it) => giversOf(it).length === 0);
+  const given = view.items.filter((it) => !it.draft).filter((it) => giversOf(it).length > 0);
+  const notGiven = view.items.filter((it) => !it.draft).filter((it) => giversOf(it).length === 0);
   const boxes: { id: string; inside: React.ReactNode }[] = [
     ...given.map((it) => ({
       id: it.id,

@@ -73,6 +73,8 @@ export interface Item {
   emoji: string;
   /** For the owner only, when they've kept this item from some people: the people it's for, who are the only ones who see it. Absent when everyone does. */
   onlyFor?: Person[];
+  /** For the owner only: an idea they're still working out. Nobody else sees it. Absent on everything else. */
+  draft?: true;
   /** Absent, not empty, when the viewer may not see gifts (see `seesGifts` on the server). */
   claims?: Claim[];
 }
@@ -127,7 +129,8 @@ export interface ListView {
 }
 
 export interface HomeView {
-  mine: { id: string; title: string; itemCount: number; viewerCount: number }[];
+  /** itemCount is what's on the list for others to see; draftCount is the owner's own drafts. */
+  mine: { id: string; title: string; itemCount: number; draftCount: number; viewerCount: number }[];
   shared: {
     id: string;
     title: string;
