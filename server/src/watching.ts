@@ -1,0 +1,62 @@
+import type { DB } from "./db.ts";
+import { type Mailer, newItemsEmail } from "./mail.ts";
+import { getList, canView, itemVisibleTo, person } from "./views.ts";
+
+// Two private things a gifter can say about a list: "email me when new things go on it" and "I'm done
+// buying for them". Only that person ever sees either (the owner never does, and neither do the other
+// gifters), and the owner learns nothing from the emails, which only go to the watcher.
+
+/** How long a list has to stay unchanged before its new items are emailed, so a pile added one by one is one email. */
+export const QUIET_MINUTES = 10;
+
+/** Notes that an item just went on a list (added, or turned from a draft into a wish), for the next sweep. */
+export function announceItem(db: DB, listId: string, itemId: string, at: string) {
+  db.prepare("INSERT OR REPLACE INTO item_news (item_id, list_id, listed_at) VALUES (?, ?, ?)").run(itemId, listId, at);
+}
+
+/**
+ * Emails each person watching a list, who isn't done buying for it, one note about what went on it
+ * since they started watching. Only for lists that have been quiet for QUIET_MINUTES, and only about
+ * items that person can see (an item kept from them, a draft, or one since removed isn't mentioned).
+ * Returns how many emails it sent. A failed send is logged and not retried.
+ */
+export async function sendNewItemNotices(db: DB, mailer: Mailer, opts: { now: Date; webUrl: string }): Promise<number> {
+  const cutoff = new Date(opts.now.getTime() - QUIET_MINUTES * 60_000).toISOString();
+  const quiet = db.prepare("SELECT list_id FROM item_news GROUP BY list_id HAVING MAX(listed_at) <= ?").all(cutoff) as { list_id: string }[];
+  const emails: Parameters<Mailer["send"]>[0][] = [];
+
+  for (const { list_id } of quiet) {
+    const list = getList(db, list_id);
+    const news = db
+      .prepare(
+        `SELECT n.item_id, n.listed_at, i.title FROM item_news n JOIN items i ON i.id = n.item_id
+         WHERE n.list_id = ? AND i.removed_at IS NULL AND i.draft = 0 ORDER BY n.listed_at, n.rowid`,
+      )
+      .all(list_id) as { item_id: string; listed_at: string; title: string }[];
+    if (list && news.length) {
+      const watchers = db
+        .prepare(
+          `SELECT b.user_id, b.watching_since, u.email FROM buying_status b JOIN users u ON u.id = b.user_id
+           WHERE b.list_id = ? AND b.watching_since IS NOT NULL AND b.done_at IS NULL`,
+        )
+        .all(list_id) as { user_id: string; watching_since: string; email: string }[];
+      for (const w of watchers) {
+        if (w.user_id === list.owner_id || !canView(db, list, w.user_id)) continue;
+        const titles = news.filter((n) => n.listed_at >= w.watching_since && itemVisibleTo(db, n.item_id, w.user_id, list.owner_id)).map((n) => n.title);
+        if (titles.length) emails.push(newItemsEmail(w.email, person(db, list.owner_id).name, list.title, titles, `${opts.webUrl}#/list/${list_id}`));
+      }
+    }
+    db.prepare("DELETE FROM item_news WHERE list_id = ?").run(list_id);
+  }
+
+  let sent = 0;
+  for (const email of emails) {
+    try {
+      await mailer.send(email);
+      sent++;
+    } catch (e) {
+      console.error(`Couldn't send "${email.subject}":`, e);
+    }
+  }
+  return sent;
+}

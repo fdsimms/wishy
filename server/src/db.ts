@@ -208,6 +208,26 @@ const MIGRATIONS = [
   CREATE INDEX occasions_list ON occasions(list_id);
   ALTER TABLE items ADD COLUMN occasion_id TEXT REFERENCES occasions(id) ON DELETE SET NULL;
   `,
+  `
+  -- What a person has said about buying for a list. Only they ever see it: never the list's owner, and
+  -- not the other gifters. watching_since is when they asked to be emailed about new items (null: not
+  -- asking). done_at is when they said they're done buying (null: still buying); no emails while it's set.
+  CREATE TABLE buying_status (
+    list_id TEXT NOT NULL REFERENCES lists(id) ON DELETE CASCADE,
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    watching_since TEXT,
+    done_at TEXT,
+    PRIMARY KEY (list_id, user_id)
+  );
+  -- Items that just went on a list and haven't been emailed about yet. A sweep sends one email per
+  -- watcher once the list has been quiet for a while, then clears the rows.
+  CREATE TABLE item_news (
+    item_id TEXT PRIMARY KEY REFERENCES items(id) ON DELETE CASCADE,
+    list_id TEXT NOT NULL REFERENCES lists(id) ON DELETE CASCADE,
+    listed_at TEXT NOT NULL
+  );
+  CREATE INDEX item_news_list ON item_news(list_id);
+  `,
 ];
 
 export function openDb(path: string): DB {
