@@ -1,7 +1,12 @@
+import { INVITE_DAYS, SIGN_IN_MINUTES } from "./auth.ts";
+
 export interface Email {
   to: string;
   subject: string;
+  /** The plain version, for mail apps that don't show HTML (and for tests). */
   text: string;
+  /** The same email laid out like the app: a heading, a big green button, the link written out under it. */
+  html?: string;
 }
 
 export interface Mailer {
@@ -20,7 +25,7 @@ export class ResendMailer implements Mailer {
     const res = await fetch("https://api.resend.com/emails", {
       method: "POST",
       headers: { Authorization: `Bearer ${this.apiKey}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ from: this.from, to: [email.to], subject: email.subject, text: email.text }),
+      body: JSON.stringify({ from: this.from, to: [email.to], subject: email.subject, text: email.text, html: email.html }),
       signal: AbortSignal.timeout(10_000),
     });
     if (!res.ok) throw new Error(`Resend answered ${res.status}: ${(await res.text()).slice(0, 300)}`);
@@ -40,50 +45,120 @@ export class LogMailer implements Mailer {
   }
 }
 
+// ===== How an email looks =====
+//
+// Each email is written once, as a few blocks, and becomes both a plain-text and an HTML version, so
+// the two never say different things. The HTML matches the app: warm paper, a white card with a thin
+// border, the red stripe on top, one green button. Text is 17px (the app's body size), and the link
+// is always written out under the button for mail apps that block buttons. Inline styles and a table,
+// since that's what every mail app understands.
+
+type Block =
+  | { p: string }
+  | { note: string }
+  | { button: string; href: string }
+  | { code: string }
+  | { items: string[] };
+
+const C = { bg: "#f8f5ef", card: "#ffffff", ink: "#1d2420", muted: "#5e665f", line: "#e4ded2", pine: "#1d5a40", berry: "#a8283b", soft: "#f1ede4" };
+const FONT = "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif";
+const FOOTER = "Wishy: Christmas wishlists for family and friends, with gifts kept a surprise.";
+
+const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
+function compose(to: string, subject: string, heading: string, blocks: Block[]): Email {
+  const text = [
+    heading,
+    ...blocks.map((b) =>
+      "p" in b ? b.p : "note" in b ? b.note : "button" in b ? `${b.button}:\n${b.href}` : "code" in b ? `    ${b.code}` : b.items.map((i) => `- ${i}`).join("\n"),
+    ),
+    `--\n${FOOTER}`,
+  ].join("\n\n");
+
+  const para = (t: string, color = C.ink, size = 17) => `<p style="margin:0 0 16px;font:400 ${size}px/1.5 ${FONT};color:${color}">${esc(t)}</p>`;
+  const html = blocks
+    .map((b) => {
+      if ("p" in b) return para(b.p);
+      if ("note" in b) return para(b.note, C.muted, 15);
+      if ("code" in b)
+        return `<p style="margin:0 0 16px;padding:12px 16px;background:${C.soft};border-radius:10px;font:600 28px/1.2 ui-monospace,Menlo,Consolas,monospace;letter-spacing:6px;color:${C.ink};text-align:center">${esc(b.code)}</p>`;
+      if ("items" in b)
+        return `<ul style="margin:0 0 16px;padding-left:22px;font:400 17px/1.5 ${FONT};color:${C.ink}">${b.items.map((i) => `<li>${esc(i)}</li>`).join("")}</ul>`;
+      return (
+        `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:8px 0 12px"><tr><td style="border-radius:10px;background:${C.pine}">` +
+        `<a href="${esc(b.href)}" style="display:inline-block;padding:14px 28px;font:600 17px/1.2 ${FONT};color:#ffffff;text-decoration:none;border-radius:10px">${esc(b.button)}</a></td></tr></table>` +
+        `<p style="margin:0 0 16px;font:400 13px/1.5 ${FONT};color:${C.muted}">If the button doesn't work, copy this into your browser:<br><a href="${esc(b.href)}" style="color:${C.pine};word-break:break-all">${esc(b.href)}</a></p>`
+      );
+    })
+    .join("\n");
+
+  return {
+    to,
+    subject,
+    text,
+    html: `<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light"><meta name="supported-color-schemes" content="light"><title>${esc(subject)}</title></head>
+<body style="margin:0;padding:0;background:${C.bg}">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${C.bg}"><tr><td align="center" style="padding:24px 12px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:${C.card};border:1px solid ${C.line};border-top:4px solid ${C.berry};border-radius:14px"><tr><td style="padding:24px 24px 8px">
+<p style="margin:0 0 20px;font:800 20px/1 ${FONT};letter-spacing:-0.01em;color:${C.ink}">Wishy</p>
+<h1 style="margin:0 0 12px;font:700 24px/1.25 ${FONT};color:${C.ink}">${esc(heading)}</h1>
+${html}
+</td></tr></table>
+<p style="max-width:520px;margin:16px auto 0;font:400 13px/1.5 ${FONT};color:${C.muted}">${esc(FOOTER)}</p>
+</td></tr></table>
+</body></html>`,
+  };
+}
+
+// ===== The emails =====
+
 export function signInEmail(to: string, link: string, code: string): Email {
-  return {
-    to,
-    subject: `Your Wishy sign-in code is ${code}`,
-    text: `Here's your link to sign in to Wishy:\n\n${link}\n\nOn a different device? Type this code on the sign-in page instead: ${code}\n\nThe link and the code each work once, for the next 15 minutes. If you didn't ask to sign in, just ignore this email.`,
-  };
+  return compose(to, `Your Wishy sign-in code is ${code}`, "Sign in to Wishy", [
+    { button: "Sign in", href: link },
+    { p: "On a different device? Type this code on the sign-in page instead:" },
+    { code },
+    { note: `The link and the code each work once, for the next ${SIGN_IN_MINUTES} minutes. If you didn't ask to sign in, you can ignore this email.` },
+  ]);
 }
 
-export function inviteEmail(to: string, fromName: string, listTitle: string, link: string): Email {
-  return {
-    to,
-    subject: `${fromName} shared a wishlist with you`,
-    text: `${fromName} shared their list "${listTitle}" with you on Wishy.\n\nOpen this link to see it. It signs you in, too:\n\n${link}\n\nThe link works once, in the next 7 days. After that, you can sign in with your email address on the same page.\n\n${fromName} won't be able to see what you mark as bought.`,
-  };
+export function inviteEmail(to: string, fromName: string, listTitle: string, link: string, home: string): Email {
+  return compose(to, `${fromName} shared a wishlist with you`, `${fromName} shared their wishlist with you`, [
+    { p: `${fromName} shared their list "${listTitle}" with you on Wishy, where family and friends keep Christmas wishlists.` },
+    { button: `Open ${fromName}'s list`, href: link },
+    { p: `${fromName} won't be able to see what you mark as bought. You have a list of your own there too: add what you'd like, and share it back.` },
+    { note: `The link signs you in and works once, in the next ${INVITE_DAYS} days. After that, go to ${home} and sign in with your email address.` },
+  ]);
 }
 
-export function groupInviteEmail(to: string, fromName: string, groupName: string, autoShare: boolean, link: string): Email {
-  return {
-    to,
-    subject: `${fromName} added you to a group on Wishy`,
-    text: `${fromName} added you to their group "${groupName}" on Wishy, where families and friends keep Christmas wishlists.\n\n${
-      autoShare ? "Everyone in the group can see each other's lists, so you'll see theirs and they'll see any list you make.\n\n" : ""
-    }Open this link to sign in:\n\n${link}\n\nThe link works once, in the next 7 days. After that, you can sign in with your email address on the same page. You can leave the group any time from the home screen.\n\nWhen you mark something as bought on someone's list, only the other people buying for them can see it, never the person it's for.`,
-  };
+export function groupInviteEmail(to: string, fromName: string, groupName: string, autoShare: boolean, link: string, home: string): Email {
+  return compose(to, `${fromName} added you to a group on Wishy`, `${fromName} added you to "${groupName}"`, [
+    { p: `${fromName} added you to their group "${groupName}" on Wishy, where families and friends keep Christmas wishlists.` },
+    ...(autoShare ? [{ p: "Everyone in the group can see each other's lists, so you'll see theirs and they'll see yours." }] : []),
+    { button: "Open Wishy", href: link },
+    { p: "When you mark something as bought on someone's list, only the other people buying for them can see it, never the person it's for." },
+    {
+      note: `The link signs you in and works once, in the next ${INVITE_DAYS} days. After that, go to ${home} and sign in with your email address. To leave the group, open Groups on the home screen.`,
+    },
+  ]);
 }
 
-export function listDeletedEmail(to: string, ownerName: string, listTitle: string, gifts: string[]): Email {
-  return {
-    to,
-    subject: `${ownerName} deleted their list "${listTitle}"`,
-    text: `${ownerName} deleted their wishlist "${listTitle}" on Wishy, so it's gone from your shopping list too. Here's what you'd marked on it, in case you need it:\n\n${gifts.map((g) => `- ${g}`).join("\n")}`,
-  };
+export function listDeletedEmail(to: string, ownerName: string, listTitle: string, gifts: string[], shopping: string): Email {
+  return compose(to, `${ownerName} deleted their list "${listTitle}"`, `${ownerName} deleted their list`, [
+    { p: `${ownerName} deleted their wishlist "${listTitle}" on Wishy, so it's gone from Your shopping too. Here's what you'd marked on it, in case you need it:` },
+    { items: gifts },
+    { button: "Open Your shopping", href: shopping },
+  ]);
 }
 
 export function itemChangedEmail(to: string, ownerName: string, itemTitle: string, removed: boolean, link: string): Email {
   return removed
-    ? {
-        to,
-        subject: `${ownerName} took "${itemTitle}" off their list`,
-        text: `${ownerName} removed "${itemTitle}" from their wishlist. You'd marked it as a gift you're getting, so you may want to cancel or return it.\n\nYour shopping list: ${link}`,
-      }
-    : {
-        to,
-        subject: `${ownerName} changed "${itemTitle}" on their list`,
-        text: `${ownerName} edited "${itemTitle}", which you've marked as a gift you're getting. Check the size, color or link before you buy or wrap it.\n\nSee the list: ${link}`,
-      };
+    ? compose(to, `${ownerName} took "${itemTitle}" off their list`, `${ownerName} took something off their list`, [
+        { p: `${ownerName} removed "${itemTitle}" from their wishlist. You'd marked it as a gift you're getting, so you may want to cancel or return it.` },
+        { button: "Open Your shopping", href: link },
+      ])
+    : compose(to, `${ownerName} changed "${itemTitle}" on their list`, `${ownerName} changed something on their list`, [
+        { p: `${ownerName} edited "${itemTitle}", which you've marked as a gift you're getting. Check the size, color or link before you buy or wrap it.` },
+        { button: `Open ${ownerName}'s list`, href: link },
+      ]);
 }

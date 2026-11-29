@@ -205,7 +205,7 @@ button, input, select, textarea { overflow-wrap: normal; }
 .links a { overflow-wrap: break-word; }
 .links a { display: inline-flex; align-items: center; gap: var(--s-1); min-height: 44px; max-width: 100%; font-size: var(--fs-sm); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
 .links a:hover { text-decoration-thickness: 2px; }
-.actions { display: flex; flex-wrap: wrap; gap: var(--s-2); align-items: center; }
+.actions, .tags { display: flex; flex-wrap: wrap; gap: var(--s-2); align-items: center; }
 
 /* Who's getting it. */
 .status { display: inline-flex; align-items: center; gap: var(--s-2); font-size: var(--fs-sm); font-weight: 600; }
@@ -265,6 +265,11 @@ button, input, select, textarea { overflow-wrap: normal; }
 .offlist .by { color: var(--muted); font-size: var(--fs-sm); }
 .comment-body { white-space: pre-wrap; }
 .budget { display: flex; flex-direction: column; gap: var(--s-3); }
+/* The top of Your shopping: everything at once, side by side. */
+.totals { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-4); }
+.total { display: flex; flex-direction: column; gap: var(--s-1); min-width: 0; }
+.total + .total { padding-left: var(--s-4); border-left: 1px solid var(--line); }
+.price.big { font-size: var(--fs-lg); }
 .gift { display: flex; flex-direction: column; gap: var(--s-3); padding: var(--s-3) 0; border-top: 1px solid var(--line); }
 .ideas .gift { flex-direction: row; flex-wrap: wrap; align-items: center; }
 .ideas .gift .what { flex: 1; min-width: 10rem; }
@@ -385,7 +390,7 @@ details.more .picker { margin-top: var(--s-3); }
   .home-grid { display: grid; grid-template-columns: minmax(0, 1fr) 296px; grid-template-rows: auto 1fr; grid-template-areas: "main count" "main aside"; gap: var(--s-6) var(--s-7); align-items: start; }
   .home-main { grid-area: main; }
   .home-count { grid-area: count; }
-  .home-aside { grid-area: aside; }
+  .home-aside { grid-area: aside; display: flex; flex-direction: column; gap: var(--s-6); }
   .greeting { margin-bottom: var(--s-5); }
 }
 /* A list: a readable width, two columns of cards (and of reveal-day boxes). */
@@ -402,10 +407,20 @@ details.more .picker { margin-top: var(--s-3); }
   .countdown .num { font-size: 2.75rem; min-width: 48px; }
 }
 
-/* ----- On paper: the list, with the web addresses written out, and none of the buttons ----- */
+/* ----- On paper: the list, who's getting what (for a gifter), where each of your gifts is, the web
+   addresses written out, and none of the buttons ----- */
 @media print {
   body { background: #fff; color: #000; font-size: 11pt; }
-  .stripe, .topbar, .back, .btn, .actions, .owner-actions, .banner, .scrim, .toast, canvas, .bar, .nothing-icon, .status.open, details, .footer, .bow, .confetti, form, .chev, .steps, .listcard { display: none !important; }
+  .stripe, .topbar, .back, .btn, .actions, .owner-actions, .banner, .scrim, .toast, canvas, .bar, .nothing-icon, details, .footer, .bow, .confetti, form, .chev, .listcard, .no-print { display: none !important; }
+  h2 { break-after: avoid; }
+  .item.wrapped { padding-right: var(--s-4); }
+  /* Where a gift is: just the step it's at, as words. */
+  .steps { display: block; border: 0; background: none; }
+  .steps button:not(.on) { display: none; }
+  .steps button.on { min-height: 0; padding: 0; background: none; color: #000; font-size: 11pt; text-align: left; }
+  .what a { color: #000; }
+  .what a::after { content: " (" attr(href) ")"; font-size: 9pt; }
+  .what .icon { display: none; }
   .wrap { max-width: none; padding: 0; }
   .item, .card, .group { background: #fff !important; border: 1px solid #999 !important; break-inside: avoid; }
   .item.wrapped::before { display: none; }
