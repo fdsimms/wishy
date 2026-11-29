@@ -35,6 +35,11 @@ Christmas wishlists for family and friends, at [frankiesimms.com/wishy](https://
   gifters and "Save an idea just for me" keeps it private.
 - Gifters can leave comments on a list to plan together ("Should we all split the bike?"). The
   home screen shows how many are new.
+- Give each item a category (Book, Clothing, Toy or game and so on) when you add or edit it. It's optional, and
+  it comes along to next year's list. Lists, Your shopping and the home screen can then be sorted and narrowed
+  down: a list by most wanted, price, name or category (gifters can also show just what's still available or
+  what they're getting), Your shopping by how far along each gift is, category or person, and the lists shared
+  with you by name, what's still available or new comments. This only changes what that person sees.
 - You can arrange your list so what you want most is at the top: drag the handle, or use the arrows.
 - **You never see any of that on your own list** until its reveal date (December 26 by default).
   Everyone you shared with does.

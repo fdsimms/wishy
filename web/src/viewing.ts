@@ -1,0 +1,46 @@
+import { CATEGORIES, type Item, type MaybeCategory } from "../../shared/types.ts";
+
+// How a list is shown: sorted and narrowed down. None of this changes the list itself; the owner's order is
+// still the order everyone gets by default.
+
+export type ItemSort = "order" | "want" | "cheap" | "pricey" | "name";
+
+export const ITEM_SORT_LABEL: Record<Exclude<ItemSort, "order">, string> = {
+  want: "Most wanted first",
+  cheap: "Lowest price first",
+  pricey: "Highest price first",
+  name: "Name, A to Z",
+};
+
+const WANT = { really: 0, like: 1, idea: 2 } as const;
+
+/** Sorts rows holding an item. The sort is stable, so ties stay in the owner's order, and items with no price go last. */
+export function sortItems<T extends { it: Item }>(rows: T[], sort: ItemSort): T[] {
+  if (sort === "order") return rows;
+  const price = (r: T, none: number) => r.it.priceCents ?? none;
+  const by: Record<Exclude<ItemSort, "order">, (a: T, b: T) => number> = {
+    want: (a, b) => WANT[a.it.priority] - WANT[b.it.priority],
+    cheap: (a, b) => price(a, Infinity) - price(b, Infinity) || 0,
+    pricey: (a, b) => price(b, -Infinity) - price(a, -Infinity) || 0,
+    name: (a, b) => a.it.title.localeCompare(b.it.title, undefined, { sensitivity: "base" }),
+  };
+  // Infinity - Infinity is NaN, which a sort treats as "equal" only by accident; say so.
+  return [...rows].sort((a, b) => {
+    const d = by[sort](a, b);
+    return Number.isNaN(d) ? 0 : d;
+  });
+}
+
+/** The categories someone has used, in the usual order, plus "none" when some things have no category too. */
+export function categoryOptions(used: MaybeCategory[]): { value: string; label: string }[] {
+  const present = CATEGORIES.filter((c) => used.includes(c.id));
+  if (!present.length) return [];
+  return [
+    { value: "", label: "All categories" },
+    ...present.map((c) => ({ value: c.id as string, label: c.label })),
+    ...(used.includes("") ? [{ value: "none", label: "No category" }] : []),
+  ];
+}
+
+/** Does something with this category pass the chosen filter? "" is everything and "none" is no category. */
+export const inCategory = (category: MaybeCategory, chosen: string) => !chosen || (chosen === "none" ? category === "" : category === chosen);

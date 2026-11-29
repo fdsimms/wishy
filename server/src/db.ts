@@ -182,6 +182,10 @@ const MIGRATIONS = [
   ALTER TABLE users ADD COLUMN tour_seen_at TEXT;
   `,
   `
+  -- What kind of thing an item is ("book"), from a fixed list the server checks. Empty means none.
+  ALTER TABLE items ADD COLUMN category TEXT NOT NULL DEFAULT '';
+  `,
+  `
   -- A draft is an item the owner is still working out. Only the owner ever sees it: it isn't on the list
   -- for anyone else, isn't counted, and can't be taken. Publishing it (draft = 0) puts it on the list.
   ALTER TABLE items ADD COLUMN draft INTEGER NOT NULL DEFAULT 0;

@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import type { Item, LinkPreview, ListView, Person, Priority } from "../../../shared/types.ts";
+import { CATEGORIES, type Item, type LinkPreview, type ListView, type MaybeCategory, type Person, type Priority } from "../../../shared/types.ts";
 import { api, errorText } from "../api.ts";
 import { PRIORITY_LABEL, PeoplePicker, PriceInput, Sheet, Thumb, filledIn, dollars, parsePrice, useToast } from "../ui.tsx";
 
@@ -8,6 +8,7 @@ export function ItemSheet({ listId, item, people, onSaved, onClose }: { listId: 
   const toast = useToast();
   const [title, setTitle] = useState(item?.title ?? "");
   const [price, setPrice] = useState(dollars(item?.priceCents ?? null));
+  const [category, setCategory] = useState<MaybeCategory>(item?.category ?? "");
   const [priority, setPriority] = useState<Priority>(item?.priority ?? "like");
   const [qty, setQty] = useState(String(item?.qty ?? 1));
   const [openEnded, setOpenEnded] = useState(item?.openEnded ?? false);
@@ -61,6 +62,7 @@ export function ItemSheet({ listId, item, people, onSaved, onClose }: { listId: 
       title,
       priceCents,
       priority,
+      category,
       qty: openEnded ? 1 : Number(qty) || 1,
       openEnded,
       notes,
@@ -113,6 +115,18 @@ export function ItemSheet({ listId, item, people, onSaved, onClose }: { listId: 
       <div className="field">
         <label htmlFor="item-title">What is it?</label>
         <input id="item-title" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. Wool hiking socks" />
+      </div>
+      <div className="field">
+        <label htmlFor="item-category">What kind of thing is it?</label>
+        <select id="item-category" value={category} onChange={(e) => setCategory(e.target.value as MaybeCategory)}>
+          <option value="">No category</option>
+          {CATEGORIES.map((c) => (
+            <option key={c.id} value={c.id}>
+              {c.label}
+            </option>
+          ))}
+        </select>
+        <span className="hint">Optional. It lets people show just one kind of thing, like all the books.</span>
       </div>
       <div className="field">
         <label htmlFor="item-link-0">Where to buy it</label>

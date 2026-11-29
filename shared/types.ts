@@ -4,6 +4,25 @@ export type Priority = "really" | "like" | "idea";
 export type ClaimStatus = "getting" | "bought";
 export type Stage = "ordered" | "arrived" | "wrapped";
 
+/** What kind of thing an item is, so a list can be filtered ("just the books"). The label is what people read. */
+export const CATEGORIES = [
+  { id: "book", label: "Book" },
+  { id: "clothing", label: "Clothing" },
+  { id: "toy", label: "Toy or game" },
+  { id: "electronics", label: "Electronics" },
+  { id: "home", label: "Home" },
+  { id: "kitchen", label: "Kitchen" },
+  { id: "beauty", label: "Health and beauty" },
+  { id: "outdoors", label: "Sports and outdoors" },
+  { id: "giftcard", label: "Gift card" },
+  { id: "experience", label: "Experience" },
+  { id: "other", label: "Other" },
+] as const;
+export type Category = (typeof CATEGORIES)[number]["id"];
+/** "" is no category. */
+export type MaybeCategory = Category | "";
+export const CATEGORY_LABEL: Record<Category, string> = Object.fromEntries(CATEGORIES.map((c) => [c.id, c.label])) as Record<Category, string>;
+
 export interface Person {
   id: string;
   name: string;
@@ -42,6 +61,8 @@ export interface Item {
   notes: string;
   priceCents: number | null;
   priority: Priority;
+  /** What kind of thing it is, or "" when the owner didn't say. */
+  category: MaybeCategory;
   qty: number;
   /** "Any book by this author": more than one person can get it, so it's never used up. */
   openEnded: boolean;
@@ -128,6 +149,8 @@ export interface ShoppingGift {
   listId: string;
   for: Person;
   title: string;
+  /** The category the owner gave the item. "" for a gift that wasn't on the list. */
+  category: MaybeCategory;
   /** What you paid if you said, otherwise the price on the list. */
   priceCents: number | null;
   /** What you paid in total, if you said. */
