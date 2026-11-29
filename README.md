@@ -6,7 +6,9 @@ Christmas wishlists for family and friends, at [frankiesimms.com/wishy](https://
   "Fill in" to take the name and price from the store's page (the Wishy server reads the page, so
   the store sees the server, not you; some stores, Amazon especially, refuse and you type it).
 - Choose who can see it, one by one or by a group you saved ("Family"). New people get an email
-  that signs them in and opens your list.
+  that signs them in and opens your list. It comes from you ("Frankie (via Wishy)"), and a reply
+  reaches you, so it reads like a note rather than an advert. The app also offers a message to
+  text them yourself, in case the email lands in Promotions or spam.
 - Turn on automatic sharing for a group and everyone in it sees everyone else's lists, including
   new ones, with nothing to set up per list. Whoever made the group edits it and can invite people to it by email (no list
   needed first); anyone in it can leave. Lists you shared by hand stay shared if you leave.

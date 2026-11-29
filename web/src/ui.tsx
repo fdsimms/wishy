@@ -509,6 +509,60 @@ export function GiftProgress({ status, stage, onPick, title }: { status: ClaimSt
   );
 }
 
+/**
+ * After inviting someone: say an email is on its way and where it might hide, and offer a message to
+ * send them yourself. A text from you gets read; an email from an app can sit in Promotions or spam.
+ * On a phone, the button opens the phone's own way to send (Messages and the rest); elsewhere it copies.
+ */
+export function SendItYourself({ who, message }: { who: string; message: string }) {
+  const toast = useToast();
+  const [copied, setCopied] = useState(false);
+  // It appears under the form, which may be off the bottom of a phone's screen: bring it into view.
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    setCopied(false);
+    box.current?.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "nearest" });
+  }, [message]);
+  const canShare = typeof navigator.share === "function";
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(message);
+      setCopied(true);
+    } catch {
+      toast("Couldn't copy it. Press on the message to select it, then copy.");
+    }
+  };
+  const send = async () => {
+    try {
+      await navigator.share({ text: message });
+    } catch {
+      // Closed without sending: nothing to do.
+    }
+  };
+  return (
+    <div className="inline-confirm" role="status" ref={box}>
+      <p>
+        <b>Shared with {who}.</b> They'll get an email from Wishy. If they can't find it, it may be in their Promotions or spam folder.
+      </p>
+      <p className="hint">You can also send them this yourself:</p>
+      <p className="message">{message}</p>
+      <div className="actions">
+        {canShare && (
+          <button type="button" className="btn small primary" onClick={send}>
+            Send this message
+          </button>
+        )}
+        <button type="button" className={`btn small${canShare ? "" : " primary"}`} onClick={copy}>
+          {copied ? "Copied" : "Copy message"}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/** Where Wishy is, for a message someone sends by hand. */
+export const homeAddress = () => location.origin + location.pathname;
+
 const ToastContext = createContext<(msg: string) => void>(() => {});
 export const useToast = () => useContext(ToastContext);
 

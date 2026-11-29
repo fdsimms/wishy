@@ -182,7 +182,7 @@ export function createApp(db: DB, mailer: Mailer, config: Config) {
     act.addGroupMember(db, owner.id, group.id, user.id);
     const { token } = auth.issueLoginToken(db, user.id, now(), auth.INVITE_DAYS * 86400_000);
     try {
-      await mailer.send(groupInviteEmail(email, owner.name || owner.email, group.name, !!group.auto_share, linkTo(`signin/${token}`), config.webUrl));
+      await mailer.send(groupInviteEmail(email, owner.name || owner.email, group.name, !!group.auto_share, linkTo(`signin/${token}`), config.webUrl, owner.email));
     } catch (e) {
       console.error("Couldn't send a group invite:", e);
       throw new HttpError(502, `${email} is in the group, but the email didn't send. Ask them to sign in at ${config.webUrl} with that address.`);
@@ -256,7 +256,7 @@ export function createApp(db: DB, mailer: Mailer, config: Config) {
     act.addViewer(db, list.id, user.id);
     const { token } = auth.issueLoginToken(db, user.id, now(), auth.INVITE_DAYS * 86400_000);
     try {
-      await mailer.send(inviteEmail(email, owner.name || owner.email, list.title, linkTo(`signin/${token}/${list.id}`), config.webUrl));
+      await mailer.send(inviteEmail(email, owner.name || owner.email, list.title, linkTo(`signin/${token}/${list.id}`), config.webUrl, owner.email));
     } catch (e) {
       console.error("Couldn't send an invite:", e);
       throw new HttpError(502, `Your list is shared with ${email}, but the email didn't send. Ask them to sign in at ${config.webUrl} with that address.`);
