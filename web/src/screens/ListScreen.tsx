@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { Claim, Comment, Item, ListView, OffListGift } from "../../../shared/types.ts";
 import { api, errorText } from "../api.ts";
-import { Avatar, Bow, Nothing, PriorityBadge, Thumb, TopBar, confetti, filledIn, joinNames, longDate, money, pick, useMe, useToast } from "../ui.tsx";
+import { Avatar, Bow, Nothing, PriorityBadge, Thumb, TopBar, confetti, useTitle, filledIn, joinNames, longDate, money, pick, useMe, useToast } from "../ui.tsx";
 import { ItemSheet } from "../sheets/ItemSheet.tsx";
 import { BulkSheet } from "../sheets/BulkSheet.tsx";
 import { ShareSheet } from "../sheets/ShareSheet.tsx";
@@ -20,6 +20,7 @@ export function ListScreen({ id }: { id: string }) {
   // On and after the reveal date, the owner's list opens as boxes to unwrap; this shows it as usual.
   const [plainView, setPlainView] = useState(false);
   const busy = useRef(false);
+  useTitle(view ? (view.isOwner ? "Your wish list" : `${view.owner.name}'s list`) : "A wish list");
 
   useEffect(() => {
     api<ListView>("GET", `/api/lists/${id}`).then(setView, (e) => setError(errorText(e)));

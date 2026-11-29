@@ -258,17 +258,70 @@ export function TopBar({ back }: { back?: boolean }) {
   );
 }
 
-export function Sheet({ title, onClose, action, children }: { title: string; onClose: () => void; action?: ReactNode; children: ReactNode }) {
+const FOCUSABLE = 'a[href], button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), summary, [tabindex]:not([tabindex="-1"])';
+
+/** Sets the browser tab's title for the screen shown, so tabs and history say where they are. */
+export function useTitle(title: string) {
   useEffect(() => {
-    const key = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    document.title = title ? `${title} · Wishy` : "Wishy";
+  }, [title]);
+}
+
+/**
+ * A modal sheet. Opening it moves focus into it, Tab stays inside it, the page behind it doesn't
+ * scroll, Escape closes it and focus goes back to what opened it. Enter in a text box presses the
+ * Save (or Done) button, as it does in any form.
+ */
+export function Sheet({ title, onClose, action, children }: { title: string; onClose: () => void; action?: ReactNode; children: ReactNode }) {
+  const box = useRef<HTMLDivElement>(null);
+  const close = useRef(onClose);
+  close.current = onClose;
+
+  useEffect(() => {
+    const opener = document.activeElement as HTMLElement | null;
+    const scrollbar = window.innerWidth - document.documentElement.clientWidth;
+    const before = { overflow: document.body.style.overflow, paddingRight: document.body.style.paddingRight };
+    document.body.style.overflow = "hidden";
+    if (scrollbar > 0) document.body.style.paddingRight = `${scrollbar}px`;
+    box.current?.focus();
+    const key = (e: KeyboardEvent) => {
+      if (e.key === "Escape") return close.current();
+      if (e.key !== "Tab" || !box.current) return;
+      const items = [...box.current.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((el) => el.offsetParent !== null);
+      if (!items.length) return;
+      const first = items[0];
+      const last = items[items.length - 1];
+      const at = document.activeElement;
+      if (e.shiftKey && (at === first || at === box.current)) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && at === last) {
+        e.preventDefault();
+        first.focus();
+      }
+    };
     window.addEventListener("keydown", key);
-    return () => window.removeEventListener("keydown", key);
-  }, [onClose]);
+    return () => {
+      window.removeEventListener("keydown", key);
+      document.body.style.overflow = before.overflow;
+      document.body.style.paddingRight = before.paddingRight;
+      if (opener && document.contains(opener)) opener.focus();
+    };
+  }, []);
+
+  const enter = (e: React.KeyboardEvent) => {
+    const t = e.target as HTMLElement;
+    if (e.key !== "Enter" || e.defaultPrevented || t.tagName !== "INPUT" || t.closest("form")) return;
+    if (["checkbox", "radio", "button", "submit"].includes((t as HTMLInputElement).type)) return;
+    e.preventDefault();
+    box.current?.querySelector<HTMLElement>(".sheet-foot .btn")?.click();
+  };
+
   // A tap on the dimmed background doesn't close it: that's easy to do by accident and loses what
   // was typed. Cancel (or Escape) closes it.
   return (
     <div className="scrim">
-      <div className="sheet" role="dialog" aria-modal="true" aria-label={title}>
+      <div className="sheet" role="dialog" aria-modal="true" aria-label={title} ref={box} tabIndex={-1} onKeyDown={enter}>
         <div className="bar-top">
           <button className="btn ghost small" onClick={onClose}>
             Cancel

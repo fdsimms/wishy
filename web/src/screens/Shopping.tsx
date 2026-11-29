@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState } from "react";
 import type { Budget, Person, ShoppingView, Stage } from "../../../shared/types.ts";
 import { api, errorText } from "../api.ts";
-import { Avatar, Nothing, PriceInput, TopBar, confetti, dollars, joinNames, money, parsePrice, pick, useToast } from "../ui.tsx";
+import { Avatar, Nothing, PriceInput, TopBar, useTitle, confetti, dollars, joinNames, money, parsePrice, pick, useToast } from "../ui.tsx";
 
 const STAGES: Stage[] = ["ordered", "arrived", "wrapped"];
 const STAGE_LABEL: Record<Stage, [string, string]> = { ordered: ["📦", "Ordered"], arrived: ["🏠", "Arrived"], wrapped: ["🎁", "Wrapped"] };
 
 /** Everything this person is getting, for everyone, grouped by who it's for, with their budgets. */
 export function Shopping() {
+  useTitle("Your shopping");
   const toast = useToast();
   const [data, setData] = useState<ShoppingView | null>(null);
   const [everyone, setEveryone] = useState<Person[]>([]);

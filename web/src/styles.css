@@ -372,3 +372,28 @@ details.more > .field { margin-top: 6px; }
 
 /* For the owner after reveal day: nothing got it. */
 .tag.none { background: var(--surface-2); color: var(--muted); }
+
+/* ===== Site basics ===== */
+
+/* Long names, notes and links wrap instead of pushing the page wider. */
+.wrap { overflow-wrap: anywhere; }
+.links a { max-width: 100%; }
+.sheet:focus { outline: none; }
+
+/* Something is loading. */
+.skeleton { border-radius: var(--radius); background: linear-gradient(90deg, var(--surface-2), var(--surface), var(--surface-2)); background-size: 200% 100%; }
+@media (prefers-reduced-motion: no-preference) { .skeleton { animation: shimmer 1.4s linear infinite; } @keyframes shimmer { to { background-position: -200% 0; } } }
+
+/* On paper: the list itself, with the web addresses written out, and none of the buttons. */
+@media print {
+  body { background: #fff; color: #000; font-size: 11pt; }
+  .stripe, .topbar, .btn, .actions, .owner-actions, .banner, .scrim, .toast, canvas, .bar, .nothing-icon, .tag.open, details, .signout, .footer, .bow, .confetti, form { display: none !important; }
+  .wrap { max-width: none; padding: 0; }
+  .item, .card, .listcard { box-shadow: none !important; background: #fff !important; border: 1px solid #999 !important; break-inside: avoid; animation: none !important; }
+  .item.wrapped::before { display: none; }
+  .items { display: block !important; }
+  .items > .item { margin-bottom: 8px; }
+  .links a { border: 0; padding: 0; min-height: 0; text-decoration: none; color: #000; }
+  .links a::after { content: " (" attr(href) ")"; font-size: 9pt; }
+  .thumb.ph { display: none; }
+}

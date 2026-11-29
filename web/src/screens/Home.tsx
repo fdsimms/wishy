@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import type { Group, HomeView } from "../../../shared/types.ts";
 import { api, errorText } from "../api.ts";
-import { Avatar, GiftBox, Nothing, TopBar, useMe, useSnow } from "../ui.tsx";
+import { Avatar, GiftBox, Nothing, TopBar, useMe, useSnow, useTitle } from "../ui.tsx";
 import { NewListSheet } from "../sheets/NewListSheet.tsx";
 import { NameSheet } from "../sheets/NameSheet.tsx";
 import { GroupsSheet } from "../sheets/GroupsSheet.tsx";
 
 export function Home({ onSignedOut, onMeChanged }: { onSignedOut: () => void; onMeChanged: () => void }) {
+  useTitle("");
   const me = useMe();
   const [home, setHome] = useState<HomeView | null>(null);
   const [error, setError] = useState("");
@@ -16,6 +17,7 @@ export function Home({ onSignedOut, onMeChanged }: { onSignedOut: () => void; on
   const [managing, setManaging] = useState(false);
 
   const load = () => {
+    setError("");
     api<HomeView>("GET", "/api/home").then(setHome, (e) => setError(errorText(e)));
     api<Group[]>("GET", "/api/groups").then(setGroups, () => {});
   };
@@ -167,7 +169,21 @@ export function Home({ onSignedOut, onMeChanged }: { onSignedOut: () => void; on
       <div className="stack" style={{ marginTop: 16 }}>
         <Countdown shopping={!!home?.shared.length} />
       </div>
-      {error && <p className="error">{error}</p>}
+      {error && (
+        <div className="section">
+          <p className="error">{error}</p>
+          <button className="btn" style={{ alignSelf: "flex-start" }} onClick={load}>
+            Try again
+          </button>
+        </div>
+      )}
+      {!home && !error && (
+        <div className="section" role="status" aria-label="Loading your lists">
+          <div className="skeleton" style={{ height: 24, width: "50%" }} />
+          <div className="skeleton" style={{ height: 84 }} />
+          <div className="skeleton" style={{ height: 84 }} />
+        </div>
+      )}
       {home && (
         <div className="home-grid">
           <div className="home-col">
@@ -186,7 +202,7 @@ export function Home({ onSignedOut, onMeChanged }: { onSignedOut: () => void; on
           </div>
         </div>
       )}
-      <div className="footer">
+      {(home || error) && <div className="footer">
         <span className="hint">Signed in as {me.email}</span>
         <div className="row wrapok">
           <button className="btn ghost small" style={{ marginLeft: -8 }} onClick={() => setNaming(true)}>
@@ -196,7 +212,7 @@ export function Home({ onSignedOut, onMeChanged }: { onSignedOut: () => void; on
             Sign out
           </button>
         </div>
-      </div>
+      </div>}
       {creating && <NewListSheet onClose={() => setCreating(false)} />}
       {managing && (
         <GroupsSheet
