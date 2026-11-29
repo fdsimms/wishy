@@ -91,6 +91,10 @@ describe("deleting a list", () => {
     expect(sent[0].text).toContain("- AeroPress Go\n- Scarf");
     expect((await t.mum.call("GET", `/api/lists/${t.listId}`)).status).toBe(404);
     expect((await t.mum.call("GET", "/api/shopping")).json.gifts).toEqual([]);
-    expect((await t.frankie.call("GET", "/api/home")).json.mine).toEqual([]);
+    // Everyone has a list for the current Christmas, so Frankie gets a fresh blank one, not the deleted one.
+    const mine = (await t.frankie.call("GET", "/api/home")).json.mine;
+    expect(mine).toHaveLength(1);
+    expect(mine[0].id).not.toBe(t.listId);
+    expect(mine[0].itemCount).toBe(0);
   });
 });

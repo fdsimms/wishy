@@ -22,8 +22,14 @@ Christmas wishlists for family and friends, at [frankiesimms.com/wishy](https://
   Everyone you shared with does.
 - Your shopping: everything you're getting for everyone, your share of each price, whether each
   gift is ordered, arrived or wrapped, and a budget per person that only you see.
-- After Christmas, "Start next year's list" (Edit list) copies the people and whatever nobody got
-  you. Before the reveal date it copies everything, so it can't tell you what was bought.
+- Everyone has a list for the current Christmas without making one: a blank "Christmas 2026" that
+  reveals on December 26 appears the first time they open the app. On December 26 it rolls over to
+  "Christmas 2027" by itself, with the same people and whatever nobody got them, even for people who
+  haven't opened the app (the server checks every hour). The old list stays, revealed. Nobody is
+  emailed about any of it.
+- "Start next year's list" (Edit list) does the same by hand. After the reveal date it copies the
+  people and whatever nobody got you; before it, it copies everything, so it can't tell what was
+  bought. If next year's list already exists, it opens that one.
 - Delete a list from Edit list. Anyone who had marked gifts on it gets an email listing them.
 - Reveal dates start at midnight New York time (`APP_TZ` in `fly.toml`).
 

@@ -27,10 +27,11 @@ export function ListSettingsSheet({ view, onSaved, onClose }: { view: ListView; 
 
   const startNextYear = async () => {
     try {
-      const r = await api<{ id: string; copied: number; left: number }>("POST", `/api/lists/${view.id}/next-year`);
+      const r = await api<{ id: string; copied: number; left: number; existing?: boolean }>("POST", `/api/lists/${view.id}/next-year`);
       toast(
-        `Started next year's list with ${r.copied} ${r.copied === 1 ? "item" : "items"}` +
-          (r.left ? `. Left off ${r.left} you were given.` : "."),
+        r.existing
+          ? "You already have next year's list. Here it is."
+          : `Started next year's list with ${r.copied} ${r.copied === 1 ? "item" : "items"}` + (r.left ? `. Left off ${r.left} you were given.` : "."),
       );
       onClose();
       go(`list/${r.id}`);
