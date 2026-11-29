@@ -13,7 +13,8 @@ export function Home({ onSignedOut, onMeChanged }: { onSignedOut: () => void; on
   const [creating, setCreating] = useState(false);
   const [naming, setNaming] = useState(false);
   const [groups, setGroups] = useState<Group[]>([]);
-  const [managing, setManaging] = useState(false);
+  // "new" opens straight onto the form for a first group; "list" opens the groups you have.
+  const [managing, setManaging] = useState<"new" | "list" | null>(null);
 
   const load = () => {
     api<HomeView>("GET", "/api/home").then(setHome, (e) => setError(errorText(e)));
@@ -93,7 +94,7 @@ export function Home({ onSignedOut, onMeChanged }: { onSignedOut: () => void; on
             ) : (
               <p className="empty">Make a group, like Family, and everyone in it sees each other's lists.</p>
             )}
-            <button className="btn" onClick={() => setManaging(true)}>
+            <button className="btn" onClick={() => setManaging(groups.length ? "list" : "new")}>
               {groups.length ? "Manage groups" : "New group"}
             </button>
           </div>
@@ -127,8 +128,9 @@ export function Home({ onSignedOut, onMeChanged }: { onSignedOut: () => void; on
       {creating && <NewListSheet onClose={() => setCreating(false)} />}
       {managing && (
         <GroupsSheet
+          startNew={managing === "new"}
           onClose={() => {
-            setManaging(false);
+            setManaging(null);
             load();
           }}
         />

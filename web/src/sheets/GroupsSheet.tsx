@@ -4,11 +4,11 @@ import { api, errorText } from "../api.ts";
 import { Avatar, Sheet, filledIn, joinNames, useToast } from "../ui.tsx";
 
 /** Your groups, and the ones you're in. A group can share everyone's lists with each other automatically. */
-export function GroupsSheet({ onClose }: { onClose: () => void }) {
+export function GroupsSheet({ startNew = false, onClose }: { startNew?: boolean; onClose: () => void }) {
   const toast = useToast();
   const [groups, setGroups] = useState<Group[] | null>(null);
   const [people, setPeople] = useState<Person[]>([]);
-  const [editing, setEditing] = useState<string | "new" | null>(null);
+  const [editing, setEditing] = useState<string | "new" | null>(startNew ? "new" : null);
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
   const [inviting, setInviting] = useState<string | null>(null);
   const [error, setError] = useState("");
