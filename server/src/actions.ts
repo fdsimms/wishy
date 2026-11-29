@@ -395,7 +395,34 @@ export function updateClaim(db: DB, userId: string, claimId: string, body: Recor
     if (paid != null && status === "getting") throw new HttpError(400, "Mark it as bought before saying what you paid.");
   }
   if (status === "getting") paid = null;
-  db.prepare("UPDATE claims SET status = ?, stage = ?, paid_cents = ? WHERE id = ?").run(status, stage, paid, claimId);
+  // A tracking number only means something once the gift is ordered, so moving it back clears it.
+  let tracking = (db.prepare("SELECT tracking FROM claims WHERE id = ?").get(claimId) as { tracking: string }).tracking;
+  if (body.tracking !== undefined) {
+    tracking = cleanTracking(body.tracking);
+    if (tracking && status === "getting") throw new HttpError(400, "Mark it as bought before adding a tracking number.");
+  }
+  if (status === "getting") tracking = "";
+  db.prepare("UPDATE claims SET status = ?, stage = ?, paid_cents = ?, tracking = ? WHERE id = ?").run(status, stage, paid, tracking, claimId);
+}
+
+/**
+ * A tracking number or the store's tracking link, kept as typed apart from stray spaces. It is only
+ * ever stored and shown back to the people giving the gift: the server never fetches it.
+ */
+function cleanTracking(v: unknown): string {
+  const s = text(v, "The tracking number", 300);
+  if (!s) return "";
+  if (/^https?:\/\//i.test(s)) {
+    try {
+      new URL(s);
+    } catch {
+      throw new HttpError(400, "That link doesn't work. Paste the whole link from your shipping email, or just the tracking number.");
+    }
+    return s;
+  }
+  const number = s.replace(/[\s-]/g, "");
+  if (!/^[A-Za-z0-9]{6,40}$/.test(number)) throw new HttpError(400, "That doesn't look like a tracking number. Paste the number or the link from your shipping email.");
+  return number;
 }
 
 export function addOffList(db: DB, userId: string, listId: string, body: Record<string, unknown>, status: ClaimStatus = "bought") {

@@ -190,6 +190,10 @@ const MIGRATIONS = [
   -- for anyone else, isn't counted, and can't be taken. Publishing it (draft = 0) puts it on the list.
   ALTER TABLE items ADD COLUMN draft INTEGER NOT NULL DEFAULT 0;
   `,
+  `
+  -- A shipping tracking number, or the tracking link from the store, that the givers saved. Empty means none.
+  ALTER TABLE claims ADD COLUMN tracking TEXT NOT NULL DEFAULT '';
+  `,
 ];
 
 export function openDb(path: string): DB {

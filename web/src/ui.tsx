@@ -611,6 +611,20 @@ const STEPS: [GiftStep, string][] = [
   ["wrapped", "Wrapped"],
 ];
 export const stepOf = (status: ClaimStatus, stage: Stage | null): GiftStep => (status === "getting" ? "none" : stage ?? "ordered");
+/**
+ * Where to follow a package. A pasted link is used as it is. A bare number goes to the carrier it
+ * looks like it belongs to (UPS, USPS, FedEx), or to a web search, which shows the carrier's own
+ * tracking for most numbers. Nothing is looked up by Wishy itself.
+ */
+export function trackingUrl(tracking: string): string {
+  if (/^https?:\/\//i.test(tracking)) return tracking;
+  const n = encodeURIComponent(tracking);
+  if (/^1Z[0-9A-Z]{16}$/i.test(tracking)) return `https://www.ups.com/track?tracknum=${n}`;
+  if (/^9\d{19,21}$/.test(tracking)) return `https://tools.usps.com/go/TrackConfirmAction?tLabels=${n}`;
+  if (/^(\d{12}|\d{15})$/.test(tracking)) return `https://www.fedex.com/fedextrack/?trknbr=${n}`;
+  return `https://www.google.com/search?q=${n}`;
+}
+
 /** What the server needs to move a gift to a step. */
 export const stepBody = (step: GiftStep) => (step === "none" ? { status: "getting" } : { status: "bought", stage: step });
 

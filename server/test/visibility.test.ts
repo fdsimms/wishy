@@ -10,13 +10,13 @@ async function giftEverything() {
   const { json: claimed } = await t.mum.call("POST", `/api/items/${t.itemId}/claim`);
   const claimId = claimed.items[0].claims[0].id;
   await t.dad.call("POST", `/api/claims/${claimId}/join`);
-  await t.mum.call("PATCH", `/api/claims/${claimId}`, { status: "bought", stage: "arrived", paidCents: 4217 });
+  await t.mum.call("PATCH", `/api/claims/${claimId}`, { status: "bought", stage: "arrived", paidCents: 4217, tracking: "1Z999AA10123456784" });
   await t.dad.call("POST", `/api/lists/${t.listId}/offlist`, { title: "Cascadia board game", note: "Wrapped already" });
   await t.dad.call("POST", `/api/lists/${t.listId}/ideas`, { title: "Bike lights" });
   return t;
 }
 
-const SECRETS = ["Cascadia", "Wrapped already", "Bike lights", "bought", "getting", "claims", "offList", "ideas", "stage", "arrived", "paid", "4217"];
+const SECRETS = ["Cascadia", "Wrapped already", "Bike lights", "bought", "getting", "claims", "offList", "ideas", "stage", "arrived", "paid", "4217", "tracking", "1Z999AA10123456784"];
 
 describe("what a list's owner sees", () => {
   it("contains nothing about gifts before the reveal date", async () => {
@@ -106,6 +106,16 @@ describe("what everyone else sees", () => {
     const grandma = t.person("Grandma");
     await t.frankie.call("POST", `/api/lists/${t.listId}/invite`, { email: "grandma@example.com" });
     expect(await stages(grandma)).toEqual([null]);
+  });
+
+  it("shows a gift's tracking number only to the people giving it", async () => {
+    const t = await giftEverything();
+    const numbers = async (who: typeof t.mum) => (await who.call("GET", `/api/lists/${t.listId}`)).json.items[0].claims.map((c: { tracking: string }) => c.tracking);
+    expect(await numbers(t.mum)).toEqual(["1Z999AA10123456784"]);
+    expect(await numbers(t.dad)).toEqual(["1Z999AA10123456784"]);
+    const grandma = t.person("Grandma");
+    await t.frankie.call("POST", `/api/lists/${t.listId}/invite`, { email: "grandma@example.com" });
+    expect(await numbers(grandma)).toEqual([""]);
   });
 
   it("shows gifters every claim, gift not on the list and idea", async () => {

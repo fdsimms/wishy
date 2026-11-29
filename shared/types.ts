@@ -52,6 +52,8 @@ export interface Claim {
   stage: Stage | null;
   /** What you paid in total, if you said. Only on your own gifts; null on everyone else's. */
   paidCents: number | null;
+  /** A tracking number or link. Only on your own gifts; empty on everyone else's. */
+  tracking: string;
   mine: boolean;
 }
 
@@ -160,6 +162,8 @@ export interface ShoppingGift {
   with: Person[];
   status: ClaimStatus;
   stage: Stage | null;
+  /** A tracking number or link, or empty. */
+  tracking: string;
   offList: boolean;
   /** The owner took it off their list after this was claimed. */
   removed: boolean;

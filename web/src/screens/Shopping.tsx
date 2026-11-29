@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { Budget, Person, SavedIdea, ShoppingGift, ShoppingView } from "../../../shared/types.ts";
-import { PaidButton } from "../sheets/GiftSheets.tsx";
+import { PaidButton, TrackingButton } from "../sheets/GiftSheets.tsx";
 import { SavedIdeaSheet } from "../sheets/SavedIdeaSheet.tsx";
 import { ShoppingSkeleton } from "../skeletons.tsx";
 import { api, errorText, useLastAnswer } from "../api.ts";
@@ -261,6 +261,9 @@ export function Shopping() {
                       });
                     }}
                   />
+                  {g.status === "bought" && (g.stage === "ordered" || g.tracking) && (
+                    <TrackingButton title={g.title} tracking={g.tracking} splitting={g.with.length > 0} save={(tracking) => change("PATCH", `/api/claims/${g.claimId}`, { tracking }, "Saved.")} />
+                  )}
                   {g.status === "bought" && (
                     <PaidButton title={g.title} paidCents={g.paidCents} splitting={g.with.length > 0} save={(paidCents) => change("PATCH", `/api/claims/${g.claimId}`, { paidCents }, "Saved.")} />
                   )}
