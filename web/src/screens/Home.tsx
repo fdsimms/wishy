@@ -84,38 +84,38 @@ export function Home() {
         <h2>Lists shared with you</h2>
       </div>
       {home.shared.length ? (
-        <div className="group">
-        {home.shared.map((l) => {
-          return (
-            <a key={l.id} className="listcard" href={`#/list/${l.id}`}>
-              <Avatar person={l.owner} size={46} />
-              <span className="meta">
-                <h3>{l.owner.name}</h3>
-                <span className="sub">
-                  {l.title} · {l.itemCount === 0 ? "nothing on it yet" : l.availableCount === 0 ? "someone is getting every gift" : `${l.availableCount} of ${l.itemCount} still available`}
-                </span>
-                {l.groups.length > 0 && (
-                  <span className="sub groupline">
-                    <Icon name="users" size={13} /> {l.groups.join(", ")}
+        sharedByGroup(home.shared).map(([name, lists]) => (
+          <div key={name ?? ""} className="sharedgroup">
+            <h3 className="grouplabel">
+              <Icon name="users" size={15} /> {name ?? "Shared with you directly"}
+            </h3>
+            <div className="group">
+              {lists.map((l) => (
+                <a key={l.id} className="listcard" href={`#/list/${l.id}`}>
+                  <Avatar person={l.owner} size={46} />
+                  <span className="meta">
+                    <h3>{l.owner.name}</h3>
+                    <span className="sub">
+                      {l.title} · {l.itemCount === 0 ? "nothing on it yet" : l.availableCount === 0 ? "someone is getting every gift" : `${l.availableCount} of ${l.itemCount} still available`}
+                    </span>
+                    {l.itemCount > 0 && (
+                      // The bar is what the words say: how much is still available.
+                      <div className="bar" role="img" aria-label={`${l.availableCount} of ${l.itemCount} still available`}>
+                        <i style={{ width: `${(l.availableCount / l.itemCount) * 100}%` }} />
+                      </div>
+                    )}
+                    {l.newComments > 0 && (
+                      <span className="badge">
+                        <Icon name="message" size={13} /> {l.newComments} new {l.newComments === 1 ? "comment" : "comments"}
+                      </span>
+                    )}
                   </span>
-                )}
-                {l.itemCount > 0 && (
-                  // The bar is what the words say: how much is still available.
-                  <div className="bar" role="img" aria-label={`${l.availableCount} of ${l.itemCount} still available`}>
-                    <i style={{ width: `${(l.availableCount / l.itemCount) * 100}%` }} />
-                  </div>
-                )}
-                {l.newComments > 0 && (
-                  <span className="badge">
-                    <Icon name="message" size={13} /> {l.newComments} new {l.newComments === 1 ? "comment" : "comments"}
-                  </span>
-                )}
-              </span>
-              <Icon name="chevron-right" className="chev" size={18} />
-            </a>
-          );
-        })}
-        </div>
+                  <Icon name="chevron-right" className="chev" size={18} />
+                </a>
+              ))}
+            </div>
+          </div>
+        ))
       ) : (
         <div className="group">
           <Nothing icon="inbox">Nothing shared with you yet. When someone shares their list, it shows up here.</Nothing>
@@ -271,6 +271,19 @@ export function Home() {
       )}
     </div>
   );
+}
+
+/** Shared lists under each group they come from, groups A to Z. A list in two groups shows under both. Lists in no group come last (name null). */
+function sharedByGroup(shared: HomeView["shared"]): [string | null, HomeView["shared"]][] {
+  const byName = new Map<string, HomeView["shared"]>();
+  const none: HomeView["shared"] = [];
+  for (const l of shared) {
+    if (!l.groups.length) none.push(l);
+    for (const g of l.groups) byName.set(g, [...(byName.get(g) ?? []), l]);
+  }
+  const out: [string | null, HomeView["shared"]][] = [...byName].sort((a, b) => a[0].localeCompare(b[0]));
+  if (none.length) out.push([null, none]);
+  return out;
 }
 
 const WIDE = "(min-width: 960px)";
