@@ -172,6 +172,11 @@ const MIGRATIONS = [
     PRIMARY KEY (item_id, user_id)
   );
   `,
+  `
+  -- When the person last finished or closed the tour of how Wishy works. Null shows it to them once,
+  -- including everyone who signed up before there was a tour.
+  ALTER TABLE users ADD COLUMN tour_seen_at TEXT;
+  `,
 ];
 
 export function openDb(path: string): DB {

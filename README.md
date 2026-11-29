@@ -47,6 +47,10 @@ Christmas wishlists for family and friends, at [frankiesimms.com/wishy](https://
 - Delete your account from the menu on your name. Your lists go (with the same email to anyone who'd
   marked gifts on them), you come off everyone else's lists and groups, gifts only you were getting
   become available again, and ones you were splitting stay with the others.
+- A short tour, "How Wishy works", opens the first time someone signs in (and once for everyone who
+  signed up before it existed). Seven steps, written for people who don't use many apps: make your
+  list, share it, gifts stay a surprise, pick a gift, Your shopping. It opens again from the menu on
+  your name, or the button at the bottom of the home screen.
 - Reveal dates start at midnight New York time (`APP_TZ` in `fly.toml`).
 
 Signing in is by email: a link, or a 6-digit code from the same email for when it's opened on

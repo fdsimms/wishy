@@ -45,6 +45,7 @@ const ICON_PATHS: Record<string, string[]> = {
   armchair: ["M19 9V6a2 2 0 0 0-2-2H7a2 2 0 0 0-2 2v3", "M3 16a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-5a2 2 0 0 0-4 0v1.5a.5.5 0 0 1-.5.5h-9a.5.5 0 0 1-.5-.5V11a2 2 0 0 0-4 0z", "M5 18v2", "M19 18v2"],
   pencil: ["M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z", "m15 5 4 4"],
   clock: ["M12 6v6l4 2", "M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0z"],
+  help: ["M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0z", "M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3", "M12 17h.01"],
   users: ["M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2", "M13 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0z", "M22 21v-2a4 4 0 0 0-3-3.87", "M16 3.13a4 4 0 0 1 0 7.75"],
 };
 export type IconName = keyof typeof ICON_PATHS;
@@ -165,8 +166,8 @@ export function joinNames(people: Person[], meId?: string): string {
 export const MeContext = createContext<Me>(null as unknown as Me);
 export const useMe = () => useContext(MeContext);
 
-/** What the account menu in the top bar can do. The app owns both, so they work from any screen. */
-export const AccountContext = createContext<{ rename: () => void; signOut: () => void; remove: () => void }>({ rename: () => {}, signOut: () => {}, remove: () => {} });
+/** What the account menu in the top bar can do. The app owns all of it, so it works from any screen. */
+export const AccountContext = createContext<{ rename: () => void; tour: () => void; signOut: () => void; remove: () => void }>({ rename: () => {}, tour: () => {}, signOut: () => {}, remove: () => {} });
 
 // Seven hues that are easy to tell apart, none of them the app's green or red (those mean "do this"
 // and "yours") and none a plain gray (which looks switched off), each dark enough for white text.
@@ -375,7 +376,7 @@ export function TopBar({ back }: { back?: boolean }) {
 
 /**
  * Your picture and name in the top bar. Tapping it opens a small menu: who you're signed in as,
- * Change name, Sign out and, set apart at the bottom, Delete my account. Arrow keys move through it; Escape, Tab or a tap elsewhere closes it.
+ * Change name, How Wishy works (the tour), Sign out and, set apart at the bottom, Delete my account. Arrow keys move through it; Escape, Tab or a tap elsewhere closes it.
  */
 function AccountMenu() {
   const me = useMe();
@@ -436,6 +437,9 @@ function AccountMenu() {
           </p>
           <button role="menuitem" tabIndex={-1} onClick={() => choose(account.rename)}>
             <Icon name="pencil" size={18} /> Change name
+          </button>
+          <button role="menuitem" tabIndex={-1} onClick={() => choose(account.tour)}>
+            <Icon name="help" size={18} /> How Wishy works
           </button>
           <button role="menuitem" tabIndex={-1} onClick={() => choose(account.signOut)}>
             <Icon name="log-out" size={18} /> Sign out

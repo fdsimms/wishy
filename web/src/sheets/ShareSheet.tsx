@@ -94,7 +94,7 @@ export function ShareSheet({ view, onChanged, onClose }: { view: ListView; onCha
         </button>
       }
     >
-      <p className="hint">Everyone you tick can see your list and what's been bought from it. You can't. Changes are saved as you make them.</p>
+      <p className="hint">Everyone you check can see your list and what's been bought from it. You can't. Changes are saved as you make them.</p>
       {myGroups.length > 0 && (
         <div className="group picker" role="group" aria-label="Your groups">
           {myGroups.map((g) => (

@@ -15,6 +15,8 @@ export interface Me extends Person {
   named: boolean;
   /** What the person who invited them called them, to start the name prompt with. */
   suggestedName?: string;
+  /** True once they've closed the tour of how Wishy works, which opens by itself until then. */
+  tourSeen: boolean;
 }
 
 export interface Link {

@@ -17,6 +17,7 @@ export interface UserRow {
   email: string;
   name: string | null;
   suggested_name?: string | null;
+  tour_seen_at?: string | null;
 }
 
 export function normalizeEmail(raw: unknown): string {
@@ -115,7 +116,7 @@ export function createSession(db: DB, userId: string, now: Date): string {
 export function sessionUser(db: DB, raw: string | undefined, now: Date): UserRow | null {
   if (!raw) return null;
   const row = db
-    .prepare("SELECT u.id, u.email, u.name, u.suggested_name FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.id_hash = ? AND s.expires_at > ?")
+    .prepare("SELECT u.id, u.email, u.name, u.suggested_name, u.tour_seen_at FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.id_hash = ? AND s.expires_at > ?")
     .get(sha256(raw), iso(now)) as UserRow | undefined;
   return row ?? null;
 }
