@@ -27,7 +27,44 @@ export function filledIn(value: string, fieldId: string, message: string, setErr
   return false;
 }
 
-export const dollars = (cents: number | null) => (cents == null ? "" : String(cents / 100));
+export const dollars = (cents: number | null) => (cents == null ? "" : (cents / 100).toFixed(2));
+
+/** What a price box keeps of whatever was typed or pasted: digits and one decimal point, up to 2 places, up to $100,000. */
+export function cleanPrice(s: string): string {
+  let t = s.replace(/[^\d.]/g, "");
+  const dot = t.indexOf(".");
+  if (dot >= 0) t = t.slice(0, dot + 1) + t.slice(dot + 1).replace(/\./g, "").slice(0, 2);
+  t = t.replace(/^0+(?=\d)/, "");
+  while (t && parseFloat(t) > 100000) t = t.slice(0, -1);
+  return t;
+}
+
+/**
+ * A price in dollars. It's a text box that only takes digits and a decimal point (so "about 30" or
+ * "free" can't be typed), shows a $ in front, and tidies "30" to "30.00" when you leave it. The value
+ * is a string for parsePrice; blank means no price.
+ */
+export function PriceInput({ id, value, onChange, label, placeholder = "0.00", autoFocus, width }: { id?: string; value: string; onChange: (v: string) => void; label?: string; placeholder?: string; autoFocus?: boolean; width?: number }) {
+  return (
+    <span className="money" style={width ? { width } : undefined}>
+      <span aria-hidden="true">$</span>
+      <input
+        id={id}
+        aria-label={label}
+        autoFocus={autoFocus}
+        inputMode="decimal"
+        autoComplete="off"
+        value={value}
+        placeholder={placeholder}
+        onChange={(e) => onChange(cleanPrice(e.target.value))}
+        onBlur={() => {
+          const cents = parsePrice(value);
+          if (cents != null) onChange(dollars(cents));
+        }}
+      />
+    </span>
+  );
+}
 
 export function joinNames(people: Person[], meId?: string): string {
   const names = people.map((p) => (p.id === meId ? "you" : p.name));

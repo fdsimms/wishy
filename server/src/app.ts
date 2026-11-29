@@ -164,6 +164,10 @@ export function createApp(db: DB, mailer: Mailer, config: Config) {
     act.saveGroup(db, me(c).id, c.req.param("id"), await body(c));
     return c.json(groupsOf(db, me(c).id));
   });
+  app.post("/api/groups/:id/leave", (c) => {
+    act.leaveGroup(db, me(c).id, c.req.param("id"));
+    return c.json(groupsOf(db, me(c).id));
+  });
   app.delete("/api/groups/:id", (c) => {
     act.deleteGroup(db, me(c).id, c.req.param("id"));
     return c.json(groupsOf(db, me(c).id));
@@ -237,6 +241,11 @@ export function createApp(db: DB, mailer: Mailer, config: Config) {
   app.post("/api/lists/:id/items", async (c) => {
     act.addItem(db, me(c).id, c.req.param("id"), await body(c));
     return c.json(viewOf(c.req.param("id"), me(c).id));
+  });
+
+  app.post("/api/lists/:id/items/bulk", async (c) => {
+    const n = act.addItems(db, me(c).id, c.req.param("id"), (await body(c)).items);
+    return c.json({ added: n, view: viewOf(c.req.param("id"), me(c).id) });
   });
 
   const ownerName = (c: Context<Env>) => me(c).name || me(c).email.split("@")[0];

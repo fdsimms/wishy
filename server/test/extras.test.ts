@@ -7,10 +7,22 @@ describe("groups", () => {
     const t = await family();
     expect((await t.frankie.call("POST", "/api/groups", { name: "Family", userIds: [t.stranger.id] })).status).toBe(400);
     const { json } = await t.frankie.call("POST", "/api/groups", { name: "Family", userIds: [t.mum.id, t.dad.id] });
-    expect(json).toEqual([{ id: expect.any(String), name: "Family", members: [{ id: t.dad.id, name: "Dad" }, { id: t.mum.id, name: "Mum" }] }]);
+    expect(json).toEqual([
+      {
+        id: expect.any(String),
+        name: "Family",
+        members: [{ id: t.dad.id, name: "Dad" }, { id: t.mum.id, name: "Mum" }],
+        owner: { id: t.frankie.id, name: "Frankie" },
+        mine: true,
+        autoShare: false,
+      },
+    ]);
     const { json: renamed } = await t.frankie.call("PUT", `/api/groups/${json[0].id}`, { name: "Parents", userIds: [t.mum.id] });
     expect(renamed[0]).toMatchObject({ name: "Parents", members: [{ name: "Mum" }] });
-    expect((await t.mum.call("GET", "/api/groups")).json).toEqual([]);
+    // Mum is in it now, so she sees it, but can't change it.
+    expect((await t.mum.call("GET", "/api/groups")).json).toMatchObject([{ name: "Parents", mine: false }]);
+    expect((await t.mum.call("PUT", `/api/groups/${json[0].id}`, { name: "Mine", userIds: [t.dad.id] })).status).toBe(404);
+    expect((await t.dad.call("GET", "/api/groups")).json).toEqual([]);
     expect((await t.mum.call("DELETE", `/api/groups/${json[0].id}`)).status).toBe(404);
     expect((await t.frankie.call("DELETE", `/api/groups/${json[0].id}`)).json).toEqual([]);
   });

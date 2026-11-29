@@ -130,6 +130,12 @@ const MIGRATIONS = [
     PRIMARY KEY (list_id, user_id)
   );
   `,
+  `
+  -- A group can share its members' lists with each other automatically. A list_viewers row made
+  -- that way remembers its group, so leaving or deleting the group takes it away again.
+  ALTER TABLE groups ADD COLUMN auto_share INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE list_viewers ADD COLUMN via_group TEXT REFERENCES groups(id) ON DELETE CASCADE;
+  `,
 ];
 
 export function openDb(path: string): DB {

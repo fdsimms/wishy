@@ -81,7 +81,7 @@ export interface ListView {
   /** True when this viewer sees who's getting what. Always true for gifters. */
   seesGifts: boolean;
   /** The owner sees everyone it's shared with; a gifter sees the other gifters. */
-  people: (Person & { email?: string })[];
+  people: (Person & { email?: string; viaGroup?: string })[];
   items: Item[];
   offList?: OffListGift[];
   ideas?: Idea[];
@@ -119,7 +119,13 @@ export interface LinkPreview {
 export interface Group {
   id: string;
   name: string;
+  /** Everyone in it except its owner. */
   members: Person[];
+  owner: Person;
+  /** True when you made it, and so can change or delete it. Otherwise you can only leave it. */
+  mine: boolean;
+  /** Everyone in it, owner included, sees each other's lists (and new ones) without being asked. */
+  autoShare: boolean;
 }
 
 export interface Budget {

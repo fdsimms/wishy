@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from "react";
-import type { HomeView } from "../../../shared/types.ts";
+import type { Group, HomeView } from "../../../shared/types.ts";
 import { api, errorText } from "../api.ts";
 import { Avatar, TopBar, useMe, useSnow } from "../ui.tsx";
 import { NewListSheet } from "../sheets/NewListSheet.tsx";
 import { NameSheet } from "../sheets/NameSheet.tsx";
+import { GroupsSheet } from "../sheets/GroupsSheet.tsx";
 
 export function Home({ onSignedOut, onMeChanged }: { onSignedOut: () => void; onMeChanged: () => void }) {
   const me = useMe();
@@ -11,10 +12,14 @@ export function Home({ onSignedOut, onMeChanged }: { onSignedOut: () => void; on
   const [error, setError] = useState("");
   const [creating, setCreating] = useState(false);
   const [naming, setNaming] = useState(false);
+  const [groups, setGroups] = useState<Group[]>([]);
+  const [managing, setManaging] = useState(false);
 
-  useEffect(() => {
+  const load = () => {
     api<HomeView>("GET", "/api/home").then(setHome, (e) => setError(errorText(e)));
-  }, []);
+    api<Group[]>("GET", "/api/groups").then(setGroups, () => {});
+  };
+  useEffect(load, []);
 
   const signOut = async () => {
     await api("POST", "/api/auth/signout").catch(() => {});
@@ -80,6 +85,20 @@ export function Home({ onSignedOut, onMeChanged }: { onSignedOut: () => void; on
           </div>
 
           <div className="section">
+            <h2>Groups</h2>
+            {groups.length ? (
+              <p className="hint" style={{ margin: 0 }}>
+                {groups.map((g) => (g.autoShare ? `${g.name} (shares lists)` : g.name)).join(", ")}
+              </p>
+            ) : (
+              <p className="empty">Make a group, like Family, and everyone in it sees each other's lists.</p>
+            )}
+            <button className="btn" onClick={() => setManaging(true)}>
+              {groups.length ? "Manage groups" : "New group"}
+            </button>
+          </div>
+
+          <div className="section">
             <h2>Your shopping</h2>
             <a className="listcard" href="#/shopping" style={{ textDecoration: "none", color: "inherit" }}>
               <span className="sleigh" aria-hidden="true">
@@ -106,6 +125,14 @@ export function Home({ onSignedOut, onMeChanged }: { onSignedOut: () => void; on
         </button>
       </div>
       {creating && <NewListSheet onClose={() => setCreating(false)} />}
+      {managing && (
+        <GroupsSheet
+          onClose={() => {
+            setManaging(false);
+            load();
+          }}
+        />
+      )}
       {naming && <NameSheet onSaved={onMeChanged} onClose={() => setNaming(false)} />}
     </>
   );

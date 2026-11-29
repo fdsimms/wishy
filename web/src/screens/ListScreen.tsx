@@ -3,11 +3,12 @@ import type { Claim, Comment, Item, ListView, OffListGift } from "../../../share
 import { api, errorText } from "../api.ts";
 import { Avatar, Bow, PRIORITY_LABEL, TopBar, confetti, filledIn, joinNames, longDate, money, pick, useMe, useToast } from "../ui.tsx";
 import { ItemSheet } from "../sheets/ItemSheet.tsx";
+import { BulkSheet } from "../sheets/BulkSheet.tsx";
 import { ShareSheet } from "../sheets/ShareSheet.tsx";
 import { OffListSheet, IdeaSheet } from "../sheets/GiftSheets.tsx";
 import { ListSettingsSheet } from "../sheets/ListSettingsSheet.tsx";
 
-type SheetState = { kind: "item"; item?: Item } | { kind: "share" } | { kind: "offlist" } | { kind: "idea" } | { kind: "settings" } | null;
+type SheetState = { kind: "item"; item?: Item } | { kind: "bulk" } | { kind: "share" } | { kind: "offlist" } | { kind: "idea" } | { kind: "settings" } | null;
 
 export function ListScreen({ id }: { id: string }) {
   const me = useMe();
@@ -62,6 +63,49 @@ export function ListScreen({ id }: { id: string }) {
       api<ListView>("GET", `/api/lists/${id}`).then(setView, () => {});
     });
   };
+
+  // Dragging an item by its handle. The item follows the pointer; a line shows where it would land;
+  // letting go moves it. Pointer events, so a finger works as well as a mouse. Positions are page
+  // coordinates measured when the drag starts, so scrolling while dragging keeps the maths right.
+  const [drag, setDrag] = useState<{ from: number; to: number; dy: number } | null>(null);
+  const dragging = useRef<{ from: number; startY: number; startScroll: number; clientY: number; mids: number[]; to: number; raf: number } | null>(null);
+  const itemEls = useRef<(HTMLDivElement | null)[]>([]);
+
+  const track = () => {
+    const d = dragging.current;
+    if (!d) return;
+    // Near the top or bottom edge, scroll so a long list can be dragged all the way.
+    if (d.clientY < 90) window.scrollBy(0, -14);
+    else if (d.clientY > window.innerHeight - 90) window.scrollBy(0, 14);
+    const dy = d.clientY - d.startY + (window.scrollY - d.startScroll);
+    const center = d.mids[d.from] + dy;
+    let to = 0;
+    d.mids.forEach((m, i) => {
+      if (Math.abs(m - center) < Math.abs(d.mids[to] - center)) to = i;
+    });
+    d.to = to;
+    setDrag((cur) => (cur && cur.to === to && cur.dy === dy ? cur : { from: d.from, to, dy }));
+    d.raf = requestAnimationFrame(track);
+  };
+  const startDrag = (e: React.PointerEvent, from: number) => {
+    if (e.button !== 0 || dragging.current) return;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    const mids = itemEls.current.slice(0, view?.items.length).map((el) => {
+      const r = el!.getBoundingClientRect();
+      return r.top + window.scrollY + r.height / 2;
+    });
+    dragging.current = { from, startY: e.clientY, startScroll: window.scrollY, clientY: e.clientY, mids, to: from, raf: requestAnimationFrame(track) };
+    setDrag({ from, to: from, dy: 0 });
+  };
+  const endDrag = (commit: boolean) => {
+    const d = dragging.current;
+    if (!d) return;
+    cancelAnimationFrame(d.raf);
+    dragging.current = null;
+    setDrag(null);
+    if (commit && d.to !== d.from) move(d.from, d.to - d.from);
+  };
+  useEffect(() => () => cancelAnimationFrame(dragging.current?.raf ?? 0), []);
 
   if (error)
     return (
@@ -152,6 +196,9 @@ export function ListScreen({ id }: { id: string }) {
             <button className="btn primary spacer" onClick={() => setSheet({ kind: "item" })}>
               Add something
             </button>
+            <button className="btn" onClick={() => setSheet({ kind: "bulk" })}>
+              Add several
+            </button>
             {view.items.length > 1 && (
               <button className="btn" onClick={() => setArranging(true)}>
                 Arrange
@@ -161,7 +208,7 @@ export function ListScreen({ id }: { id: string }) {
         )}
         {owner && arranging && (
           <div className="row">
-            <span className="hint spacer">Put what you want most at the top. Everyone sees this order.</span>
+            <span className="hint spacer">Drag the ⠿ handle, or use the arrows, to put what you want most at the top. Everyone sees this order.</span>
             <button className="btn primary" onClick={() => setArranging(false)}>
               Done
             </button>
@@ -171,13 +218,32 @@ export function ListScreen({ id }: { id: string }) {
         {!revealing && view.items.length === 0 && <p className="empty">{owner ? "Nothing on your list yet. Add the first thing you'd like." : `${ownerName} hasn't added anything yet.`}</p>}
 
         {!revealing && view.items.map((it, i) => (
-          <div key={it.id} className={`item ${it.claims?.some((c) => c.mine) ? "wrapped" : !owner && isTaken(it) ? "done" : ""}`}>
+          <div
+            key={it.id}
+            ref={(el) => {
+              itemEls.current[i] = el;
+            }}
+            className={`item ${it.claims?.some((c) => c.mine) ? "wrapped" : !owner && isTaken(it) ? "done" : ""}${drag?.from === i ? " dragging" : ""}${drag && drag.to !== drag.from && drag.to === i ? (drag.to > drag.from ? " drop-below" : " drop-above") : ""}`}
+            style={drag?.from === i ? { transform: `translateY(${drag.dy}px)` } : undefined}
+          >
             {/* A gift you're getting is wrapped, with a bow (styles.css, "Wrapped gifts"). */}
             {it.claims?.some((c) => c.mine) && <Bow />}
             <ItemBody item={it} />
             {view.seesGifts && it.claims && <ClaimTags item={it} meId={me.id} />}
             {owner && arranging ? (
               <div className="actions">
+                <button
+                  className="btn small grab"
+                  aria-label={`Drag ${it.title} to a new spot`}
+                  onPointerDown={(e) => startDrag(e, i)}
+                  onPointerMove={(e) => {
+                    if (dragging.current) dragging.current.clientY = e.clientY;
+                  }}
+                  onPointerUp={() => endDrag(true)}
+                  onPointerCancel={() => endDrag(false)}
+                >
+                  ⠿ Drag
+                </button>
                 <button className="btn small" disabled={i === 0} onClick={() => move(i, -1)} aria-label={`Move ${it.title} up`}>
                   ↑ Up
                 </button>
@@ -294,6 +360,7 @@ export function ListScreen({ id }: { id: string }) {
       {!owner && view.comments && <Comments comments={view.comments} ownerName={ownerName} run={run} listId={view.id} />}
 
       {sheet?.kind === "item" && <ItemSheet listId={view.id} item={sheet.item} onSaved={setView} onClose={() => setSheet(null)} />}
+      {sheet?.kind === "bulk" && <BulkSheet listId={view.id} onSaved={setView} onClose={() => setSheet(null)} />}
       {sheet?.kind === "share" && <ShareSheet view={view} onChanged={setView} onClose={() => setSheet(null)} />}
       {sheet?.kind === "settings" && <ListSettingsSheet view={view} onSaved={setView} onClose={() => setSheet(null)} />}
       {sheet?.kind === "offlist" && <OffListSheet view={view} onSaved={setView} onClose={() => setSheet(null)} />}
