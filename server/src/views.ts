@@ -71,6 +71,7 @@ interface ClaimRow {
   qty: number;
   status: ClaimStatus;
   stage: Stage | null;
+  tracking: string;
 }
 
 export function viewersOf(db: DB, listId: string) {
@@ -100,14 +101,15 @@ export function listView(db: DB, list: ListRow, viewerId: string, today: string)
     .all(list.id, ...(isOwner ? [] : [viewerId])) as unknown as ItemRow[];
 
   const claimRows = gifts
-    ? (db.prepare("SELECT id, item_id, title, price_cents, paid_cents, note, qty, status, stage FROM claims WHERE list_id = ? ORDER BY created_at, rowid").all(list.id) as unknown as ClaimRow[])
+    ? (db.prepare("SELECT id, item_id, title, price_cents, paid_cents, note, qty, status, stage, tracking FROM claims WHERE list_id = ? ORDER BY created_at, rowid").all(list.id) as unknown as ClaimRow[])
     : [];
   const toClaim = (c: ClaimRow): Claim => {
     const givers = giversOf(db, c.id);
     const mine = givers.some((g) => g.id === viewerId);
     // Where a gift is (ordered, arrived, wrapped) is the giver's own business.
     // What was paid is the same: only the people giving it see it, not the others on the list.
-    return { id: c.id, givers, qty: c.qty, status: c.status, stage: mine ? c.stage : null, paidCents: mine ? c.paid_cents : null, mine };
+    // So is the tracking number.
+    return { id: c.id, givers, qty: c.qty, status: c.status, stage: mine ? c.stage : null, paidCents: mine ? c.paid_cents : null, tracking: mine ? c.tracking : "", mine };
   };
 
   const items: Item[] = itemRows.map((r) => {
@@ -249,7 +251,7 @@ export function homeView(db: DB, userId: string): HomeView {
 export function shoppingView(db: DB, userId: string): ShoppingGift[] {
   const rows = db
     .prepare(
-      `SELECT c.id, c.list_id, c.item_id, c.qty, c.status, c.stage, c.note,
+      `SELECT c.id, c.list_id, c.item_id, c.qty, c.status, c.stage, c.tracking, c.note,
          COALESCE(i.title, c.title) AS title,
          CASE WHEN c.item_id IS NULL THEN c.price_cents ELSE i.price_cents * c.qty END AS price_cents, c.paid_cents,
          i.removed_at, i.restricted, l.owner_id,
@@ -267,6 +269,7 @@ export function shoppingView(db: DB, userId: string): ShoppingGift[] {
     item_id: string | null;
     status: ClaimStatus;
     stage: Stage | null;
+    tracking: string;
     title: string;
     price_cents: number | null;
     paid_cents: number | null;
@@ -290,6 +293,7 @@ export function shoppingView(db: DB, userId: string): ShoppingGift[] {
       with: givers.filter((g) => g.id !== userId),
       status: r.status,
       stage: r.stage,
+      tracking: r.tracking,
       offList: r.item_id == null,
       // An item the owner has since kept from you looks, to you, just like one they took off their list.
       removed: r.removed_at != null || (!!r.restricted && !r.in_audience),

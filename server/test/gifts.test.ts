@@ -53,6 +53,32 @@ describe("claiming", () => {
   });
 });
 
+describe("tracking numbers", () => {
+  it("keeps a number or link for a bought gift, shows it to everyone giving it, and clears it when the gift goes back to not bought", async () => {
+    const t = await family();
+    const { json } = await t.mum.call("POST", `/api/items/${t.itemId}/claim`);
+    const claimId = json.items[0].claims[0].id;
+    await t.dad.call("POST", `/api/claims/${claimId}/join`);
+    expect((await t.mum.call("PATCH", `/api/claims/${claimId}`, { tracking: "1Z999AA10123456784" })).status).toBe(400);
+    await t.mum.call("PATCH", `/api/claims/${claimId}`, { status: "bought", tracking: "1Z 999-AA1 0123456784" });
+    expect((await t.dad.call("GET", "/api/shopping")).json.gifts[0].tracking).toBe("1Z999AA10123456784");
+    await t.dad.call("PATCH", `/api/claims/${claimId}`, { tracking: "https://example.com/track?id=5" });
+    expect((await t.mum.call("GET", "/api/shopping")).json.gifts[0].tracking).toBe("https://example.com/track?id=5");
+    await t.mum.call("PATCH", `/api/claims/${claimId}`, { status: "getting" });
+    expect((await t.mum.call("GET", "/api/shopping")).json.gifts[0].tracking).toBe("");
+  });
+
+  it("refuses things that aren't a number or a web link", async () => {
+    const t = await family();
+    const { json } = await t.mum.call("POST", `/api/items/${t.itemId}/claim`);
+    const claimId = json.items[0].claims[0].id;
+    await t.mum.call("PATCH", `/api/claims/${claimId}`, { status: "bought" });
+    for (const bad of ["hi", "javascript:alert(1)", "<script>alert(1)</script>", "http://"]) {
+      expect((await t.mum.call("PATCH", `/api/claims/${claimId}`, { tracking: bad })).status).toBe(400);
+    }
+  });
+});
+
 describe("your shopping", () => {
   it("splits the price between everyone going in, and tracks where each gift is", async () => {
     const t = await family();

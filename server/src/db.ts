@@ -181,6 +181,10 @@ const MIGRATIONS = [
   -- including everyone who signed up before there was a tour.
   ALTER TABLE users ADD COLUMN tour_seen_at TEXT;
   `,
+  `
+  -- A shipping tracking number, or the tracking link from the store, that the givers saved. Empty means none.
+  ALTER TABLE claims ADD COLUMN tracking TEXT NOT NULL DEFAULT '';
+  `,
 ];
 
 export function openDb(path: string): DB {
