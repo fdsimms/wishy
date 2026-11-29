@@ -3,7 +3,7 @@ import { cors } from "hono/cors";
 import { getCookie, setCookie, deleteCookie } from "hono/cookie";
 import type { DB } from "./db.ts";
 import { HttpError } from "./errors.ts";
-import { type Mailer, inviteEmail, itemChangedEmail, listDeletedEmail, signInEmail } from "./mail.ts";
+import { type Mailer, groupInviteEmail, inviteEmail, itemChangedEmail, listDeletedEmail, signInEmail } from "./mail.ts";
 import * as auth from "./auth.ts";
 import * as act from "./actions.ts";
 import { getList, canView, budgetsOf, groupsOf, homeView, listView, peopleOf, seesGifts, shoppingView, todayIn } from "./views.ts";
@@ -163,6 +163,26 @@ export function createApp(db: DB, mailer: Mailer, config: Config) {
   app.put("/api/groups/:id", async (c) => {
     act.saveGroup(db, me(c).id, c.req.param("id"), await body(c));
     return c.json(groupsOf(db, me(c).id));
+  });
+  // Invites someone by email straight into a group, no list needed first.
+  app.post("/api/groups/:id/invite", async (c) => {
+    const owner = me(c);
+    const group = act.ownedGroup(db, owner.id, c.req.param("id"));
+    const b = await body(c);
+    const email = auth.normalizeEmail(b.email);
+    if (!email.includes("@")) throw new HttpError(400, "Type their email address first.");
+    if (email === owner.email.toLowerCase()) throw new HttpError(400, "That's your own email address.");
+    const name = act.text(b.name, "Their name", 40) || null;
+    const user = auth.findUserByEmail(db, email) ?? auth.createUser(db, email, now(), { invitedBy: owner.id, suggestedName: name });
+    act.addGroupMember(db, owner.id, group.id, user.id);
+    const { token } = auth.issueLoginToken(db, user.id, now(), auth.INVITE_DAYS * 86400_000);
+    try {
+      await mailer.send(groupInviteEmail(email, owner.name || owner.email, group.name, !!group.auto_share, linkTo(`signin/${token}`)));
+    } catch (e) {
+      console.error("Couldn't send a group invite:", e);
+      throw new HttpError(502, `${email} is in the group, but the email didn't send. Ask them to sign in at ${config.webUrl} with that address.`);
+    }
+    return c.json(groupsOf(db, owner.id));
   });
   app.post("/api/groups/:id/leave", (c) => {
     act.leaveGroup(db, me(c).id, c.req.param("id"));

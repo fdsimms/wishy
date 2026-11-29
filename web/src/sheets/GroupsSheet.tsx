@@ -10,6 +10,7 @@ export function GroupsSheet({ onClose }: { onClose: () => void }) {
   const [people, setPeople] = useState<Person[]>([]);
   const [editing, setEditing] = useState<string | "new" | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
+  const [inviting, setInviting] = useState<string | null>(null);
   const [error, setError] = useState("");
 
   useEffect(() => {
@@ -48,7 +49,7 @@ export function GroupsSheet({ onClose }: { onClose: () => void }) {
             <div>
               <b>{g.name}</b>
               <div className="hint">
-                {g.mine ? `You, ${joinNames(g.members)}` : `${g.owner.name}'s group: ${joinNames(g.members)}`}
+                {g.mine ? (g.members.length ? `You, ${joinNames(g.members)}` : "Just you so far") : `${g.owner.name}'s group: ${joinNames(g.members)}`}
               </div>
               <div className="hint">{g.autoShare ? "Everyone in it sees each other's lists." : "Just a shortcut for sharing your list. Nothing is shared automatically."}</div>
             </div>
@@ -66,6 +67,9 @@ export function GroupsSheet({ onClose }: { onClose: () => void }) {
               </div>
             ) : g.mine ? (
               <div className="actions">
+                <button className="btn small" onClick={() => setInviting(inviting === g.id ? null : g.id)}>
+                  Invite by email
+                </button>
                 <button className="btn small" onClick={() => setEditing(g.id)}>
                   Edit group
                 </button>
@@ -79,6 +83,15 @@ export function GroupsSheet({ onClose }: { onClose: () => void }) {
                   Leave group
                 </button>
               </div>
+            )}
+            {g.mine && inviting === g.id && (
+              <InviteForm
+                group={g}
+                onInvited={(gs, who) => {
+                  setGroups(gs);
+                  toast(`${who} is in ${g.name}. They'll get an email.`);
+                }}
+              />
             )}
           </div>
         ),
@@ -96,6 +109,52 @@ export function GroupsSheet({ onClose }: { onClose: () => void }) {
   );
 }
 
+/** Adds someone by email, new to Wishy or not. They get an email that signs them in. */
+function InviteForm({ group, onInvited }: { group: Group; onInvited: (g: Group[], who: string) => void }) {
+  const [email, setEmail] = useState("");
+  const [name, setName] = useState("");
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState("");
+  const emailId = `group-invite-email-${group.id}`;
+
+  const send = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!filledIn(email, emailId, "Type their email address first.", setError)) return;
+    setSending(true);
+    setError("");
+    try {
+      onInvited(await api<Group[]>("POST", `/api/groups/${group.id}/invite`, { email, name }), name.trim() || email.trim());
+      setEmail("");
+      setName("");
+    } catch (err) {
+      setError(errorText(err));
+    } finally {
+      setSending(false);
+    }
+  };
+
+  return (
+    <form className="stack" onSubmit={send}>
+      <div className="field">
+        <label htmlFor={emailId}>Their email address</label>
+        <input id={emailId} type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="nana@example.com" />
+      </div>
+      <div className="field">
+        <label htmlFor={`${emailId}-name`}>Their name</label>
+        <input id={`${emailId}-name`} value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Nana" />
+      </div>
+      <button className="btn primary" disabled={sending}>
+        {sending ? "Sending…" : `Add to ${group.name} and send an email`}
+      </button>
+      <span className="hint">
+        The email has a link that signs them in.
+        {group.autoShare ? " They'll see everyone's lists in the group, and everyone will see theirs." : ""}
+      </span>
+      {error && <p className="error">{error}</p>}
+    </form>
+  );
+}
+
 function GroupForm({ group, people, onSaved, onCancel }: { group?: Group; people: Person[]; onSaved: (g: Group[]) => void; onCancel: () => void }) {
   const [name, setName] = useState(group?.name ?? "");
   const [ids, setIds] = useState<string[]>(group?.members.map((m) => m.id) ?? []);
@@ -106,7 +165,6 @@ function GroupForm({ group, people, onSaved, onCancel }: { group?: Group; people
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!filledIn(name, inputId, "Type a name for the group first, e.g. Family.", setError)) return;
-    if (!ids.length) return setError("Pick at least one person for the group.");
     try {
       onSaved(await api<Group[]>(group ? "PUT" : "POST", group ? `/api/groups/${group.id}` : "/api/groups", { name, userIds: ids, autoShare }));
     } catch (err) {
@@ -131,7 +189,7 @@ function GroupForm({ group, people, onSaved, onCancel }: { group?: Group; people
             </label>
           ))
         ) : (
-          <span className="hint">Nobody yet. Share a list with someone first, then they can go in a group.</span>
+          <span className="hint">Nobody to pick yet. Make the group, then invite people by email.</span>
         )}
       </div>
       <label className="check">

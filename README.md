@@ -8,8 +8,8 @@ Christmas wishlists for family and friends, at [frankiesimms.com/wishy](https://
 - Choose who can see it, one by one or by a group you saved ("Family"). New people get an email
   that signs them in and opens your list.
 - Turn on automatic sharing for a group and everyone in it sees everyone else's lists, including
-  new ones, with nothing to set up per list. Whoever made the group edits it; anyone in it can
-  leave. Lists you shared by hand stay shared if you leave.
+  new ones, with nothing to set up per list. Whoever made the group edits it and can invite people to it by email (no list
+  needed first); anyone in it can leave. Lists you shared by hand stay shared if you leave.
 - Add things one at a time, or tap "Add several" and paste a pile, one per line (`Wool socks $30`;
   a pasted link becomes the item's link). Prices are dollars only: the box takes digits and a
   decimal point, nothing else.
