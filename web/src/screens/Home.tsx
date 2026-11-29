@@ -171,43 +171,42 @@ export function Home({ onSignedOut, onMeChanged }: { onSignedOut: () => void; on
   return (
     <div className="home">
       <TopBar />
-      <h1 style={{ marginTop: 8 }}>Hi {me.name}!</h1>
-      <div className="stack" style={{ marginTop: 16 }}>
-        <Countdown shopping={!!home?.shared.length} />
+      <h1 className="greeting">Hi {me.name}!</h1>
+      <div className="home-grid">
+        <div className="home-count">
+          <Countdown shopping={!!home?.shared.length} />
+        </div>
+        <div className="home-main">
+          {error && (
+            <div className="section">
+              <p className="error">{error}</p>
+              <button className="btn" style={{ alignSelf: "flex-start" }} onClick={load}>
+                Try again
+              </button>
+            </div>
+          )}
+          {!home && !error && (
+            <div className="section" role="status" aria-label="Loading your lists">
+              <div className="skeleton" style={{ height: 24, width: "50%" }} />
+              <div className="skeleton" style={{ height: 80 }} />
+              <div className="skeleton" style={{ height: 80 }} />
+            </div>
+          )}
+          {home && (sharedFirst ? (
+            <>
+              {shoppingBlock}
+              {sharedBlock}
+              {mineBlock}
+            </>
+          ) : (
+            <>
+              {mineBlock}
+              {sharedBlock}
+            </>
+          ))}
+        </div>
+        {home && <div className="home-aside">{groupsBlock}</div>}
       </div>
-      {error && (
-        <div className="section">
-          <p className="error">{error}</p>
-          <button className="btn" style={{ alignSelf: "flex-start" }} onClick={load}>
-            Try again
-          </button>
-        </div>
-      )}
-      {!home && !error && (
-        <div className="section" role="status" aria-label="Loading your lists">
-          <div className="skeleton" style={{ height: 24, width: "50%" }} />
-          <div className="skeleton" style={{ height: 84 }} />
-          <div className="skeleton" style={{ height: 84 }} />
-        </div>
-      )}
-      {home && (
-        <div className="home-grid">
-          <div className="home-col">
-            {sharedFirst ? (
-              <>
-                {shoppingBlock}
-                {sharedBlock}
-              </>
-            ) : (
-              mineBlock
-            )}
-          </div>
-          <div className="home-col">
-            {sharedFirst ? mineBlock : sharedBlock}
-            {groupsBlock}
-          </div>
-        </div>
-      )}
       {(home || error) && <div className="footer">
         <span className="hint">Signed in as {me.email}</span>
         <div className="row wrapok">

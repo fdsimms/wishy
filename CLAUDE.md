@@ -45,4 +45,5 @@ npm run verify       # tsc, vitest, vite build, git status: run it before every 
   page titles and the name only. Icons come from `Icon` in `web/src/ui.tsx`; emoji are content (the
   icon an owner picks for an item), never interface. Buttons are primary, secondary or ghost
   (`.btn`), nothing custom. The festive parts (wrapped gifts, reveal day, confetti, snow) are
-  moments, so don't add more wallpaper.
+  moments, so don't add more wallpaper. Type and spacing come from the scales at the top of
+  `web/src/styles.css` (six sizes `--fs-*`, three weights, a 4px grid `--s-*`); use them instead of new values.
