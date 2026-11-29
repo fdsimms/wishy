@@ -21,7 +21,7 @@ export function Home() {
   const [managing, setManaging] = useState<boolean | string>(false);
   // How the lists shared with you are shown.
   const [listSort, setListSort] = useState<"newest" | "name" | "available">("newest");
-  const [listShow, setListShow] = useState<"all" | "available" | "comments">("all");
+  const [listShow, setListShow] = useState<"all" | "available" | "comments" | "buying">("all");
 
   const load = () => {
     setError("");
@@ -85,7 +85,7 @@ export function Home() {
   // Sorting and narrowing down apply inside each group. The server's order (newest first) is the default.
   const shared = home?.shared ?? [];
   const shownLists = shared
-    .filter((l) => listShow === "all" || (listShow === "available" ? l.availableCount > 0 : l.newComments > 0))
+    .filter((l) => listShow === "all" || (listShow === "available" ? l.availableCount > 0 : listShow === "buying" ? !l.done : l.newComments > 0))
     .sort((a, b) => (listSort === "name" ? a.owner.name.localeCompare(b.owner.name, undefined, { sensitivity: "base" }) : listSort === "available" ? b.availableCount - a.availableCount : 0));
 
   const sharedBlock = home && (
@@ -113,6 +113,7 @@ export function Home() {
               { value: "all", label: "All lists" },
               { value: "available", label: "Gifts still available" },
               { value: "comments", label: "New comments" },
+              { value: "buying", label: "Not done buying" },
             ]}
           />
         </div>
@@ -141,6 +142,11 @@ export function Home() {
                       <div className="bar" role="img" aria-label={`${l.availableCount} of ${l.itemCount} still available`}>
                         <i style={{ width: `${(l.availableCount / l.itemCount) * 100}%` }} />
                       </div>
+                    )}
+                    {l.done && (
+                      <span className="badge done">
+                        <Icon name="check" size={13} /> Done buying
+                      </span>
                     )}
                     {l.newComments > 0 && (
                       <span className="badge">

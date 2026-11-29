@@ -41,6 +41,15 @@ Christmas wishlists for family and friends, at [frankiesimms.com/wishy](https://
   gifters and "Save an idea just for me" keeps it private.
 - Gifters can leave comments on a list to plan together ("Should we all split the bike?"). The
   home screen shows how many are new.
+- Say you're done buying for someone ("I'm done buying for Frankie" on their list). It marks the list
+  "Done buying" on your home screen, and "Not done buying" narrows the home screen to the rest. Only
+  you see it: not the list's owner, not the other gifters.
+- Get an email when someone adds to a list you're buying for ("Email me about new things"). It covers
+  what went on the list after you turned it on, including a draft the owner then puts on the list, and
+  leaves out anything kept from you. The server waits until the list has been quiet for 10 minutes and
+  sends one email per list, so adding a pile of things is one email, not many (a check runs every 5
+  minutes, `index.ts`). No emails while you're done buying; turning "done" off starts them again from
+  that moment. The owner never learns who is watching.
 - Give each item a category (Book, Clothing, Toy or game and so on) when you add or edit it. It's optional, and
   it comes along to next year's list. Lists, Your shopping and the home screen can then be sorted and narrowed
   down: a list by most wanted, price, name or category (gifters can also show just what's still available or

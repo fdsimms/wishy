@@ -1,6 +1,7 @@
 import { type DB, newId, tx } from "./db.ts";
 import { HttpError } from "./errors.ts";
 import { type ListRow, canView, getList, giftableList, itemSeesGifts, itemVisibleTo, occasionsOf, peopleOf, person, takenQty } from "./views.ts";
+import { announceItem } from "./watching.ts";
 import { currentSeason, listSeason, revealOnForSeason, seasonRevealOn, seasonTitle, titleForSeason } from "./seasons.ts";
 import { CATEGORIES, type Category, type ClaimStatus, type Link, type MaybeCategory, type Priority, type Stage } from "../../shared/types.ts";
 
@@ -308,6 +309,7 @@ export function addItem(db: DB, userId: string, listId: string, body: Record<str
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     ).run(id, listId, f.title, f.notes, f.priceCents, f.priority, f.category ?? "", f.qty, f.openEnded, f.links, f.image, f.emoji, draft, min - 1, occasion, now(), now());
     if (audience) setAudience(db, id, audience);
+    if (!draft) announceItem(db, listId, id, now());
     return id;
   });
 }
@@ -340,6 +342,7 @@ export function addItems(db: DB, userId: string, listId: string, items: unknown)
       ).run(id, listId, f.title, f.notes, f.priceCents, f.priority, f.category ?? "", f.qty, f.openEnded, f.links, f.image, f.emoji, min - fields.length + i, occasionIds[i], now(), now());
       const a = audiences[i];
       if (a) setAudience(db, id, a);
+      announceItem(db, listId, id, now());
     });
   });
   return fields.length;
@@ -362,12 +365,15 @@ export function updateItem(db: DB, userId: string, itemId: string, body: Record<
   const occasion = occasionFrom(db, item.list_id, body);
   const draft = draftFrom(body);
   tx(db, () => {
+    const wasDraft = !!(db.prepare("SELECT draft FROM items WHERE id = ?").get(itemId) as { draft: number }).draft;
     if (occasion !== undefined) db.prepare("UPDATE items SET occasion_id = ? WHERE id = ?").run(occasion, itemId);
     db.prepare(
       "UPDATE items SET title = ?, notes = ?, price_cents = ?, priority = ?, category = COALESCE(?, category), qty = ?, open_ended = ?, links = ?, image = ?, emoji = ?, updated_at = ? WHERE id = ?",
     ).run(f.title, f.notes, f.priceCents, f.priority, f.category ?? null, f.qty, f.openEnded, f.links, f.image, f.emoji, now(), itemId);
     if (draft !== undefined) db.prepare("UPDATE items SET draft = ? WHERE id = ?").run(draft, itemId);
     if (audience) setAudience(db, itemId, audience);
+    // An idea put on the list is a new thing for anyone watching it.
+    if (wasDraft && draft === 0) announceItem(db, item.list_id, itemId, now());
   });
   const claimers = claimersOf(db, itemId);
   // Anyone who'd said they're getting it and is no longer someone it's for hears that it came off the list for them,
@@ -414,6 +420,36 @@ export function claimItem(db: DB, userId: string, itemId: string) {
     db.prepare("INSERT INTO claims (id, list_id, item_id, qty, status, created_at) VALUES (?, ?, ?, 1, 'getting', ?)").run(id, item.list_id, itemId, now());
     db.prepare("INSERT INTO claim_givers (claim_id, user_id) VALUES (?, ?)").run(id, userId);
     return id;
+  });
+}
+
+/**
+ * Says whether you want emails about new things on a list (`watching`) and whether you're done
+ * buying for it (`done`). Either can be left out to stay as it was. Marking yourself not done
+ * starts the emails from that moment, so nothing that went on while you were done turns up later.
+ */
+export function setBuying(db: DB, userId: string, listId: string, body: Record<string, unknown>) {
+  giftingList(db, listId, userId);
+  for (const k of ["watching", "done"]) if (body[k] !== undefined && typeof body[k] !== "boolean") throw new HttpError(400, `${k} should be true or false.`);
+  tx(db, () => {
+    const was = db.prepare("SELECT watching_since, done_at FROM buying_status WHERE list_id = ? AND user_id = ?").get(listId, userId) as
+      | { watching_since: string | null; done_at: string | null }
+      | undefined;
+    let watching = was?.watching_since ?? null;
+    let done = was?.done_at ?? null;
+    if (body.watching === true && !watching) watching = now();
+    if (body.watching === false) watching = null;
+    if (body.done === true && !done) done = now();
+    if (body.done === false && done) {
+      done = null;
+      if (watching) watching = now();
+    }
+    if (!watching && !done) db.prepare("DELETE FROM buying_status WHERE list_id = ? AND user_id = ?").run(listId, userId);
+    else
+      db.prepare(
+        `INSERT INTO buying_status (list_id, user_id, watching_since, done_at) VALUES (?, ?, ?, ?)
+         ON CONFLICT (list_id, user_id) DO UPDATE SET watching_since = excluded.watching_since, done_at = excluded.done_at`,
+      ).run(listId, userId, watching, done);
   });
 }
 

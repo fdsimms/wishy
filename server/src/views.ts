@@ -1,5 +1,5 @@
 import type { DB } from "./db.ts";
-import type { Budget, Claim, Comment, Group, HomeView, Idea, Item, Link, ListView, OffListGift, Occasion, Person, Priority, SavedIdea, ShoppingGift, Stage, ClaimStatus, MaybeCategory } from "../../shared/types.ts";
+import type { BuyingStatus, Budget, Claim, Comment, Group, HomeView, Idea, Item, Link, ListView, OffListGift, Occasion, Person, Priority, SavedIdea, ShoppingGift, Stage, ClaimStatus, MaybeCategory } from "../../shared/types.ts";
 
 export interface ListRow {
   id: string;
@@ -32,6 +32,14 @@ export function itemSeesGifts(list: ListRow, occasionRevealOn: string | null, vi
   if (list.owner_id !== viewerId) return true;
   const on = occasionRevealOn ?? list.reveal_on;
   return on != null && today >= on;
+}
+
+/** What this person has said about buying for this list. */
+export function buyingOf(db: DB, listId: string, userId: string): BuyingStatus {
+  const row = db.prepare("SELECT watching_since, done_at FROM buying_status WHERE list_id = ? AND user_id = ?").get(listId, userId) as
+    | { watching_since: string | null; done_at: string | null }
+    | undefined;
+  return { watching: !!row?.watching_since, done: !!row?.done_at };
 }
 
 export function occasionsOf(db: DB, listId: string): Occasion[] {
@@ -173,6 +181,7 @@ export function listView(db: DB, list: ListRow, viewerId: string, today: string)
   };
   // Comments are the gifters' own: the owner never gets them, not even after the reveal date.
   if (!isOwner) {
+    view.buying = buyingOf(db, list.id, viewerId);
     const rows = db
       .prepare("SELECT id, user_id, body, created_at FROM comments WHERE list_id = ? ORDER BY created_at, rowid")
       .all(list.id) as { id: string; user_id: string; body: string; created_at: string }[];
@@ -256,7 +265,7 @@ export function homeView(db: DB, userId: string): HomeView {
            AND c.created_at > COALESCE((SELECT seen_at FROM list_reads WHERE list_id = ? AND user_id = ?), '')`,
       )
       .get(l.id, userId, l.id, userId) as { n: number };
-    return { id: l.id, title: l.title, owner: person(db, l.owner_id), itemCount: items.length, availableCount, newComments, groups: sharedGroupNames(db, userId, l.owner_id) };
+    return { id: l.id, title: l.title, owner: person(db, l.owner_id), itemCount: items.length, availableCount, newComments, done: buyingOf(db, l.id, userId).done, groups: sharedGroupNames(db, userId, l.owner_id) };
   });
 
   const gifts = shoppingView(db, userId);

@@ -4,6 +4,7 @@ import { ApiError, api, errorText, useLastAnswer } from "../api.ts";
 import { ListSkeleton } from "../skeletons.tsx";
 import { Avatar, Bow, GiftProgress, Icon, Nothing, PriorityBadge, Thumb, SlowNote, TopBar, confetti, useTitle, filledIn, joinNames, longDate, money, stepBody, useMe, useToast, ViewSelect, type IconName } from "../ui.tsx";
 import { ITEM_SORT_LABEL, categoryOptions, inCategory, inOccasion, occasionOptions, sortItems, type ItemSort } from "../viewing.ts";
+import { BuyingCard } from "../BuyingCard.tsx";
 import { ItemSheet } from "../sheets/ItemSheet.tsx";
 import { BulkSheet } from "../sheets/BulkSheet.tsx";
 import { ShareSheet } from "../sheets/ShareSheet.tsx";
@@ -353,6 +354,8 @@ export function ListScreen({ id, share }: { id: string; share?: boolean }) {
             </div>
           </div>
         )}
+
+        {gifter && view.buying && <BuyingCard buying={view.buying} ownerName={ownerName} onChange={(change) => run("PUT", `/api/lists/${view.id}/buying`, change)} />}
 
         {revealing && <Reveal view={view} meId={me.id} onPlain={() => setPlainView(true)} />}
 
