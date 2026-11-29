@@ -12,7 +12,7 @@ Christmas wishlists for family and friends, at [frankiesimms.com/wishy](https://
   needed first); anyone in it can leave. Lists you shared by hand stay shared if you leave.
 - Keep an item for only some of the people a list is shared with (Edit item, "Who can see this?"),
   like something for the house you only want your wife to see. To everyone else it isn't there: not
-  on the list, not in the "x of y still up for grabs" counts, and trying to take it says what it says
+  on the list, not in the "x of y still available" counts, and trying to take it says what it says
   for an item that's been removed. Only you see who it's for. If you narrow an item someone had
   already said they're getting, they're emailed that it came off the list for them, and your screen
   doesn't change, so it can't tell you they had. It stays kept for the same people on next year's list.

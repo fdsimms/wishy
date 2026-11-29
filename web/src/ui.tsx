@@ -270,9 +270,6 @@ export function useSnow(ref: React.RefObject<HTMLCanvasElement | null>) {
   }, [ref]);
 }
 
-/** One of a few friendly lines, so the same message doesn't repeat every time. */
-export const pick = (lines: string[]) => lines[(Math.random() * lines.length) | 0];
-
 /** The bow on a gift you're getting (styles.css, "Wrapped gifts"). */
 export const Bow = () => (
   <svg className="bow" viewBox="0 0 54 34" aria-hidden="true">
