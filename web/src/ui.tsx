@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import type { ClaimStatus, Me, Person, Priority, Stage } from "../../shared/types.ts";
 import { isBusy, subscribeBusy } from "./api.ts";
+import { setChristmasLook, useChristmasLook } from "./season.ts";
 
 export const PRIORITY_LABEL: Record<Priority, string> = { really: "Really want", like: "Would like", idea: "Just an idea" };
 
@@ -195,7 +196,7 @@ export function confetti(x: number, y: number) {
   cv.height = innerHeight;
   document.body.appendChild(cv);
   const ctx = cv.getContext("2d")!;
-  const colors = ["#c8323f", "#1d5a40", "#e9b949", "#ffffff", "#3f9a6e"];
+  const colors = document.documentElement.dataset.season === "christmas" ? ["#c8323f", "#1d5a40", "#e9b949", "#ffffff", "#3f9a6e"] : ["#c8323f", "#1d5a40", "#3f9a6e", "#ffffff", "#bdb6a6"];
   const bits = Array.from({ length: 90 }, () => ({
     x,
     y,
@@ -234,11 +235,12 @@ export const confettiFrom = (el: Element | null) => {
   confetti(r.left + r.width / 2, r.top + r.height / 2);
 };
 
-/** Falling snow on a canvas, for the countdown. Still flakes for anyone with reduced motion on. */
+/** Falling snow on a canvas, for the countdown. Only while the Christmas look is on. Still flakes for anyone with reduced motion on. */
 export function useSnow(ref: React.RefObject<HTMLCanvasElement | null>) {
+  const on = useChristmasLook();
   useEffect(() => {
     const cv = ref.current;
-    if (!cv) return;
+    if (!cv || !on) return;
     const ctx = cv.getContext("2d")!;
     cv.width = cv.clientWidth * 2;
     cv.height = cv.clientHeight * 2;
@@ -262,7 +264,7 @@ export function useSnow(ref: React.RefObject<HTMLCanvasElement | null>) {
     };
     draw(0);
     return () => cancelAnimationFrame(raf);
-  }, [ref]);
+  }, [ref, on]);
 }
 
 /** The bow on a gift you're getting (styles.css, "Wrapped gifts"). */
@@ -271,7 +273,7 @@ export const Bow = () => (
     <path d="M27 17 C15 2 2 4 6 15 C9 24 20 21 27 17Z" fill="var(--ribbon)" />
     <path d="M27 17 C39 2 52 4 48 15 C45 24 34 21 27 17Z" fill="var(--ribbon)" />
     <path d="M27 17 L18 33 L23 33 L27 24 L31 33 L36 33Z" fill="var(--ribbon-dark)" />
-    <circle cx="27" cy="17" r="5" fill="var(--ribbon-dark)" />
+    <circle cx="27" cy="17" r="5" fill="var(--bow-knot, var(--ribbon-dark))" />
   </svg>
 );
 
@@ -376,11 +378,12 @@ export function TopBar({ back }: { back?: boolean }) {
 
 /**
  * Your picture and name in the top bar. Tapping it opens a small menu: who you're signed in as,
- * Change name, How Wishy works (the tour), Sign out and, set apart at the bottom, Delete my account. Arrow keys move through it; Escape, Tab or a tap elsewhere closes it.
+ * Change name, How Wishy works (the tour), the Christmas look on or off, Sign out and, set apart at the bottom, Delete my account. Arrow keys move through it; Escape, Tab or a tap elsewhere closes it.
  */
 function AccountMenu() {
   const me = useMe();
   const account = useContext(AccountContext);
+  const christmas = useChristmasLook();
   const [open, setOpen] = useState(false);
   const wrap = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -440,6 +443,9 @@ function AccountMenu() {
           </button>
           <button role="menuitem" tabIndex={-1} onClick={() => choose(account.tour)}>
             <Icon name="help" size={18} /> How Wishy works
+          </button>
+          <button role="menuitem" tabIndex={-1} onClick={() => choose(() => setChristmasLook(!christmas))}>
+            <Icon name="star" size={18} /> {christmas ? "Turn off Christmas look" : "Turn on Christmas look"}
           </button>
           <button role="menuitem" tabIndex={-1} onClick={() => choose(account.signOut)}>
             <Icon name="log-out" size={18} /> Sign out
