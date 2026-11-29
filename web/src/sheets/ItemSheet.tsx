@@ -1,15 +1,16 @@
 import { useRef, useState } from "react";
-import { CATEGORIES, type Item, type LinkPreview, type ListView, type MaybeCategory, type Person, type Priority } from "../../../shared/types.ts";
+import { CATEGORIES, type Item, type LinkPreview, type ListView, type MaybeCategory, type Occasion, type Person, type Priority } from "../../../shared/types.ts";
 import { api, errorText } from "../api.ts";
 import { PRIORITY_LABEL, PeoplePicker, PriceInput, Sheet, Thumb, filledIn, dollars, parsePrice, useToast } from "../ui.tsx";
 
 /** Adds an item to the owner's list, or edits one. `forName`: whose list it is, when you look after it for them. */
-export function ItemSheet({ listId, item, people, forName, onSaved, onClose }: { listId: string; item?: Item; people: Person[]; forName?: string; onSaved: (v: ListView) => void; onClose: () => void }) {
+export function ItemSheet({ listId, listTitle, occasions, item, people, forName, onSaved, onClose }: { listId: string; listTitle: string; occasions: Occasion[]; item?: Item; people: Person[]; forName?: string; onSaved: (v: ListView) => void; onClose: () => void }) {
   const toast = useToast();
   const yourList = forName ? `${forName}'s list` : "your list";
   const [title, setTitle] = useState(item?.title ?? "");
   const [price, setPrice] = useState(dollars(item?.priceCents ?? null));
   const [category, setCategory] = useState<MaybeCategory>(item?.category ?? "");
+  const [occasion, setOccasion] = useState(item?.occasion ?? "");
   const [priority, setPriority] = useState<Priority>(item?.priority ?? "like");
   const [qty, setQty] = useState(String(item?.qty ?? 1));
   const [openEnded, setOpenEnded] = useState(item?.openEnded ?? false);
@@ -64,6 +65,8 @@ export function ItemSheet({ listId, item, people, forName, onSaved, onClose }: {
       priceCents,
       priority,
       category,
+      // Only said when the list has other occasions, so an item's occasion is never changed by accident.
+      ...(occasions.length ? { occasion } : {}),
       qty: openEnded ? 1 : Number(qty) || 1,
       openEnded,
       notes,
@@ -117,6 +120,20 @@ export function ItemSheet({ listId, item, people, forName, onSaved, onClose }: {
         <label htmlFor="item-title">What is it?</label>
         <input id="item-title" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. Wool hiking socks" />
       </div>
+      {occasions.length > 0 && (
+        <div className="field">
+          <label htmlFor="item-occasion">What is it for?</label>
+          <select id="item-occasion" value={occasion} onChange={(e) => setOccasion(e.target.value)}>
+            <option value="">{listTitle}</option>
+            {occasions.map((o) => (
+              <option key={o.id} value={o.id}>
+                {o.name}
+              </option>
+            ))}
+          </select>
+          <span className="hint">You see who got you what on each date you set in Edit list.</span>
+        </div>
+      )}
       <div className="field">
         <label htmlFor="item-category">What kind of thing is it?</label>
         <select id="item-category" value={category} onChange={(e) => setCategory(e.target.value as MaybeCategory)}>

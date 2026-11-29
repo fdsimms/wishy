@@ -191,6 +191,24 @@ const MIGRATIONS = [
   ALTER TABLE items ADD COLUMN draft INTEGER NOT NULL DEFAULT 0;
   `,
   `
+  -- A shipping tracking number, or the tracking link from the store, that the givers saved. Empty means none.
+  ALTER TABLE claims ADD COLUMN tracking TEXT NOT NULL DEFAULT '';
+  `,
+  `
+  -- Other occasions a list can hold gifts for besides its own ("Birthday"), each with its own reveal date.
+  -- An item with no occasion_id is for the list's own occasion and reveals on the list's reveal_on.
+  -- Deleting an occasion puts its items back on the list's own.
+  CREATE TABLE occasions (
+    id TEXT PRIMARY KEY,
+    list_id TEXT NOT NULL REFERENCES lists(id) ON DELETE CASCADE,
+    name TEXT NOT NULL,
+    reveal_on TEXT NOT NULL,
+    created_at TEXT NOT NULL
+  );
+  CREATE INDEX occasions_list ON occasions(list_id);
+  ALTER TABLE items ADD COLUMN occasion_id TEXT REFERENCES occasions(id) ON DELETE SET NULL;
+  `,
+  `
   -- Someone who doesn't use Wishy themselves (a young child, a grandparent who won't use an app), whose
   -- list is looked after by one or more people who do (their keepers). kept = 1 never signs in and never
   -- gets an email; their address is a placeholder. Keepers change the list and share it, and see what's

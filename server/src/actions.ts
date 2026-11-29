@@ -1,6 +1,6 @@
 import { type DB, newId, tx } from "./db.ts";
 import { HttpError } from "./errors.ts";
-import { type ListRow, canEdit, canView, getList, giftableList, isKeeper, itemVisibleTo, peopleOf, person, takenQty } from "./views.ts";
+import { type ListRow, canEdit, canView, getList, giftableList, isKeeper, itemSeesGifts, itemVisibleTo, occasionsOf, peopleOf, person, takenQty } from "./views.ts";
 import { currentSeason, listSeason, revealOnForSeason, seasonRevealOn, seasonTitle, titleForSeason } from "./seasons.ts";
 import { CATEGORIES, type Category, type ClaimStatus, type Link, type MaybeCategory, type Priority, type Stage } from "../../shared/types.ts";
 
@@ -145,7 +145,61 @@ export function updateList(db: DB, userId: string, listId: string, body: Record<
   const list = ownedList(db, listId, userId);
   const title = body.title !== undefined ? text(body.title, "The list's name", 80, true) : list.title;
   const reveal = body.revealOn !== undefined ? dateOrNull(body.revealOn) : list.reveal_on;
-  db.prepare("UPDATE lists SET title = ?, reveal_on = ? WHERE id = ?").run(title, reveal, listId);
+  const occasions = occasionsFrom(db, listId, body);
+  tx(db, () => {
+    db.prepare("UPDATE lists SET title = ?, reveal_on = ? WHERE id = ?").run(title, reveal, listId);
+    if (occasions) saveOccasions(db, listId, occasions);
+  });
+}
+
+export const MAX_OCCASIONS = 5;
+
+/**
+ * The other occasions a list holds gifts for, as the owner's edit sends them: the whole set, each with a
+ * name and the date its gifts are revealed. One that has an id is changed, one without is new, and any
+ * left out is removed (its items go back to the list's own occasion). Left out of the body, nothing changes.
+ */
+function occasionsFrom(db: DB, listId: string, body: Record<string, unknown>): { id: string | null; name: string; revealOn: string }[] | undefined {
+  if (body.occasions === undefined) return undefined;
+  if (!Array.isArray(body.occasions)) throw new HttpError(400, "Send the other occasions as a list.");
+  if (body.occasions.length > MAX_OCCASIONS) throw new HttpError(400, `A list can have up to ${MAX_OCCASIONS} other occasions.`);
+  const known = new Set((db.prepare("SELECT id FROM occasions WHERE list_id = ?").all(listId) as { id: string }[]).map((r) => r.id));
+  return body.occasions.map((raw) => {
+    const o = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
+    const id = typeof o.id === "string" && o.id ? o.id : null;
+    if (id && !known.has(id)) throw new HttpError(400, "One of those occasions isn't on this list anymore. Close this and open it again.");
+    const revealOn = dateOrNull(o.revealOn);
+    if (!revealOn) throw new HttpError(400, "Pick a date for each occasion.");
+    return { id, name: text(o.name, "The occasion's name", 40, true), revealOn };
+  });
+}
+
+function saveOccasions(db: DB, listId: string, occasions: { id: string | null; name: string; revealOn: string }[]) {
+  const keep = new Set<string>();
+  for (const o of occasions) {
+    if (o.id) {
+      db.prepare("UPDATE occasions SET name = ?, reveal_on = ? WHERE id = ?").run(o.name, o.revealOn, o.id);
+      keep.add(o.id);
+    } else {
+      const id = newId();
+      db.prepare("INSERT INTO occasions (id, list_id, name, reveal_on, created_at) VALUES (?, ?, ?, ?, ?)").run(id, listId, o.name, o.revealOn, now());
+      keep.add(id);
+    }
+  }
+  for (const { id } of db.prepare("SELECT id FROM occasions WHERE list_id = ?").all(listId) as { id: string }[]) {
+    if (!keep.has(id)) db.prepare("DELETE FROM occasions WHERE id = ?").run(id);
+  }
+}
+
+/**
+ * Which occasion an item is for: an id of one on this list, or "" / null for the list's own. Left out of the
+ * body, an add means the list's own and an edit leaves it as it was.
+ */
+function occasionFrom(db: DB, listId: string, body: Record<string, unknown>): string | null | undefined {
+  if (body.occasion === undefined) return undefined;
+  if (body.occasion === null || body.occasion === "") return null;
+  if (typeof body.occasion === "string" && db.prepare("SELECT 1 FROM occasions WHERE id = ? AND list_id = ?").get(body.occasion, listId)) return body.occasion;
+  throw new HttpError(400, "Pick one of this list's occasions, or the list itself.");
 }
 
 /**
@@ -253,15 +307,16 @@ export function addItem(db: DB, userId: string, listId: string, body: Record<str
   ownedList(db, listId, userId);
   const f = itemFields(body);
   const audience = audienceFrom(db, listId, body);
+  const occasion = occasionFrom(db, listId, body) ?? null;
   const draft = draftFrom(body) ?? 0;
   const id = newId();
   return tx(db, () => {
     // New items go on top.
     const { min } = db.prepare("SELECT COALESCE(MIN(position), 0) AS min FROM items WHERE list_id = ?").get(listId) as { min: number };
     db.prepare(
-      `INSERT INTO items (id, list_id, title, notes, price_cents, priority, category, qty, open_ended, links, image, emoji, draft, position, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    ).run(id, listId, f.title, f.notes, f.priceCents, f.priority, f.category ?? "", f.qty, f.openEnded, f.links, f.image, f.emoji, draft, min - 1, now(), now());
+      `INSERT INTO items (id, list_id, title, notes, price_cents, priority, category, qty, open_ended, links, image, emoji, draft, position, occasion_id, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    ).run(id, listId, f.title, f.notes, f.priceCents, f.priority, f.category ?? "", f.qty, f.openEnded, f.links, f.image, f.emoji, draft, min - 1, occasion, now(), now());
     if (audience) setAudience(db, id, audience);
     return id;
   });
@@ -273,10 +328,12 @@ export function addItems(db: DB, userId: string, listId: string, items: unknown)
   if (!Array.isArray(items) || !items.length) throw new HttpError(400, "Add at least one item.");
   if (items.length > MAX_BULK) throw new HttpError(400, `Add up to ${MAX_BULK} items at a time.`);
   const audiences: ({ restricted: 0 | 1; users: string[] } | undefined)[] = [];
+  const occasionIds: (string | null)[] = [];
   const fields = items.map((b, i) => {
     try {
       const one = b && typeof b === "object" ? (b as Record<string, unknown>) : {};
       audiences.push(audienceFrom(db, listId, one));
+      occasionIds.push(occasionFrom(db, listId, one) ?? null);
       return itemFields(one);
     } catch (e) {
       if (e instanceof HttpError) throw new HttpError(e.status, `Item ${i + 1}: ${e.message}`);
@@ -288,9 +345,9 @@ export function addItems(db: DB, userId: string, listId: string, items: unknown)
     fields.forEach((f, i) => {
       const id = newId();
       db.prepare(
-        `INSERT INTO items (id, list_id, title, notes, price_cents, priority, category, qty, open_ended, links, image, emoji, position, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      ).run(id, listId, f.title, f.notes, f.priceCents, f.priority, f.category ?? "", f.qty, f.openEnded, f.links, f.image, f.emoji, min - fields.length + i, now(), now());
+        `INSERT INTO items (id, list_id, title, notes, price_cents, priority, category, qty, open_ended, links, image, emoji, position, occasion_id, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      ).run(id, listId, f.title, f.notes, f.priceCents, f.priority, f.category ?? "", f.qty, f.openEnded, f.links, f.image, f.emoji, min - fields.length + i, occasionIds[i], now(), now());
       const a = audiences[i];
       if (a) setAudience(db, id, a);
     });
@@ -312,8 +369,10 @@ export function updateItem(db: DB, userId: string, itemId: string, body: Record<
   // something's been bought. Whoever is getting it hears about the change by email.
   const f = itemFields(body);
   const audience = audienceFrom(db, item.list_id, body);
+  const occasion = occasionFrom(db, item.list_id, body);
   const draft = draftFrom(body);
   tx(db, () => {
+    if (occasion !== undefined) db.prepare("UPDATE items SET occasion_id = ? WHERE id = ?").run(occasion, itemId);
     db.prepare(
       "UPDATE items SET title = ?, notes = ?, price_cents = ?, priority = ?, category = COALESCE(?, category), qty = ?, open_ended = ?, links = ?, image = ?, emoji = ?, updated_at = ? WHERE id = ?",
     ).run(f.title, f.notes, f.priceCents, f.priority, f.category ?? null, f.qty, f.openEnded, f.links, f.image, f.emoji, now(), itemId);
@@ -405,7 +464,34 @@ export function updateClaim(db: DB, userId: string, claimId: string, body: Recor
     if (paid != null && status === "getting") throw new HttpError(400, "Mark it as bought before saying what you paid.");
   }
   if (status === "getting") paid = null;
-  db.prepare("UPDATE claims SET status = ?, stage = ?, paid_cents = ? WHERE id = ?").run(status, stage, paid, claimId);
+  // A tracking number only means something once the gift is ordered, so moving it back clears it.
+  let tracking = (db.prepare("SELECT tracking FROM claims WHERE id = ?").get(claimId) as { tracking: string }).tracking;
+  if (body.tracking !== undefined) {
+    tracking = cleanTracking(body.tracking);
+    if (tracking && status === "getting") throw new HttpError(400, "Mark it as bought before adding a tracking number.");
+  }
+  if (status === "getting") tracking = "";
+  db.prepare("UPDATE claims SET status = ?, stage = ?, paid_cents = ?, tracking = ? WHERE id = ?").run(status, stage, paid, tracking, claimId);
+}
+
+/**
+ * A tracking number or the store's tracking link, kept as typed apart from stray spaces. It is only
+ * ever stored and shown back to the people giving the gift: the server never fetches it.
+ */
+function cleanTracking(v: unknown): string {
+  const s = text(v, "The tracking number", 300);
+  if (!s) return "";
+  if (/^https?:\/\//i.test(s)) {
+    try {
+      new URL(s);
+    } catch {
+      throw new HttpError(400, "That link doesn't work. Paste the whole link from your shipping email, or just the tracking number.");
+    }
+    return s;
+  }
+  const number = s.replace(/[\s-]/g, "");
+  if (!/^[A-Za-z0-9]{6,40}$/.test(number)) throw new HttpError(400, "That doesn't look like a tracking number. Paste the number or the link from your shipping email.");
+  return number;
 }
 
 export function addOffList(db: DB, userId: string, listId: string, body: Record<string, unknown>, status: ClaimStatus = "bought") {
@@ -605,11 +691,12 @@ export function nextYearTitle(title: string): string {
 const nextYearDate = (ymd: string | null) => (ymd ? `${Number(ymd.slice(0, 4)) + 1}${ymd.slice(4)}` : null);
 
 /**
- * Starts next year's list with the same people. After the reveal date it brings over only what
- * nobody got (and what's left of an item wanted several times). Before it, the owner mustn't learn
- * what was bought, so every item comes over and the answer says nothing about gifts.
+ * Starts next year's list with the same people. For items whose reveal date has passed it brings over only
+ * what nobody got (and what's left of an item wanted several times). For the rest, the owner mustn't learn
+ * what was bought, so every item comes over and the answer says nothing about gifts. The list's other
+ * occasions come along with their dates a year later (`years` later, for a list that was missed for a while).
  */
-export function carryOver(db: DB, userId: string, listId: string, revealed: boolean, target?: { title: string; revealOn: string | null }) {
+export function carryOver(db: DB, userId: string, listId: string, today: string, target?: { title: string; revealOn: string | null; years?: number }) {
   const list = ownedList(db, listId, userId);
   return tx(db, () => {
     const id = newId();
@@ -624,23 +711,32 @@ export function carryOver(db: DB, userId: string, listId: string, revealed: bool
     db.prepare("INSERT INTO list_viewers (list_id, user_id, added_at) SELECT ?, user_id, ? FROM list_viewers WHERE list_id = ? AND via_group IS NULL").run(id, now(), listId);
     addKeepersAsViewers(db, id, list.owner_id);
     syncGroups(db);
+    const years = target?.years ?? 1;
+    const occasions = occasionsOf(db, listId);
+    const newOccasion = new Map<string, string>();
+    for (const o of occasions) {
+      const copy = newId();
+      db.prepare("INSERT INTO occasions (id, list_id, name, reveal_on, created_at) VALUES (?, ?, ?, ?, ?)").run(copy, id, o.name, revealOnForSeason(o.revealOn, years), now());
+      newOccasion.set(o.id, copy);
+    }
     const items = db
-      .prepare("SELECT id, title, notes, price_cents, priority, category, qty, open_ended, links, image, emoji, restricted, draft, position FROM items WHERE list_id = ? AND removed_at IS NULL ORDER BY position")
-      .all(listId) as { id: string; title: string; notes: string; price_cents: number | null; priority: string; category: string; qty: number; open_ended: number; links: string; image: string; emoji: string; restricted: number; draft: number; position: number }[];
+      .prepare("SELECT id, title, notes, price_cents, priority, category, qty, open_ended, links, image, emoji, restricted, draft, position, occasion_id FROM items WHERE list_id = ? AND removed_at IS NULL ORDER BY position")
+      .all(listId) as { id: string; title: string; notes: string; price_cents: number | null; priority: string; category: string; qty: number; open_ended: number; links: string; image: string; emoji: string; restricted: number; draft: number; position: number; occasion_id: string | null }[];
     let copied = 0;
     for (const it of items) {
+      const revealed = itemSeesGifts(list, occasions.find((o) => o.id === it.occasion_id)?.revealOn ?? null, userId, today);
       const qty = revealed && !it.open_ended ? it.qty - takenQty(db, it.id) : it.qty;
       if (qty <= 0) continue;
       const copy = newId();
       db.prepare(
-        `INSERT INTO items (id, list_id, title, notes, price_cents, priority, category, qty, open_ended, links, image, emoji, restricted, draft, position, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      ).run(copy, id, it.title, it.notes, it.price_cents, it.priority, it.category, qty, it.open_ended, it.links, it.image, it.emoji, it.restricted, it.draft, it.position, now(), now());
+        `INSERT INTO items (id, list_id, title, notes, price_cents, priority, category, qty, open_ended, links, image, emoji, restricted, draft, position, occasion_id, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      ).run(copy, id, it.title, it.notes, it.price_cents, it.priority, it.category, qty, it.open_ended, it.links, it.image, it.emoji, it.restricted, it.draft, it.position, it.occasion_id ? (newOccasion.get(it.occasion_id) ?? null) : null, now(), now());
       // An item kept from some people stays kept from them next year.
       db.prepare("INSERT INTO item_audience (item_id, user_id) SELECT ?, user_id FROM item_audience WHERE item_id = ?").run(copy, it.id);
       copied++;
     }
-    return { id, copied, left: revealed ? items.length - copied : 0 };
+    return { id, copied, left: items.length - copied };
   });
 }
 
@@ -732,10 +828,10 @@ export function ensureSeasonList(db: DB, userId: string, today: string, ymdOf: (
   // The latest Christmas they had a list for; of several, the one made last.
   const prev = lists.reduce<OwnedList | null>((best, l) => (l.season < season && (!best || l.season > best.season) ? l : best), null);
   if (!prev) return createList(db, userId, { title: seasonTitle(season), revealOn: seasonRevealOn(season) });
-  const revealed = prev.reveal_on != null && today >= prev.reveal_on;
-  return carryOver(db, userId, prev.id, revealed, {
+  return carryOver(db, userId, prev.id, today, {
     title: titleForSeason(prev.title, season),
     revealOn: revealOnForSeason(prev.reveal_on, season - prev.season),
+    years: season - prev.season,
   }).id;
 }
 

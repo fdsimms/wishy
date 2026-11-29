@@ -10,13 +10,13 @@ async function giftEverything() {
   const { json: claimed } = await t.mum.call("POST", `/api/items/${t.itemId}/claim`);
   const claimId = claimed.items[0].claims[0].id;
   await t.dad.call("POST", `/api/claims/${claimId}/join`);
-  await t.mum.call("PATCH", `/api/claims/${claimId}`, { status: "bought", stage: "arrived", paidCents: 4217 });
+  await t.mum.call("PATCH", `/api/claims/${claimId}`, { status: "bought", stage: "arrived", paidCents: 4217, tracking: "1Z999AA10123456784" });
   await t.dad.call("POST", `/api/lists/${t.listId}/offlist`, { title: "Cascadia board game", note: "Wrapped already" });
   await t.dad.call("POST", `/api/lists/${t.listId}/ideas`, { title: "Bike lights" });
   return t;
 }
 
-const SECRETS = ["Cascadia", "Wrapped already", "Bike lights", "bought", "getting", "claims", "offList", "ideas", "stage", "arrived", "paid", "4217"];
+const SECRETS = ["Cascadia", "Wrapped already", "Bike lights", "bought", "getting", "claims", "offList", "ideas", "stage", "arrived", "paid", "4217", "tracking", "1Z999AA10123456784"];
 
 describe("what a list's owner sees", () => {
   it("contains nothing about gifts before the reveal date", async () => {
@@ -108,6 +108,16 @@ describe("what everyone else sees", () => {
     expect(await stages(grandma)).toEqual([null]);
   });
 
+  it("shows a gift's tracking number only to the people giving it", async () => {
+    const t = await giftEverything();
+    const numbers = async (who: typeof t.mum) => (await who.call("GET", `/api/lists/${t.listId}`)).json.items[0].claims.map((c: { tracking: string }) => c.tracking);
+    expect(await numbers(t.mum)).toEqual(["1Z999AA10123456784"]);
+    expect(await numbers(t.dad)).toEqual(["1Z999AA10123456784"]);
+    const grandma = t.person("Grandma");
+    await t.frankie.call("POST", `/api/lists/${t.listId}/invite`, { email: "grandma@example.com" });
+    expect(await numbers(grandma)).toEqual([""]);
+  });
+
   it("shows gifters every claim, gift not on the list and idea", async () => {
     const t = await giftEverything();
     const { json } = await t.mum.call("GET", `/api/lists/${t.listId}`);
@@ -172,3 +182,33 @@ describe("an item kept for only some of the people a list is shared with", () =>
   });
 });
 
+
+describe("a list with another occasion", () => {
+  it("tells the owner nothing about a birthday item's gifts before the birthday, or any item's after it but before the list's date", async () => {
+    const t = await giftEverything();
+    const { json: edited } = await t.frankie.call("PATCH", `/api/lists/${t.listId}`, { occasions: [{ name: "Birthday", revealOn: "2026-12-12" }] });
+    const birthday = edited.occasions[0].id as string;
+    const { json: view } = await t.frankie.call("POST", `/api/lists/${t.listId}/items`, { title: "Climbing shoes", occasion: birthday });
+    const shoes = view.items.find((i: { title: string }) => i.title === "Climbing shoes").id as string;
+    await t.mum.call("POST", `/api/items/${shoes}/claim`);
+
+    // Before the birthday every response is as clean as ever, including the ones that change occasions.
+    const before = [
+      await t.frankie.call("GET", `/api/lists/${t.listId}`),
+      await t.frankie.call("PATCH", `/api/items/${shoes}`, { title: "Climbing shoes", occasion: birthday }),
+      await t.frankie.call("PATCH", `/api/lists/${t.listId}`, { occasions: [{ id: birthday, name: "My birthday", revealOn: "2026-12-12" }] }),
+    ];
+    for (const r of before) {
+      const raw = JSON.stringify(r.json);
+      for (const s of SECRETS) expect(raw).not.toContain(s);
+    }
+
+    // After the birthday, the list's own items and everything not tied to an item are still hidden.
+    t.clock.now = new Date(2026, 11, 13, 12);
+    const { json } = await t.frankie.call("GET", `/api/lists/${t.listId}`);
+    const aeropress = json.items.find((i: { title: string }) => i.title === "AeroPress Go");
+    expect(aeropress).not.toHaveProperty("claims");
+    expect(JSON.stringify(aeropress)).not.toMatch(/Mum|Dad|bought|getting/);
+    for (const s of ["Cascadia", "Wrapped already", "Bike lights", "offList", "ideas"]) expect(JSON.stringify(json)).not.toContain(s);
+  });
+});

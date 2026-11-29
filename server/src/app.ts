@@ -6,7 +6,7 @@ import { HttpError } from "./errors.ts";
 import { type Mailer, accountDeletedEmail, groupInviteEmail, inviteEmail, itemChangedEmail, listDeletedEmail, signInEmail } from "./mail.ts";
 import * as auth from "./auth.ts";
 import * as act from "./actions.ts";
-import { getList, canView, budgetsOf, groupsOf, homeView, listView, peopleOf, person, savedIdeasOf, seesGifts, shoppingView, todayIn } from "./views.ts";
+import { getList, canView, budgetsOf, groupsOf, homeView, listView, peopleOf, person, savedIdeasOf, shoppingView, todayIn } from "./views.ts";
 import { fetchPreview } from "./preview.ts";
 import type { Me, ShoppingView } from "../../shared/types.ts";
 
@@ -251,7 +251,7 @@ export function createApp(db: DB, mailer: Mailer, config: Config) {
     // Once a list has rolled over by itself (or was started already), this goes to it instead of making a second.
     const existing = act.existingNextList(db, list.owner_id, list.id, ymdOf);
     if (existing) return c.json({ id: existing, copied: 0, left: 0, existing: true });
-    return c.json(act.carryOver(db, me(c).id, list.id, seesGifts(list, me(c).id, today())));
+    return c.json(act.carryOver(db, me(c).id, list.id, today()));
   });
   app.delete("/api/lists/:id", (c) => {
     const { list, giftsByEmail } = act.deleteList(db, me(c).id, c.req.param("id"));

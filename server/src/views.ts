@@ -1,5 +1,5 @@
 import type { DB } from "./db.ts";
-import type { Budget, Claim, Comment, Group, HomeView, Idea, Item, Link, ListView, OffListGift, Person, Priority, SavedIdea, ShoppingGift, Stage, ClaimStatus, MaybeCategory } from "../../shared/types.ts";
+import type { Budget, Claim, Comment, Group, HomeView, Idea, Item, Link, ListView, OffListGift, Occasion, Person, Priority, SavedIdea, ShoppingGift, Stage, ClaimStatus, MaybeCategory } from "../../shared/types.ts";
 
 export interface ListRow {
   id: string;
@@ -22,6 +22,21 @@ export function todayIn(tz: string, now: Date): string {
 export function seesGifts(list: ListRow, viewerId: string, today: string): boolean {
   if (list.owner_id !== viewerId) return true;
   return list.reveal_on != null && today >= list.reveal_on;
+}
+
+/**
+ * The same rule for one item. An item for another occasion on the list ("Birthday") reveals on that
+ * occasion's date; every other item goes by the list's own reveal date. Gifters always see.
+ */
+export function itemSeesGifts(list: ListRow, occasionRevealOn: string | null, viewerId: string, today: string): boolean {
+  if (list.owner_id !== viewerId) return true;
+  const on = occasionRevealOn ?? list.reveal_on;
+  return on != null && today >= on;
+}
+
+export function occasionsOf(db: DB, listId: string): Occasion[] {
+  const rows = db.prepare("SELECT id, name, reveal_on FROM occasions WHERE list_id = ? ORDER BY reveal_on, created_at, rowid").all(listId) as { id: string; name: string; reveal_on: string }[];
+  return rows.map((r) => ({ id: r.id, name: r.name, revealOn: r.reveal_on }));
 }
 
 export function getList(db: DB, id: string): ListRow | undefined {
@@ -70,6 +85,7 @@ interface ItemRow {
   image: string;
   emoji: string;
   restricted: number;
+  occasion_id: string | null;
   draft: number;
 }
 
@@ -83,6 +99,7 @@ interface ClaimRow {
   qty: number;
   status: ClaimStatus;
   stage: Stage | null;
+  tracking: string;
 }
 
 export function viewersOf(db: DB, listId: string) {
@@ -102,6 +119,7 @@ export function listView(db: DB, list: ListRow, viewerId: string, today: string)
   const keeper = !isOwner && isKeeper(db, list.owner_id, viewerId);
   const edits = isOwner || keeper;
   const gifts = seesGifts(list, viewerId, today);
+  const occasions = occasionsOf(db, list.id);
   const viewers = viewersOf(db, list.id);
   const people = edits
     ? viewers
@@ -112,21 +130,21 @@ export function listView(db: DB, list: ListRow, viewerId: string, today: string)
   // An item kept from some people is simply not there for anyone who isn't one of them: not in the list, not in any count.
   const itemRows = db
     .prepare(
-      `SELECT id, title, notes, price_cents, priority, category, qty, open_ended, links, image, emoji, restricted, draft FROM items
+      `SELECT id, title, notes, price_cents, priority, category, qty, open_ended, links, image, emoji, restricted, draft, occasion_id FROM items
        WHERE list_id = ? AND removed_at IS NULL ${edits ? "" : "AND draft = 0 AND (restricted = 0 OR id IN (SELECT item_id FROM item_audience WHERE user_id = ?))"}
        ORDER BY position`,
     )
     .all(list.id, ...(edits ? [] : [viewerId])) as unknown as ItemRow[];
 
-  const claimRows = gifts
-    ? (db.prepare("SELECT id, item_id, title, price_cents, paid_cents, note, qty, status, stage FROM claims WHERE list_id = ? ORDER BY created_at, rowid").all(list.id) as unknown as ClaimRow[])
-    : [];
+  // Claims are read whenever any item might show them; each item (and the gifts not on the list) still checks its own rule below.
+  const claimRows = db.prepare("SELECT id, item_id, title, price_cents, paid_cents, note, qty, status, stage, tracking FROM claims WHERE list_id = ? ORDER BY created_at, rowid").all(list.id) as unknown as ClaimRow[];
   const toClaim = (c: ClaimRow): Claim => {
     const givers = giversOf(db, c.id);
     const mine = givers.some((g) => g.id === viewerId);
     // Where a gift is (ordered, arrived, wrapped) is the giver's own business.
     // What was paid is the same: only the people giving it see it, not the others on the list.
-    return { id: c.id, givers, qty: c.qty, status: c.status, stage: mine ? c.stage : null, paidCents: mine ? c.paid_cents : null, mine };
+    // So is the tracking number.
+    return { id: c.id, givers, qty: c.qty, status: c.status, stage: mine ? c.stage : null, paidCents: mine ? c.paid_cents : null, tracking: mine ? c.tracking : "", mine };
   };
 
   const items: Item[] = itemRows.map((r) => {
@@ -137,6 +155,7 @@ export function listView(db: DB, list: ListRow, viewerId: string, today: string)
       priceCents: r.price_cents,
       priority: r.priority,
       category: r.category,
+      occasion: r.occasion_id ?? "",
       qty: r.qty,
       openEnded: !!r.open_ended,
       links: JSON.parse(r.links) as Link[],
@@ -152,7 +171,8 @@ export function listView(db: DB, list: ListRow, viewerId: string, today: string)
         .all(list.id, r.id) as { id: string }[];
       item.onlyFor = ids.map((x) => person(db, x.id));
     }
-    if (gifts) item.claims = claimRows.filter((c) => c.item_id === r.id).map(toClaim);
+    const occasionRevealOn = occasions.find((o) => o.id === r.occasion_id)?.revealOn ?? null;
+    if (itemSeesGifts(list, occasionRevealOn, viewerId, today)) item.claims = claimRows.filter((c) => c.item_id === r.id).map(toClaim);
     return item;
   });
 
@@ -163,6 +183,7 @@ export function listView(db: DB, list: ListRow, viewerId: string, today: string)
     owner: person(db, list.owner_id),
     isOwner,
     seesGifts: gifts,
+    occasions,
     people,
     ownerGroups: isOwner ? [] : sharedGroupNames(db, viewerId, list.owner_id),
     items,
@@ -283,8 +304,8 @@ export function homeView(db: DB, userId: string): HomeView {
 export function shoppingView(db: DB, userId: string): ShoppingGift[] {
   const rows = db
     .prepare(
-      `SELECT c.id, c.list_id, c.item_id, c.qty, c.status, c.stage, c.note,
-         COALESCE(i.title, c.title) AS title, COALESCE(i.category, '') AS category,
+      `SELECT c.id, c.list_id, c.item_id, c.qty, c.status, c.stage, c.tracking, c.note,
+         COALESCE(i.title, c.title) AS title, COALESCE(i.category, '') AS category, COALESCE(o.name, '') AS occasion,
          CASE WHEN c.item_id IS NULL THEN c.price_cents ELSE i.price_cents * c.qty END AS price_cents, c.paid_cents,
          i.removed_at, i.restricted, i.draft, l.owner_id,
          EXISTS (SELECT 1 FROM item_audience a WHERE a.item_id = i.id AND a.user_id = g.user_id)
@@ -293,6 +314,7 @@ export function shoppingView(db: DB, userId: string): ShoppingGift[] {
        JOIN claims c ON c.id = g.claim_id
        JOIN lists l ON l.id = c.list_id
        LEFT JOIN items i ON i.id = c.item_id
+       LEFT JOIN occasions o ON o.id = i.occasion_id
        WHERE g.user_id = ?
        ORDER BY c.created_at, c.rowid`,
     )
@@ -302,8 +324,10 @@ export function shoppingView(db: DB, userId: string): ShoppingGift[] {
     item_id: string | null;
     status: ClaimStatus;
     stage: Stage | null;
+    tracking: string;
     title: string;
     category: MaybeCategory;
+    occasion: string;
     price_cents: number | null;
     paid_cents: number | null;
     removed_at: string | null;
@@ -322,12 +346,14 @@ export function shoppingView(db: DB, userId: string): ShoppingGift[] {
       for: person(db, r.owner_id),
       title: r.title,
       category: r.category,
+      occasion: r.occasion,
       priceCents: total,
       paidCents: r.paid_cents,
       myShareCents: total == null ? null : Math.round(total / Math.max(1, givers.length)),
       with: givers.filter((g) => g.id !== userId),
       status: r.status,
       stage: r.stage,
+      tracking: r.tracking,
       offList: r.item_id == null,
       // An item the owner has since kept from you looks, to you, just like one they took off their list.
       removed: r.removed_at != null || !!r.draft || (!!r.restricted && !r.in_audience),
