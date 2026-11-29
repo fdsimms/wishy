@@ -184,8 +184,6 @@ button, input, select, textarea { overflow-wrap: normal; }
 .sechead .btn.ghost { margin-right: calc(-1 * var(--s-2)); }
 .budget > .btn.ghost { align-self: flex-start; }
 /* A button that reads as a link inside a sentence. */
-.linkbtn { display: inline; padding: var(--s-3) 0; margin: calc(-1 * var(--s-3)) 0; border: 0; background: none; color: var(--pine); font: inherit; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
-.linkbtn:hover { text-decoration-thickness: 2px; }
 
 /* ----- Notices ----- */
 .banner { display: flex; gap: var(--s-3); align-items: flex-start; padding: var(--s-3) var(--s-4); background: var(--surface-2); border-radius: var(--r-sm); }
