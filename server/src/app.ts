@@ -6,7 +6,7 @@ import { HttpError } from "./errors.ts";
 import { type Mailer, groupInviteEmail, inviteEmail, itemChangedEmail, listDeletedEmail, signInEmail } from "./mail.ts";
 import * as auth from "./auth.ts";
 import * as act from "./actions.ts";
-import { getList, canView, budgetsOf, groupsOf, homeView, listView, peopleOf, seesGifts, shoppingView, todayIn } from "./views.ts";
+import { getList, canView, budgetsOf, groupsOf, homeView, listView, peopleOf, savedIdeasOf, seesGifts, shoppingView, todayIn } from "./views.ts";
 import { fetchPreview } from "./preview.ts";
 import type { Me, ShoppingView } from "../../shared/types.ts";
 
@@ -152,7 +152,7 @@ export function createApp(db: DB, mailer: Mailer, config: Config) {
     return c.json(homeView(db, me(c).id));
   });
   app.get("/api/shopping", (c) => {
-    const out: ShoppingView = { gifts: shoppingView(db, me(c).id), budgets: budgetsOf(db, me(c).id) };
+    const out: ShoppingView = { gifts: shoppingView(db, me(c).id), budgets: budgetsOf(db, me(c).id), saved: savedIdeasOf(db, me(c).id) };
     return c.json(out);
   });
   app.put("/api/budgets/:personId", async (c) => {
@@ -322,6 +322,23 @@ export function createApp(db: DB, mailer: Mailer, config: Config) {
     return c.json(viewOf(c.req.param("id"), me(c).id));
   });
 
+  // Ideas you keep just for yourself. Every one of these answers with your own saved ideas and nobody else's.
+  app.post("/api/saved", async (c) => {
+    act.addSaved(db, me(c).id, await body(c));
+    return c.json(savedIdeasOf(db, me(c).id));
+  });
+  app.patch("/api/saved/:id", async (c) => {
+    act.updateSaved(db, me(c).id, c.req.param("id"), await body(c));
+    return c.json(savedIdeasOf(db, me(c).id));
+  });
+  app.delete("/api/saved/:id", (c) => {
+    act.removeSaved(db, me(c).id, c.req.param("id"));
+    return c.json(savedIdeasOf(db, me(c).id));
+  });
+  app.post("/api/saved/:id/get", (c) => {
+    act.getSaved(db, me(c).id, c.req.param("id"));
+    return c.json(savedIdeasOf(db, me(c).id));
+  });
   app.post("/api/lists/:id/ideas", async (c) => {
     act.addIdea(db, me(c).id, c.req.param("id"), await body(c));
     return c.json(viewOf(c.req.param("id"), me(c).id));

@@ -117,3 +117,18 @@ describe("what everyone else sees", () => {
     expect(status).toBe(400);
   });
 });
+
+describe("ideas people keep for themselves", () => {
+  it("never reach the person they're about, even after the reveal date", async () => {
+    const t = await family();
+    await t.mum.call("POST", "/api/saved", { forId: t.frankie.id, title: "Cast iron skillet", note: "Secret note" });
+    t.clock.now = new Date(2026, 11, 27, 9);
+    for (const r of [
+      await t.frankie.call("GET", `/api/lists/${t.listId}`),
+      await t.frankie.call("GET", "/api/home"),
+      await t.frankie.call("GET", "/api/shopping"),
+      await t.frankie.call("GET", "/api/people"),
+    ]) expect(JSON.stringify(r.json)).not.toMatch(/skillet|Secret note/);
+  });
+});
+

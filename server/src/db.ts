@@ -144,6 +144,22 @@ const MIGRATIONS = [
   -- An emoji the owner picked as the item's icon, for items with no picture. Empty means the app guesses one from the name.
   ALTER TABLE items ADD COLUMN emoji TEXT NOT NULL DEFAULT '';
   `,
+  `
+  -- Gift ideas a person keeps for themselves, about someone else. Only user_id ever sees one; the person
+  -- it's for, and everyone else, never do. (Ideas on a list are a different thing: those are shared with
+  -- the other gifters.)
+  CREATE TABLE saved_ideas (
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    for_user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    title TEXT NOT NULL,
+    url TEXT NOT NULL DEFAULT '',
+    price_cents INTEGER,
+    note TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL
+  );
+  CREATE INDEX saved_ideas_user ON saved_ideas(user_id, for_user_id);
+  `,
 ];
 
 export function openDb(path: string): DB {

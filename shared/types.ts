@@ -96,7 +96,7 @@ export interface ListView {
 export interface HomeView {
   mine: { id: string; title: string; itemCount: number; viewerCount: number }[];
   shared: { id: string; title: string; owner: Person; itemCount: number; availableCount: number; newComments: number }[];
-  shopping: { gifts: number; people: number; notBought: number };
+  shopping: { gifts: number; people: number; notBought: number; saved: number };
 }
 
 export interface ShoppingGift {
@@ -139,9 +139,23 @@ export interface Budget {
   cents: number;
 }
 
+/** A gift idea you're keeping for yourself about someone. Only you ever see it. */
+export interface SavedIdea {
+  id: string;
+  for: Person;
+  title: string;
+  url: string;
+  priceCents: number | null;
+  note: string;
+  /** A list of theirs you can see, where "I'll get this" puts it as a gift you're getting. Null when they haven't shared one with you. */
+  listId: string | null;
+}
+
 export interface ShoppingView {
   gifts: ShoppingGift[];
   budgets: Budget[];
+  /** Ideas to buy, kept just for you. */
+  saved: SavedIdea[];
 }
 
 export interface ApiError {
