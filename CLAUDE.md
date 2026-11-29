@@ -12,6 +12,28 @@ npm run dev:web      # app at http://localhost:5173/wishy/
 npm run verify       # tsc, vitest, vite build, git status: run it before every commit
 ```
 
+## Avoiding merge conflicts
+
+Several branches change this app at once, and they keep colliding in the same few places.
+
+- **Merge `origin/main` into your branch before you start and again right before you push**
+  (`git fetch origin main && git merge origin/main`), then run `npm run verify`. Small, short-lived
+  branches conflict far less than big ones; ship a feature as soon as it works.
+- **Migrations**: every branch adds its migration at the end of `MIGRATIONS` in `server/src/db.ts`,
+  so two branches always conflict there. When it happens, keep main's migration first and yours after
+  it, as separate entries. Never merge them into one or reorder.
+- **Adding a column to `items`** means editing every statement that lists its columns: the INSERTs and
+  UPDATE in `server/src/actions.ts` (`addItem`, `addItems`, `updateItem`, `carryOver`), the SELECTs and
+  `ItemRow` in `server/src/views.ts`, plus `shared/types.ts`. Search for `INSERT INTO items` and
+  `FROM items` so none is missed. Those long lines are where two branches collide, so after a merge
+  check that the result has both branches' columns.
+- **`web/src/screens/ListScreen.tsx` is the busiest file.** Put new UI in its own component or file
+  (`web/src/sheets/`, `ui.tsx`) and keep edits to the big screen to a line or two, instead of reworking
+  the `card` function or the list's derived values.
+- After resolving a conflict, read the merged code, not just the markers: both sides often add a new
+  filter or count that the other side's new code also needs (for example, anything that counts
+  `view.items`). Then `npm run verify`.
+
 ## Rules
 
 - **A list's owner never sees gift information before the reveal date**: claims, who's getting

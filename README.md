@@ -18,6 +18,11 @@ Christmas wishlists for family and friends, at [frankiesimms.com/wishy](https://
   for an item that's been removed. Only you see who it's for. If you narrow an item someone had
   already said they're getting, they're emailed that it came off the list for them, and your screen
   doesn't change, so it can't tell you they had. It stays kept for the same people on next year's list.
+- Keep an idea as a draft while you're still deciding ("I'm still deciding" on an item, like a water
+  bottle you want to research first). Only you see drafts: they're in their own "Drafts" section,
+  not on the list for anyone else, not in the counts, and nobody can take one. "Add to my list" puts
+  one on the list. Turning something already on your list back into a draft takes it off for whoever
+  was getting it, who's emailed like for any removed item.
 - Add things one at a time, or tap "Add several" and paste a pile, one per line (`Wool socks $30`;
   a pasted link becomes the item's link). Prices are dollars only: the box takes digits and a
   decimal point, nothing else.
@@ -30,6 +35,11 @@ Christmas wishlists for family and friends, at [frankiesimms.com/wishy](https://
   gifters and "Save an idea just for me" keeps it private.
 - Gifters can leave comments on a list to plan together ("Should we all split the bike?"). The
   home screen shows how many are new.
+- Give each item a category (Book, Clothing, Toy or game and so on) when you add or edit it. It's optional, and
+  it comes along to next year's list. Lists, Your shopping and the home screen can then be sorted and narrowed
+  down: a list by most wanted, price, name or category (gifters can also show just what's still available or
+  what they're getting), Your shopping by how far along each gift is, category or person, and the lists shared
+  with you by name, what's still available or new comments. This only changes what that person sees.
 - You can arrange your list so what you want most is at the top: drag the handle, or use the arrows.
 - **You never see any of that on your own list** until its reveal date (December 26 by default).
   Everyone you shared with does.
@@ -51,6 +61,10 @@ Christmas wishlists for family and friends, at [frankiesimms.com/wishy](https://
   signed up before it existed). Seven steps, written for people who don't use many apps: make your
   list, share it, gifts stay a surprise, pick a gift, Your shopping. It opens again from the menu on
   your name, or the button at the bottom of the home screen.
+- "Hide gift details" (menu on your name) blurs what a gift is and who is getting it, in case someone
+  is looking at your screen: on Your shopping and on other people's lists, including claims, gifts
+  not on the list, ideas and comments. It is a choice for that device (kept in the browser, not on the
+  server), stays on until you turn it off, and a bar at the top says so with a button to show them again.
 - Reveal dates start at midnight New York time (`APP_TZ` in `fly.toml`).
 
 Signing in is by email: a link, or a 6-digit code from the same email for when it's opened on

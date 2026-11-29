@@ -4,6 +4,25 @@ export type Priority = "really" | "like" | "idea";
 export type ClaimStatus = "getting" | "bought";
 export type Stage = "ordered" | "arrived" | "wrapped";
 
+/** What kind of thing an item is, so a list can be filtered ("just the books"). The label is what people read. */
+export const CATEGORIES = [
+  { id: "book", label: "Book" },
+  { id: "clothing", label: "Clothing" },
+  { id: "toy", label: "Toy or game" },
+  { id: "electronics", label: "Electronics" },
+  { id: "home", label: "Home" },
+  { id: "kitchen", label: "Kitchen" },
+  { id: "beauty", label: "Health and beauty" },
+  { id: "outdoors", label: "Sports and outdoors" },
+  { id: "giftcard", label: "Gift card" },
+  { id: "experience", label: "Experience" },
+  { id: "other", label: "Other" },
+] as const;
+export type Category = (typeof CATEGORIES)[number]["id"];
+/** "" is no category. */
+export type MaybeCategory = Category | "";
+export const CATEGORY_LABEL: Record<Category, string> = Object.fromEntries(CATEGORIES.map((c) => [c.id, c.label])) as Record<Category, string>;
+
 export interface Person {
   id: string;
   name: string;
@@ -42,6 +61,8 @@ export interface Item {
   notes: string;
   priceCents: number | null;
   priority: Priority;
+  /** What kind of thing it is, or "" when the owner didn't say. */
+  category: MaybeCategory;
   qty: number;
   /** "Any book by this author": more than one person can get it, so it's never used up. */
   openEnded: boolean;
@@ -52,6 +73,8 @@ export interface Item {
   emoji: string;
   /** For the owner only, when they've kept this item from some people: the people it's for, who are the only ones who see it. Absent when everyone does. */
   onlyFor?: Person[];
+  /** For the owner only: an idea they're still working out. Nobody else sees it. Absent on everything else. */
+  draft?: true;
   /** Absent, not empty, when the viewer may not see gifts (see `seesGifts` on the server). */
   claims?: Claim[];
 }
@@ -106,7 +129,8 @@ export interface ListView {
 }
 
 export interface HomeView {
-  mine: { id: string; title: string; itemCount: number; viewerCount: number }[];
+  /** itemCount is what's on the list for others to see; draftCount is the owner's own drafts. */
+  mine: { id: string; title: string; itemCount: number; draftCount: number; viewerCount: number }[];
   shared: {
     id: string;
     title: string;
@@ -125,6 +149,8 @@ export interface ShoppingGift {
   listId: string;
   for: Person;
   title: string;
+  /** The category the owner gave the item. "" for a gift that wasn't on the list. */
+  category: MaybeCategory;
   /** What you paid if you said, otherwise the price on the list. */
   priceCents: number | null;
   /** What you paid in total, if you said. */
