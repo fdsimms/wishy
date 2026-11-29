@@ -56,6 +56,10 @@ Christmas wishlists for family and friends, at [frankiesimms.com/wishy](https://
   signed up before it existed). Seven steps, written for people who don't use many apps: make your
   list, share it, gifts stay a surprise, pick a gift, Your shopping. It opens again from the menu on
   your name, or the button at the bottom of the home screen.
+- "Hide gift details" (menu on your name) blurs what a gift is and who is getting it, in case someone
+  is looking at your screen: on Your shopping and on other people's lists, including claims, gifts
+  not on the list, ideas and comments. It is a choice for that device (kept in the browser, not on the
+  server), stays on until you turn it off, and a bar at the top says so with a button to show them again.
 - Reveal dates start at midnight New York time (`APP_TZ` in `fly.toml`).
 
 Signing in is by email: a link, or a 6-digit code from the same email for when it's opened on
