@@ -20,6 +20,24 @@ export function App() {
   const [naming, setNaming] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [touring, setTouring] = useState(false);
+  // "Hide gift details" is a choice for this device, so it's kept here and not on the server.
+  const [hideGifts, setHideGiftsState] = useState(() => {
+    try {
+      return localStorage.getItem("wishy-hide-gifts") === "1";
+    } catch {
+      return false;
+    }
+  });
+  // styles.css blurs everything marked "gift-private" while this is set.
+  useEffect(() => {
+    document.documentElement.toggleAttribute("data-hide-gifts", hideGifts);
+  }, [hideGifts]);
+  const setHideGifts = useCallback((on: boolean) => {
+    setHideGiftsState(on);
+    try {
+      localStorage.setItem("wishy-hide-gifts", on ? "1" : "0");
+    } catch {}
+  }, []);
 
   const load = useCallback(async () => {
     try {
@@ -35,12 +53,14 @@ export function App() {
       rename: () => setNaming(true),
       tour: () => setTouring(true),
       remove: () => setDeleting(true),
+      hideGifts,
+      setHideGifts,
       signOut: async () => {
         await api("POST", "/api/auth/signout").catch(() => {});
         setState({ kind: "out" });
       },
     }),
-    [],
+    [hideGifts, setHideGifts],
   );
 
   useEffect(() => {

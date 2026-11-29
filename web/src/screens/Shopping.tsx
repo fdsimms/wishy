@@ -230,7 +230,7 @@ export function Shopping() {
               {all.length === 0 && ideas.length === 0 && <Nothing icon="gift">Nothing for {p.name} yet.</Nothing>}
               {theirs.map((g) => (
                 <div key={g.claimId} className="gift">
-                  <div className="what">
+                  <div className="what gift-private">
                     <div>{g.title}</div>
                     <div className="hint">
                       {g.paidCents != null
@@ -275,7 +275,7 @@ export function Shopping() {
                   <p className="hint">Only you see these.</p>
                   {ideas.map((s) => (
                     <div key={s.id} className="gift">
-                      <div className="what">
+                      <div className="what gift-private">
                         <div>
                           {s.url ? (
                             <a href={s.url} target="_blank" rel="noopener noreferrer">
