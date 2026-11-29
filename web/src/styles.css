@@ -165,6 +165,8 @@ button, input, select, textarea { overflow-wrap: normal; }
 .banner .em { margin-top: var(--s-1); color: var(--muted); }
 .banner-text { display: flex; flex-direction: column; gap: var(--s-1); min-width: 0; }
 .inline-confirm { display: flex; flex-direction: column; gap: var(--s-3); padding: var(--s-3) var(--s-4); background: var(--surface-2); border-radius: var(--r-sm); }
+/* A message for someone to send by hand: set apart like a quote, and easy to select whole. */
+.message { padding: var(--s-3); background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-sm); user-select: all; -webkit-user-select: all; }
 .toast { position: fixed; left: 50%; transform: translateX(-50%); top: calc(var(--s-4) + env(safe-area-inset-top, 0px)); z-index: 30; max-width: calc(100% - 32px); padding: var(--s-3) var(--s-4); border-radius: var(--r-sm); background: var(--ink); color: var(--bg); box-shadow: var(--float); font-size: var(--fs-sm); cursor: pointer; }
 .nothing { display: flex; flex-direction: column; align-items: center; gap: var(--s-2); padding: var(--s-5) var(--s-4); text-align: center; color: var(--muted); }
 .nothing p { max-width: 32ch; text-wrap: balance; }
