@@ -1,7 +1,21 @@
 import { useEffect, useRef, useState } from "react";
 import { api, errorText } from "../api.ts";
 import { go } from "../route.ts";
-import { filledIn } from "../ui.tsx";
+import { GiftBox, filledIn, useSnow } from "../ui.tsx";
+
+/** The green, snowy welcome at the top of the sign-in and name screens. */
+function Hero({ title, line, gift = 88 }: { title: string; line: string; gift?: number }) {
+  const snow = useRef<HTMLCanvasElement>(null);
+  useSnow(snow);
+  return (
+    <div className="hero">
+      <canvas ref={snow} aria-hidden="true" />
+      <GiftBox size={gift} />
+      <h1>{title}</h1>
+      <p>{line}</p>
+    </div>
+  );
+}
 
 /**
  * Email in, then a link or a 6-digit code back. With `token`, it's the link from an email:
@@ -62,14 +76,19 @@ export function SignIn({ token, listId, onSignedIn }: { token?: string; listId?:
     }
   };
 
-  if (step === "linking") return <p className="empty center">Signing you in…</p>;
+  if (step === "linking")
+    return (
+      <div className="welcome" role="status">
+        <Hero title="Wishy" line="Opening your invite…" />
+      </div>
+    );
 
   return (
-    <div className="center">
-      <h1 style={{ color: "var(--berry)" }}>Wishy</h1>
+    <div className="welcome">
+      <Hero title="Wishy" line="Wishlists for family and friends, with the surprises left in." />
       {step === "email" ? (
-        <form className="stack" onSubmit={send}>
-          <p style={{ margin: 0 }}>Wishlists for family and friends. Enter your email and we'll send you a sign-in link.</p>
+        <form onSubmit={send}>
+          <p style={{ margin: 0 }}>Enter your email and we'll send you a sign-in link.</p>
           <div className="field">
             <label htmlFor="signin-email">Email</label>
             <input id="signin-email" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
@@ -81,7 +100,7 @@ export function SignIn({ token, listId, onSignedIn }: { token?: string; listId?:
           <p className="hint">Wishy is invite-only. If nobody has shared a list with this address yet, no email is sent.</p>
         </form>
       ) : (
-        <form className="stack" onSubmit={verify}>
+        <form onSubmit={verify}>
           <p style={{ margin: 0 }}>
             If {email} has an account, we've sent it a link. Open it on this device, or type the 6-digit code from the email here.
           </p>
@@ -116,8 +135,8 @@ export function NamePrompt({ suggested, onDone }: { suggested?: string; onDone: 
     }
   };
   return (
-    <form className="center" onSubmit={save}>
-      <h1>Welcome to Wishy</h1>
+    <form className="welcome" onSubmit={save}>
+      <Hero title="Welcome to Wishy" line="Let's get you set up. It takes a few seconds." gift={72} />
       <div className="field">
         <label htmlFor="your-name">What should people call you?</label>
         <input id="your-name" autoComplete="given-name" placeholder="e.g. Mom, or Frankie" value={name} onChange={(e) => setName(e.target.value)} />

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { Group, HomeView } from "../../../shared/types.ts";
 import { api, errorText } from "../api.ts";
-import { Avatar, TopBar, useMe, useSnow } from "../ui.tsx";
+import { Avatar, GiftBox, Nothing, TopBar, useMe, useSnow } from "../ui.tsx";
 import { NewListSheet } from "../sheets/NewListSheet.tsx";
 import { NameSheet } from "../sheets/NameSheet.tsx";
 import { GroupsSheet } from "../sheets/GroupsSheet.tsx";
@@ -26,8 +26,142 @@ export function Home({ onSignedOut, onMeChanged }: { onSignedOut: () => void; on
     onSignedOut();
   };
 
+  const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
+  // Who has shared with you comes first, since shopping is what December is for. Someone with
+  // nothing shared with them yet starts with their own list instead.
+  const sharedFirst = !!home && (home.shared.length > 0 || home.shopping.gifts > 0);
+
+  const shoppingBlock = home && (
+    <div className="section">
+      <div className="sechead">
+        <h2>Your shopping</h2>
+      </div>
+      <a className="listcard sleigh-card" href="#/shopping" style={{ textDecoration: "none", color: "inherit" }}>
+        <span className="sleigh" aria-hidden="true">
+          🛷
+        </span>
+        <span className="meta">
+          {home.shopping.gifts ? (
+            <>
+              <h3>
+                {plural(home.shopping.gifts, "gift", "gifts")} for {plural(home.shopping.people, "person", "people")}
+              </h3>
+              <span className="sub">{home.shopping.notBought ? `${home.shopping.notBought} not bought yet` : "Everything's bought. Ho ho ho!"}</span>
+              <div className="bar fun" role="img" aria-label={`${home.shopping.gifts - home.shopping.notBought} of ${home.shopping.gifts} bought`}>
+                <i style={{ width: `${((home.shopping.gifts - home.shopping.notBought) / home.shopping.gifts) * 100}%` }} />
+              </div>
+            </>
+          ) : (
+            <>
+              <h3>The sleigh is empty</h3>
+              <span className="sub">Open someone's list and tap "I'll get this" to start filling it.</span>
+            </>
+          )}
+        </span>
+        <span className="chev">›</span>
+      </a>
+    </div>
+  );
+
+  const sharedBlock = home && (
+    <div className="section">
+      <div className="sechead">
+        <h2>Lists shared with you</h2>
+      </div>
+      {home.shared.length ? (
+        home.shared.map((l, i) => {
+          const spoken = l.itemCount - l.availableCount;
+          return (
+            <a key={l.id} className="listcard" href={`#/list/${l.id}`} style={{ textDecoration: "none", color: "inherit", "--i": i } as React.CSSProperties}>
+              <Avatar person={l.owner} size={46} />
+              <span className="meta">
+                <h3>{l.owner.name}</h3>
+                <span className="sub">
+                  {l.title} · {l.itemCount === 0 ? "nothing on it yet" : l.availableCount === 0 ? "every gift is spoken for!" : `${l.availableCount} of ${l.itemCount} still up for grabs`}
+                </span>
+                {l.itemCount > 0 && (
+                  <div className="bar fun" role="img" aria-label={`${spoken} of ${l.itemCount} spoken for`}>
+                    <i style={{ width: `${(spoken / l.itemCount) * 100}%` }} />
+                  </div>
+                )}
+                {l.newComments > 0 && (
+                  <span className="new-comments">
+                    {l.newComments} new {l.newComments === 1 ? "comment" : "comments"}
+                  </span>
+                )}
+              </span>
+              <span className="chev">›</span>
+            </a>
+          );
+        })
+      ) : (
+        <div className="card">
+          <Nothing icon="📬">Nothing shared with you yet. When someone shares their list, it shows up here.</Nothing>
+        </div>
+      )}
+    </div>
+  );
+
+  const mineBlock = home && (
+    <div className="section">
+      <div className="sechead">
+        <h2>Your lists</h2>
+        <button className="btn ghost small" onClick={() => setCreating(true)}>
+          New list
+        </button>
+      </div>
+      {home.mine.length ? (
+        home.mine.map((l, i) => (
+          <a key={l.id} className="listcard mine" href={`#/list/${l.id}`} style={{ textDecoration: "none", color: "inherit", "--i": i } as React.CSSProperties}>
+            <Avatar person={me} size={46} />
+            <span className="meta">
+              <h3>{l.title}</h3>
+              <span className="sub">
+                {l.itemCount ? plural(l.itemCount, "wish", "wishes") : "nothing on it yet"} · {l.viewerCount ? `shared with ${plural(l.viewerCount, "person", "people")}` : "not shared yet"}
+              </span>
+            </span>
+            <span className="chev">›</span>
+          </a>
+        ))
+      ) : (
+        <div className="card">
+          <Nothing icon="✨">No list yet. Start one and tell everyone what you're dreaming of.</Nothing>
+          <button className="btn primary full" onClick={() => setCreating(true)}>
+            New list
+          </button>
+        </div>
+      )}
+    </div>
+  );
+
+  const groupsBlock = home && (
+    <div className="section">
+      <div className="sechead">
+        <h2>Groups</h2>
+        <button className="btn ghost small" onClick={() => setManaging(true)}>
+          {groups.length ? "Manage groups" : "New group"}
+        </button>
+      </div>
+      {groups.length ? (
+        <div className="groupchips">
+          {groups.map((g) => (
+            <span key={g.id} className="chip">
+              {g.name}
+              {g.autoShare ? " · shares lists" : ""}
+            </span>
+          ))}
+        </div>
+      ) : (
+        <p className="hint" style={{ margin: 0 }}>
+          Make a group, like Family, and everyone in it sees each other's lists.
+        </p>
+      )}
+    </div>
+  );
+
   return (
-    <>
+    <div className="home">
       <TopBar />
       <h1 style={{ marginTop: 8 }}>Hi {me.name}!</h1>
       <div className="stack" style={{ marginTop: 16 }}>
@@ -35,94 +169,33 @@ export function Home({ onSignedOut, onMeChanged }: { onSignedOut: () => void; on
       </div>
       {error && <p className="error">{error}</p>}
       {home && (
-        <>
-          <div className="section">
-            <h2>Your lists</h2>
-            {home.mine.length ? (
-              home.mine.map((l) => (
-                <a key={l.id} className="listcard" href={`#/list/${l.id}`} style={{ textDecoration: "none", color: "inherit" }}>
-                  <Avatar person={me} />
-                  <span className="meta">
-                    <h3>{l.title}</h3>
-                    <span className="sub">
-                      {l.itemCount} {l.itemCount === 1 ? "item" : "items"} · {l.viewerCount ? `shared with ${l.viewerCount} ${l.viewerCount === 1 ? "person" : "people"}` : "not shared yet"}
-                    </span>
-                  </span>
-                  <span className="chev">›</span>
-                </a>
-              ))
+        <div className="home-grid">
+          <div className="home-col">
+            {sharedFirst ? (
+              <>
+                {shoppingBlock}
+                {sharedBlock}
+              </>
             ) : (
-              <p className="empty">You don't have a list yet.</p>
-            )}
-            <button className="btn" onClick={() => setCreating(true)}>
-              New list
-            </button>
-          </div>
-
-          <div className="section">
-            <h2>Lists shared with you</h2>
-            {home.shared.length ? (
-              home.shared.map((l) => (
-                <a key={l.id} className="listcard" href={`#/list/${l.id}`} style={{ textDecoration: "none", color: "inherit" }}>
-                  <Avatar person={l.owner} />
-                  <span className="meta">
-                    <h3>{l.owner.name}</h3>
-                    <span className="sub">
-                      {l.title} · {l.availableCount} of {l.itemCount} still up for grabs
-                    </span>
-                    {l.newComments > 0 && (
-                      <span className="new-comments">
-                        {l.newComments} new {l.newComments === 1 ? "comment" : "comments"}
-                      </span>
-                    )}
-                  </span>
-                  <span className="chev">›</span>
-                </a>
-              ))
-            ) : (
-              <p className="empty">Nobody has shared a list with you yet.</p>
+              mineBlock
             )}
           </div>
-
-          <div className="section">
-            <h2>Groups</h2>
-            {groups.length ? (
-              <p className="hint" style={{ margin: 0 }}>
-                {groups.map((g) => (g.autoShare ? `${g.name} (shares lists)` : g.name)).join(", ")}
-              </p>
-            ) : (
-              <p className="empty">Make a group, like Family, and everyone in it sees each other's lists.</p>
-            )}
-            <button className="btn" onClick={() => setManaging(true)}>
-              {groups.length ? "Manage groups" : "New group"}
-            </button>
+          <div className="home-col">
+            {sharedFirst ? mineBlock : sharedBlock}
+            {groupsBlock}
           </div>
-
-          <div className="section">
-            <h2>Your shopping</h2>
-            <a className="listcard" href="#/shopping" style={{ textDecoration: "none", color: "inherit" }}>
-              <span className="sleigh" aria-hidden="true">
-                🛷
-              </span>
-              <span className="meta">
-                <h3>
-                  {home.shopping.gifts} {home.shopping.gifts === 1 ? "gift" : "gifts"} for {home.shopping.people} {home.shopping.people === 1 ? "person" : "people"}
-                </h3>
-                <span className="sub">{home.shopping.notBought ? `${home.shopping.notBought} not bought yet` : home.shopping.gifts ? "Everything's bought" : "Nothing picked yet"}</span>
-              </span>
-              <span className="chev">›</span>
-            </a>
-          </div>
-        </>
+        </div>
       )}
-      <div className="signout row wrapok">
-        <span className="hint spacer">Signed in as {me.email}</span>
-        <button className="btn ghost small" onClick={() => setNaming(true)}>
-          Change name
-        </button>
-        <button className="btn ghost small" onClick={signOut}>
-          Sign out
-        </button>
+      <div className="footer">
+        <span className="hint">Signed in as {me.email}</span>
+        <div className="row wrapok">
+          <button className="btn ghost small" style={{ marginLeft: -8 }} onClick={() => setNaming(true)}>
+            Change name
+          </button>
+          <button className="btn ghost small" onClick={signOut}>
+            Sign out
+          </button>
+        </div>
       </div>
       {creating && <NewListSheet onClose={() => setCreating(false)} />}
       {managing && (
@@ -134,7 +207,7 @@ export function Home({ onSignedOut, onMeChanged }: { onSignedOut: () => void; on
         />
       )}
       {naming && <NameSheet onSaved={onMeChanged} onClose={() => setNaming(false)} />}
-    </>
+    </div>
   );
 }
 
@@ -157,6 +230,7 @@ function Countdown({ shopping }: { shopping: boolean }) {
   return (
     <div className="countdown">
       <canvas ref={snow} aria-hidden="true" />
+      <GiftBox className="cd-gift" size={60} />
       <div className="num">{big}</div>
       <div className="txt">
         <b>{line}</b>

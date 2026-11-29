@@ -40,6 +40,8 @@ export interface Item {
   /** "Any book by this author": more than one person can get it, so it's never used up. */
   openEnded: boolean;
   links: Link[];
+  /** A picture of it (an https address on the store's site), or "" for none. */
+  image: string;
   /** Absent, not empty, when the viewer may not see gifts (see `seesGifts` on the server). */
   claims?: Claim[];
 }
@@ -114,6 +116,8 @@ export interface ShoppingGift {
 export interface LinkPreview {
   title: string;
   priceCents: number | null;
+  /** The page's main picture, an https address, or null. */
+  image: string | null;
 }
 
 export interface Group {

@@ -102,7 +102,7 @@ export async function fetchPreview(raw: string, dispatcher: Agent = guarded): Pr
       throw new HttpError(400, CANT_READ);
     }
     const html = await readCapped(res.body as { getReader(): ReadableStreamDefaultReader<Uint8Array> } | null, MAX_BYTES);
-    const preview = parsePreview(html);
+    const preview = parsePreview(html, url);
     if (!preview.title) throw new HttpError(400, CANT_READ);
     return preview;
   }
@@ -182,7 +182,7 @@ function offerPrice(product: Record<string, unknown>): number | null {
 }
 
 /** The product's name and price from a page: schema.org Product first, then Open Graph, then <title>. */
-export function parsePreview(html: string): LinkPreview {
+export function parsePreview(html: string, base?: URL): LinkPreview {
   const product = jsonLdProducts(html)[0];
   const title =
     (typeof product?.name === "string" ? decode(product.name) : undefined) ||
@@ -192,5 +192,20 @@ export function parsePreview(html: string): LinkPreview {
     (product ? offerPrice(product) : null) ??
     toCents(meta(html, "product:price:amount", "og:price:amount", "price")) ??
     null;
-  return { title: title.slice(0, 120), priceCents };
+  const image = pageImage(html, product, base);
+  return { title: title.slice(0, 120), priceCents, image };
+}
+
+/** The page's main picture as an https address: Open Graph first, then the Product's own. Never fetched here, only passed on. */
+function pageImage(html: string, product: Record<string, unknown> | undefined, base?: URL): string | null {
+  let img: unknown = meta(html, "og:image:secure_url", "og:image", "twitter:image", "twitter:image:src") ?? product?.image;
+  if (Array.isArray(img)) img = img[0];
+  if (img && typeof img === "object") img = (img as Record<string, unknown>).url;
+  if (typeof img !== "string" || !img) return null;
+  try {
+    const u = new URL(decode(img), base);
+    return u.protocol === "https:" && u.href.length <= 600 ? u.href : null;
+  } catch {
+    return null;
+  }
 }
