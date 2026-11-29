@@ -1,7 +1,7 @@
 import { useContext, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { Group, HomeView } from "../../../shared/types.ts";
 import { api, errorText, useLastAnswer } from "../api.ts";
-import { AccountContext, Avatar, Icon, Nothing, SlowNote, TopBar, useMe, useSnow, useTitle } from "../ui.tsx";
+import { AccountContext, Avatar, Icon, Nothing, SlowNote, TopBar, ViewSelect, useMe, useSnow, useTitle } from "../ui.tsx";
 import { go } from "../route.ts";
 import { HomeListsSkeleton } from "../skeletons.tsx";
 import { NewListSheet } from "../sheets/NewListSheet.tsx";
@@ -17,6 +17,10 @@ export function Home() {
   const [groupsAnswer, setGroups] = useLastAnswer<Group[]>("/api/groups");
   const groups = groupsAnswer ?? [];
   const [managing, setManaging] = useState(false);
+  // How the lists shared with you are shown.
+  const [listSort, setListSort] = useState<"newest" | "name" | "available">("newest");
+  const [listShow, setListShow] = useState<"all" | "available" | "comments">("all");
+  const [listGroup, setListGroup] = useState("");
 
   const load = () => {
     setError("");
@@ -77,14 +81,53 @@ export function Home() {
     </div>
   );
 
+  // Shown once there are enough lists for it to help. The server's order (newest first) is the default.
+  const shared = home?.shared ?? [];
+  const groupNames = [...new Set(shared.flatMap((l) => l.groups))].sort((a, b) => a.localeCompare(b));
+  const chosenGroup = groupNames.includes(listGroup) ? listGroup : "";
+  const shownLists = shared
+    .filter((l) => (listShow === "all" || (listShow === "available" ? l.availableCount > 0 : l.newComments > 0)) && (!chosenGroup || l.groups.includes(chosenGroup)))
+    .sort((a, b) => (listSort === "name" ? a.owner.name.localeCompare(b.owner.name, undefined, { sensitivity: "base" }) : listSort === "available" ? b.availableCount - a.availableCount : 0));
+
   const sharedBlock = home && (
     <div className="section">
       <div className="sechead">
         <h2>Lists shared with you</h2>
       </div>
-      {home.shared.length ? (
+      {shared.length >= 4 && (
+        <div className="viewbar">
+          <ViewSelect
+            label="Sort by"
+            value={listSort}
+            onChange={(v) => setListSort(v as typeof listSort)}
+            options={[
+              { value: "newest", label: "Newest first" },
+              { value: "name", label: "Name, A to Z" },
+              { value: "available", label: "Most still available" },
+            ]}
+          />
+          <ViewSelect
+            label="Show"
+            value={listShow}
+            onChange={(v) => setListShow(v as typeof listShow)}
+            options={[
+              { value: "all", label: "All lists" },
+              { value: "available", label: "Gifts still available" },
+              { value: "comments", label: "New comments" },
+            ]}
+          />
+          {groupNames.length > 0 && (
+            <ViewSelect label="Group" value={chosenGroup} onChange={setListGroup} options={[{ value: "", label: "All groups" }, ...groupNames.map((g) => ({ value: g, label: g }))]} />
+          )}
+        </div>
+      )}
+      {shared.length > 0 && shownLists.length === 0 ? (
         <div className="group">
-        {home.shared.map((l) => {
+          <Nothing icon="inbox">No lists match. Choose "All lists" and "All groups" to see them all.</Nothing>
+        </div>
+      ) : shared.length ? (
+        <div className="group">
+        {shownLists.map((l) => {
           return (
             <a key={l.id} className="listcard" href={`#/list/${l.id}`}>
               <Avatar person={l.owner} size={46} />

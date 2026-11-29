@@ -381,6 +381,11 @@ input[type="date"] { min-height: 48px; }
 .money > span { color: var(--muted); font-weight: 600; }
 .money input, .field .money input { flex: 1; min-width: 0; width: 100%; min-height: 46px; padding: var(--s-3) var(--s-3) var(--s-3) var(--s-1); border: 0; background: transparent; box-shadow: none; font-variant-numeric: tabular-nums; }
 .money input:focus, .field .money input:focus { outline: none; box-shadow: none; }
+/* Sorting and narrowing down a page: a few labeled drop-downs side by side. */
+.viewbar { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--s-3); }
+.viewsel { flex: 1 1 9rem; display: flex; flex-direction: column; gap: var(--s-1); min-width: 0; font-size: var(--fs-xs); font-weight: 600; color: var(--muted); }
+.viewsel select { width: 100%; min-height: 44px; padding: 0 var(--s-3); background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--r-sm); color: var(--ink); font-size: var(--fs-sm); font-weight: 400; }
+.viewsel select:focus { outline: none; border-color: var(--pine); box-shadow: 0 0 0 3px color-mix(in srgb, var(--pine) 22%, transparent); }
 .seg { display: flex; overflow: hidden; border: 1px solid var(--line-strong); border-radius: var(--r-sm); }
 .seg button { flex: 1; min-height: 44px; padding: 0 var(--s-1); border: 0; background: var(--surface); color: var(--muted); font-size: var(--fs-sm); font-weight: 600; }
 .seg button + button { border-left: 1px solid var(--line-strong); }

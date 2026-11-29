@@ -181,6 +181,10 @@ const MIGRATIONS = [
   -- including everyone who signed up before there was a tour.
   ALTER TABLE users ADD COLUMN tour_seen_at TEXT;
   `,
+  `
+  -- What kind of thing an item is ("book"), from a fixed list the server checks. Empty means none.
+  ALTER TABLE items ADD COLUMN category TEXT NOT NULL DEFAULT '';
+  `,
 ];
 
 export function openDb(path: string): DB {

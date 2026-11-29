@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from "react";
-import type { Budget, Person, SavedIdea, ShoppingView } from "../../../shared/types.ts";
+import type { Budget, Person, SavedIdea, ShoppingGift, ShoppingView } from "../../../shared/types.ts";
 import { PaidButton } from "../sheets/GiftSheets.tsx";
 import { SavedIdeaSheet } from "../sheets/SavedIdeaSheet.tsx";
 import { ShoppingSkeleton } from "../skeletons.tsx";
 import { api, errorText, useLastAnswer } from "../api.ts";
-import { Avatar, GiftProgress, Icon, Nothing, PriceInput, SlowNote, TopBar, useTitle, confetti, dollars, joinNames, money, parsePrice, stepBody, useToast } from "../ui.tsx";
+import { Avatar, GiftProgress, Icon, Nothing, PriceInput, SlowNote, TopBar, useTitle, confetti, dollars, joinNames, money, parsePrice, stepBody, useToast, ViewSelect } from "../ui.tsx";
+import { categoryOptions, inCategory } from "../viewing.ts";
 
 /** Everything this person is getting, for everyone, grouped by who it's for, with their budgets. */
 export function Shopping() {
@@ -19,6 +20,10 @@ export function Shopping() {
   const [newBudget, setNewBudget] = useState(false);
   // The sheet for adding an idea for someone, or editing one.
   const [sheet, setSheet] = useState<{ person: Person; idea?: SavedIdea } | null>(null);
+  // Which gifts to show, and in what order the people come. Totals and bars above always count everything.
+  const [stage, setStage] = useState<"all" | "notbought" | "notwrapped" | "wrapped">("all");
+  const [category, setCategory] = useState("");
+  const [peopleOrder, setPeopleOrder] = useState<"picked" | "name" | "left">("picked");
   const busy = useRef(false);
 
   const load = () => {
@@ -84,7 +89,18 @@ export function Shopping() {
   const { gifts, budgets, saved } = data;
   const budgetFor = (id: string) => budgets.find((b) => b.for.id === id)?.cents ?? null;
   // Everyone with a gift, a budget or a saved idea, in the order their first gift was picked.
-  const people = [...new Map([...gifts.map((g) => [g.for.id, g.for] as const), ...budgets.map((b) => [b.for.id, b.for] as const), ...saved.map((s) => [s.for.id, s.for] as const)]).values()];
+  const everyonePicked = [...new Map([...gifts.map((g) => [g.for.id, g.for] as const), ...budgets.map((b) => [b.for.id, b.for] as const), ...saved.map((s) => [s.for.id, s.for] as const)]).values()];
+  const categories = categoryOptions(gifts.map((g) => g.category));
+  const chosenCategory = categories.some((c) => c.value === category) ? category : "";
+  const wrappedGift = (g: ShoppingGift) => g.status === "bought" && g.stage === "wrapped";
+  const showGift = (g: ShoppingGift) =>
+    inCategory(g.category, chosenCategory) && (stage === "all" || (stage === "notbought" ? g.status === "getting" : stage === "notwrapped" ? !wrappedGift(g) : wrappedGift(g)));
+  const narrowing = stage !== "all" || chosenCategory !== "";
+  const leftToBuy = (id: string) => gifts.filter((g) => g.for.id === id && g.status === "getting").length;
+  // While narrowing down, only people with a gift that fits are shown.
+  const people = everyonePicked
+    .filter((p) => !narrowing || gifts.some((g) => g.for.id === p.id && showGift(g)))
+    .sort((a, b) => (peopleOrder === "name" ? a.name.localeCompare(b.name, undefined, { sensitivity: "base" }) : peopleOrder === "left" ? leftToBuy(b.id) - leftToBuy(a.id) : 0));
   const unbudgeted = everyone.filter((p) => budgetFor(p.id) == null);
   // Everything at once, for the top of the page: what you're spending (your share of each), what you
   // planned to (the budgets you've set), and how many gifts are bought and wrapped.
@@ -116,24 +132,74 @@ export function Shopping() {
           </div>
         )}
         {planned > 0 && spent > planned && <p className="removed">{money(spent - planned)} over your budgets altogether</p>}
-        {people.length === 0 && saved.length === 0 && (
+        {gifts.length >= 3 && (
+          <div className="stack">
+            <div className="viewbar">
+              <ViewSelect
+                label="Show"
+                value={stage}
+                onChange={(v) => setStage(v as typeof stage)}
+                options={[
+                  { value: "all", label: "All gifts" },
+                  { value: "notbought", label: "Not bought yet" },
+                  { value: "notwrapped", label: "Not wrapped yet" },
+                  { value: "wrapped", label: "Wrapped" },
+                ]}
+              />
+              {categories.length > 0 && <ViewSelect label="Category" value={chosenCategory} onChange={setCategory} options={categories} />}
+              {everyonePicked.length > 1 && (
+                <ViewSelect
+                  label="People"
+                  value={peopleOrder}
+                  onChange={(v) => setPeopleOrder(v as typeof peopleOrder)}
+                  options={[
+                    { value: "picked", label: "In the order I picked" },
+                    { value: "name", label: "Name, A to Z" },
+                    { value: "left", label: "Most left to buy first" },
+                  ]}
+                />
+              )}
+            </div>
+            {narrowing && (
+              <p className="hint">
+                {gifts.filter(showGift).length} of {gifts.length} gifts ·{" "}
+                <button
+                  className="linkbtn"
+                  onClick={() => {
+                    setStage("all");
+                    setCategory("");
+                  }}
+                >
+                  Show all gifts
+                </button>
+              </p>
+            )}
+          </div>
+        )}
+        {narrowing && people.length === 0 && (
+          <div className="card">
+            <Nothing icon="bag">No gifts match. Choose "All gifts" and "All categories" to see them all.</Nothing>
+          </div>
+        )}
+        {people.length === 0 && saved.length === 0 && !narrowing && (
           <div className="card">
             <Nothing icon="bag">You haven't picked any gifts yet. Open someone's list and tap "I'll get this" to pick one.</Nothing>
           </div>
         )}
         {people.map((p) => {
-          const theirs = gifts.filter((g) => g.for.id === p.id);
+          const all = gifts.filter((g) => g.for.id === p.id);
+          const theirs = all.filter(showGift);
           const ideas = saved.filter((s) => s.for.id === p.id);
-          const total = theirs.reduce((n, g) => n + (g.myShareCents ?? 0), 0);
+          const total = all.reduce((n, g) => n + (g.myShareCents ?? 0), 0);
           const budget = budgetFor(p.id);
-          const allWrapped = theirs.length > 0 && theirs.every((g) => g.status === "bought" && g.stage === "wrapped");
+          const allWrapped = all.length > 0 && all.every(wrappedGift);
           return (
             <div key={p.id} className="card budget">
               <div className="row">
                 <Avatar person={p} size={30} />
                 <h3 className="spacer">
-                  {theirs[0] ? (
-                    <a className="plainlink" href={`#/list/${theirs[0].listId}`}>
+                  {all[0] ? (
+                    <a className="plainlink" href={`#/list/${all[0].listId}`}>
                       {p.name}
                     </a>
                   ) : (
@@ -161,7 +227,7 @@ export function Shopping() {
                   {budget == null ? "Set a budget" : "Change budget"}
                 </button>
               )}
-              {theirs.length === 0 && ideas.length === 0 && <Nothing icon="gift">Nothing for {p.name} yet.</Nothing>}
+              {all.length === 0 && ideas.length === 0 && <Nothing icon="gift">Nothing for {p.name} yet.</Nothing>}
               {theirs.map((g) => (
                 <div key={g.claimId} className="gift">
                   <div className="what">
@@ -186,7 +252,7 @@ export function Shopping() {
                     onPick={(step, el) => {
                       const r = el.getBoundingClientRect();
                       // Wrapping the last gift for someone gets a little celebration, and so does buying one.
-                      const lastOne = step === "wrapped" && theirs.every((x) => x.claimId === g.claimId || (x.status === "bought" && x.stage === "wrapped"));
+                      const lastOne = step === "wrapped" && all.every((x) => x.claimId === g.claimId || wrappedGift(x));
                       const bought = g.status === "getting" && step !== "none";
                       const done = lastOne ? `Everything for ${p.name} is wrapped.` : bought ? "Marked as bought." : step === "none" ? "Moved back to not bought." : undefined;
                       change("PATCH", `/api/claims/${g.claimId}`, stepBody(step), done).then((ok) => {
@@ -253,7 +319,7 @@ export function Shopping() {
           );
         })}
 
-        {unbudgeted.filter((p) => !people.some((q) => q.id === p.id)).length > 0 && (
+        {unbudgeted.filter((p) => !everyonePicked.some((q) => q.id === p.id)).length > 0 && (
           <div className="card budget no-print">
             <h3>Plan for someone else</h3>
             <div className="field">
@@ -268,7 +334,7 @@ export function Shopping() {
               >
                 <option value="">Choose someone</option>
                 {unbudgeted
-                  .filter((p) => !people.some((q) => q.id === p.id))
+                  .filter((p) => !everyonePicked.some((q) => q.id === p.id))
                   .map((p) => (
                     <option key={p.id} value={p.id}>
                       {p.name}

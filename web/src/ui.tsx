@@ -71,6 +71,22 @@ export function PriorityBadge({ priority }: { priority: Priority }) {
   );
 }
 
+/** One labeled drop-down for sorting or narrowing down what's on a page. */
+export function ViewSelect({ label, value, onChange, options }: { label: string; value: string; onChange: (v: string) => void; options: { value: string; label: string }[] }) {
+  return (
+    <label className="viewsel">
+      <span>{label}</span>
+      <select value={value} onChange={(e) => onChange(e.target.value)}>
+        {options.map((o) => (
+          <option key={o.value} value={o.value}>
+            {o.label}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
 /** What a list says when there's nothing on it yet: a little picture and a friendly line, not a gray sentence. */
 export function Nothing({ icon = "gift", children }: { icon?: IconName; children: ReactNode }) {
   return (
