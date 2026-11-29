@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import type { Group, Person } from "../../../shared/types.ts";
 import { api, errorText } from "../api.ts";
+import { DrawForm } from "./DrawSheets.tsx";
 import { Icon, PeoplePicker,SendItYourself, Sheet, filledIn, homeAddress, joinNames, useToast } from "../ui.tsx";
 
 /** Your groups, and the ones you're in. A group can share everyone's lists with each other automatically. */
@@ -12,6 +13,7 @@ export function GroupsSheet({ onClose, openId = null }: { onClose: () => void; o
   const [editing, setEditing] = useState<string | "new" | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
   const [inviting, setInviting] = useState<string | null>(null);
+  const [drawing, setDrawing] = useState<string | null>(null);
   const [error, setError] = useState("");
 
   useEffect(() => {
@@ -90,6 +92,9 @@ export function GroupsSheet({ onClose, openId = null }: { onClose: () => void; o
                 <button className="btn small" onClick={() => setEditing(g.id)}>
                   Edit group
                 </button>
+                <button className="btn small" aria-expanded={drawing === g.id} onClick={() => setDrawing(drawing === g.id ? null : g.id)}>
+                  Draw names
+                </button>
                 <button className="btn ghost small danger" onClick={() => setConfirmDelete(g.id)}>
                   Delete
                 </button>
@@ -101,6 +106,7 @@ export function GroupsSheet({ onClose, openId = null }: { onClose: () => void; o
                 </button>
               </div>
             )}
+            {g.mine && drawing === g.id && <DrawForm group={g} />}
             {g.mine && inviting === g.id && (
               <InviteForm
                 group={g}

@@ -215,6 +215,25 @@ export function accountDeletedEmail(to: string, ownerName: string, lists: { list
   ]);
 }
 
+export function drawEmail(to: string, ownerName: string, groupName: string, receiver: string, budget: string, link: string, again: boolean, fromEmail?: string): Email {
+  return {
+    ...compose(
+      to,
+      `${ownerName} drew names for "${groupName}"`,
+      `You're getting a gift for ${receiver}`,
+      [
+        { p: `${ownerName} ${again ? "drew names again" : "drew names"} for "${groupName}" on Wishy. You're getting a gift for ${receiver}.${again ? " This replaces the name you had before." : ""}` },
+        ...(budget ? [{ p: `What to spend: ${budget}` }] : []),
+        { button: `See ${receiver}'s list`, href: link },
+        { note: `Nobody else can see whose name you drew, not even ${ownerName}. You can find it again on the Wishy home screen.` },
+      ],
+      true,
+    ),
+    fromName: ownerName,
+    replyTo: fromEmail,
+  };
+}
+
 // ===== Reminders (November and December, and each can be turned off) =====
 
 const stopNote = (stop: string) => ({ note: `You get a few of these reminders in November and December. To stop them, open this link: ${stop}` });

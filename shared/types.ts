@@ -231,6 +231,26 @@ export interface Group {
   autoShare: boolean;
 }
 
+/**
+ * Drawing names in a group, for this Christmas. Everyone in the group sees whom they drew and nobody
+ * else's, not even whoever runs it.
+ */
+export interface Draw {
+  group: { id: string; name: string };
+  /** You made the group, so you run the drawing. */
+  mine: boolean;
+  /** Names have been drawn this Christmas. */
+  drawn: boolean;
+  /** What to spend, in the drawer's own words ("About $50"). "" for nothing said. */
+  budget: string;
+  /** Who you're getting a gift for, and their newest list you can see (null if none). Absent before the drawing. */
+  drew?: Person & { listId: string | null };
+  /** Everyone in the drawing: the group, its owner included. */
+  people: Person[];
+  /** For whoever runs it: pairs who shouldn't draw each other. */
+  rules?: [Person, Person][];
+}
+
 export interface Budget {
   for: Person;
   cents: number;

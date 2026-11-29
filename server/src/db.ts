@@ -247,6 +247,33 @@ const MIGRATIONS = [
   );
   CREATE INDEX reminders_sent_user ON reminders_sent(user_id, kind, sent_at);
   `,
+  `
+  -- Drawing names in a group: each person gets one other person to buy for. One draw per group per
+  -- Christmas (season). Each person only ever sees their own row of draw_pairs, never anyone else's,
+  -- not even the group's owner, who runs the draw. draw_rules are pairs of people who shouldn't draw
+  -- each other (a couple), kept from year to year; a_id < b_id.
+  CREATE TABLE draws (
+    id TEXT PRIMARY KEY,
+    group_id TEXT NOT NULL REFERENCES groups(id) ON DELETE CASCADE,
+    season INTEGER NOT NULL,
+    budget TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL,
+    UNIQUE (group_id, season)
+  );
+  CREATE TABLE draw_pairs (
+    draw_id TEXT NOT NULL REFERENCES draws(id) ON DELETE CASCADE,
+    giver_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    receiver_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    PRIMARY KEY (draw_id, giver_id)
+  );
+  CREATE INDEX draw_pairs_giver ON draw_pairs(giver_id);
+  CREATE TABLE draw_rules (
+    group_id TEXT NOT NULL REFERENCES groups(id) ON DELETE CASCADE,
+    a_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    b_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    PRIMARY KEY (group_id, a_id, b_id)
+  );
+  `,
 ];
 
 export function openDb(path: string): DB {

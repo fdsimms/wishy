@@ -49,6 +49,10 @@ Christmas wishlists for family and friends, at [frankiesimms.com/wishy](https://
   gifters and "Save an idea just for me" keeps it private.
 - Gifters can leave comments on a list to plan together ("Should we all split the bike?"). The
   home screen shows how many are new.
+- Draw names in a group you made (Groups, "Draw names"): everyone gets one other person to buy for, with an
+  optional amount to spend and pairs who shouldn't draw each other (a couple). Each person is emailed whose
+  name they drew and sees it on their home screen. Nobody sees anyone else's, not even whoever ran it. Nobody
+  draws the same person as last year if it can be helped. It can be drawn again or called off.
 - Give each item a category (Book, Clothing, Toy or game and so on) when you add or edit it. It's optional, and
   it comes along to next year's list. Lists, Your shopping and the home screen can then be sorted and narrowed
   down: a list by most wanted, price, name or category (gifters can also show just what's still available or

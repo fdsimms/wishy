@@ -1,5 +1,5 @@
 import { useContext, useEffect, useRef, useState, useSyncExternalStore } from "react";
-import type { Group, HomeView } from "../../../shared/types.ts";
+import type { Draw, Group, HomeView } from "../../../shared/types.ts";
 import { api, errorText, useLastAnswer } from "../api.ts";
 import { AccountContext, Avatar, Icon, Nothing, SlowNote, TopBar, ViewSelect, useMe, useSnow, useTitle } from "../ui.tsx";
 import { useChristmasLook } from "../season.ts";
@@ -8,6 +8,7 @@ import { HomeListsSkeleton } from "../skeletons.tsx";
 import { NewListSheet } from "../sheets/NewListSheet.tsx";
 import { GroupsSheet } from "../sheets/GroupsSheet.tsx";
 import { KeptLists, NewKeptSheet } from "../sheets/KeptSheets.tsx";
+import { DrawCards } from "../sheets/DrawSheets.tsx";
 
 export function Home() {
   useTitle("");
@@ -19,6 +20,7 @@ export function Home() {
   const [addingKept, setAddingKept] = useState(false);
   const [groupsAnswer, setGroups] = useLastAnswer<Group[]>("/api/groups");
   const groups = groupsAnswer ?? [];
+  const [draws, setDraws] = useLastAnswer<Draw[]>("/api/draws");
   /** The Groups sheet is open: true for all groups, or a group's id to show who is in it. */
   const [managing, setManaging] = useState<boolean | string>(false);
   // How the lists shared with you are shown.
@@ -29,6 +31,7 @@ export function Home() {
     setError("");
     api<HomeView>("GET", "/api/home").then(setHome, (e) => setError(errorText(e)));
     api<Group[]>("GET", "/api/groups").then(setGroups, () => {});
+    api<Draw[]>("GET", "/api/draws").then(setDraws, () => {});
   };
   useEffect(load, []);
 
@@ -278,6 +281,7 @@ export function Home() {
             </>
           )}
           {nudge}
+          <DrawCards draws={draws ?? []} />
           {home && (sharedFirst ? (
             <>
               {!wide && shoppingBlock}
