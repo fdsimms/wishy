@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { api, errorText } from "../api.ts";
 import { go } from "../route.ts";
-import { Logo, filledIn, useSnow, useTitle } from "../ui.tsx";
+import { Logo, SlowNote, filledIn, useSnow, useTitle } from "../ui.tsx";
 
 /** The green, snowy welcome at the top of the sign-in and name screens. */
 function Hero({ title, line }: { title: string; line: string }) {
@@ -81,6 +81,7 @@ export function SignIn({ token, listId, onSignedIn }: { token?: string; listId?:
     return (
       <div className="welcome" role="status">
         <Hero title="Wishy" line="Opening your invite…" />
+        <SlowNote />
       </div>
     );
 

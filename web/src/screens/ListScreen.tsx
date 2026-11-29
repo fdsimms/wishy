@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import type { Claim, Comment, Item, ListView, OffListGift } from "../../../shared/types.ts";
-import { api, errorText } from "../api.ts";
-import { Avatar, Bow, Icon, Nothing, PriorityBadge, Thumb, TopBar, confetti, useTitle, filledIn, joinNames, longDate, money, useMe, useToast } from "../ui.tsx";
+import { ApiError, api, errorText } from "../api.ts";
+import { ListSkeleton } from "../skeletons.tsx";
+import { Avatar, Bow, Icon, Nothing, PriorityBadge, Thumb, SlowNote, TopBar, confetti, useTitle, filledIn, joinNames, longDate, money, useMe, useToast } from "../ui.tsx";
 import { ItemSheet } from "../sheets/ItemSheet.tsx";
 import { BulkSheet } from "../sheets/BulkSheet.tsx";
 import { ShareSheet } from "../sheets/ShareSheet.tsx";
@@ -23,9 +24,15 @@ export function ListScreen({ id }: { id: string }) {
   const busy = useRef(false);
   useTitle(view ? (view.isOwner ? "Your wish list" : `${view.owner.name}'s list`) : "A wish list");
 
-  useEffect(() => {
-    api<ListView>("GET", `/api/lists/${id}`).then(setView, (e) => setError(errorText(e)));
-  }, [id]);
+  const [failedStatus, setFailedStatus] = useState(0);
+  const load = () => {
+    setError("");
+    api<ListView>("GET", `/api/lists/${id}`).then(setView, (e) => {
+      setError(errorText(e));
+      setFailedStatus(e instanceof ApiError ? e.status : 0);
+    });
+  };
+  useEffect(load, [id]);
 
   /**
    * Runs a change that answers with the list, one at a time so a double tap doesn't claim twice.
@@ -113,13 +120,20 @@ export function ListScreen({ id }: { id: string }) {
       <>
         <TopBar back />
         <p className="error">{error}</p>
+        {/* A list that isn't there stays not there; anything else may work on a second try. */}
+        {failedStatus !== 404 && (
+          <button className="btn" style={{ marginTop: 16 }} onClick={load}>
+            Try again
+          </button>
+        )}
       </>
     );
   if (!view)
     return (
       <>
         <TopBar back />
-        <p className="empty">Loading…</p>
+        <ListSkeleton />
+        <SlowNote onRetry={load} />
       </>
     );
 
