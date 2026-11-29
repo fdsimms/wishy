@@ -4,11 +4,46 @@ import { ICONS, guessIcon } from "../../shared/icons.ts";
 
 export const PRIORITY_LABEL: Record<Priority, string> = { really: "Really want", like: "Would like", idea: "Just an idea" };
 
+
+const ICON_PATHS: Record<string, string[]> = {
+  "eye-off": ["M9.88 9.88a3 3 0 1 0 4.24 4.24", "M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68", "M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61", "m2 2 20 20"],
+  lock: ["M5 11h14v10H5z", "M8 11V7a4 4 0 0 1 8 0v4"],
+  gift: ["M20 12v10H4V12", "M2 7h20v5H2z", "M12 22V7", "M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7z", "M12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z"],
+  message: ["M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"],
+  lightbulb: ["M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5", "M9 18h6", "M10 22h4"],
+  inbox: ["M22 12h-6l-2 3h-4l-2-3H2", "M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"],
+  bag: ["M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z", "M3 6h18", "M16 10a4 4 0 0 1-8 0"],
+  heart: ["M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7z"],
+  package: ["m7.5 4.27 9 5.15", "M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z", "m3.3 7 8.7 5 8.7-5", "M12 22V12"],
+  home: ["m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z", "M9 22V12h6v10"],
+  check: ["M20 6 9 17l-5-5"],
+  "arrow-up-right": ["M7 7h10v10", "M7 17 17 7"],
+  "arrow-up": ["m5 12 7-7 7 7", "M12 19V5"],
+  "arrow-down": ["M12 5v14", "m19 12-7 7-7-7"],
+  "chevron-right": ["m9 18 6-6-6-6"],
+  "chevron-left": ["m15 18-6-6 6-6"],
+  grip: ["M9 5h.01", "M9 12h.01", "M9 19h.01", "M15 5h.01", "M15 12h.01", "M15 19h.01"],
+  pencil: ["M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z", "m15 5 4 4"],
+  clock: ["M12 6v6l4 2", "M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0z"],
+};
+export type IconName = keyof typeof ICON_PATHS;
+
+/** A small line icon in the current text color. Decorative: the words next to it say what it means. */
+export function Icon({ name, size = 20, className = "", fill = false }: { name: IconName; size?: number; className?: string; fill?: boolean }) {
+  return (
+    <svg className={`icon ${className}`} width={size} height={size} viewBox="0 0 24 24" fill={fill ? "currentColor" : "none"} stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      {ICON_PATHS[name].map((d, i) => (
+        <path key={i} d={d} />
+      ))}
+    </svg>
+  );
+}
+
 /** How much someone wants something, as a badge: a heart for the ones they really want. The words stay, so it never relies on color. */
 export function PriorityBadge({ priority }: { priority: Priority }) {
   return (
     <span className={`prio-pill ${priority}`}>
-      {priority === "really" && <span aria-hidden="true">♥</span>}
+      {priority === "really" && <Icon name="heart" size={13} fill />}
       {PRIORITY_LABEL[priority]}
     </span>
   );
@@ -31,12 +66,10 @@ export function GiftBox({ size = 64, className = "" }: { size?: number; classNam
 }
 
 /** What a list says when there's nothing on it yet: a little picture and a friendly line, not a gray sentence. */
-export function Nothing({ icon = "🎁", children }: { icon?: string; children: ReactNode }) {
+export function Nothing({ icon = "gift", children }: { icon?: IconName; children: ReactNode }) {
   return (
     <div className="nothing">
-      <span className="nothing-icon" aria-hidden="true">
-        {icon}
-      </span>
+      <Icon name={icon} size={28} className="nothing-icon" />
       <p>{children}</p>
     </div>
   );
@@ -48,7 +81,7 @@ export { ICONS, guessIcon };
  * An item's picture, or a stand-in tile tinted by how much it's wanted: the icon the owner picked,
  * else one guessed from its name, else a little present. A picture that won't load falls back to the tile.
  */
-export function Thumb({ src, priority, title = "", emoji = "", size = 88 }: { src: string; priority: Priority; title?: string; emoji?: string; size?: number }) {
+export function Thumb({ src, priority, title = "", emoji = "", size = 72 }: { src: string; priority: Priority; title?: string; emoji?: string; size?: number }) {
   const [broken, setBroken] = useState(false);
   useEffect(() => setBroken(false), [src]);
   if (src && !broken) return <img className="thumb" style={{ "--t": `${size}px` } as React.CSSProperties} src={src} alt="" width={size} height={size} loading="lazy" referrerPolicy="no-referrer" onError={() => setBroken(true)} />;
@@ -132,14 +165,14 @@ export function joinNames(people: Person[], meId?: string): string {
 export const MeContext = createContext<Me>(null as unknown as Me);
 export const useMe = () => useContext(MeContext);
 
-const COLORS = ["#1d5a40", "#b02a3e", "#3c5a99", "#8a5a12", "#6b3d8f", "#0f6e74", "#a3471b"];
+const COLORS = ["#2f6f55", "#a8483a", "#44608f", "#7d5f2a", "#6a4c86", "#2f7077", "#8a4a2b"];
+/** A person: their initial on a flat circle, in a color that's theirs wherever they appear. */
 export function Avatar({ person, size = 38 }: { person: Person; size?: number }) {
   let h = 0;
   for (const ch of person.id) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
   return (
-    // An ornament: a bauble in the person's color, with a cap and a loop (styles.css, "Ornaments").
-    <span className="orn" aria-hidden="true" style={{ "--c": COLORS[h % COLORS.length], "--s": `${size}px` } as React.CSSProperties}>
-      <span className="ball">{person.name.charAt(0).toUpperCase()}</span>
+    <span className="avatar" aria-hidden="true" style={{ "--c": COLORS[h % COLORS.length], "--s": `${size}px` } as React.CSSProperties}>
+      {person.name.charAt(0).toUpperCase()}
     </span>
   );
 }
@@ -238,37 +271,104 @@ export const Bow = () => (
   </svg>
 );
 
-export function TopBar({ back }: { back?: boolean }) {
-  const me = useMe();
+/** The logo: a small wrapped box. */
+export function Logo({ size = 22 }: { size?: number }) {
   return (
-    <div className="topbar">
-      {back ? (
-        <a className="back" href="#/">
-          ‹ All lists
-        </a>
-      ) : (
-        <a className="brand" href="#/" style={{ textDecoration: "none" }}>
-          Wishy
-        </a>
-      )}
-      <span className="row who">
-        <Avatar person={me} size={26} /> {me.name}
-      </span>
-    </div>
+    <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" className="logo">
+      <rect x="3" y="10" width="18" height="11" rx="2" fill="currentColor" />
+      <rect x="2" y="6.5" width="20" height="4.5" rx="1.5" fill="currentColor" opacity="0.8" />
+      <rect x="10.8" y="6.5" width="2.4" height="14.5" fill="var(--bg)" />
+      <path d="M12 6.5C9.5 1.5 5.5 3.5 7.5 5.5 8.5 6.5 11 6.5 12 6.5ZM12 6.5C14.5 1.5 18.5 3.5 16.5 5.5 15.5 6.5 13 6.5 12 6.5Z" fill="currentColor" />
+    </svg>
   );
 }
 
-export function Sheet({ title, onClose, action, children }: { title: string; onClose: () => void; action?: ReactNode; children: ReactNode }) {
+export function TopBar({ back }: { back?: boolean }) {
+  const me = useMe();
+  return (
+    <>
+      <header className="topbar">
+        <a className="brand" href="#/">
+          <Logo />
+          Wishy
+        </a>
+        <span className="row who">
+          <Avatar person={me} size={28} /> {me.name}
+        </span>
+      </header>
+      {back && (
+        <a className="back" href="#/">
+          <Icon name="chevron-left" size={18} /> All lists
+        </a>
+      )}
+    </>
+  );
+}
+
+const FOCUSABLE = 'a[href], button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), summary, [tabindex]:not([tabindex="-1"])';
+
+/** Sets the browser tab's title for the screen shown, so tabs and history say where they are. */
+export function useTitle(title: string) {
   useEffect(() => {
-    const key = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    document.title = title ? `${title} · Wishy` : "Wishy";
+  }, [title]);
+}
+
+/**
+ * A modal sheet. Opening it moves focus into it, Tab stays inside it, the page behind it doesn't
+ * scroll, Escape closes it and focus goes back to what opened it. Enter in a text box presses the
+ * Save (or Done) button, as it does in any form.
+ */
+export function Sheet({ title, onClose, action, children }: { title: string; onClose: () => void; action?: ReactNode; children: ReactNode }) {
+  const box = useRef<HTMLDivElement>(null);
+  const close = useRef(onClose);
+  close.current = onClose;
+
+  useEffect(() => {
+    const opener = document.activeElement as HTMLElement | null;
+    const scrollbar = window.innerWidth - document.documentElement.clientWidth;
+    const before = { overflow: document.body.style.overflow, paddingRight: document.body.style.paddingRight };
+    document.body.style.overflow = "hidden";
+    if (scrollbar > 0) document.body.style.paddingRight = `${scrollbar}px`;
+    box.current?.focus();
+    const key = (e: KeyboardEvent) => {
+      if (e.key === "Escape") return close.current();
+      if (e.key !== "Tab" || !box.current) return;
+      const items = [...box.current.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((el) => el.offsetParent !== null);
+      if (!items.length) return;
+      const first = items[0];
+      const last = items[items.length - 1];
+      const at = document.activeElement;
+      if (e.shiftKey && (at === first || at === box.current)) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && at === last) {
+        e.preventDefault();
+        first.focus();
+      }
+    };
     window.addEventListener("keydown", key);
-    return () => window.removeEventListener("keydown", key);
-  }, [onClose]);
+    return () => {
+      window.removeEventListener("keydown", key);
+      document.body.style.overflow = before.overflow;
+      document.body.style.paddingRight = before.paddingRight;
+      if (opener && document.contains(opener)) opener.focus();
+    };
+  }, []);
+
+  const enter = (e: React.KeyboardEvent) => {
+    const t = e.target as HTMLElement;
+    if (e.key !== "Enter" || e.defaultPrevented || t.tagName !== "INPUT" || t.closest("form")) return;
+    if (["checkbox", "radio", "button", "submit"].includes((t as HTMLInputElement).type)) return;
+    e.preventDefault();
+    box.current?.querySelector<HTMLElement>(".sheet-foot .btn")?.click();
+  };
+
   // A tap on the dimmed background doesn't close it: that's easy to do by accident and loses what
   // was typed. Cancel (or Escape) closes it.
   return (
     <div className="scrim">
-      <div className="sheet" role="dialog" aria-modal="true" aria-label={title}>
+      <div className="sheet" role="dialog" aria-modal="true" aria-label={title} ref={box} tabIndex={-1} onKeyDown={enter}>
         <div className="bar-top">
           <button className="btn ghost small" onClick={onClose}>
             Cancel

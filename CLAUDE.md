@@ -40,3 +40,9 @@ npm run verify       # tsc, vitest, vite build, git status: run it before every 
 - **American English** in everything a person reads, including examples and placeholders: "Mom",
   not "Mum"; "days until Christmas", not "sleeps". No em dashes. Same for commit messages and PR
   descriptions. People's own names for each other (a user who calls themselves "Mum") are theirs.
+- **Looks like one designer made it.** Flat surfaces with hairline borders, no shadows except on
+  things that float (sheets, messages). One accent green, red for emphasis. The display font is for
+  page titles and the name only. Icons come from `Icon` in `web/src/ui.tsx`; emoji are content (the
+  icon an owner picks for an item), never interface. Buttons are primary, secondary or ghost
+  (`.btn`), nothing custom. The festive parts (wrapped gifts, reveal day, confetti, snow) are
+  moments, so don't add more wallpaper.

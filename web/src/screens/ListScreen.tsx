@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { Claim, Comment, Item, ListView, OffListGift } from "../../../shared/types.ts";
 import { api, errorText } from "../api.ts";
-import { Avatar, Bow, Nothing, PriorityBadge, Thumb, TopBar, confetti, filledIn, joinNames, longDate, money, pick, useMe, useToast } from "../ui.tsx";
+import { Avatar, Bow, Icon, Nothing, PriorityBadge, Thumb, TopBar, confetti, useTitle, filledIn, joinNames, longDate, money, pick, useMe, useToast } from "../ui.tsx";
 import { ItemSheet } from "../sheets/ItemSheet.tsx";
 import { BulkSheet } from "../sheets/BulkSheet.tsx";
 import { ShareSheet } from "../sheets/ShareSheet.tsx";
@@ -20,6 +20,7 @@ export function ListScreen({ id }: { id: string }) {
   // On and after the reveal date, the owner's list opens as boxes to unwrap; this shows it as usual.
   const [plainView, setPlainView] = useState(false);
   const busy = useRef(false);
+  useTitle(view ? (view.isOwner ? "Your wish list" : `${view.owner.name}'s list`) : "A wish list");
 
   useEffect(() => {
     api<ListView>("GET", `/api/lists/${id}`).then(setView, (e) => setError(errorText(e)));
@@ -169,9 +170,7 @@ export function ListScreen({ id }: { id: string }) {
       <div className="stack" style={{ marginTop: 16 }}>
         {owner ? (
           <div className="banner owner">
-            <span className="em" aria-hidden="true">
-              {view.seesGifts ? "🎁" : "🙈"}
-            </span>
+            <Icon name={view.seesGifts ? "gift" : "eye-off"} className="em" size={22} />
             <div>
               {view.seesGifts ? (
                 <>
@@ -186,16 +185,14 @@ export function ListScreen({ id }: { id: string }) {
               <div className="hint" style={{ marginTop: 8 }}>
                 {view.people.length ? `Shared with ${joinNames(view.people)}` : "Not shared with anyone yet"}
               </div>
-              <button className="btn ghost small" style={{ marginLeft: -8 }} onClick={() => setSheet({ kind: "share" })}>
+              <button className="btn ghost small" style={{ marginLeft: -10 }} onClick={() => setSheet({ kind: "share" })}>
                 {view.people.length ? "Change who sees it" : "Share"}
               </button>
             </div>
           </div>
         ) : (
           <div className="banner gifter">
-            <span className="em" aria-hidden="true">
-              🤫
-            </span>
+            <Icon name="lock" className="em" size={22} />
             <div>
               <b>Shh!</b> {ownerName} can't see what's been bought, the gifts not on the list, the ideas or the comments.
             </div>
@@ -223,7 +220,7 @@ export function ListScreen({ id }: { id: string }) {
         )}
         {owner && arranging && (
           <div className="row">
-            <span className="hint spacer">Drag the ⠿ handle, or use the arrows, to put what you want most at the top. Everyone sees this order.</span>
+            <span className="hint spacer">Drag a card by its Drag button, or use the Up and Down buttons, to put what you want most at the top. Everyone sees this order.</span>
             <button className="btn primary" onClick={() => setArranging(false)}>
               Done
             </button>
@@ -232,7 +229,7 @@ export function ListScreen({ id }: { id: string }) {
 
         {!revealing && view.items.length === 0 && (
           <div className="card">
-            <Nothing icon={owner ? "✨" : "⏳"}>{owner ? "Your list is a blank page. What would make your Christmas? Add the first thing." : `${ownerName} hasn't added anything yet. Check back soon.`}</Nothing>
+            <Nothing icon={owner ? "gift" : "clock"}>{owner ? "Your list is a blank page. What would make your Christmas? Add the first thing." : `${ownerName} hasn't added anything yet. Check back soon.`}</Nothing>
           </div>
         )}
 
@@ -249,7 +246,7 @@ export function ListScreen({ id }: { id: string }) {
           >
             {/* A gift someone is getting is wrapped, with a bow: red for yours, green for everyone else's (styles.css, "Wrapped gifts"). */}
             {wrapped(it, view.seesGifts) && <Bow />}
-            <ItemBody item={it} showPriority={mixedPriorities} after={owner && !arranging ? <button className="btn small" style={{ alignSelf: "flex-start" }} onClick={() => setSheet({ kind: "item", item: it })}>Edit</button> : undefined} />
+            <ItemBody item={it} showPriority={mixedPriorities} after={owner && !arranging ? <button className="btn ghost small" onClick={() => setSheet({ kind: "item", item: it })}><Icon name="pencil" size={15} /> Edit</button> : undefined} />
             {view.seesGifts && it.claims && <ClaimTags item={it} meId={me.id} owner={owner} />}
             {owner && arranging ? (
               <div className="actions">
@@ -263,13 +260,13 @@ export function ListScreen({ id }: { id: string }) {
                   onPointerUp={() => endDrag(true)}
                   onPointerCancel={() => endDrag(false)}
                 >
-                  ⠿ Drag
+                  <Icon name="grip" size={16} /> Drag
                 </button>
                 <button className="btn small" disabled={i === 0} onClick={() => move(i, -1)} aria-label={`Move ${it.title} up`}>
-                  ↑ Up
+                  <Icon name="arrow-up" size={16} /> Up
                 </button>
                 <button className="btn small" disabled={i === view.items.length - 1} onClick={() => move(i, 1)} aria-label={`Move ${it.title} down`}>
-                  ↓ Down
+                  <Icon name="arrow-down" size={16} /> Down
                 </button>
                 {i > 0 && (
                   <button className="btn ghost small" onClick={() => move(i, -i)}>
@@ -309,7 +306,7 @@ export function ListScreen({ id }: { id: string }) {
                 </div>
               ))
             ) : (
-              <Nothing icon="🤫">Nothing sneaky yet. Bought something that's not on the list? Add it here so nobody doubles up.</Nothing>
+              <Nothing icon="lock">Nothing sneaky yet. Bought something that's not on the list? Add it here so nobody doubles up.</Nothing>
             )}
           </div>
           {!owner && (
@@ -328,7 +325,7 @@ export function ListScreen({ id }: { id: string }) {
               view.ideas.map((d) => (
                 <div key={d.id} className="offlist">
                   <div className="what">
-                    <div>{d.url ? <a href={d.url} target="_blank" rel="noopener noreferrer">{d.title} ↗</a> : d.title}</div>
+                    <div>{d.url ? <a href={d.url} target="_blank" rel="noopener noreferrer">{d.title} <Icon name="arrow-up-right" size={14} /></a> : d.title}</div>
                     <div className="by">Suggested by {d.mine ? "you" : d.suggestedBy.name}</div>
                   </div>
                   {!owner && (
@@ -346,7 +343,7 @@ export function ListScreen({ id }: { id: string }) {
                 </div>
               ))
             ) : (
-              <Nothing icon="💡">No ideas yet. Spotted something they'd love? Suggest it.</Nothing>
+              <Nothing icon="lightbulb">No ideas yet. Spotted something they'd love? Suggest it.</Nothing>
             )}
           </div>
           {!owner && (
@@ -393,7 +390,7 @@ function ItemBody({ item: it, showPriority, after }: { item: Item; showPriority:
           <div className="links">
             {it.links.map((l, i) => (
               <a key={i} href={l.url} target="_blank" rel="noopener noreferrer">
-                {l.label} ↗
+                {l.label} <Icon name="arrow-up-right" size={14} />
               </a>
             ))}
           </div>
@@ -411,7 +408,7 @@ function ClaimTags({ item: it, meId, owner }: { item: Item; meId: string; owner:
     const givers = [...new Map(claims.flatMap((c) => c.givers).map((g) => [g.id, g])).values()];
     return (
       <div className="actions">
-        {givers.length ? <span className="tag bought">From {joinNames(givers, meId)}</span> : <span className="tag none">Nobody got this one</span>}
+        {givers.length ? <span className="status bought">From {joinNames(givers, meId)}</span> : <span className="status none">Nobody got this one</span>}
         {it.qty > 1 && !it.openEnded && givers.length > 0 && (
           <span className="hint">
             {taken(it)} of the {it.qty} you wanted
@@ -424,20 +421,20 @@ function ClaimTags({ item: it, meId, owner }: { item: Item; meId: string; owner:
     const qty = it.qty > 1 ? ` (${c.qty})` : "";
     if (c.mine) {
       const others = c.givers.filter((g) => g.id !== meId);
-      const text = others.length ? `You're splitting this with ${joinNames(others)}` : c.status === "bought" ? "You bought this 🎉" : "You're getting this";
-      return <span key={c.id} className="tag mine">{text + qty}</span>;
+      const text = others.length ? `You're splitting this with ${joinNames(others)}` : c.status === "bought" ? "You bought this" : "You're getting this";
+      return <span key={c.id} className="status mine">{text + qty}</span>;
     }
     if (c.givers.length > 1)
-      return <span key={c.id} className={`tag ${c.status}`}>{`${joinNames(c.givers)} are splitting this${c.status === "bought" ? " · bought" : ""}`}</span>;
+      return <span key={c.id} className={`status ${c.status}`}>{`${joinNames(c.givers)} are splitting this${c.status === "bought" ? " · bought" : ""}`}</span>;
     return (
-      <span key={c.id} className={`tag ${c.status}`}>
+      <span key={c.id} className={`status ${c.status}`}>
         {c.status === "bought" ? `Bought by ${c.givers[0]?.name}${qty}` : `${c.givers[0]?.name} is getting this${qty}`}
       </span>
     );
   };
   return (
     <div className="actions">
-      {claims.length ? claims.map(tag) : <span className="tag open">Up for grabs</span>}
+      {claims.length ? claims.map(tag) : <span className="status open">Up for grabs</span>}
       {it.qty > 1 && !it.openEnded && (
         <span className="hint">
           {taken(it)} of {it.qty} taken
@@ -536,7 +533,7 @@ function Comments({ comments, ownerName, listId, run }: { comments: Comment[]; o
             </div>
           ))
         ) : (
-          <Nothing icon="💬">No comments yet. Plot away, like who's splitting the big one.</Nothing>
+          <Nothing icon="message">No comments yet. Plot away, like who's splitting the big one.</Nothing>
         )}
       </div>
       <form className="field" onSubmit={post}>

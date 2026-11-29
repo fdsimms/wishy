@@ -1,16 +1,16 @@
 import { useEffect, useRef, useState } from "react";
 import { api, errorText } from "../api.ts";
 import { go } from "../route.ts";
-import { GiftBox, filledIn, useSnow } from "../ui.tsx";
+import { Logo, filledIn, useSnow, useTitle } from "../ui.tsx";
 
 /** The green, snowy welcome at the top of the sign-in and name screens. */
-function Hero({ title, line, gift = 88 }: { title: string; line: string; gift?: number }) {
+function Hero({ title, line }: { title: string; line: string }) {
   const snow = useRef<HTMLCanvasElement>(null);
   useSnow(snow);
   return (
     <div className="hero">
       <canvas ref={snow} aria-hidden="true" />
-      <GiftBox size={gift} />
+      <Logo size={36} />
       <h1>{title}</h1>
       <p>{line}</p>
     </div>
@@ -28,6 +28,7 @@ export function SignIn({ token, listId, onSignedIn }: { token?: string; listId?:
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const used = useRef(false);
+  useTitle("Sign in");
 
   useEffect(() => {
     // StrictMode runs effects twice in development; a link only works once.
@@ -91,7 +92,7 @@ export function SignIn({ token, listId, onSignedIn }: { token?: string; listId?:
           <p style={{ margin: 0 }}>Enter your email and we'll send you a sign-in link.</p>
           <div className="field">
             <label htmlFor="signin-email">Email</label>
-            <input id="signin-email" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
+            <input id="signin-email" type="email" autoComplete="email" autoFocus required value={email} onChange={(e) => setEmail(e.target.value)} />
           </div>
           {error && <p className="error">{error}</p>}
           <button className="btn primary full" disabled={busy}>
@@ -106,7 +107,7 @@ export function SignIn({ token, listId, onSignedIn }: { token?: string; listId?:
           </p>
           <div className="field">
             <label htmlFor="signin-code">Code</label>
-            <input id="signin-code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))} />
+            <input id="signin-code" autoFocus inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))} />
           </div>
           {error && <p className="error">{error}</p>}
           <button className="btn primary full" disabled={busy}>
@@ -122,6 +123,7 @@ export function SignIn({ token, listId, onSignedIn }: { token?: string; listId?:
 }
 
 export function NamePrompt({ suggested, onDone }: { suggested?: string; onDone: () => void }) {
+  useTitle("Welcome");
   const [name, setName] = useState(suggested ?? "");
   const [error, setError] = useState("");
   const save = async (e: React.FormEvent) => {
@@ -136,7 +138,7 @@ export function NamePrompt({ suggested, onDone }: { suggested?: string; onDone: 
   };
   return (
     <form className="welcome" onSubmit={save}>
-      <Hero title="Welcome to Wishy" line="Let's get you set up. It takes a few seconds." gift={72} />
+      <Hero title="Welcome to Wishy" line="Let's get you set up. It takes a few seconds." />
       <div className="field">
         <label htmlFor="your-name">What should people call you?</label>
         <input id="your-name" autoComplete="given-name" placeholder="e.g. Mom, or Frankie" value={name} onChange={(e) => setName(e.target.value)} />

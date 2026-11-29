@@ -1,13 +1,15 @@
 import { useEffect, useRef, useState } from "react";
 import type { Budget, Person, ShoppingView, Stage } from "../../../shared/types.ts";
+import type { IconName } from "../ui.tsx";
 import { api, errorText } from "../api.ts";
-import { Avatar, Nothing, PriceInput, TopBar, confetti, dollars, joinNames, money, parsePrice, pick, useToast } from "../ui.tsx";
+import { Avatar, Icon, Nothing, PriceInput, TopBar, useTitle, confetti, dollars, joinNames, money, parsePrice, pick, useToast } from "../ui.tsx";
 
 const STAGES: Stage[] = ["ordered", "arrived", "wrapped"];
-const STAGE_LABEL: Record<Stage, [string, string]> = { ordered: ["📦", "Ordered"], arrived: ["🏠", "Arrived"], wrapped: ["🎁", "Wrapped"] };
+const STAGE_LABEL: Record<Stage, [IconName, string]> = { ordered: ["package", "Ordered"], arrived: ["home", "Arrived"], wrapped: ["gift", "Wrapped"] };
 
 /** Everything this person is getting, for everyone, grouped by who it's for, with their budgets. */
 export function Shopping() {
+  useTitle("Your shopping");
   const toast = useToast();
   const [data, setData] = useState<ShoppingView | null>(null);
   const [everyone, setEveryone] = useState<Person[]>([]);
@@ -76,7 +78,7 @@ export function Shopping() {
       <div className="stack" style={{ marginTop: 16 }}>
         {people.length === 0 && (
           <div className="card">
-            <Nothing icon="🛷">The sleigh is empty. Open someone's list and tap "I'll get this" to start filling it.</Nothing>
+            <Nothing icon="bag">The sleigh is empty. Open someone's list and tap "I'll get this" to start filling it.</Nothing>
           </div>
         )}
         {people.map((p) => {
@@ -107,7 +109,7 @@ export function Shopping() {
                   <i style={{ width: `${Math.min(100, (total / budget) * 100)}%` }} />
                 </div>
               )}
-              {allWrapped && <span className="allwrapped">All wrapped for {p.name}! ✨</span>}
+              {allWrapped && <span className="allwrapped">All wrapped for {p.name}!</span>}
               {budget != null && total > budget && <span className="removed">{money(total - budget)} over your budget</span>}
               {editing === p.id ? (
                 <BudgetForm initial={dollars(budget)} onSave={(v) => saveBudget(p.id, v)} onCancel={() => setEditing(null)} />
@@ -116,7 +118,7 @@ export function Shopping() {
                   {budget == null ? "Set a budget" : "Change budget"}
                 </button>
               )}
-              {theirs.length === 0 && <Nothing icon="🎁">Nothing for {p.name} yet.</Nothing>}
+              {theirs.length === 0 && <Nothing icon="gift">Nothing for {p.name} yet.</Nothing>}
               {theirs.map((g) => (
                 <div key={g.claimId} className="gift">
                   <div className="what">
@@ -158,7 +160,7 @@ export function Shopping() {
                               );
                             }}
                           >
-                            <span aria-hidden="true">{STAGE_LABEL[s][0]}</span> {STAGE_LABEL[s][1]}
+                            <Icon name={STAGE_LABEL[s][0]} size={16} /> {STAGE_LABEL[s][1]}
                           </button>
                         ))}
                       </div>
