@@ -22,6 +22,8 @@ const ICON_PATHS: Record<string, string[]> = {
   "arrow-down": ["M12 5v14", "m19 12-7 7-7-7"],
   "chevron-right": ["m9 18 6-6-6-6"],
   "chevron-left": ["m15 18-6-6 6-6"],
+  "chevron-down": ["m6 9 6 6 6-6"],
+  "log-out": ["M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4", "m16 17 5-5-5-5", "M21 12H9"],
   grip: ["M9 5h.01", "M9 12h.01", "M9 19h.01", "M15 5h.01", "M15 12h.01", "M15 19h.01"],
   gamepad: ["M6 12h4", "M8 10v4", "M15 13h.01", "M18 11h.01", "M17.32 5H6.68a4 4 0 0 0-3.98 3.59L2 14.5A3 3 0 0 0 5 18c1 0 1.5-.5 2-1l1.4-1.4A2 2 0 0 1 9.8 15h4.4a2 2 0 0 1 1.4.6L17 17c.5.5 1 1 2 1a3 3 0 0 0 3-3.5l-.7-5.9A4 4 0 0 0 17.32 5z"],
   book: ["M4 19.5A2.5 2.5 0 0 1 6.5 17H20", "M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"],
@@ -161,6 +163,9 @@ export function joinNames(people: Person[], meId?: string): string {
 
 export const MeContext = createContext<Me>(null as unknown as Me);
 export const useMe = () => useContext(MeContext);
+
+/** What the account menu in the top bar can do. The app owns both, so they work from any screen. */
+export const AccountContext = createContext<{ rename: () => void; signOut: () => void }>({ rename: () => {}, signOut: () => {} });
 
 // Seven hues that are easy to tell apart, none of them the app's green or red (those mean "do this"
 // and "yours") and none a plain gray (which looks switched off), each dark enough for white text.
@@ -351,9 +356,7 @@ export function TopBar({ back }: { back?: boolean }) {
           <Logo />
           Wishy
         </a>
-        <span className="row who">
-          <Avatar person={me} size={28} /> {me.name}
-        </span>
+        <AccountMenu />
       </header>
       {back && (
         <a className="back" href="#/">
@@ -361,6 +364,79 @@ export function TopBar({ back }: { back?: boolean }) {
         </a>
       )}
     </>
+  );
+}
+
+/**
+ * Your picture and name in the top bar. Tapping it opens a small menu: who you're signed in as,
+ * Change name and Sign out. Arrow keys move through it; Escape, Tab or a tap elsewhere closes it.
+ */
+function AccountMenu() {
+  const me = useMe();
+  const account = useContext(AccountContext);
+  const [open, setOpen] = useState(false);
+  const wrap = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    wrap.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus();
+    const away = (e: PointerEvent) => {
+      if (!wrap.current?.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener("pointerdown", away);
+    return () => document.removeEventListener("pointerdown", away);
+  }, [open]);
+
+  const key = (e: React.KeyboardEvent) => {
+    if (!open) return;
+    const items = [...(wrap.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? [])];
+    const at = items.indexOf(document.activeElement as HTMLElement);
+    const to = (i: number) => {
+      e.preventDefault();
+      items[(i + items.length) % items.length]?.focus();
+    };
+    if (e.key === "Escape") {
+      e.preventDefault();
+      setOpen(false);
+      trigger.current?.focus();
+    } else if (e.key === "Tab") setOpen(false);
+    else if (e.key === "ArrowDown") to(at + 1);
+    else if (e.key === "ArrowUp") to(at - 1);
+    else if (e.key === "Home") to(0);
+    else if (e.key === "End") to(items.length - 1);
+  };
+
+  // Focus goes back to the name first, so a sheet opened from here returns there when it closes.
+  const choose = (action: () => void) => {
+    trigger.current?.focus();
+    setOpen(false);
+    action();
+  };
+
+  return (
+    <div className="account" ref={wrap} onKeyDown={key}>
+      <button ref={trigger} className="who" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <Avatar person={me} size={28} />
+        <span className="who-name">{me.name}</span>
+        <Icon name="chevron-down" size={16} />
+      </button>
+      {open && (
+        <div className="menu" role="menu" aria-label="Your account">
+          <p className="menu-who">
+            Signed in as
+            <br />
+            <b>{me.email}</b>
+          </p>
+          <button role="menuitem" tabIndex={-1} onClick={() => choose(account.rename)}>
+            <Icon name="pencil" size={18} /> Change name
+          </button>
+          <button role="menuitem" tabIndex={-1} onClick={() => choose(account.signOut)}>
+            <Icon name="log-out" size={18} /> Sign out
+          </button>
+        </div>
+      )}
+    </div>
   );
 }
 

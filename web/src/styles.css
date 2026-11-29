@@ -90,9 +90,19 @@ button, input, select, textarea { overflow-wrap: normal; }
 /* ----- The frame ----- */
 .stripe { height: var(--s-1); background: repeating-linear-gradient(-45deg, var(--stripe-a) 0 8px, var(--stripe-b) 8px 16px); }
 .topbar { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); padding: var(--s-1) 0; margin-bottom: var(--s-5); border-bottom: 1px solid var(--line); }
-.brand { display: inline-flex; align-items: center; gap: var(--s-2); min-height: 44px; font-family: var(--font-display); font-weight: 800; font-size: var(--fs-lg); letter-spacing: -0.01em; color: var(--ink); text-decoration: none; }
+.brand { flex: none; white-space: nowrap; display: inline-flex; align-items: center; gap: var(--s-2); min-height: 44px; font-family: var(--font-display); font-weight: 800; font-size: var(--fs-lg); letter-spacing: -0.01em; color: var(--ink); text-decoration: none; }
 .brand .logo, .hero .logo { color: var(--berry); }
-.who { gap: var(--s-2); font-size: var(--fs-sm); color: var(--muted); }
+/* Your name in the top bar opens the account menu, which floats, so it gets the one shadow. */
+.account { position: relative; min-width: 0; }
+.who { display: inline-flex; align-items: center; gap: var(--s-2); max-width: 100%; min-height: 44px; padding: 0 var(--s-2); margin-right: calc(-1 * var(--s-2)); border: 0; border-radius: var(--r-sm); background: transparent; font-size: var(--fs-sm); color: var(--muted); }
+.who:hover, .who[aria-expanded="true"] { background: var(--surface-2); color: var(--ink); }
+.who-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.menu { position: absolute; right: calc(-1 * var(--s-2)); top: calc(100% + var(--s-1)); z-index: 15; width: max-content; min-width: 14rem; max-width: min(20rem, calc(100vw - 2 * var(--s-4))); padding: var(--s-1) 0; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-sm); box-shadow: var(--float); }
+.menu-who { padding: var(--s-2) var(--s-4) var(--s-3); margin-bottom: var(--s-1); border-bottom: 1px solid var(--line); font-size: var(--fs-sm); color: var(--muted); overflow-wrap: anywhere; }
+.menu-who b { color: var(--ink); }
+.menu [role="menuitem"] { display: flex; align-items: center; gap: var(--s-3); width: 100%; min-height: 44px; padding: 0 var(--s-4); border: 0; background: transparent; color: var(--ink); font-size: var(--fs-sm); font-weight: 600; text-align: left; }
+.menu [role="menuitem"] .icon { color: var(--muted); }
+.menu [role="menuitem"]:hover, .menu [role="menuitem"]:focus-visible { background: var(--surface-2); outline: none; }
 .back { display: inline-flex; align-items: center; gap: var(--s-1); min-height: 44px; margin: calc(-1 * var(--s-3)) 0 0 calc(-1 * var(--s-1)); font-size: var(--fs-sm); font-weight: 600; text-decoration: none; }
 .avatar { flex: none; width: var(--s, 2.5rem); height: var(--s, 2.5rem); border-radius: 50%; display: grid; place-items: center; background: var(--c); color: #fff; font-weight: 600; font-size: calc(var(--s, 2.5rem) * 0.42); line-height: 1; }
 
@@ -152,7 +162,7 @@ button, input, select, textarea { overflow-wrap: normal; }
 .btn.full { width: 100%; }
 .btn:disabled { opacity: 0.45; cursor: not-allowed; }
 /* A text button that starts a line lines its words up with the text above it, not its padding. */
-:is(.card, .item, .section, .banner, .footer, .remove-zone, .actions, .row) > .btn.ghost:first-child,
+:is(.card, .item, .section, .banner, .remove-zone, .actions, .row) > .btn.ghost:first-child,
 .budget > .btn.ghost, .gift .stage + .btn.ghost, .stack > .btn.ghost { margin-left: calc(-1 * var(--s-2)); }
 .sechead .btn.ghost { margin-right: calc(-1 * var(--s-2)); }
 .budget > .btn.ghost { align-self: flex-start; }
@@ -288,7 +298,6 @@ button, input, select, textarea { overflow-wrap: normal; }
 .listhead { display: flex; align-items: center; gap: var(--s-4); }
 .owner-actions { display: flex; flex-direction: column; gap: var(--s-2); }
 .owner-actions .row .btn { flex: 1; }
-.footer { display: flex; flex-direction: column; align-items: flex-start; gap: var(--s-1); margin-top: var(--s-7); padding-top: var(--s-4); border-top: 1px solid var(--line); }
 
 /* ----- Home ----- */
 .greeting { margin: var(--s-2) 0 var(--s-4); }
@@ -411,7 +420,7 @@ details.more .picker { margin-top: var(--s-3); }
    addresses written out, and none of the buttons ----- */
 @media print {
   body { background: #fff; color: #000; font-size: 11pt; }
-  .stripe, .topbar, .back, .btn, .actions, .owner-actions, .banner, .scrim, .toast, canvas, .bar, .nothing-icon, details, .footer, .bow, .confetti, form, .chev, .listcard, .no-print { display: none !important; }
+  .stripe, .topbar, .back, .btn, .actions, .owner-actions, .banner, .scrim, .toast, canvas, .bar, .nothing-icon, details, .bow, .confetti, form, .chev, .listcard, .no-print { display: none !important; }
   h2 { break-after: avoid; }
   .item.wrapped { padding-right: var(--s-4); }
   /* Where a gift is: just the step it's at, as words. */
