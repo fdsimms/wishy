@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { Group, HomeView } from "../../../shared/types.ts";
 import { api, errorText } from "../api.ts";
-import { Avatar, GiftBox, Nothing, TopBar, useMe, useSnow, useTitle } from "../ui.tsx";
+import { Avatar, Icon, Nothing, TopBar, useMe, useSnow, useTitle } from "../ui.tsx";
 import { NewListSheet } from "../sheets/NewListSheet.tsx";
 import { NameSheet } from "../sheets/NameSheet.tsx";
 import { GroupsSheet } from "../sheets/GroupsSheet.tsx";
@@ -39,9 +39,10 @@ export function Home({ onSignedOut, onMeChanged }: { onSignedOut: () => void; on
       <div className="sechead">
         <h2>Your shopping</h2>
       </div>
+      <div className="group">
       <a className="listcard sleigh-card" href="#/shopping" style={{ textDecoration: "none", color: "inherit" }}>
-        <span className="sleigh" aria-hidden="true">
-          🛷
+        <span className="iconchip" aria-hidden="true">
+          <Icon name="bag" size={22} />
         </span>
         <span className="meta">
           {home.shopping.gifts ? (
@@ -61,8 +62,9 @@ export function Home({ onSignedOut, onMeChanged }: { onSignedOut: () => void; on
             </>
           )}
         </span>
-        <span className="chev">›</span>
+        <Icon name="chevron-right" className="chev" size={18} />
       </a>
+      </div>
     </div>
   );
 
@@ -72,7 +74,8 @@ export function Home({ onSignedOut, onMeChanged }: { onSignedOut: () => void; on
         <h2>Lists shared with you</h2>
       </div>
       {home.shared.length ? (
-        home.shared.map((l, i) => {
+        <div className="group">
+        {home.shared.map((l, i) => {
           const spoken = l.itemCount - l.availableCount;
           return (
             <a key={l.id} className="listcard" href={`#/list/${l.id}`} style={{ textDecoration: "none", color: "inherit", "--i": i } as React.CSSProperties}>
@@ -93,13 +96,14 @@ export function Home({ onSignedOut, onMeChanged }: { onSignedOut: () => void; on
                   </span>
                 )}
               </span>
-              <span className="chev">›</span>
+              <Icon name="chevron-right" className="chev" size={18} />
             </a>
           );
-        })
+        })}
+        </div>
       ) : (
-        <div className="card">
-          <Nothing icon="📬">Nothing shared with you yet. When someone shares their list, it shows up here.</Nothing>
+        <div className="group">
+          <Nothing icon="inbox">Nothing shared with you yet. When someone shares their list, it shows up here.</Nothing>
         </div>
       )}
     </div>
@@ -114,7 +118,8 @@ export function Home({ onSignedOut, onMeChanged }: { onSignedOut: () => void; on
         </button>
       </div>
       {home.mine.length ? (
-        home.mine.map((l, i) => (
+        <div className="group">
+        {home.mine.map((l, i) => (
           <a key={l.id} className="listcard mine" href={`#/list/${l.id}`} style={{ textDecoration: "none", color: "inherit", "--i": i } as React.CSSProperties}>
             <Avatar person={me} size={46} />
             <span className="meta">
@@ -123,12 +128,13 @@ export function Home({ onSignedOut, onMeChanged }: { onSignedOut: () => void; on
                 {l.itemCount ? plural(l.itemCount, "wish", "wishes") : "nothing on it yet"} · {l.viewerCount ? `shared with ${plural(l.viewerCount, "person", "people")}` : "not shared yet"}
               </span>
             </span>
-            <span className="chev">›</span>
+            <Icon name="chevron-right" className="chev" size={18} />
           </a>
-        ))
+        ))}
+        </div>
       ) : (
-        <div className="card">
-          <Nothing icon="✨">No list yet. Start one and tell everyone what you're dreaming of.</Nothing>
+        <div className="group">
+          <Nothing icon="gift">No list yet. Start one and tell everyone what you're dreaming of.</Nothing>
           <button className="btn primary full" onClick={() => setCreating(true)}>
             New list
           </button>
@@ -205,7 +211,7 @@ export function Home({ onSignedOut, onMeChanged }: { onSignedOut: () => void; on
       {(home || error) && <div className="footer">
         <span className="hint">Signed in as {me.email}</span>
         <div className="row wrapok">
-          <button className="btn ghost small" style={{ marginLeft: -8 }} onClick={() => setNaming(true)}>
+          <button className="btn ghost small" onClick={() => setNaming(true)}>
             Change name
           </button>
           <button className="btn ghost small" onClick={signOut}>
@@ -241,12 +247,11 @@ function Countdown({ shopping }: { shopping: boolean }) {
     days > 0
       ? [String(days), `${days === 1 ? "day" : "days"} until Christmas`, shopping ? "Time to get shopping." : "Time to make your list."]
       : days === 0
-        ? ["🎄", "Merry Christmas!", "Hope it's a good one."]
-        : ["🎁", "Hope it was a merry one!", "Open your list to see who got you what."];
+        ? [<Icon key="i" name="gift" size={44} />, "Merry Christmas!", "Hope it's a good one."]
+        : [<Icon key="i" name="gift" size={44} />, "Hope it was a merry one!", "Open your list to see who got you what."];
   return (
     <div className="countdown">
       <canvas ref={snow} aria-hidden="true" />
-      <GiftBox className="cd-gift" size={60} />
       <div className="num">{big}</div>
       <div className="txt">
         <b>{line}</b>

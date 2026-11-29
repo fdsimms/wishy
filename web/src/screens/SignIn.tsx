@@ -1,16 +1,16 @@
 import { useEffect, useRef, useState } from "react";
 import { api, errorText } from "../api.ts";
 import { go } from "../route.ts";
-import { GiftBox, filledIn, useSnow, useTitle } from "../ui.tsx";
+import { Logo, filledIn, useSnow, useTitle } from "../ui.tsx";
 
 /** The green, snowy welcome at the top of the sign-in and name screens. */
-function Hero({ title, line, gift = 88 }: { title: string; line: string; gift?: number }) {
+function Hero({ title, line }: { title: string; line: string }) {
   const snow = useRef<HTMLCanvasElement>(null);
   useSnow(snow);
   return (
     <div className="hero">
       <canvas ref={snow} aria-hidden="true" />
-      <GiftBox size={gift} />
+      <Logo size={36} />
       <h1>{title}</h1>
       <p>{line}</p>
     </div>
@@ -138,7 +138,7 @@ export function NamePrompt({ suggested, onDone }: { suggested?: string; onDone: 
   };
   return (
     <form className="welcome" onSubmit={save}>
-      <Hero title="Welcome to Wishy" line="Let's get you set up. It takes a few seconds." gift={72} />
+      <Hero title="Welcome to Wishy" line="Let's get you set up. It takes a few seconds." />
       <div className="field">
         <label htmlFor="your-name">What should people call you?</label>
         <input id="your-name" autoComplete="given-name" placeholder="e.g. Mom, or Frankie" value={name} onChange={(e) => setName(e.target.value)} />

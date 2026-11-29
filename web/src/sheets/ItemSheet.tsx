@@ -124,7 +124,7 @@ export function ItemSheet({ listId, item, onSaved, onClose }: { listId: string; 
         ))}
         {links[0]?.url.trim() && (
           <button className="btn small" style={{ alignSelf: "flex-start" }} onClick={fillIn} disabled={filling}>
-            {filling ? "Reading the page…" : "Fill in the name, price and picture from this link"}
+            {filling ? "Reading the page…" : "Fill in name, price and picture"}
           </button>
         )}
         {fillNote && <span className="hint">{fillNote}</span>}
