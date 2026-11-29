@@ -3,7 +3,7 @@ import { CATEGORY_LABEL, type Claim, type Comment, type Item, type ListView, typ
 import { ApiError, api, errorText, useLastAnswer } from "../api.ts";
 import { ListSkeleton } from "../skeletons.tsx";
 import { Avatar, Bow, GiftProgress, Icon, Nothing, PriorityBadge, Thumb, SlowNote, TopBar, confetti, useTitle, filledIn, joinNames, longDate, money, stepBody, useMe, useToast, ViewSelect, type IconName } from "../ui.tsx";
-import { ITEM_SORT_LABEL, categoryOptions, inCategory, sortItems, type ItemSort } from "../viewing.ts";
+import { ITEM_SORT_LABEL, categoryOptions, inCategory, inOccasion, occasionOptions, sortItems, type ItemSort } from "../viewing.ts";
 import { ItemSheet } from "../sheets/ItemSheet.tsx";
 import { BulkSheet } from "../sheets/BulkSheet.tsx";
 import { ShareSheet } from "../sheets/ShareSheet.tsx";
@@ -33,10 +33,12 @@ export function ListScreen({ id, share }: { id: string; share?: boolean }) {
   // How the list is shown. The owner's order is the default; these only change what this person sees.
   const [sort, setSort] = useState<ItemSort>("order");
   const [category, setCategory] = useState("");
+  const [occasion, setOccasion] = useState("");
   const [show, setShow] = useState<"all" | "available" | "mine">("all");
   useEffect(() => {
     setSort("order");
     setCategory("");
+    setOccasion("");
     setShow("all");
   }, [id]);
   // On and after the reveal date, the owner's list opens as boxes to unwrap; this shows it as usual.
@@ -170,6 +172,12 @@ export function ListScreen({ id, share }: { id: string; share?: boolean }) {
   const owner = view.isOwner;
   const ownerName = view.owner.name;
   const revealing = owner && view.seesGifts && !plainView;
+  // Other occasions on the list whose date hasn't come yet, for the owner's banner.
+  const todayYmd = new Date().toLocaleDateString("en-CA");
+  const waiting = view.occasions
+    .filter((o) => o.revealOn > todayYmd)
+    .map((o) => ` For ${o.name}, you'll see it from ${longDate(o.revealOn)}.`)
+    .join("");
   const gifter = !owner;
 
   // Hide the priority badge when every item has the same one: it says nothing then.
@@ -183,14 +191,16 @@ export function ListScreen({ id, share }: { id: string; share?: boolean }) {
   // Sorting and filtering never apply while arranging: the order being arranged is the whole list's.
   const categories = categoryOptions(view.items.map((i) => i.category));
   const chosenCategory = categories.some((c) => c.value === category) ? category : "";
+  const occasions = occasionOptions(view.title, view.occasions);
+  const chosenOccasion = occasions.some((o) => o.value === occasion) ? occasion : "";
   const chosenShow = gifter ? show : "all";
   const narrowed = arranging
     ? order
     : sortItems(
-        order.filter(({ it }) => inCategory(it.category, chosenCategory) && (chosenShow === "all" || (chosenShow === "available" ? !isTaken(it) : !!it.claims?.some((c) => c.mine)))),
+        order.filter(({ it }) => inCategory(it.category, chosenCategory) && inOccasion(it.occasion, chosenOccasion) && (chosenShow === "all" || (chosenShow === "available" ? !isTaken(it) : !!it.claims?.some((c) => c.mine)))),
         sort,
       );
-  const narrowing = !arranging && (chosenCategory !== "" || chosenShow !== "all");
+  const narrowing = !arranging && (chosenCategory !== "" || chosenOccasion !== "" || chosenShow !== "all");
   const open = narrowed.filter(({ it }) => !doneByOthers(it));
   const done = narrowed.filter(({ it }) => doneByOthers(it));
   const showControls = !revealing && !arranging && view.items.length >= 3;
@@ -200,7 +210,7 @@ export function ListScreen({ id, share }: { id: string; share?: boolean }) {
   const card = ({ it, i }: { it: Item; i: number }) => {
     const mine = !!it.claims?.some((c) => c.mine);
     const editable = owner && !arranging;
-    const cls = ["item", mine && view.seesGifts ? "wrapped" : "", doneByOthers(it) ? "taken" : "", editable ? "tappable" : "", drag?.from === i ? "dragging" : "", drag && drag.to !== drag.from && drag.to === i ? (drag.to > drag.from ? "drop-below" : "drop-above") : ""];
+    const cls = ["item", mine ? "wrapped" : "", doneByOthers(it) ? "taken" : "", editable ? "tappable" : "", drag?.from === i ? "dragging" : "", drag && drag.to !== drag.from && drag.to === i ? (drag.to > drag.from ? "drop-below" : "drop-above") : ""];
     return (
       <div
         key={it.id}
@@ -211,9 +221,9 @@ export function ListScreen({ id, share }: { id: string; share?: boolean }) {
         style={drag?.from === i ? { transform: `translateY(${drag.dy}px)` } : undefined}
       >
         {/* A gift you're getting is wrapped, with a bow (styles.css, "Wrapped gifts"). */}
-        {mine && view.seesGifts && <Bow />}
-        <ItemBody item={it} showPriority={mixedPriorities} secret={gifter} onOpen={editable ? () => setSheet({ kind: "item", item: it }) : undefined} />
-        {view.seesGifts && it.claims && <ClaimTags item={it} meId={me.id} owner={owner} />}
+        {mine && <Bow />}
+        <ItemBody item={it} showPriority={mixedPriorities} secret={gifter} occasion={view.occasions.length ? (view.occasions.find((o) => o.id === it.occasion)?.name ?? view.title) : ""} onOpen={editable ? () => setSheet({ kind: "item", item: it }) : undefined} />
+        {it.claims && <ClaimTags item={it} meId={me.id} owner={owner} />}
         {owner && arranging ? (
           <div className="actions">
             <button
@@ -296,11 +306,11 @@ export function ListScreen({ id, share }: { id: string; share?: boolean }) {
               <p>
                 {view.seesGifts ? (
                   <>
-                    <b>It's past your reveal date,</b> so you can now see who got you what.
+                    <b>It's past your reveal date,</b> so you can now see who got you what.{waiting}
                   </>
                 ) : (
                   <>
-                    <b>{view.revealOn ? `You won't see what's been bought until ${longDate(view.revealOn)}.` : "You won't see what's been bought."}</b> Everyone you share with can.
+                    <b>{view.revealOn ? `You won't see what's been bought until ${longDate(view.revealOn)}.` : "You won't see what's been bought."}</b> Everyone you share with can.{waiting}
                   </>
                 )}
               </p>
@@ -375,6 +385,7 @@ export function ListScreen({ id, share }: { id: string; share?: boolean }) {
                 onChange={(v) => setSort(v as ItemSort)}
                 options={[{ value: "order", label: owner ? "My order" : `${ownerName}'s order` }, ...Object.entries(ITEM_SORT_LABEL).map(([value, label]) => ({ value, label }))]}
               />
+              {occasions.length > 0 && <ViewSelect label="For" value={chosenOccasion} onChange={setOccasion} options={occasions} />}
               {categories.length > 0 && <ViewSelect label="Category" value={chosenCategory} onChange={setCategory} options={categories} />}
               {gifter && (
                 <ViewSelect
@@ -396,6 +407,7 @@ export function ListScreen({ id, share }: { id: string; share?: boolean }) {
                   className="linkbtn"
                   onClick={() => {
                     setCategory("");
+                    setOccasion("");
                     setShow("all");
                   }}
                 >
@@ -408,7 +420,7 @@ export function ListScreen({ id, share }: { id: string; share?: boolean }) {
 
         {!revealing && view.items.length > 0 && narrowed.length === 0 && (
           <div className="card">
-            <Nothing icon="gift">Nothing here matches. Choose "Everything" and "All categories" to see the whole list.</Nothing>
+            <Nothing icon="gift">Nothing here matches. Choose "Everything", "All categories" and "All occasions" to see the whole list.</Nothing>
           </div>
         )}
 
@@ -496,7 +508,7 @@ export function ListScreen({ id, share }: { id: string; share?: boolean }) {
 
       {gifter && view.comments && <Comments comments={view.comments} newIds={newIds} ownerName={ownerName} run={run} listId={view.id} />}
 
-      {sheet?.kind === "item" && <ItemSheet listId={view.id} item={sheet.item} people={view.people} onSaved={setView} onClose={() => setSheet(null)} />}
+      {sheet?.kind === "item" && <ItemSheet listId={view.id} listTitle={view.title} occasions={view.occasions} item={sheet.item} people={view.people} onSaved={setView} onClose={() => setSheet(null)} />}
       {sheet?.kind === "bulk" && <BulkSheet listId={view.id} onSaved={setView} onClose={() => setSheet(null)} />}
       {sheet?.kind === "share" && <ShareSheet view={view} onChanged={setView} onClose={() => setSheet(null)} />}
       {sheet?.kind === "settings" && <ListSettingsSheet view={view} onSaved={setView} onClose={() => setSheet(null)} />}
@@ -530,8 +542,8 @@ const isTaken = (it: Item) => !it.openEnded && taken(it) >= it.qty;
  * What's on an item's card. For the owner the whole card opens it to edit: the title is the button,
  * stretched over the card (styles.css, ".tappable"), so links inside still work on their own.
  */
-function ItemBody({ item: it, showPriority, secret, onOpen }: { item: Item; showPriority: boolean; secret?: boolean; onOpen?: () => void }) {
-  const eyebrow = showPriority || it.openEnded || !!it.category;
+function ItemBody({ item: it, showPriority, secret, occasion, onOpen }: { item: Item; showPriority: boolean; secret?: boolean; occasion: string; onOpen?: () => void }) {
+  const eyebrow = showPriority || it.openEnded || !!it.category || !!occasion;
   // On someone else's list, what the item is can be hidden (account menu, "Hide gift details").
   const hide = secret ? "gift-private" : undefined;
   return (
@@ -541,6 +553,7 @@ function ItemBody({ item: it, showPriority, secret, onOpen }: { item: Item; show
         {eyebrow && (
           <span className="eyebrow">
             {showPriority && <PriorityBadge priority={it.priority} />}
+            {occasion && <span>For {occasion}</span>}
             {it.category && <span className={hide}>{CATEGORY_LABEL[it.category]}</span>}
             {it.openEnded && <span>More than one person can get this</span>}
           </span>

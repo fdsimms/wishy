@@ -18,6 +18,12 @@ Christmas wishlists for family and friends, at [frankiesimms.com/wishy](https://
   for an item that's been removed. Only you see who it's for. If you narrow an item someone had
   already said they're getting, they're emailed that it came off the list for them, and your screen
   doesn't change, so it can't tell you they had. It stays kept for the same people on next year's list.
+- Hold gifts for more than one occasion on a single list, like Christmas and a birthday close to it
+  (Edit list, "Other occasions"). Each occasion has its own reveal date, and each item is marked for
+  one of them ("What is it for?"). Everyone else sees which occasion an item is for and can narrow the
+  list to one. The owner sees who got what for an occasion from its date, and for everything else from
+  the list's date. Gifts that weren't on the list and ideas follow the list's date. Next year's list
+  keeps the occasions, a year later.
 - Add things one at a time, or tap "Add several" and paste a pile, one per line (`Wool socks $30`;
   a pasted link becomes the item's link). Prices are dollars only: the box takes digits and a
   decimal point, nothing else.

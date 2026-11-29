@@ -242,6 +242,7 @@ export function Shopping() {
                           : "No price"}
                       {g.with.length > 0 && ` · with ${joinNames(g.with)}`}
                       {g.offList && " · not on the list"}
+                      {g.occasion && ` · for ${g.occasion}`}
                     </div>
                     {g.removed && <div className="removed">{g.for.name} took this off their list</div>}
                   </div>
