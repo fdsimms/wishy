@@ -143,7 +143,7 @@ button { cursor: pointer; }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .chip { font-size: 0.9375rem; background: var(--surface-2); border-radius: 999px; padding: 3px 10px; }
 .inline-confirm { background: var(--surface-2); border-radius: 10px; padding: 10px 12px; font-size: 1rem; display: flex; flex-direction: column; gap: 8px; }
-.toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(18px + env(safe-area-inset-bottom, 0px)); background: var(--ink); color: var(--bg); padding: 10px 16px; border-radius: 10px; font-size: 1.0625rem; z-index: 30; max-width: calc(100% - 32px); }
+.toast { position: fixed; left: 50%; transform: translateX(-50%); top: calc(16px + env(safe-area-inset-top, 0px)); background: var(--ink); color: var(--bg); padding: 10px 16px; border-radius: 10px; font-size: 1.0625rem; z-index: 30; max-width: calc(100% - 32px); }
 @media (prefers-reduced-motion: no-preference) { .sheet { animation: up 0.18s ease-out; } @keyframes up { from { transform: translateY(24px); opacity: 0.6; } } }
 
 .error { color: var(--berry); font-size: 1rem; }
@@ -256,7 +256,7 @@ a.back { text-decoration: none; }
 /* Pictures and stand-ins. */
 .itembody { display: flex; gap: 14px; align-items: flex-start; }
 .itext { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
-.thumb { flex: none; border-radius: 14px; object-fit: cover; background: var(--surface-2); border: 1px solid var(--line); display: block; }
+.thumb { flex: none; width: var(--t, 88px); height: var(--t, 88px); font-size: calc(var(--t, 88px) * 0.5); border-radius: 14px; object-fit: cover; background: var(--surface-2); border: 1px solid var(--line); display: block; }
 .thumb.ph { display: grid; place-items: center; border-style: dashed; }
 .thumb.ph.really { background: color-mix(in srgb, var(--berry) 12%, var(--surface)); --gb-box: var(--berry); }
 .thumb.ph.like { background: color-mix(in srgb, var(--pine) 12%, var(--surface)); --gb-box: var(--pine); }
@@ -353,3 +353,22 @@ details.more > .field { margin-top: 6px; }
   .items:not(.arranging) { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: start; }
 }
 .items { display: flex; flex-direction: column; gap: 12px; }
+
+/* ===== QA fixes ===== */
+
+/* A small phone: a smaller picture so a title isn't squeezed into a word per line, and no gift in the countdown to run into its text. */
+@media (max-width: 380px) {
+  .itembody { gap: 10px; }
+  .itembody .thumb { --t: 56px !important; }
+  .countdown .cd-gift { display: none; }
+  .countdown { padding-right: 16px; }
+}
+
+/* Easier to tap. */
+.brand { display: inline-flex; align-items: center; min-height: 44px; }
+
+/* Cards in a sheet don't fade in: the sheet already slides up, and a washed-out form looks unfinished. */
+.sheet .card, .sheet .item, .sheet .listcard { animation: none; }
+
+/* For the owner after reveal day: nothing got it. */
+.tag.none { background: var(--surface-2); color: var(--muted); }
