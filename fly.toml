@@ -17,8 +17,10 @@ primary_region = "ewr"
 [http_service]
   internal_port = 8080
   force_https = true
-  # Stops when nobody's using it and starts again on the next request, in a second or two.
-  auto_stop_machines = "stop"
+  # Suspends when nobody's using it and resumes on the next request. Suspend keeps the running app in
+  # a snapshot, so waking takes well under a second; "stop" would boot Node and open the database
+  # again, which took long enough that the app's "Still loading" note showed on most visits.
+  auto_stop_machines = "suspend"
   auto_start_machines = true
   min_machines_running = 0
 
