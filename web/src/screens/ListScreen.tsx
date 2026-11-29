@@ -414,7 +414,7 @@ export function ListScreen({ id, share }: { id: string; share?: boolean }) {
           <div className="group">
             <RowButton icon="gift" title="Add a gift that's not on the list" sub="So nobody else buys the same thing." onClick={() => setSheet({ kind: "offlist" })} />
             <RowButton icon="lightbulb" title="Suggest an idea" sub={`Everyone but ${ownerName} will see it.`} onClick={() => setSheet({ kind: "idea" })} />
-            <RowButton icon="lock" title="Save an idea just for me" sub="Only you will see it, on Your shopping." onClick={() => setSheet({ kind: "saved" })} />
+            <RowButton icon="lock" title="Save an idea just for me" sub={'Only you will see it. You can find it later in "Your shopping".'} onClick={() => setSheet({ kind: "saved" })} />
           </div>
         </div>
       )}

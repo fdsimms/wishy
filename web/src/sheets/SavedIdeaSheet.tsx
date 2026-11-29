@@ -23,7 +23,7 @@ export function SavedIdeaSheet({ person, idea, onSaved, onClose }: { person: Per
       const body = { title, url: url.trim(), priceCents, note };
       if (idea) await api("PATCH", `/api/saved/${idea.id}`, body);
       else await api("POST", "/api/saved", { ...body, forId: person.id });
-      toast(idea ? "Saved" : `Saved. Only you can see it, under Your shopping.`);
+      toast(idea ? "Saved" : `Saved. Only you can see it. Find it in "Your shopping".`);
       onSaved();
       onClose();
     } catch (e) {
