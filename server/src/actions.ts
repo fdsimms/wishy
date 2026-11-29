@@ -1,6 +1,7 @@
 import { type DB, newId, tx } from "./db.ts";
 import { HttpError } from "./errors.ts";
 import { type ListRow, canView, getList, peopleOf, takenQty } from "./views.ts";
+import { currentSeason, listSeason, revealOnForSeason, seasonRevealOn, seasonTitle, titleForSeason } from "./seasons.ts";
 import type { ClaimStatus, Link, Priority, Stage } from "../../shared/types.ts";
 
 // ===== input checks =====
@@ -518,15 +519,15 @@ const nextYearDate = (ymd: string | null) => (ymd ? `${Number(ymd.slice(0, 4)) +
  * nobody got (and what's left of an item wanted several times). Before it, the owner mustn't learn
  * what was bought, so every item comes over and the answer says nothing about gifts.
  */
-export function carryOver(db: DB, userId: string, listId: string, revealed: boolean) {
+export function carryOver(db: DB, userId: string, listId: string, revealed: boolean, target?: { title: string; revealOn: string | null }) {
   const list = ownedList(db, listId, userId);
   return tx(db, () => {
     const id = newId();
     db.prepare("INSERT INTO lists (id, owner_id, title, reveal_on, created_at) VALUES (?, ?, ?, ?, ?)").run(
       id,
       userId,
-      nextYearTitle(list.title),
-      nextYearDate(list.reveal_on),
+      target ? target.title : nextYearTitle(list.title),
+      target ? target.revealOn : nextYearDate(list.reveal_on),
       now(),
     );
     db.prepare("INSERT INTO list_viewers (list_id, user_id, added_at) SELECT ?, user_id, ? FROM list_viewers WHERE list_id = ? AND via_group IS NULL").run(id, now(), listId);
@@ -546,6 +547,57 @@ export function carryOver(db: DB, userId: string, listId: string, revealed: bool
     }
     return { id, copied, left: revealed ? items.length - copied : 0 };
   });
+}
+
+// ===== a list for every Christmas =====
+
+interface OwnedList {
+  id: string;
+  title: string;
+  reveal_on: string | null;
+  created_at: string;
+  season: number;
+}
+
+/** A person's lists, newest first, each with the Christmas it's for. `ymdOf` turns a moment into the app's local date. */
+function listsWithSeasons(db: DB, userId: string, ymdOf: (d: Date) => string): OwnedList[] {
+  const rows = db.prepare("SELECT id, title, reveal_on, created_at FROM lists WHERE owner_id = ? ORDER BY created_at DESC, rowid DESC").all(userId) as Omit<OwnedList, "season">[];
+  return rows.map((l) => ({ ...l, season: listSeason(l.reveal_on, ymdOf(new Date(l.created_at))) }));
+}
+
+/**
+ * Makes sure this person has a list for the current Christmas. With none, they get a blank one. If
+ * their latest list is from an earlier Christmas, it rolls over: the same people and what nobody got
+ * them, exactly as "Start next year's list" does, so the owner learns nothing about gifts from it.
+ * Returns the new list's id, or null when they already had one.
+ */
+export function ensureSeasonList(db: DB, userId: string, today: string, ymdOf: (d: Date) => string): string | null {
+  const season = currentSeason(today);
+  const lists = listsWithSeasons(db, userId, ymdOf);
+  if (lists.some((l) => l.season === season)) return null;
+  // The latest Christmas they had a list for; of several, the one made last.
+  const prev = lists.reduce<OwnedList | null>((best, l) => (l.season < season && (!best || l.season > best.season) ? l : best), null);
+  if (!prev) return createList(db, userId, { title: seasonTitle(season), revealOn: seasonRevealOn(season) });
+  const revealed = prev.reveal_on != null && today >= prev.reveal_on;
+  return carryOver(db, userId, prev.id, revealed, {
+    title: titleForSeason(prev.title, season),
+    revealOn: revealOnForSeason(prev.reveal_on, season - prev.season),
+  }).id;
+}
+
+/** Everyone who has finished signing up gets their current list, even if they haven't opened the app. Returns how many were made. */
+export function ensureAllSeasons(db: DB, today: string, ymdOf: (d: Date) => string): number {
+  const users = db.prepare("SELECT id FROM users WHERE name IS NOT NULL").all() as { id: string }[];
+  let made = 0;
+  for (const u of users) if (ensureSeasonList(db, u.id, today, ymdOf)) made++;
+  return made;
+}
+
+/** The list for the Christmas after this one, if its owner already has one, so "Start next year's list" doesn't make a second. */
+export function existingNextList(db: DB, userId: string, listId: string, ymdOf: (d: Date) => string): string | null {
+  const lists = listsWithSeasons(db, userId, ymdOf);
+  const list = lists.find((l) => l.id === listId);
+  return list ? (lists.find((l) => l.season === list.season + 1)?.id ?? null) : null;
 }
 
 /**

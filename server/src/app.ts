@@ -127,6 +127,7 @@ export function createApp(db: DB, mailer: Mailer, config: Config) {
 
   const me = (c: Context<Env>) => c.get("user");
   const today = () => todayIn(config.tz, now());
+  const ymdOf = (d: Date) => todayIn(config.tz, d);
   const viewOf = (listId: string, userId: string) => {
     const list = getList(db, listId);
     if (!list || !canView(db, list, userId)) throw new HttpError(404, "This list doesn't exist, or it hasn't been shared with you.");
@@ -145,7 +146,11 @@ export function createApp(db: DB, mailer: Mailer, config: Config) {
     return c.json({ ok: true });
   });
 
-  app.get("/api/home", (c) => c.json(homeView(db, me(c).id)));
+  // Everyone has a list for the current Christmas; opening the app is when a new person gets theirs.
+  app.get("/api/home", (c) => {
+    act.ensureSeasonList(db, me(c).id, today(), ymdOf);
+    return c.json(homeView(db, me(c).id));
+  });
   app.get("/api/shopping", (c) => {
     const out: ShoppingView = { gifts: shoppingView(db, me(c).id), budgets: budgetsOf(db, me(c).id) };
     return c.json(out);
@@ -223,6 +228,9 @@ export function createApp(db: DB, mailer: Mailer, config: Config) {
   });
   app.post("/api/lists/:id/next-year", (c) => {
     const list = act.ownedList(db, c.req.param("id"), me(c).id);
+    // Once a list has rolled over by itself (or was started already), this goes to it instead of making a second.
+    const existing = act.existingNextList(db, me(c).id, list.id, ymdOf);
+    if (existing) return c.json({ id: existing, copied: 0, left: 0, existing: true });
     return c.json(act.carryOver(db, me(c).id, list.id, seesGifts(list, me(c).id, today())));
   });
   app.delete("/api/lists/:id", (c) => {
