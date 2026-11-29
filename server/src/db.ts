@@ -140,6 +140,10 @@ const MIGRATIONS = [
   -- A picture of the item: the address of an image on the store's site, found by "Fill in".
   ALTER TABLE items ADD COLUMN image TEXT NOT NULL DEFAULT '';
   `,
+  `
+  -- An emoji the owner picked as the item's icon, for items with no picture. Empty means the app guesses one from the name.
+  ALTER TABLE items ADD COLUMN emoji TEXT NOT NULL DEFAULT '';
+  `,
 ];
 
 export function openDb(path: string): DB {

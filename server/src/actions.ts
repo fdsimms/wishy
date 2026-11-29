@@ -175,7 +175,15 @@ function itemFields(body: Record<string, unknown>) {
     openEnded: body.openEnded ? 1 : 0,
     links: JSON.stringify(cleanLinks(body.links)),
     image: cleanImage(body.image),
+    emoji: cleanEmoji(body.emoji),
   };
+}
+
+/** One emoji, or nothing. Short, starts with a pictograph, and has no letters or markup in it. */
+export function cleanEmoji(v: unknown): string {
+  if (typeof v !== "string") return "";
+  const t = v.trim();
+  return t && t.length <= 16 && /^\p{Extended_Pictographic}/u.test(t) && !/[A-Za-z0-9<>&"']/.test(t) ? t : "";
 }
 
 /** A picture's address: an https link of a sensible length, or nothing. It's only ever shown, never fetched by the server. */
@@ -197,9 +205,9 @@ export function addItem(db: DB, userId: string, listId: string, body: Record<str
   // New items go on top.
   const { min } = db.prepare("SELECT COALESCE(MIN(position), 0) AS min FROM items WHERE list_id = ?").get(listId) as { min: number };
   db.prepare(
-    `INSERT INTO items (id, list_id, title, notes, price_cents, priority, qty, open_ended, links, image, position, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-  ).run(id, listId, f.title, f.notes, f.priceCents, f.priority, f.qty, f.openEnded, f.links, f.image, min - 1, now(), now());
+    `INSERT INTO items (id, list_id, title, notes, price_cents, priority, qty, open_ended, links, image, emoji, position, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+  ).run(id, listId, f.title, f.notes, f.priceCents, f.priority, f.qty, f.openEnded, f.links, f.image, f.emoji, min - 1, now(), now());
   return id;
 }
 
@@ -220,9 +228,9 @@ export function addItems(db: DB, userId: string, listId: string, items: unknown)
     const { min } = db.prepare("SELECT COALESCE(MIN(position), 0) AS min FROM items WHERE list_id = ?").get(listId) as { min: number };
     fields.forEach((f, i) => {
       db.prepare(
-        `INSERT INTO items (id, list_id, title, notes, price_cents, priority, qty, open_ended, links, image, position, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      ).run(newId(), listId, f.title, f.notes, f.priceCents, f.priority, f.qty, f.openEnded, f.links, f.image, min - fields.length + i, now(), now());
+        `INSERT INTO items (id, list_id, title, notes, price_cents, priority, qty, open_ended, links, image, emoji, position, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      ).run(newId(), listId, f.title, f.notes, f.priceCents, f.priority, f.qty, f.openEnded, f.links, f.image, f.emoji, min - fields.length + i, now(), now());
     });
   });
   return fields.length;
@@ -242,8 +250,8 @@ export function updateItem(db: DB, userId: string, itemId: string, body: Record<
   // something's been bought. Whoever is getting it hears about the change by email.
   const f = itemFields(body);
   db.prepare(
-    "UPDATE items SET title = ?, notes = ?, price_cents = ?, priority = ?, qty = ?, open_ended = ?, links = ?, image = ?, updated_at = ? WHERE id = ?",
-  ).run(f.title, f.notes, f.priceCents, f.priority, f.qty, f.openEnded, f.links, f.image, now(), itemId);
+    "UPDATE items SET title = ?, notes = ?, price_cents = ?, priority = ?, qty = ?, open_ended = ?, links = ?, image = ?, emoji = ?, updated_at = ? WHERE id = ?",
+  ).run(f.title, f.notes, f.priceCents, f.priority, f.qty, f.openEnded, f.links, f.image, f.emoji, now(), itemId);
   return { item, claimers: claimersOf(db, itemId) };
 }
 
@@ -524,16 +532,16 @@ export function carryOver(db: DB, userId: string, listId: string, revealed: bool
     db.prepare("INSERT INTO list_viewers (list_id, user_id, added_at) SELECT ?, user_id, ? FROM list_viewers WHERE list_id = ? AND via_group IS NULL").run(id, now(), listId);
     syncGroups(db);
     const items = db
-      .prepare("SELECT id, title, notes, price_cents, priority, qty, open_ended, links, image, position FROM items WHERE list_id = ? AND removed_at IS NULL ORDER BY position")
-      .all(listId) as { id: string; title: string; notes: string; price_cents: number | null; priority: string; qty: number; open_ended: number; links: string; image: string; position: number }[];
+      .prepare("SELECT id, title, notes, price_cents, priority, qty, open_ended, links, image, emoji, position FROM items WHERE list_id = ? AND removed_at IS NULL ORDER BY position")
+      .all(listId) as { id: string; title: string; notes: string; price_cents: number | null; priority: string; qty: number; open_ended: number; links: string; image: string; emoji: string; position: number }[];
     let copied = 0;
     for (const it of items) {
       const qty = revealed && !it.open_ended ? it.qty - takenQty(db, it.id) : it.qty;
       if (qty <= 0) continue;
       db.prepare(
-        `INSERT INTO items (id, list_id, title, notes, price_cents, priority, qty, open_ended, links, image, position, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      ).run(newId(), id, it.title, it.notes, it.price_cents, it.priority, qty, it.open_ended, it.links, it.image, it.position, now(), now());
+        `INSERT INTO items (id, list_id, title, notes, price_cents, priority, qty, open_ended, links, image, emoji, position, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      ).run(newId(), id, it.title, it.notes, it.price_cents, it.priority, qty, it.open_ended, it.links, it.image, it.emoji, it.position, now(), now());
       copied++;
     }
     return { id, copied, left: revealed ? items.length - copied : 0 };

@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import type { Item, LinkPreview, ListView, Priority } from "../../../shared/types.ts";
 import { api, errorText } from "../api.ts";
-import { PRIORITY_LABEL, PriceInput, Sheet, Thumb, filledIn, dollars, parsePrice, useToast } from "../ui.tsx";
+import { ICONS, PRIORITY_LABEL, PriceInput, Sheet, Thumb, filledIn, guessIcon, dollars, parsePrice, useToast } from "../ui.tsx";
 
 /** Adds an item to the owner's list, or edits one. */
 export function ItemSheet({ listId, item, onSaved, onClose }: { listId: string; item?: Item; onSaved: (v: ListView) => void; onClose: () => void }) {
@@ -15,6 +15,8 @@ export function ItemSheet({ listId, item, onSaved, onClose }: { listId: string; 
   // Each link keeps its name, so editing an item doesn't lose a name the owner gave it.
   const [links, setLinks] = useState(item?.links.length ? item.links.map((l) => ({ ...l })) : [{ url: "", label: "" }]);
   const [image, setImage] = useState(item?.image ?? "");
+  // "" means the app picks an icon from the name.
+  const [emoji, setEmoji] = useState(item?.emoji ?? "");
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
   const [removing, setRemoving] = useState(false);
@@ -58,6 +60,7 @@ export function ItemSheet({ listId, item, onSaved, onClose }: { listId: string; 
       openEnded,
       notes,
       image,
+      emoji,
       // A link whose address changed gets a fresh name from its site.
       links: links.filter((l) => l.url.trim()).map((l) => ({ url: l.url.trim(), label: item?.links.some((o) => o.url === l.url && o.label === l.label) ? l.label : "" })),
     };
@@ -127,7 +130,7 @@ export function ItemSheet({ listId, item, onSaved, onClose }: { listId: string; 
         {fillNote && <span className="hint">{fillNote}</span>}
         {image && (
           <div className="sheet-pic">
-            <Thumb src={image} priority={priority} size={72} />
+            <Thumb src={image} priority={priority} title={title} emoji={emoji} size={72} />
             <button className="btn small" onClick={() => setImage("")}>
               Remove picture
             </button>
@@ -143,6 +146,21 @@ export function ItemSheet({ listId, item, onSaved, onClose }: { listId: string; 
         <label htmlFor="item-title">What is it?</label>
         <input id="item-title" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. Wool hiking socks" />
       </div>
+      {!image && (
+        <div className="field">
+          <span className="fieldlabel">Icon</span>
+          <div className="icons" role="group" aria-label="Icon for this item">
+            <button type="button" className={`auto ${emoji === "" ? "on" : ""}`} aria-pressed={emoji === ""} onClick={() => setEmoji("")}>
+              Automatic <span aria-hidden="true">{guessIcon(title) || "🎁"}</span>
+            </button>
+            {ICONS.map(([e, name]) => (
+              <button type="button" key={e} className={emoji === e ? "on" : ""} aria-label={name} aria-pressed={emoji === e} onClick={() => setEmoji(e)}>
+                {e}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
       <div className="field">
         <label htmlFor="item-price">Price</label>
         <PriceInput id="item-price" value={price} onChange={setPrice} placeholder="Optional, e.g. 30.00" />
