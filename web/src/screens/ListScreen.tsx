@@ -12,7 +12,7 @@ import { SavedIdeaSheet } from "../sheets/SavedIdeaSheet.tsx";
 
 type SheetState = { kind: "item"; item?: Item } | { kind: "bulk" } | { kind: "share" } | { kind: "offlist" } | { kind: "idea" } | { kind: "saved" } | { kind: "settings" } | null;
 
-export function ListScreen({ id }: { id: string }) {
+export function ListScreen({ id, share }: { id: string; share?: boolean }) {
   const me = useMe();
   const toast = useToast();
   const [view, setViewState] = useState<ListView | null>(null);
@@ -42,6 +42,16 @@ export function ListScreen({ id }: { id: string }) {
     });
   };
   useEffect(load, [id]);
+
+  // Opened from Home's "Share your list": put the sharing sheet up once the list is here, and take
+  // "/share" off the address so going back or reloading doesn't put it up again.
+  const asked = useRef(share);
+  useEffect(() => {
+    if (!asked.current || !view) return;
+    asked.current = false;
+    history.replaceState(null, "", `#/list/${id}`);
+    if (view.isOwner) setSheet({ kind: "share" });
+  }, [view]);
 
   /**
    * Runs a change that answers with the list, one at a time so a double tap doesn't claim twice.
@@ -398,7 +408,7 @@ export function ListScreen({ id }: { id: string }) {
       )}
 
       {gifter && (
-        <div className="section">
+        <div className="section no-print">
           <h2>Not on the list</h2>
           <div className="group">
             <RowButton icon="gift" title="Add a gift that's not on the list" sub="So nobody else buys the same thing." onClick={() => setSheet({ kind: "offlist" })} />
@@ -499,7 +509,7 @@ function ClaimTags({ item: it, meId, owner }: { item: Item; meId: string; owner:
   if (owner) {
     const givers = [...new Map(claims.flatMap((c) => c.givers).map((g) => [g.id, g])).values()];
     return (
-      <div className="actions">
+      <div className="tags">
         {givers.length ? <span className="status given">From {joinNames(givers, meId)}</span> : <span className="status none">Nobody got this one</span>}
         {it.qty > 1 && !it.openEnded && givers.length > 0 && (
           <span className="hint">
@@ -528,7 +538,7 @@ function ClaimTags({ item: it, meId, owner }: { item: Item; meId: string; owner:
   };
   const left = it.qty - taken(it);
   return (
-    <div className="actions">
+    <div className="tags">
       {claims.length ? claims.map(tag) : <span className="status open">Available</span>}
       {several && claims.length > 0 && left > 0 && (
         <span className="status open">

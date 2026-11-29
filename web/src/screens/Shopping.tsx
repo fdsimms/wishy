@@ -84,6 +84,12 @@ export function Shopping() {
   // Everyone with a gift, a budget or a saved idea, in the order their first gift was picked.
   const people = [...new Map([...gifts.map((g) => [g.for.id, g.for] as const), ...budgets.map((b) => [b.for.id, b.for] as const), ...saved.map((s) => [s.for.id, s.for] as const)]).values()];
   const unbudgeted = everyone.filter((p) => budgetFor(p.id) == null);
+  // Everything at once, for the top of the page: what you're spending (your share of each), what you
+  // planned to (the budgets you've set), and how many gifts are bought and wrapped.
+  const spent = gifts.reduce((n, g) => n + (g.myShareCents ?? 0), 0);
+  const planned = budgets.reduce((n, b) => n + b.cents, 0);
+  const bought = gifts.filter((g) => g.status === "bought").length;
+  const wrapped = gifts.filter((g) => g.stage === "wrapped").length;
 
   return (
     <>
@@ -91,6 +97,23 @@ export function Shopping() {
       <h1>Your shopping</h1>
       <p className="hint lede">Everything you're getting, for everyone, and what you plan to spend. Only you see this page.</p>
       <div className="stack page-body">
+        {gifts.length > 0 && (
+          <div className="card totals">
+            <div className="total">
+              <span className="hint">Altogether</span>
+              <span className="price big">{money(spent) || "$0"}</span>
+              <span className="hint">{planned > 0 ? `of ${money(planned)} in budgets` : `for ${gifts.length === 1 ? "1 gift" : `${gifts.length} gifts`}`}</span>
+            </div>
+            <div className="total">
+              <span className="hint">Bought</span>
+              <span className="price big">
+                {bought} of {gifts.length}
+              </span>
+              <span className="hint">{wrapped ? `${wrapped} wrapped` : "None wrapped yet"}</span>
+            </div>
+          </div>
+        )}
+        {planned > 0 && spent > planned && <p className="removed">{money(spent - planned)} over your budgets altogether</p>}
         {people.length === 0 && saved.length === 0 && (
           <div className="card">
             <Nothing icon="bag">You haven't picked any gifts yet. Open someone's list and tap "I'll get this" to pick one.</Nothing>
@@ -220,7 +243,7 @@ export function Shopping() {
         })}
 
         {unbudgeted.filter((p) => !people.some((q) => q.id === p.id)).length > 0 && (
-          <div className="card budget">
+          <div className="card budget no-print">
             <h3>Plan for someone else</h3>
             <div className="field">
               <label htmlFor="budget-person">Who for?</label>

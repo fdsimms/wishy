@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { Group, HomeView } from "../../../shared/types.ts";
 import { api, errorText } from "../api.ts";
 import { Avatar, Icon, Nothing, SlowNote, TopBar, useMe, useSnow, useTitle } from "../ui.tsx";
@@ -29,6 +29,9 @@ export function Home({ onSignedOut, onMeChanged }: { onSignedOut: () => void; on
     await api("POST", "/api/auth/signout").catch(() => {});
     onSignedOut();
   };
+
+  // On a wide screen, Your shopping sits in the right-hand column, under the countdown.
+  const wide = useWide();
 
   const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
@@ -173,8 +176,8 @@ export function Home({ onSignedOut, onMeChanged }: { onSignedOut: () => void; on
       <div className="card callout">
         <h3>Share your list</h3>
         <p className="hint">Nobody can see {current.title} yet. Share it so your family knows what to get you.</p>
-        <button className="btn primary start" onClick={() => go(`list/${current.id}`)}>
-          Open my list
+        <button className="btn primary start" onClick={() => go(`list/${current.id}/share`)}>
+          Share my list
         </button>
       </div>
     ) : null);
@@ -231,7 +234,7 @@ export function Home({ onSignedOut, onMeChanged }: { onSignedOut: () => void; on
           {nudge}
           {home && (sharedFirst ? (
             <>
-              {shoppingBlock}
+              {!wide && shoppingBlock}
               {sharedBlock}
               {mineBlock}
             </>
@@ -242,7 +245,12 @@ export function Home({ onSignedOut, onMeChanged }: { onSignedOut: () => void; on
             </>
           ))}
         </div>
-        {home && <div className="home-aside">{groupsBlock}</div>}
+        {home && (
+          <div className="home-aside">
+            {wide && sharedFirst && shoppingBlock}
+            {groupsBlock}
+          </div>
+        )}
       </div>
       {(home || error) && <div className="footer">
         <span className="hint">Signed in as {me.email}</span>
@@ -266,6 +274,19 @@ export function Home({ onSignedOut, onMeChanged }: { onSignedOut: () => void; on
       )}
       {naming && <NameSheet onSaved={onMeChanged} onClose={() => setNaming(false)} />}
     </div>
+  );
+}
+
+const WIDE = "(min-width: 960px)";
+/** True while the window is wide enough for Home's two columns (styles.css, "Home"). */
+function useWide() {
+  return useSyncExternalStore(
+    (on) => {
+      const m = matchMedia(WIDE);
+      m.addEventListener("change", on);
+      return () => m.removeEventListener("change", on);
+    },
+    () => matchMedia(WIDE).matches,
   );
 }
 
