@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import type { Group, ListView, Person } from "../../../shared/types.ts";
 import { api, errorText } from "../api.ts";
-import { Icon, PeoplePicker, PickRow, Sheet, filledIn, joinNames, useToast } from "../ui.tsx";
+import { Icon, PeoplePicker, PickRow, SendItYourself, Sheet, filledIn, homeAddress, joinNames, useToast } from "../ui.tsx";
 
 /** Who the owner's list is shared with: people they already know on Wishy, plus invites by email. */
 export function ShareSheet({ view, onChanged, onClose }: { view: ListView; onChanged: (v: ListView) => void; onClose: () => void }) {
@@ -14,6 +14,8 @@ export function ShareSheet({ view, onChanged, onClose }: { view: ListView; onCha
   const [name, setName] = useState("");
   const [error, setError] = useState("");
   const [sending, setSending] = useState(false);
+  // Who was just invited, for the message to send them yourself.
+  const [sent, setSent] = useState<{ who: string; email: string } | null>(null);
   // Checkboxes show a change at once and go back only if the server refuses it.
   const [pending, setPending] = useState<string[] | null>(null);
   const shared = new Set(pending ?? view.people.map((p) => p.id));
@@ -71,7 +73,7 @@ export function ShareSheet({ view, onChanged, onClose }: { view: ListView; onCha
     setError("");
     try {
       onChanged(await api<ListView>("POST", `/api/lists/${view.id}/invite`, { email, name }));
-      toast(`Shared with ${name.trim() || email}. They'll get an email.`);
+      setSent({ who: name.trim() || email.trim(), email: email.trim() });
       setEmail("");
       setName("");
     } catch (err) {
@@ -133,6 +135,7 @@ export function ShareSheet({ view, onChanged, onClose }: { view: ListView; onCha
         </button>
         <span className="hint">The email has a link that signs them in and opens your list.</span>
       </form>
+      {sent && <SendItYourself who={sent.who} message={`I've shared my wishlist with you on Wishy. Go to ${homeAddress()} and sign in with ${sent.email}.`} />}
       {isNewSet && (
         <details className="more">
           <summary>Save these {shared.size} people as a group</summary>

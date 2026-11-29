@@ -7,6 +7,22 @@ export interface Email {
   text: string;
   /** The same email laid out like the app: a heading, a big green button, the link written out under it. */
   html?: string;
+  /**
+   * For an email one person sends another through Wishy (an invite): their name, shown as the sender
+   * ("Frankie (via Wishy)"), and their address, so a reply reaches them. Mail that looks like it's
+   * from a person is far less likely to be sorted into Gmail's Promotions tab than mail from a brand.
+   */
+  fromName?: string;
+  replyTo?: string;
+}
+
+/** "Frankie (via Wishy) <wishy@frankiesimms.com>", from "Wishy <wishy@frankiesimms.com>" and a name. */
+export function senderFor(from: string, name?: string): string {
+  if (!name) return from;
+  const address = /<([^>]+)>/.exec(from)?.[1] ?? from;
+  // Nothing that could break out of the header: no quotes, angle brackets, commas or line breaks.
+  const clean = name.replace(/["<>,;\\\r\n]/g, "").trim().slice(0, 40);
+  return clean ? `"${clean} (via Wishy)" <${address}>` : from;
 }
 
 export interface Mailer {
@@ -25,7 +41,14 @@ export class ResendMailer implements Mailer {
     const res = await fetch("https://api.resend.com/emails", {
       method: "POST",
       headers: { Authorization: `Bearer ${this.apiKey}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ from: this.from, to: [email.to], subject: email.subject, text: email.text, html: email.html }),
+      body: JSON.stringify({
+        from: senderFor(this.from, email.fromName),
+        to: [email.to],
+        subject: email.subject,
+        text: email.text,
+        html: email.html,
+        ...(email.replyTo ? { reply_to: email.replyTo } : {}),
+      }),
       signal: AbortSignal.timeout(10_000),
     });
     if (!res.ok) throw new Error(`Resend answered ${res.status}: ${(await res.text()).slice(0, 300)}`);
@@ -66,13 +89,14 @@ const FOOTER = "Wishy: Christmas wishlists for family and friends, with gifts ke
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
-function compose(to: string, subject: string, heading: string, blocks: Block[]): Email {
+/** `personal`: a note from one person to another (an invite), so no slogan under it. */
+function compose(to: string, subject: string, heading: string, blocks: Block[], personal = false): Email {
   const text = [
     heading,
     ...blocks.map((b) =>
       "p" in b ? b.p : "note" in b ? b.note : "button" in b ? `${b.button}:\n${b.href}` : "code" in b ? `    ${b.code}` : b.items.map((i) => `- ${i}`).join("\n"),
     ),
-    `--\n${FOOTER}`,
+    ...(personal ? [] : [`--\n${FOOTER}`]),
   ].join("\n\n");
 
   const para = (t: string, color = C.ink, size = 17) => `<p style="margin:0 0 16px;font:400 ${size}px/1.5 ${FONT};color:${color}">${esc(t)}</p>`;
@@ -105,7 +129,7 @@ function compose(to: string, subject: string, heading: string, blocks: Block[]):
 <h1 style="margin:0 0 12px;font:700 24px/1.25 ${FONT};color:${C.ink}">${esc(heading)}</h1>
 ${html}
 </td></tr></table>
-<p style="max-width:520px;margin:16px auto 0;font:400 13px/1.5 ${FONT};color:${C.muted}">${esc(FOOTER)}</p>
+${personal ? "" : `<p style="max-width:520px;margin:16px auto 0;font:400 13px/1.5 ${FONT};color:${C.muted}">${esc(FOOTER)}</p>`}
 </td></tr></table>
 </body></html>`,
   };
@@ -122,25 +146,48 @@ export function signInEmail(to: string, link: string, code: string): Email {
   ]);
 }
 
-export function inviteEmail(to: string, fromName: string, listTitle: string, link: string, home: string): Email {
-  return compose(to, `${fromName} shared a wishlist with you`, `${fromName} shared their wishlist with you`, [
-    { p: `${fromName} shared their list "${listTitle}" with you on Wishy, where family and friends keep Christmas wishlists.` },
-    { button: `Open ${fromName}'s list`, href: link },
-    { p: `${fromName} won't be able to see what you mark as bought. You have a list of your own there too: add what you'd like, and share it back.` },
-    { note: `The link signs you in and works once, in the next ${INVITE_DAYS} days. After that, go to ${home} and sign in with your email address.` },
-  ]);
+// Invites are notes from the person inviting, through Wishy: their name as the sender, replies to
+// them, short, and with nothing that reads like an advert.
+
+export function inviteEmail(to: string, fromName: string, listTitle: string, link: string, home: string, fromEmail?: string): Email {
+  return {
+    ...compose(
+      to,
+      `${fromName} shared a wishlist with you`,
+      `${fromName} shared their wishlist with you`,
+      [
+        { p: `${fromName} shared their list "${listTitle}" with you on Wishy, so you can see what they'd like and say what you're getting.` },
+        { button: `See ${fromName}'s list`, href: link },
+        { p: `${fromName} won't see what you mark as bought. You have a list there too, for what you'd like.` },
+        { note: `The link signs you in and works once, in the next ${INVITE_DAYS} days. After that, go to ${home} and sign in with this email address.${fromEmail ? ` To reach ${fromName}, reply to this email.` : ""}` },
+      ],
+      true,
+    ),
+    fromName,
+    replyTo: fromEmail,
+  };
 }
 
-export function groupInviteEmail(to: string, fromName: string, groupName: string, autoShare: boolean, link: string, home: string): Email {
-  return compose(to, `${fromName} added you to a group on Wishy`, `${fromName} added you to "${groupName}"`, [
-    { p: `${fromName} added you to their group "${groupName}" on Wishy, where families and friends keep Christmas wishlists.` },
-    ...(autoShare ? [{ p: "Everyone in the group can see each other's lists, so you'll see theirs and they'll see yours." }] : []),
-    { button: "Open Wishy", href: link },
-    { p: "When you mark something as bought on someone's list, only the other people buying for them can see it, never the person it's for." },
-    {
-      note: `The link signs you in and works once, in the next ${INVITE_DAYS} days. After that, go to ${home} and sign in with your email address. To leave the group, open Groups on the home screen.`,
-    },
-  ]);
+export function groupInviteEmail(to: string, fromName: string, groupName: string, autoShare: boolean, link: string, home: string, fromEmail?: string): Email {
+  return {
+    ...compose(
+      to,
+      `${fromName} added you to "${groupName}" on Wishy`,
+      `${fromName} added you to "${groupName}"`,
+      [
+        { p: `${fromName} added you to their group "${groupName}" on Wishy, for sharing Christmas wishlists.` },
+        ...(autoShare ? [{ p: "Everyone in the group can see each other's lists, so you'll see theirs and they'll see yours." }] : []),
+        { button: "Open Wishy", href: link },
+        { p: "When you mark something as bought on someone's list, only the other people buying for them can see it, never the person it's for." },
+        {
+          note: `The link signs you in and works once, in the next ${INVITE_DAYS} days. After that, go to ${home} and sign in with this email address. To leave the group, open Groups on the home screen.${fromEmail ? ` To reach ${fromName}, reply to this email.` : ""}`,
+        },
+      ],
+      true,
+    ),
+    fromName,
+    replyTo: fromEmail,
+  };
 }
 
 export function listDeletedEmail(to: string, ownerName: string, listTitle: string, gifts: string[], shopping: string): Email {

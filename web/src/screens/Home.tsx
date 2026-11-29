@@ -5,16 +5,14 @@ import { Avatar, Icon, Nothing, SlowNote, TopBar, useMe, useSnow, useTitle } fro
 import { go } from "../route.ts";
 import { HomeListsSkeleton } from "../skeletons.tsx";
 import { NewListSheet } from "../sheets/NewListSheet.tsx";
-import { NameSheet } from "../sheets/NameSheet.tsx";
 import { GroupsSheet } from "../sheets/GroupsSheet.tsx";
 
-export function Home({ onSignedOut, onMeChanged }: { onSignedOut: () => void; onMeChanged: () => void }) {
+export function Home() {
   useTitle("");
   const me = useMe();
   const [home, setHome] = useLastAnswer<HomeView>("/api/home");
   const [error, setError] = useState("");
   const [creating, setCreating] = useState(false);
-  const [naming, setNaming] = useState(false);
   const [groupsAnswer, setGroups] = useLastAnswer<Group[]>("/api/groups");
   const groups = groupsAnswer ?? [];
   const [managing, setManaging] = useState(false);
@@ -25,11 +23,6 @@ export function Home({ onSignedOut, onMeChanged }: { onSignedOut: () => void; on
     api<Group[]>("GET", "/api/groups").then(setGroups, () => {});
   };
   useEffect(load, []);
-
-  const signOut = async () => {
-    await api("POST", "/api/auth/signout").catch(() => {});
-    onSignedOut();
-  };
 
   // On a wide screen, Your shopping sits in the right-hand column, under the countdown.
   const wide = useWide();
@@ -253,17 +246,6 @@ export function Home({ onSignedOut, onMeChanged }: { onSignedOut: () => void; on
           </div>
         )}
       </div>
-      {(home || error) && <div className="footer">
-        <span className="hint">Signed in as {me.email}</span>
-        <div className="row wrapok">
-          <button className="btn ghost small" onClick={() => setNaming(true)}>
-            Change name
-          </button>
-          <button className="btn ghost small" onClick={signOut}>
-            Sign out
-          </button>
-        </div>
-      </div>}
       {creating && <NewListSheet onClose={() => setCreating(false)} />}
       {managing && (
         <GroupsSheet
@@ -273,7 +255,6 @@ export function Home({ onSignedOut, onMeChanged }: { onSignedOut: () => void; on
           }}
         />
       )}
-      {naming && <NameSheet onSaved={onMeChanged} onClose={() => setNaming(false)} />}
     </div>
   );
 }

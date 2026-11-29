@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import type { Group, Person } from "../../../shared/types.ts";
 import { api, errorText } from "../api.ts";
-import { PeoplePicker, Sheet, filledIn, joinNames, useToast } from "../ui.tsx";
+import { PeoplePicker, SendItYourself, Sheet, filledIn, homeAddress, joinNames, useToast } from "../ui.tsx";
 
 /** Your groups, and the ones you're in. A group can share everyone's lists with each other automatically. */
 export function GroupsSheet({ onClose }: { onClose: () => void }) {
@@ -88,10 +88,7 @@ export function GroupsSheet({ onClose }: { onClose: () => void }) {
             {g.mine && inviting === g.id && (
               <InviteForm
                 group={g}
-                onInvited={(gs, who) => {
-                  setGroups(gs);
-                  toast(`${who} is in ${g.name}. They'll get an email.`);
-                }}
+                onInvited={(gs) => setGroups(gs)}
               />
             )}
           </div>
@@ -111,11 +108,12 @@ export function GroupsSheet({ onClose }: { onClose: () => void }) {
 }
 
 /** Adds someone by email, new to Wishy or not. They get an email that signs them in. */
-function InviteForm({ group, onInvited }: { group: Group; onInvited: (g: Group[], who: string) => void }) {
+function InviteForm({ group, onInvited }: { group: Group; onInvited: (g: Group[]) => void }) {
   const [email, setEmail] = useState("");
   const [name, setName] = useState("");
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
+  const [sent, setSent] = useState<{ who: string; email: string } | null>(null);
   const emailId = `group-invite-email-${group.id}`;
 
   const send = async (e: React.FormEvent) => {
@@ -124,7 +122,8 @@ function InviteForm({ group, onInvited }: { group: Group; onInvited: (g: Group[]
     setSending(true);
     setError("");
     try {
-      onInvited(await api<Group[]>("POST", `/api/groups/${group.id}/invite`, { email, name }), name.trim() || email.trim());
+      onInvited(await api<Group[]>("POST", `/api/groups/${group.id}/invite`, { email, name }));
+      setSent({ who: name.trim() || email.trim(), email: email.trim() });
       setEmail("");
       setName("");
     } catch (err) {
@@ -152,6 +151,7 @@ function InviteForm({ group, onInvited }: { group: Group; onInvited: (g: Group[]
         {group.autoShare ? " They'll see everyone's lists in the group, and everyone will see theirs." : ""}
       </span>
       {error && <p className="error">{error}</p>}
+      {sent && <SendItYourself who={sent.who} message={`I've added you to my group "${group.name}" on Wishy, for sharing Christmas wishlists. Go to ${homeAddress()} and sign in with ${sent.email}.`} />}
     </form>
   );
 }
