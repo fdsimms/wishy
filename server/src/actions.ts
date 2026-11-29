@@ -727,6 +727,36 @@ export function deleteList(db: DB, userId: string, listId: string) {
   });
 }
 
+// ===== deleting an account =====
+
+/**
+ * Deletes a person and everything that's theirs: their lists, the groups they made, their place on
+ * everyone else's lists and in their groups, their comments, ideas and budgets, and the ideas others
+ * kept about them. A gift they were splitting stays with the others; one only they were giving goes,
+ * so it's available again (and its list's owner is told nothing, as when anyone stops getting one).
+ * Returns, for each person who'd marked gifts on their lists, what those were, to tell them by email.
+ */
+export function deleteAccount(db: DB, userId: string) {
+  return tx(db, () => {
+    const told = new Map<string, { list: string; gifts: string[] }[]>();
+    const lists = db.prepare("SELECT id FROM lists WHERE owner_id = ? ORDER BY created_at, rowid").all(userId) as { id: string }[];
+    for (const { id } of lists) {
+      const { list, giftsByEmail } = deleteList(db, userId, id);
+      for (const [email, gifts] of giftsByEmail) told.set(email, [...(told.get(email) ?? []), { list: list.title, gifts }]);
+    }
+    db.prepare("DELETE FROM groups WHERE owner_id = ?").run(userId);
+    // Gifts only they were giving. Shared ones lose just them (claim_givers cascades).
+    db.prepare(
+      `DELETE FROM claims WHERE id IN (SELECT claim_id FROM claim_givers WHERE user_id = ?)
+         AND NOT EXISTS (SELECT 1 FROM claim_givers g WHERE g.claim_id = claims.id AND g.user_id != ?)`,
+    ).run(userId, userId);
+    db.prepare("UPDATE users SET invited_by = NULL WHERE invited_by = ?").run(userId);
+    db.prepare("DELETE FROM users WHERE id = ?").run(userId);
+    syncGroups(db);
+    return told;
+  });
+}
+
 // ===== order of items (the owner's) =====
 
 /** Puts the list's items in the order given. Every item on the list, once each. */

@@ -9,6 +9,7 @@ import { Home } from "./screens/Home.tsx";
 import { ListScreen } from "./screens/ListScreen.tsx";
 import { Shopping } from "./screens/Shopping.tsx";
 import { NameSheet } from "./sheets/NameSheet.tsx";
+import { DeleteAccountSheet } from "./sheets/DeleteAccountSheet.tsx";
 
 type State = { kind: "loading" } | { kind: "out" } | { kind: "in"; me: Me } | { kind: "error"; message: string };
 
@@ -16,6 +17,7 @@ export function App() {
   const route = useRoute();
   const [state, setState] = useState<State>({ kind: "loading" });
   const [naming, setNaming] = useState(false);
+  const [deleting, setDeleting] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -29,6 +31,7 @@ export function App() {
   const account = useMemo(
     () => ({
       rename: () => setNaming(true),
+      remove: () => setDeleting(true),
       signOut: async () => {
         await api("POST", "/api/auth/signout").catch(() => {});
         setState({ kind: "out" });
@@ -70,6 +73,15 @@ export function App() {
         <AccountContext.Provider value={account}>
           {route.name === "list" ? <ListScreen key={route.id} id={route.id} share={route.share} /> : route.name === "shopping" ? <Shopping /> : <Home />}
           {naming && <NameSheet onSaved={load} onClose={() => setNaming(false)} />}
+          {deleting && (
+            <DeleteAccountSheet
+              onDeleted={() => {
+                setDeleting(false);
+                setState({ kind: "out" });
+              }}
+              onClose={() => setDeleting(false)}
+            />
+          )}
         </AccountContext.Provider>
       </MeContext.Provider>
     );

@@ -23,6 +23,7 @@ const ICON_PATHS: Record<string, string[]> = {
   "chevron-right": ["m9 18 6-6-6-6"],
   "chevron-left": ["m15 18-6-6 6-6"],
   "chevron-down": ["m6 9 6 6 6-6"],
+  trash: ["M3 6h18", "M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6", "M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2", "M10 11v6", "M14 11v6"],
   "log-out": ["M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4", "m16 17 5-5-5-5", "M21 12H9"],
   grip: ["M9 5h.01", "M9 12h.01", "M9 19h.01", "M15 5h.01", "M15 12h.01", "M15 19h.01"],
   gamepad: ["M6 12h4", "M8 10v4", "M15 13h.01", "M18 11h.01", "M17.32 5H6.68a4 4 0 0 0-3.98 3.59L2 14.5A3 3 0 0 0 5 18c1 0 1.5-.5 2-1l1.4-1.4A2 2 0 0 1 9.8 15h4.4a2 2 0 0 1 1.4.6L17 17c.5.5 1 1 2 1a3 3 0 0 0 3-3.5l-.7-5.9A4 4 0 0 0 17.32 5z"],
@@ -165,7 +166,7 @@ export const MeContext = createContext<Me>(null as unknown as Me);
 export const useMe = () => useContext(MeContext);
 
 /** What the account menu in the top bar can do. The app owns both, so they work from any screen. */
-export const AccountContext = createContext<{ rename: () => void; signOut: () => void }>({ rename: () => {}, signOut: () => {} });
+export const AccountContext = createContext<{ rename: () => void; signOut: () => void; remove: () => void }>({ rename: () => {}, signOut: () => {}, remove: () => {} });
 
 // Seven hues that are easy to tell apart, none of them the app's green or red (those mean "do this"
 // and "yours") and none a plain gray (which looks switched off), each dark enough for white text.
@@ -374,7 +375,7 @@ export function TopBar({ back }: { back?: boolean }) {
 
 /**
  * Your picture and name in the top bar. Tapping it opens a small menu: who you're signed in as,
- * Change name and Sign out. Arrow keys move through it; Escape, Tab or a tap elsewhere closes it.
+ * Change name, Sign out and, set apart at the bottom, Delete my account. Arrow keys move through it; Escape, Tab or a tap elsewhere closes it.
  */
 function AccountMenu() {
   const me = useMe();
@@ -438,6 +439,9 @@ function AccountMenu() {
           </button>
           <button role="menuitem" tabIndex={-1} onClick={() => choose(account.signOut)}>
             <Icon name="log-out" size={18} /> Sign out
+          </button>
+          <button role="menuitem" tabIndex={-1} className="danger" onClick={() => choose(account.remove)}>
+            <Icon name="trash" size={18} /> Delete my account
           </button>
         </div>
       )}

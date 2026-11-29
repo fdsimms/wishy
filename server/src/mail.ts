@@ -198,6 +198,15 @@ export function listDeletedEmail(to: string, ownerName: string, listTitle: strin
   ]);
 }
 
+export function accountDeletedEmail(to: string, ownerName: string, lists: { list: string; gifts: string[] }[], shopping: string): Email {
+  const several = lists.length > 1;
+  return compose(to, `${ownerName} deleted their Wishy account`, `${ownerName} deleted their account`, [
+    { p: `${ownerName} deleted their Wishy account, so their wishlist${several ? "s are" : " is"} gone, and the gifts you'd marked on ${several ? "them" : "it"} are gone from Your shopping. Here's what they were, in case you need them:` },
+    { items: lists.flatMap((l) => l.gifts.map((g) => (several ? `${g} (on "${l.list}")` : g))) },
+    { button: "Open Your shopping", href: shopping },
+  ]);
+}
+
 export function itemChangedEmail(to: string, ownerName: string, itemTitle: string, removed: boolean, link: string): Email {
   return removed
     ? compose(to, `${ownerName} took "${itemTitle}" off their list`, `${ownerName} took something off their list`, [

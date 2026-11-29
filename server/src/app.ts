@@ -3,7 +3,7 @@ import { cors } from "hono/cors";
 import { getCookie, setCookie, deleteCookie } from "hono/cookie";
 import type { DB } from "./db.ts";
 import { HttpError } from "./errors.ts";
-import { type Mailer, groupInviteEmail, inviteEmail, itemChangedEmail, listDeletedEmail, signInEmail } from "./mail.ts";
+import { type Mailer, accountDeletedEmail, groupInviteEmail, inviteEmail, itemChangedEmail, listDeletedEmail, signInEmail } from "./mail.ts";
 import * as auth from "./auth.ts";
 import * as act from "./actions.ts";
 import { getList, canView, budgetsOf, groupsOf, homeView, listView, peopleOf, savedIdeasOf, seesGifts, shoppingView, todayIn } from "./views.ts";
@@ -147,6 +147,18 @@ export function createApp(db: DB, mailer: Mailer, config: Config) {
   });
 
   // Everyone has a list for the current Christmas; opening the app is when a new person gets theirs.
+  // Deleting your own account. The body must say so ({ confirm: true }), so nothing deletes one by accident.
+  app.delete("/api/me", async (c) => {
+    if ((await body(c)).confirm !== true) throw new HttpError(400, "Confirm that you want to delete your account.");
+    const u = me(c);
+    const name = u.name || u.email.split("@")[0];
+    const told = act.deleteAccount(db, u.id);
+    for (const [email, lists] of told) sendQuietly(accountDeletedEmail(email, name, lists, linkTo("shopping")));
+    deleteCookie(c, COOKIE, { path: "/", secure: config.secureCookies });
+    // Says nothing about whether anyone had marked gifts on their lists.
+    return c.json({ ok: true });
+  });
+
   app.get("/api/home", (c) => {
     act.ensureSeasonList(db, me(c).id, today(), ymdOf);
     return c.json(homeView(db, me(c).id));

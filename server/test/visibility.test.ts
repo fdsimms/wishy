@@ -87,6 +87,16 @@ describe("what a list's owner sees", () => {
 });
 
 describe("what everyone else sees", () => {
+  it("says nothing about gifts when the owner deletes their account", async () => {
+    const t = await giftEverything();
+    const before = t.mailer.sent.length;
+    const res = await t.frankie.call("DELETE", "/api/me", { confirm: true });
+    expect(res).toEqual({ status: 200, json: { ok: true } });
+    await new Promise((r) => setTimeout(r, 0));
+    // Only the gifters are told what they'd marked; nothing goes to the owner.
+    expect(t.mailer.sent.slice(before).map((m) => m.to).sort()).toEqual(["dad@example.com", "mum@example.com"]);
+  });
+
   it("shows a gift's stage (ordered, arrived, wrapped) only to the people giving it", async () => {
     const t = await giftEverything();
     const stages = async (who: typeof t.mum) => (await who.call("GET", `/api/lists/${t.listId}`)).json.items[0].claims.map((c: { stage: string | null }) => c.stage);
