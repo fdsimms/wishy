@@ -250,7 +250,7 @@ export function ListScreen({ id }: { id: string }) {
             {/* A gift someone is getting is wrapped, with a bow: red for yours, green for everyone else's (styles.css, "Wrapped gifts"). */}
             {wrapped(it, view.seesGifts) && <Bow />}
             <ItemBody item={it} showPriority={mixedPriorities} after={owner && !arranging ? <button className="btn small" style={{ alignSelf: "flex-start" }} onClick={() => setSheet({ kind: "item", item: it })}>Edit</button> : undefined} />
-            {view.seesGifts && it.claims && <ClaimTags item={it} meId={me.id} />}
+            {view.seesGifts && it.claims && <ClaimTags item={it} meId={me.id} owner={owner} />}
             {owner && arranging ? (
               <div className="actions">
                 <button
@@ -404,8 +404,22 @@ function ItemBody({ item: it, showPriority, after }: { item: Item; showPriority:
   );
 }
 
-function ClaimTags({ item: it, meId }: { item: Item; meId: string }) {
+function ClaimTags({ item: it, meId, owner }: { item: Item; meId: string; owner: boolean }) {
   const claims = it.claims ?? [];
+  // The owner, once past the reveal date, was given these: "From Mom", not "Mom is getting this".
+  if (owner) {
+    const givers = [...new Map(claims.flatMap((c) => c.givers).map((g) => [g.id, g])).values()];
+    return (
+      <div className="actions">
+        {givers.length ? <span className="tag bought">From {joinNames(givers, meId)}</span> : <span className="tag none">Nobody got this one</span>}
+        {it.qty > 1 && !it.openEnded && givers.length > 0 && (
+          <span className="hint">
+            {taken(it)} of the {it.qty} you wanted
+          </span>
+        )}
+      </div>
+    );
+  }
   const tag = (c: Claim) => {
     const qty = it.qty > 1 ? ` (${c.qty})` : "";
     if (c.mine) {
@@ -612,16 +626,6 @@ function Reveal({ view, meId, onPlain }: { view: ListView; meId: string; onPlain
   const allOpen = boxes.every((b) => open.has(b.id));
   return (
     <>
-      {boxes.map((b) => (
-        <div key={b.id} className="unwrap">
-          <div className="inside">{b.inside}</div>
-          {!open.has(b.id) && (
-            <button className={`lid ${opening === b.id ? "opening" : ""}`} onClick={(e) => unwrap(b.id, e)}>
-              <span>Tap to unwrap</span>
-            </button>
-          )}
-        </div>
-      ))}
       {!allOpen && (
         <button
           className="btn"
@@ -633,6 +637,16 @@ function Reveal({ view, meId, onPlain }: { view: ListView; meId: string; onPlain
           Unwrap them all
         </button>
       )}
+      {boxes.map((b) => (
+        <div key={b.id} className="unwrap">
+          <div className="inside">{b.inside}</div>
+          {!open.has(b.id) && (
+            <button className={`lid ${opening === b.id ? "opening" : ""}`} onClick={(e) => unwrap(b.id, e)}>
+              <span>Tap to unwrap</span>
+            </button>
+          )}
+        </div>
+      ))}
       <button className="btn ghost" style={{ alignSelf: "flex-start" }} onClick={onPlain}>
         Show my list as usual
       </button>

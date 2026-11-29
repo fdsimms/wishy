@@ -50,15 +50,6 @@ export function ShareSheet({ view, onChanged, onClose }: { view: ListView; onCha
     }
   };
 
-  const deleteGroup = async (g: Group) => {
-    try {
-      setGroups(await api<Group[]>("DELETE", `/api/groups/${g.id}`));
-      toast(`Deleted the group ${g.name}. Nobody was taken off your list.`);
-    } catch (err) {
-      setError(errorText(err));
-    }
-  };
-
   const share = async (ids: string[]) => {
     setPending(ids);
     try {
@@ -114,9 +105,6 @@ export function ShareSheet({ view, onChanged, onClose }: { view: ListView; onCha
                 <b>{g.name}</b>
                 <span className="hint"> · {g.members.map((m) => m.name).join(", ")}</span>
               </label>
-              <button className="btn ghost small danger" onClick={() => deleteGroup(g)}>
-                Delete
-              </button>
             </div>
           ))}
         </div>
