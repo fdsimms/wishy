@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import type { Item, LinkPreview, ListView, Priority } from "../../../shared/types.ts";
 import { api, errorText } from "../api.ts";
-import { PRIORITY_LABEL, PriceInput, Sheet, filledIn, dollars, parsePrice, useToast } from "../ui.tsx";
+import { PRIORITY_LABEL, PriceInput, Sheet, Thumb, filledIn, dollars, parsePrice, useToast } from "../ui.tsx";
 
 /** Adds an item to the owner's list, or edits one. */
 export function ItemSheet({ listId, item, onSaved, onClose }: { listId: string; item?: Item; onSaved: (v: ListView) => void; onClose: () => void }) {
@@ -14,8 +14,10 @@ export function ItemSheet({ listId, item, onSaved, onClose }: { listId: string; 
   const [notes, setNotes] = useState(item?.notes ?? "");
   // Each link keeps its name, so editing an item doesn't lose a name the owner gave it.
   const [links, setLinks] = useState(item?.links.length ? item.links.map((l) => ({ ...l })) : [{ url: "", label: "" }]);
+  const [image, setImage] = useState(item?.image ?? "");
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
+  const [removing, setRemoving] = useState(false);
   const [filling, setFilling] = useState(false);
   const [fillNote, setFillNote] = useState("");
   const firstLink = useRef("");
@@ -32,6 +34,7 @@ export function ItemSheet({ listId, item, onSaved, onClose }: { listId: string; 
       if (firstLink.current.trim() !== url) return;
       setTitle(p.title);
       if (p.priceCents != null) setPrice(dollars(p.priceCents));
+      setImage(p.image ?? "");
       const site = new URL(url).hostname.replace(/^www\./, "");
       setFillNote(p.priceCents != null ? `Filled in from ${site}. Check it before you save.` : `Filled in the name from ${site}. It didn't list a price, so add one yourself.`);
     } catch (e) {
@@ -54,6 +57,7 @@ export function ItemSheet({ listId, item, onSaved, onClose }: { listId: string; 
       qty: openEnded ? 1 : Number(qty) || 1,
       openEnded,
       notes,
+      image,
       // A link whose address changed gets a fresh name from its site.
       links: links.filter((l) => l.url.trim()).map((l) => ({ url: l.url.trim(), label: item?.links.some((o) => o.url === l.url && o.label === l.label) ? l.label : "" })),
     };
@@ -63,6 +67,21 @@ export function ItemSheet({ listId, item, onSaved, onClose }: { listId: string; 
       onClose();
     } catch (e) {
       setError(errorText(e));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const remove = async () => {
+    if (!item) return;
+    setSaving(true);
+    try {
+      onSaved(await api<ListView>("DELETE", `/api/items/${item.id}`));
+      toast("Removed");
+      onClose();
+    } catch (e) {
+      setError(errorText(e));
+      setRemoving(false);
     } finally {
       setSaving(false);
     }
@@ -102,10 +121,18 @@ export function ItemSheet({ listId, item, onSaved, onClose }: { listId: string; 
         ))}
         {links[0]?.url.trim() && (
           <button className="btn small" style={{ alignSelf: "flex-start" }} onClick={fillIn} disabled={filling}>
-            {filling ? "Reading the page…" : "Fill in the name and price from this link"}
+            {filling ? "Reading the page…" : "Fill in the name, price and picture from this link"}
           </button>
         )}
         {fillNote && <span className="hint">{fillNote}</span>}
+        {image && (
+          <div className="sheet-pic">
+            <Thumb src={image} priority={priority} size={72} />
+            <button className="btn small" onClick={() => setImage("")}>
+              Remove picture
+            </button>
+          </div>
+        )}
         {links.length < 10 && (
           <button className="btn small" style={{ alignSelf: "flex-start" }} onClick={() => setLinks([...links, { url: "", label: "" }])}>
             Add another link
@@ -130,6 +157,8 @@ export function ItemSheet({ listId, item, onSaved, onClose }: { listId: string; 
           ))}
         </div>
       </div>
+      <details className="more" open={qty !== "1" || openEnded}>
+        <summary>More than one of it?</summary>
       {!openEnded && (
         <div className="field">
           <label htmlFor="item-qty">How many?</label>
@@ -139,11 +168,33 @@ export function ItemSheet({ listId, item, onSaved, onClose }: { listId: string; 
       <label className="check">
         <input id="item-open" type="checkbox" checked={openEnded} onChange={(e) => setOpenEnded(e.target.checked)} /> More than one person can get this (e.g. "any book by this author")
       </label>
+      </details>
       <div className="field">
         <label htmlFor="item-notes">Notes</label>
         <textarea id="item-notes" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="e.g. Size M, any color except yellow" />
       </div>
       {error && <p className="error">{error}</p>}
+      {item && (
+        <div className="remove-zone">
+          {removing ? (
+            <div className="inline-confirm">
+              Remove {item.title}? If someone is already getting it, they'll get an email so they can cancel it.
+              <div className="actions">
+                <button className="btn small danger" onClick={remove} disabled={saving}>
+                  Remove
+                </button>
+                <button className="btn small" onClick={() => setRemoving(false)}>
+                  Keep it
+                </button>
+              </div>
+            </div>
+          ) : (
+            <button className="btn ghost danger" style={{ alignSelf: "flex-start" }} onClick={() => setRemoving(true)}>
+              Remove from my list
+            </button>
+          )}
+        </div>
+      )}
     </Sheet>
   );
 }

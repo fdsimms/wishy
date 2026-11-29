@@ -8,22 +8,34 @@ describe("reading a store page", () => {
       <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebPage"},
         {"@type":"Product","name":"HEATTECH Crew &amp; Neck","offers":[{"@type":"Offer","price":"29.90","priceCurrency":"USD"}]}]}</script>
       </head></html>`;
-    expect(parsePreview(html)).toEqual({ title: "HEATTECH Crew & Neck", priceCents: 2990 });
+    expect(parsePreview(html)).toEqual({ title: "HEATTECH Crew & Neck", priceCents: 2990, image: null });
   });
 
   it("falls back to Open Graph, then the page title", () => {
     expect(parsePreview(`<meta content="Le Creuset Dutch Oven" property="og:title"><meta property="product:price:amount" content="1,255.00">`)).toEqual({
       title: "Le Creuset Dutch Oven",
       priceCents: 125500,
+      image: null,
     });
-    expect(parsePreview(`<title>  AeroPress Go\n | REI </title>`)).toEqual({ title: "AeroPress Go | REI", priceCents: null });
+    expect(parsePreview(`<title>  AeroPress Go\n | REI </title>`)).toEqual({ title: "AeroPress Go | REI", priceCents: null, image: null });
   });
 
   it("ignores broken JSON-LD and nonsense prices", () => {
     expect(parsePreview(`<script type="application/ld+json">{nope</script><title>X</title><meta property="og:price:amount" content="free">`)).toEqual({
       title: "X",
       priceCents: null,
+      image: null,
     });
+  });
+
+  it("finds the page's picture, as an https address only", () => {
+    const base = new URL("https://shop.example.com/p/1");
+    expect(parsePreview(`<title>X</title><meta property="og:image" content="/img/a.jpg">`, base).image).toBe("https://shop.example.com/img/a.jpg");
+    expect(parsePreview(`<title>X</title><meta property="og:image" content="http://shop.example.com/a.jpg">`, base).image).toBeNull();
+    expect(parsePreview(`<title>X</title><meta property="og:image" content="javascript:alert(1)">`, base).image).toBeNull();
+    expect(
+      parsePreview(`<script type="application/ld+json">{"@type":"Product","name":"Mug","image":["https://cdn.example.com/m.png"]}</script>`, base).image,
+    ).toBe("https://cdn.example.com/m.png");
   });
 });
 
@@ -60,7 +72,7 @@ describe("fetching a page", () => {
     const base = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
     const open = new Agent();
     try {
-      expect(await fetchPreview(`${base}/old`, open)).toEqual({ title: "Wool socks", priceCents: 2600 });
+      expect(await fetchPreview(`${base}/old`, open)).toEqual({ title: "Wool socks", priceCents: 2600, image: null });
       await expect(fetchPreview(`${base}/image`, open)).rejects.toThrow(/Couldn't read/);
       await expect(fetchPreview(`${base}/loop`, open)).rejects.toThrow(/Couldn't read/);
       await expect(fetchPreview(`${base}/missing`, open)).rejects.toThrow(/Couldn't read/);

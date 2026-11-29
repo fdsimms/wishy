@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { Budget, Person, ShoppingView, Stage } from "../../../shared/types.ts";
 import { api, errorText } from "../api.ts";
-import { Avatar, PriceInput, TopBar, confetti, dollars, joinNames, money, parsePrice, pick, useToast } from "../ui.tsx";
+import { Avatar, Nothing, PriceInput, TopBar, confetti, dollars, joinNames, money, parsePrice, pick, useToast } from "../ui.tsx";
 
 const STAGES: Stage[] = ["ordered", "arrived", "wrapped"];
 const STAGE_LABEL: Record<Stage, [string, string]> = { ordered: ["📦", "Ordered"], arrived: ["🏠", "Arrived"], wrapped: ["🎁", "Wrapped"] };
@@ -74,7 +74,11 @@ export function Shopping() {
         Everything you're getting, for everyone, and what you plan to spend. Only you see this page.
       </p>
       <div className="stack" style={{ marginTop: 16 }}>
-        {people.length === 0 && <p className="empty">You haven't picked anything yet. Open someone's list and tap "I'll get this".</p>}
+        {people.length === 0 && (
+          <div className="card">
+            <Nothing icon="🛷">The sleigh is empty. Open someone's list and tap "I'll get this" to start filling it.</Nothing>
+          </div>
+        )}
         {people.map((p) => {
           const theirs = gifts.filter((g) => g.for.id === p.id);
           const total = theirs.reduce((n, g) => n + (g.myShareCents ?? 0), 0);
@@ -112,7 +116,7 @@ export function Shopping() {
                   {budget == null ? "Set a budget" : "Change budget"}
                 </button>
               )}
-              {theirs.length === 0 && <p className="empty">Nothing for {p.name} yet.</p>}
+              {theirs.length === 0 && <Nothing icon="🎁">Nothing for {p.name} yet.</Nothing>}
               {theirs.map((g) => (
                 <div key={g.claimId} className="gift">
                   <div className="what">

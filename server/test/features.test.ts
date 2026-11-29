@@ -150,3 +150,20 @@ describe("inviting someone into a group by email", () => {
     expect(res.json[0].members).toEqual([{ id: t.stranger.id, name: "Stranger" }]);
   });
 });
+
+describe("item pictures", () => {
+  it("keeps an https picture through adding and editing, and drops anything else", async () => {
+    const t = await family();
+    const added = await t.frankie.call("POST", `/api/lists/${t.listId}/items`, { title: "Mug", image: "https://cdn.example.com/mug.jpg" });
+    expect(added.json.items[0].image).toBe("https://cdn.example.com/mug.jpg");
+    // A gifter sees the same picture.
+    expect((await t.mum.call("GET", `/api/lists/${t.listId}`)).json.items[0].image).toBe("https://cdn.example.com/mug.jpg");
+    const id = added.json.items[0].id as string;
+    for (const bad of ["http://cdn.example.com/mug.jpg", "javascript:alert(1)", "not a link", 5]) {
+      const res = await t.frankie.call("PATCH", `/api/items/${id}`, { title: "Mug", image: bad });
+      expect(res.json.items.find((i: { id: string }) => i.id === id).image).toBe("");
+    }
+    // The AeroPress, added without a picture, has none.
+    expect(added.json.items.find((i: { title: string }) => i.title === "AeroPress Go").image).toBe("");
+  });
+});

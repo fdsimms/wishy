@@ -3,6 +3,57 @@ import type { Me, Person, Priority } from "../../shared/types.ts";
 
 export const PRIORITY_LABEL: Record<Priority, string> = { really: "Really want", like: "Would like", idea: "Just an idea" };
 
+/** How much someone wants something, as a badge: a heart for the ones they really want. The words stay, so it never relies on color. */
+export function PriorityBadge({ priority }: { priority: Priority }) {
+  return (
+    <span className={`prio-pill ${priority}`}>
+      {priority === "really" && <span aria-hidden="true">♥</span>}
+      {PRIORITY_LABEL[priority]}
+    </span>
+  );
+}
+
+/** A little wrapped present, drawn once and used on the sign-in screen, in empty states and as a stand-in for a missing picture. */
+export function GiftBox({ size = 64, className = "" }: { size?: number; className?: string }) {
+  return (
+    <svg className={`gb ${className}`} width={size} height={size} viewBox="0 0 64 64" aria-hidden="true">
+      <rect x="9" y="28" width="46" height="29" rx="4" fill="var(--gb-box, var(--ribbon))" />
+      <rect x="9" y="28" width="46" height="8" rx="3" fill="#000" opacity="0.1" />
+      <rect x="5" y="20" width="54" height="12" rx="4" fill="var(--gb-box, var(--ribbon))" />
+      <rect x="5" y="20" width="54" height="12" rx="4" fill="#fff" opacity="0.14" />
+      <rect x="28" y="20" width="8" height="37" fill="var(--gb-rib, var(--cap))" />
+      <path d="M32 20 C22 4 8 8 13 17 C16 22 27 21 32 20Z" fill="var(--gb-rib, var(--cap))" />
+      <path d="M32 20 C42 4 56 8 51 17 C48 22 37 21 32 20Z" fill="var(--gb-rib, var(--cap))" />
+      <circle cx="32" cy="20" r="4.5" fill="#000" opacity="0.18" />
+    </svg>
+  );
+}
+
+/** What a list says when there's nothing on it yet: a little picture and a friendly line, not a gray sentence. */
+export function Nothing({ icon = "🎁", children }: { icon?: string; children: ReactNode }) {
+  return (
+    <div className="nothing">
+      <span className="nothing-icon" aria-hidden="true">
+        {icon}
+      </span>
+      <p>{children}</p>
+    </div>
+  );
+}
+
+/** An item's picture, or a stand-in present tinted by how much it's wanted. A picture that won't load falls back to the stand-in. */
+export function Thumb({ src, priority, size = 88 }: { src: string; priority: Priority; size?: number }) {
+  const [broken, setBroken] = useState(false);
+  useEffect(() => setBroken(false), [src]);
+  return src && !broken ? (
+    <img className="thumb" src={src} alt="" width={size} height={size} loading="lazy" referrerPolicy="no-referrer" onError={() => setBroken(true)} />
+  ) : (
+    <span className={`thumb ph ${priority}`} style={{ width: size, height: size }} aria-hidden="true">
+      <GiftBox size={size * 0.6} />
+    </span>
+  );
+}
+
 export function money(cents: number | null | undefined): string {
   if (cents == null) return "";
   return cents % 100 === 0 ? `$${cents / 100}` : `$${(cents / 100).toFixed(2)}`;

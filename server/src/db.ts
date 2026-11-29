@@ -136,6 +136,10 @@ const MIGRATIONS = [
   ALTER TABLE groups ADD COLUMN auto_share INTEGER NOT NULL DEFAULT 0;
   ALTER TABLE list_viewers ADD COLUMN via_group TEXT REFERENCES groups(id) ON DELETE CASCADE;
   `,
+  `
+  -- A picture of the item: the address of an image on the store's site, found by "Fill in".
+  ALTER TABLE items ADD COLUMN image TEXT NOT NULL DEFAULT '';
+  `,
 ];
 
 export function openDb(path: string): DB {
