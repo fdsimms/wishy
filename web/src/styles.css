@@ -93,8 +93,10 @@ button, input, select, textarea { overflow-wrap: normal; }
 .brand { flex: none; white-space: nowrap; display: inline-flex; align-items: center; gap: var(--s-2); min-height: 44px; font-family: var(--font-display); font-weight: 800; font-size: var(--fs-lg); letter-spacing: -0.01em; color: var(--ink); text-decoration: none; }
 .brand .logo, .hero .logo { color: var(--berry); }
 /* Your name in the top bar opens the account menu, which floats, so it gets the one shadow. */
-.account { position: relative; min-width: 0; }
-.who { display: inline-flex; align-items: center; gap: var(--s-2); max-width: 100%; min-height: 44px; padding: 0 var(--s-2); margin-right: calc(-1 * var(--s-2)); border: 0; border-radius: var(--r-sm); background: transparent; font-size: var(--fs-sm); color: var(--muted); }
+/* The account menu sizes to the name, and only a long name shrinks (with "…") to keep "Wishy" whole.
+   A flex row, not max-width: 100%, which made even "Dad" shrink. */
+.account { position: relative; display: flex; min-width: 0; }
+.who { display: inline-flex; align-items: center; gap: var(--s-2); min-width: 0; min-height: 44px; padding: 0 var(--s-2); margin-right: calc(-1 * var(--s-2)); border: 0; border-radius: var(--r-sm); background: transparent; font-size: var(--fs-sm); color: var(--muted); }
 .who:hover, .who[aria-expanded="true"] { background: var(--surface-2); color: var(--ink); }
 .who-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .menu { position: absolute; right: calc(-1 * var(--s-2)); top: calc(100% + var(--s-1)); z-index: 15; width: max-content; min-width: 14rem; max-width: min(20rem, calc(100vw - 2 * var(--s-4))); padding: var(--s-1) 0; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-sm); box-shadow: var(--float); }
@@ -103,6 +105,9 @@ button, input, select, textarea { overflow-wrap: normal; }
 .menu [role="menuitem"] { display: flex; align-items: center; gap: var(--s-3); width: 100%; min-height: 44px; padding: 0 var(--s-4); border: 0; background: transparent; color: var(--ink); font-size: var(--fs-sm); font-weight: 600; text-align: left; }
 .menu [role="menuitem"] .icon { color: var(--muted); }
 .menu [role="menuitem"]:hover, .menu [role="menuitem"]:focus-visible { background: var(--surface-2); outline: none; }
+/* Deleting your account: last, apart from the rest, in the color for deleting. */
+.menu [role="menuitem"].danger { margin-top: var(--s-1); border-top: 1px solid var(--line); color: var(--berry); }
+.menu [role="menuitem"].danger .icon { color: var(--berry); }
 .back { display: inline-flex; align-items: center; gap: var(--s-1); min-height: 44px; margin: calc(-1 * var(--s-3)) 0 0 calc(-1 * var(--s-1)); font-size: var(--fs-sm); font-weight: 600; text-decoration: none; }
 .avatar { flex: none; width: var(--s, 2.5rem); height: var(--s, 2.5rem); border-radius: 50%; display: grid; place-items: center; background: var(--c); color: #fff; font-weight: 600; font-size: calc(var(--s, 2.5rem) * 0.42); line-height: 1; }
 
@@ -176,6 +181,8 @@ button, input, select, textarea { overflow-wrap: normal; }
 .banner-text { display: flex; flex-direction: column; gap: var(--s-1); min-width: 0; }
 .inline-confirm { display: flex; flex-direction: column; gap: var(--s-3); padding: var(--s-3) var(--s-4); background: var(--surface-2); border-radius: var(--r-sm); }
 /* A message for someone to send by hand: set apart like a quote, and easy to select whole. */
+/* A short list of plain sentences, like what deleting an account does. */
+.plainlist { display: flex; flex-direction: column; gap: var(--s-2); margin: 0; padding-left: var(--s-5); }
 .message { padding: var(--s-3); background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-sm); user-select: all; -webkit-user-select: all; }
 .toast { position: fixed; left: 50%; transform: translateX(-50%); top: calc(var(--s-4) + env(safe-area-inset-top, 0px)); z-index: 30; max-width: calc(100% - 32px); padding: var(--s-3) var(--s-4); border-radius: var(--r-sm); background: var(--ink); color: var(--bg); box-shadow: var(--float); font-size: var(--fs-sm); cursor: pointer; }
 .nothing { display: flex; flex-direction: column; align-items: center; gap: var(--s-2); padding: var(--s-5) var(--s-4); text-align: center; color: var(--muted); }

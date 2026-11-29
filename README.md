@@ -44,6 +44,9 @@ Christmas wishlists for family and friends, at [frankiesimms.com/wishy](https://
   people and whatever nobody got you; before it, it copies everything, so it can't tell what was
   bought. If next year's list already exists, it opens that one.
 - Delete a list from Edit list. Anyone who had marked gifts on it gets an email listing them.
+- Delete your account from the menu on your name. Your lists go (with the same email to anyone who'd
+  marked gifts on them), you come off everyone else's lists and groups, gifts only you were getting
+  become available again, and ones you were splitting stay with the others.
 - Reveal dates start at midnight New York time (`APP_TZ` in `fly.toml`).
 
 Signing in is by email: a link, or a 6-digit code from the same email for when it's opened on
