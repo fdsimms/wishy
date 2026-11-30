@@ -241,10 +241,24 @@ function itemFields(body: Record<string, unknown>) {
     category: category(body.category),
     qty: count(body.qty, "How many"),
     openEnded: body.openEnded ? 1 : 0,
+    exact: exact(body),
     links: JSON.stringify(cleanLinks(body.links)),
     image: cleanImage(body.image),
     emoji: cleanEmoji(body.emoji),
   };
+}
+
+/**
+ * Whether the owner only wants this exact one. Left out of the body it's undefined, so an edit from an
+ * out-of-date copy of the app keeps what the item has. "Any book by this author" and "this exact one" say opposite things.
+ */
+function exact(body: Record<string, unknown>): 0 | 1 | undefined {
+  if (body.openEnded) {
+    if (body.exact) throw new HttpError(400, "An item can't be both an exact one and something more than one person can get. Pick one.");
+    return 0;
+  }
+  if (body.exact === undefined) return undefined;
+  return body.exact ? 1 : 0;
 }
 
 /**
@@ -317,9 +331,9 @@ export function addItem(db: DB, userId: string, listId: string, body: Record<str
     // New items go on top.
     const { min } = db.prepare("SELECT COALESCE(MIN(position), 0) AS min FROM items WHERE list_id = ?").get(listId) as { min: number };
     db.prepare(
-      `INSERT INTO items (id, list_id, title, notes, price_cents, priority, category, qty, open_ended, links, image, emoji, draft, position, occasion_id, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    ).run(id, listId, f.title, f.notes, f.priceCents, f.priority, f.category ?? "", f.qty, f.openEnded, f.links, f.image, f.emoji, draft, min - 1, occasion, now(), now());
+      `INSERT INTO items (id, list_id, title, notes, price_cents, priority, category, qty, open_ended, exact, links, image, emoji, draft, position, occasion_id, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    ).run(id, listId, f.title, f.notes, f.priceCents, f.priority, f.category ?? "", f.qty, f.openEnded, f.exact ?? 0, f.links, f.image, f.emoji, draft, min - 1, occasion, now(), now());
     if (audience) setAudience(db, id, audience);
     if (!draft) announceItem(db, listId, id, now());
     return id;
@@ -349,9 +363,9 @@ export function addItems(db: DB, userId: string, listId: string, items: unknown)
     fields.forEach((f, i) => {
       const id = newId();
       db.prepare(
-        `INSERT INTO items (id, list_id, title, notes, price_cents, priority, category, qty, open_ended, links, image, emoji, position, occasion_id, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      ).run(id, listId, f.title, f.notes, f.priceCents, f.priority, f.category ?? "", f.qty, f.openEnded, f.links, f.image, f.emoji, min - fields.length + i, occasionIds[i], now(), now());
+        `INSERT INTO items (id, list_id, title, notes, price_cents, priority, category, qty, open_ended, exact, links, image, emoji, position, occasion_id, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      ).run(id, listId, f.title, f.notes, f.priceCents, f.priority, f.category ?? "", f.qty, f.openEnded, f.exact ?? 0, f.links, f.image, f.emoji, min - fields.length + i, occasionIds[i], now(), now());
       const a = audiences[i];
       if (a) setAudience(db, id, a);
       announceItem(db, listId, id, now());
@@ -380,8 +394,8 @@ export function updateItem(db: DB, userId: string, itemId: string, body: Record<
     const wasDraft = !!(db.prepare("SELECT draft FROM items WHERE id = ?").get(itemId) as { draft: number }).draft;
     if (occasion !== undefined) db.prepare("UPDATE items SET occasion_id = ? WHERE id = ?").run(occasion, itemId);
     db.prepare(
-      "UPDATE items SET title = ?, notes = ?, price_cents = ?, priority = ?, category = COALESCE(?, category), qty = ?, open_ended = ?, links = ?, image = ?, emoji = ?, updated_at = ? WHERE id = ?",
-    ).run(f.title, f.notes, f.priceCents, f.priority, f.category ?? null, f.qty, f.openEnded, f.links, f.image, f.emoji, now(), itemId);
+      "UPDATE items SET title = ?, notes = ?, price_cents = ?, priority = ?, category = COALESCE(?, category), qty = ?, open_ended = ?, exact = COALESCE(?, exact), links = ?, image = ?, emoji = ?, updated_at = ? WHERE id = ?",
+    ).run(f.title, f.notes, f.priceCents, f.priority, f.category ?? null, f.qty, f.openEnded, f.exact ?? null, f.links, f.image, f.emoji, now(), itemId);
     if (draft !== undefined) db.prepare("UPDATE items SET draft = ? WHERE id = ?").run(draft, itemId);
     if (audience) setAudience(db, itemId, audience);
     // An idea put on the list is a new thing for anyone watching it.
@@ -758,8 +772,8 @@ export function carryOver(db: DB, userId: string, listId: string, today: string,
       newOccasion.set(o.id, copy);
     }
     const items = db
-      .prepare("SELECT id, title, notes, price_cents, priority, category, qty, open_ended, links, image, emoji, restricted, draft, position, occasion_id FROM items WHERE list_id = ? AND removed_at IS NULL ORDER BY position")
-      .all(listId) as { id: string; title: string; notes: string; price_cents: number | null; priority: string; category: string; qty: number; open_ended: number; links: string; image: string; emoji: string; restricted: number; draft: number; position: number; occasion_id: string | null }[];
+      .prepare("SELECT id, title, notes, price_cents, priority, category, qty, open_ended, exact, links, image, emoji, restricted, draft, position, occasion_id FROM items WHERE list_id = ? AND removed_at IS NULL ORDER BY position")
+      .all(listId) as { id: string; title: string; notes: string; price_cents: number | null; priority: string; category: string; qty: number; open_ended: number; exact: number; links: string; image: string; emoji: string; restricted: number; draft: number; position: number; occasion_id: string | null }[];
     let copied = 0;
     for (const it of items) {
       const revealed = itemSeesGifts(list, occasions.find((o) => o.id === it.occasion_id)?.revealOn ?? null, userId, today);
@@ -767,9 +781,9 @@ export function carryOver(db: DB, userId: string, listId: string, today: string,
       if (qty <= 0) continue;
       const copy = newId();
       db.prepare(
-        `INSERT INTO items (id, list_id, title, notes, price_cents, priority, category, qty, open_ended, links, image, emoji, restricted, draft, position, occasion_id, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      ).run(copy, id, it.title, it.notes, it.price_cents, it.priority, it.category, qty, it.open_ended, it.links, it.image, it.emoji, it.restricted, it.draft, it.position, it.occasion_id ? (newOccasion.get(it.occasion_id) ?? null) : null, now(), now());
+        `INSERT INTO items (id, list_id, title, notes, price_cents, priority, category, qty, open_ended, exact, links, image, emoji, restricted, draft, position, occasion_id, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      ).run(copy, id, it.title, it.notes, it.price_cents, it.priority, it.category, qty, it.open_ended, it.exact, it.links, it.image, it.emoji, it.restricted, it.draft, it.position, it.occasion_id ? (newOccasion.get(it.occasion_id) ?? null) : null, now(), now());
       // An item kept from some people stays kept from them next year.
       db.prepare("INSERT INTO item_audience (item_id, user_id) SELECT ?, user_id FROM item_audience WHERE item_id = ?").run(copy, it.id);
       copied++;

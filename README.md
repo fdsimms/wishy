@@ -94,8 +94,10 @@ Christmas wishlists for family and friends, at [frankiesimms.com/wishy](https://
   become available again, and ones you were splitting stay with the others.
 - A short tour, "How Wishy works", opens the first time someone signs in (and once for everyone who
   signed up before it existed). Seven steps, written for people who don't use many apps: make your
-  list, share it, gifts stay a surprise, pick a gift, Your shopping. It opens again from the menu on
-  your name, or the button at the bottom of the home screen.
+  list, share it, gifts stay a surprise, pick a gift, Your shopping. Each step after the first has a
+  practice to try: its buttons work like the real ones ("Add something", the people to share with,
+  "I'll get this", Ordered and Arrived), but nothing in it is saved or sent. It opens again from the
+  menu on your name, or the button at the bottom of the home screen.
 - "Hide gift details" (menu on your name) blurs what a gift is and who is getting it, in case someone
   is looking at your screen: on Your shopping and on other people's lists, including claims, gifts
   not on the list, ideas and comments. It is a choice for that device (kept in the browser, not on the

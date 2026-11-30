@@ -585,6 +585,7 @@ const publishBody = (it: Item) => ({
   priority: it.priority,
   qty: it.qty,
   openEnded: it.openEnded,
+  exact: it.exact,
   image: it.image,
   emoji: it.emoji,
   links: it.links,
@@ -599,7 +600,7 @@ const isTaken = (it: Item) => !it.openEnded && taken(it) >= it.qty;
  * stretched over the card (styles.css, ".tappable"), so links inside still work on their own.
  */
 function ItemBody({ item: it, showPriority, secret, occasion, onOpen }: { item: Item; showPriority: boolean; secret?: boolean; occasion: string; onOpen?: () => void }) {
-  const eyebrow = showPriority || it.openEnded || !!it.category || !!occasion;
+  const eyebrow = showPriority || it.openEnded || it.exact || !!it.category || !!occasion;
   // On someone else's list, what the item is can be hidden (account menu, "Hide gift details").
   const hide = secret ? "gift-private" : undefined;
   return (
@@ -612,6 +613,7 @@ function ItemBody({ item: it, showPriority, secret, occasion, onOpen }: { item: 
             {occasion && <span>For {occasion}</span>}
             {it.category && <span className={hide}>{CATEGORY_LABEL[it.category]}</span>}
             {it.openEnded && <span>More than one person can get this</span>}
+            {it.exact && <span>Exact one only</span>}
           </span>
         )}
         {it.draft && (
@@ -641,6 +643,7 @@ function ItemBody({ item: it, showPriority, secret, occasion, onOpen }: { item: 
           </span>
         </div>
         {it.notes && <div className={hide ? `notes ${hide}` : "notes"}>{it.notes}</div>}
+        {it.exact && !onOpen && <div className="hint">Please don't swap it for something similar.</div>}
         {it.links.length > 0 && (
           <div className={hide ? `links ${hide}` : "links"}>
             {it.links.map((l, i) => (
