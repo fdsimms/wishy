@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import type { ClaimStatus, Me, Person, Priority, Stage } from "../../shared/types.ts";
-import { isBusy, subscribeBusy } from "./api.ts";
+import { BASE, isBusy, subscribeBusy } from "./api.ts";
 import { setChristmasLook, useChristmasLook } from "./season.ts";
 
 export const PRIORITY_LABEL: Record<Priority, string> = { really: "Really want", like: "Would like", idea: "Just an idea" };
@@ -110,7 +110,7 @@ export function Thumb({ src, size = 72, secret }: { src: string; size?: number; 
   useEffect(() => setBroken(false), [src]);
   if (!src || broken) return null;
   const style = { "--t": `${size / 16}rem` } as React.CSSProperties;
-  return <img className={secret ? "thumb gift-private" : "thumb"} style={style} src={src} alt="" width={size} height={size} loading="lazy" referrerPolicy="no-referrer" onError={() => setBroken(true)} />;
+  return <img className={secret ? "thumb gift-private" : "thumb"} style={style} src={src.startsWith("/") ? BASE + src : src} alt="" width={size} height={size} loading="lazy" referrerPolicy="no-referrer" onError={() => setBroken(true)} />;
 }
 
 export function money(cents: number | null | undefined): string {

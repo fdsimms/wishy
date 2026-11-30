@@ -32,7 +32,7 @@ export function setup(start = new Date(2026, 11, 1, 12)) {
       const json = await res.json();
       return { status: res.status, json };
     };
-    return { ...user, call };
+    return { ...user, call, cookie };
   };
 
   return { db, app, mailer, clock, person };

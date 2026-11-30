@@ -298,6 +298,17 @@ const MIGRATIONS = [
   -- exact = 1: the owner only wants this exact one (this model, color, size), not something similar.
   ALTER TABLE items ADD COLUMN exact INTEGER NOT NULL DEFAULT 0;
   `,
+  `
+  -- Pictures people add to items from their own photos. An item's image is then /api/pictures/<id>.
+  -- user_id has no foreign key on purpose: someone who looks after a list adds pictures to it, and
+  -- deleting their account must not blank the owner's items. Unused ones are swept after a day.
+  CREATE TABLE pictures (
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL,
+    data BLOB NOT NULL,
+    created_at TEXT NOT NULL
+  );
+  `,
 ];
 
 export function openDb(path: string): DB {
