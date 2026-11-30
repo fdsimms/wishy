@@ -558,6 +558,19 @@ export function Sheet({ title, onClose, action, closeLabel = "Cancel", children 
     document.body.style.overflow = "hidden";
     if (scrollbar > 0) document.body.style.paddingRight = `${scrollbar}px`;
     box.current?.focus();
+    // iOS doesn't shrink the page for the keyboard: it pans it, so a tall sheet ended up with two
+    // scrollers (the page and the sheet's body). Fitting the backdrop to the visible area keeps the
+    // sheet above the keyboard, and its body is the only thing left to scroll.
+    const vv = window.visualViewport;
+    const root = document.documentElement.style;
+    const fit = () => {
+      if (!vv) return;
+      root.setProperty("--vv-h", `${vv.height}px`);
+      root.setProperty("--vv-top", `${vv.offsetTop}px`);
+    };
+    fit();
+    vv?.addEventListener("resize", fit);
+    vv?.addEventListener("scroll", fit);
     const key = (e: KeyboardEvent) => {
       if (e.key === "Escape") return close.current();
       if (e.key !== "Tab" || !box.current) return;
@@ -577,6 +590,10 @@ export function Sheet({ title, onClose, action, closeLabel = "Cancel", children 
     window.addEventListener("keydown", key);
     return () => {
       window.removeEventListener("keydown", key);
+      vv?.removeEventListener("resize", fit);
+      vv?.removeEventListener("scroll", fit);
+      root.removeProperty("--vv-h");
+      root.removeProperty("--vv-top");
       document.body.style.overflow = before.overflow;
       document.body.style.paddingRight = before.paddingRight;
       if (opener && document.contains(opener)) opener.focus();

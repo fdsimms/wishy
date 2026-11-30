@@ -263,6 +263,8 @@ export function Home() {
             Make a group, like Family, and everyone in it sees each other's lists.
           </p>
         )}
+      </div>
+      <div className="group">
         {/* The tour, for anyone who wants to see it again and hasn't found it under their name. */}
         <button className="listcard" onClick={account.tour}>
           <span className="iconchip small" aria-hidden="true">

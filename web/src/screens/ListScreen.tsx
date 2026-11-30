@@ -10,7 +10,7 @@ import { CategoryGroups } from "../CategoryGroups.tsx";
 import { ItemSheet } from "../sheets/ItemSheet.tsx";
 import { BulkSheet } from "../sheets/BulkSheet.tsx";
 import { ShareSheet } from "../sheets/ShareSheet.tsx";
-import { OffListSheet, IdeaSheet, PaidButton, TrackingButton } from "../sheets/GiftSheets.tsx";
+import { EditOffListSheet, OffListSheet, IdeaSheet, PaidButton, TrackingButton } from "../sheets/GiftSheets.tsx";
 import { ListSettingsSheet } from "../sheets/ListSettingsSheet.tsx";
 import { SavedIdeaSheet } from "../sheets/SavedIdeaSheet.tsx";
 import { KeeperBanner } from "../sheets/KeptSheets.tsx";
@@ -18,7 +18,7 @@ import { AboutCard, AboutSheet } from "../sheets/AboutSheet.tsx";
 import { ThankYous } from "../sheets/ThankYous.tsx";
 import { ChangeDayButton, TakeButton, dayLabel, type Day } from "../sheets/DaySheet.tsx";
 
-type SheetState = { kind: "item"; item?: Item; category?: string } | { kind: "bulk" } | { kind: "share" } | { kind: "offlist" } | { kind: "idea" } | { kind: "saved" } | { kind: "settings" } | { kind: "about" } | null;
+type SheetState = { kind: "item"; item?: Item; category?: string } | { kind: "bulk" } | { kind: "share" } | { kind: "offlist" } | { kind: "editOffList"; gift: OffListGift } | { kind: "idea" } | { kind: "saved" } | { kind: "settings" } | { kind: "about" } | null;
 
 export function ListScreen({ id, share }: { id: string; share?: boolean }) {
   const me = useMe();
@@ -497,9 +497,19 @@ export function ListScreen({ id, share }: { id: string; share?: boolean }) {
                 </div>
                 {!view.isOwner && <span className="price">{money(o.priceCents)}</span>}
                 {o.mine && gifter && (
-                  <button className="btn ghost small danger" onClick={() => run("POST", `/api/claims/${o.id}/leave`, undefined, "Removed")}>
-                    Remove
-                  </button>
+                  <div className="actions">
+                    <button className="btn ghost small" onClick={() => setSheet({ kind: "editOffList", gift: o })}>
+                      Edit
+                    </button>
+                    {o.status === "getting" && (
+                      <button className="btn ghost small" onClick={() => run("PATCH", `/api/claims/${o.id}`, { status: "bought" }, "Marked as bought.")}>
+                        Mark as bought
+                      </button>
+                    )}
+                    <button className="btn ghost small danger" onClick={() => run("POST", `/api/claims/${o.id}/leave`, undefined, "Removed")}>
+                      Remove
+                    </button>
+                  </div>
                 )}
               </div>
             ))}
@@ -563,6 +573,7 @@ export function ListScreen({ id, share }: { id: string; share?: boolean }) {
       {sheet?.kind === "bulk" && <BulkSheet listId={view.id} onSaved={setView} onClose={() => setSheet(null)} />}
       {sheet?.kind === "share" && <ShareSheet view={view} onChanged={setView} onClose={() => setSheet(null)} />}
       {sheet?.kind === "settings" && <ListSettingsSheet view={view} onSaved={setView} onClose={() => setSheet(null)} />}
+      {sheet?.kind === "editOffList" && <EditOffListSheet gift={sheet.gift} onSaved={setView} onClose={() => setSheet(null)} />}
       {sheet?.kind === "offlist" && <OffListSheet view={view} onSaved={setView} onClose={() => setSheet(null)} />}
       {sheet?.kind === "idea" && <IdeaSheet view={view} onSaved={setView} onClose={() => setSheet(null)} />}
       {sheet?.kind === "saved" && <SavedIdeaSheet person={view.owner} onSaved={load} onClose={() => setSheet(null)} />}

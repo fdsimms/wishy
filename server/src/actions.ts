@@ -555,6 +555,20 @@ export function updateClaim(db: DB, userId: string, claimId: string, body: Recor
   }
   if (status === "getting") tracking = "";
   db.prepare("UPDATE claims SET status = ?, stage = ?, paid_cents = ?, tracking = ? WHERE id = ?").run(status, stage, paid, tracking, claimId);
+  // A gift that isn't on the list has no item to take these from, so the givers can change them here.
+  if (body.title !== undefined || body.note !== undefined || body.priceCents !== undefined) {
+    if (c.item_id) throw new HttpError(400, "The name, note and price of a gift on the list come from the list itself.");
+    const title = body.title !== undefined ? text(body.title, "What you got", 120, true) : undefined;
+    const note = body.note !== undefined ? text(body.note, "The note", 300) : undefined;
+    const price = body.priceCents !== undefined ? cents(body.priceCents) : undefined;
+    db.prepare("UPDATE claims SET title = COALESCE(?, title), note = COALESCE(?, note), price_cents = CASE WHEN ? THEN ? ELSE price_cents END WHERE id = ?").run(
+      title ?? null,
+      note ?? null,
+      price === undefined ? 0 : 1,
+      price ?? null,
+      claimId,
+    );
+  }
   // Changing the day on a gift for an item that was left for the giver to place. Anyone giving it can.
   const day = dayFrom(db, c.list_id, body);
   if (day !== undefined && c.item_id && (db.prepare("SELECT either FROM items WHERE id = ?").get(c.item_id) as { either: number }).either) db.prepare("UPDATE claims SET occasion_pick = ? WHERE id = ?").run(day, claimId);
