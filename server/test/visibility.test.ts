@@ -78,6 +78,20 @@ describe("what a list's owner sees", () => {
     expect(json.offList[0].title).toBe("Cascadia board game");
   });
 
+  it("never tells the owner what a gift cost, even after the reveal date", async () => {
+    const t = await giftEverything();
+    await t.dad.call("POST", `/api/lists/${t.listId}/offlist`, { title: "Pottery class", priceCents: 8765 });
+    t.clock.now = new Date(2026, 11, 27, 9);
+    const { json } = await t.frankie.call("GET", `/api/lists/${t.listId}`);
+    expect(json.seesGifts).toBe(true);
+    expect(json.offList.map((o: { title: string }) => o.title)).toContain("Pottery class");
+    for (const o of json.offList) expect(o.priceCents).toBeNull();
+    expect(JSON.stringify(json)).not.toMatch(/8765|4217/);
+    // The people giving it still see it.
+    const { json: seen } = await t.mum.call("GET", `/api/lists/${t.listId}`);
+    expect(seen.offList.find((o: { title: string }) => o.title === "Pottery class").priceCents).toBe(8765);
+  });
+
   it("never shows a list with no reveal date", async () => {
     const t = await giftEverything();
     await t.frankie.call("PATCH", `/api/lists/${t.listId}`, { revealOn: null });

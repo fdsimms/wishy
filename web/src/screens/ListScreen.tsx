@@ -495,7 +495,7 @@ export function ListScreen({ id, share }: { id: string; share?: boolean }) {
                     {o.note ? ` · ${o.note}` : ""}
                   </div>
                 </div>
-                <span className="price">{money(o.priceCents)}</span>
+                {!view.isOwner && <span className="price">{money(o.priceCents)}</span>}
                 {o.mine && gifter && (
                   <button className="btn ghost small danger" onClick={() => run("POST", `/api/claims/${o.id}/leave`, undefined, "Removed")}>
                     Remove
