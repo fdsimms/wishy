@@ -264,7 +264,11 @@ export function listView(db: DB, list: ListRow, viewerId: string, today: string)
     items,
     about: aboutOf(db, list.owner_id),
   };
-  if (keeper) view.keeper = true;
+  if (keeper) {
+    view.keeper = true;
+    const offer = db.prepare("SELECT email FROM kept_invites WHERE person_id = ?").get(list.owner_id) as { email: string } | undefined;
+    if (offer) view.offeredTo = offer.email;
+  }
   // Comments are the gifters' own: the owner never gets them, not even after the reveal date.
   if (!isOwner) {
     view.buying = buyingOf(db, list.id, viewerId);
@@ -317,6 +321,18 @@ export function sharedGroupNames(db: DB, viewerId: string, otherId: string): str
     )
     .all(viewerId, viewerId, otherId, otherId) as { name: string }[];
   return rows.map((r) => r.name);
+}
+
+/** The lists offered to this person, by the address they signed in with. */
+export function keptOffers(db: DB, userId: string): { personId: string; name: string; from: string }[] {
+  const rows = db
+    .prepare(
+      `SELECT k.person_id, p.name AS name, f.name AS from_name, f.email AS from_email FROM kept_invites k
+       JOIN users u ON u.email = k.email JOIN users p ON p.id = k.person_id JOIN users f ON f.id = k.invited_by
+       WHERE u.id = ? AND u.kept = 0 ORDER BY k.created_at, k.rowid`,
+    )
+    .all(userId) as { person_id: string; name: string | null; from_name: string | null; from_email: string }[];
+  return rows.map((r) => ({ personId: r.person_id, name: r.name ?? "", from: r.from_name || r.from_email }));
 }
 
 export function homeView(db: DB, userId: string, today: string, ymdOf: (d: Date) => string): HomeView {
@@ -376,6 +392,7 @@ export function homeView(db: DB, userId: string, today: string, ymdOf: (d: Date)
       notBought: gifts.filter((g) => g.status === "getting").length,
       saved: (db.prepare("SELECT COUNT(*) AS n FROM saved_ideas WHERE user_id = ?").get(userId) as { n: number }).n,
     },
+    offers: keptOffers(db, userId),
   };
 }
 

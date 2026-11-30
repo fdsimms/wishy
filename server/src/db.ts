@@ -335,6 +335,18 @@ const MIGRATIONS = [
     WHERE occasion_pick IS NULL AND item_id IN (SELECT id FROM items WHERE either = 0 AND list_id IN (SELECT list_id FROM occasions));
   UPDATE items SET either = 1, occasion_id = NULL WHERE list_id IN (SELECT list_id FROM occasions);
   `,
+  `
+  -- A list kept for someone who doesn't use Wishy yet, offered to them by email. Nothing moves until they
+  -- accept it while signed in with this address: then their lists and everything on them become theirs
+  -- (see acceptKept). One offer per person.
+  CREATE TABLE kept_invites (
+    person_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+    email TEXT NOT NULL COLLATE NOCASE,
+    invited_by TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    created_at TEXT NOT NULL
+  );
+  CREATE INDEX kept_invites_email ON kept_invites(email);
+  `,
 ];
 
 export function openDb(path: string): DB {

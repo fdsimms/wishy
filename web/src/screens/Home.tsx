@@ -7,7 +7,7 @@ import { go } from "../route.ts";
 import { HomeListsSkeleton } from "../skeletons.tsx";
 import { NewListSheet } from "../sheets/NewListSheet.tsx";
 import { GroupsSheet } from "../sheets/GroupsSheet.tsx";
-import { KeptLists, NewKeptSheet } from "../sheets/KeptSheets.tsx";
+import { KeptLists, NewKeptSheet, OfferedLists } from "../sheets/KeptSheets.tsx";
 import { DrawCards } from "../sheets/DrawSheets.tsx";
 
 export function Home() {
@@ -301,6 +301,7 @@ export function Home() {
             </>
           )}
           {nudge}
+          {home && <OfferedLists offers={home.offers} onChanged={load} />}
           <DrawCards draws={draws ?? []} />
           {home && (sharedFirst ? (
             <>

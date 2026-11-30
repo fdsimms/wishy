@@ -193,6 +193,8 @@ export interface ListView {
    * like an owner, and you see what's been bought like everyone else. Absent otherwise.
    */
   keeper?: true;
+  /** On a list you look after: the address you offered it to, if it's waiting to be accepted. */
+  offeredTo?: string;
   /** The groups you and the list's owner are both in. Always empty on your own list. */
   ownerGroups: string[];
   /** Your own watching and done-buying choices. Absent on your own list. */
@@ -222,6 +224,8 @@ export interface HomeView {
     keeper: boolean;
   }[];
   shopping: { gifts: number; people: number; notBought: number; saved: number };
+  /** Lists someone has been keeping for you, waiting for you to take them over. */
+  offers: { personId: string; name: string; from: string }[];
 }
 
 export interface ShoppingGift {

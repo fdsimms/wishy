@@ -3,7 +3,7 @@ import { cors } from "hono/cors";
 import { getCookie, setCookie, deleteCookie } from "hono/cookie";
 import type { DB } from "./db.ts";
 import { HttpError } from "./errors.ts";
-import { type Mailer, drawEmail, accountDeletedEmail, groupInviteEmail, inviteEmail, itemChangedEmail, listDeletedEmail, signInEmail } from "./mail.ts";
+import { type Mailer, drawEmail, accountDeletedEmail, groupInviteEmail, inviteEmail, itemChangedEmail, listDeletedEmail, signInEmail, takeoverEmail } from "./mail.ts";
 import * as auth from "./auth.ts";
 import * as act from "./actions.ts";
 import { aboutsFor, giftableList, getList, canView, budgetsOf, groupsOf, homeView, listView, peopleOf, person, savedIdeasOf, shoppingView, todayIn } from "./views.ts";
@@ -359,6 +359,33 @@ export function createApp(db: DB, mailer: Mailer, config: Config) {
   });
   app.put("/api/kept/:id/keepers", async (c) => {
     act.setKeepers(db, me(c).id, c.req.param("id"), (await body(c)).userIds);
+    return c.json({ ok: true });
+  });
+  // Offer a kept list to the person it's for. They take it over by accepting it once signed in.
+  app.post("/api/kept/:id/invite", async (c) => {
+    const keeper = me(c);
+    const email = auth.normalizeEmail((await body(c)).email);
+    const who = act.offerKept(db, keeper.id, c.req.param("id"), email);
+    const user = auth.findUserByEmail(db, email) ?? auth.createUser(db, email, now(), { invitedBy: keeper.id, suggestedName: who.name });
+    const { token } = auth.issueLoginToken(db, user.id, now(), auth.INVITE_DAYS * 86400_000);
+    try {
+      await mailer.send(takeoverEmail(email, keeper.name || keeper.email, linkTo(`signin/${token}`), config.webUrl, keeper.email));
+    } catch (e) {
+      console.error("Couldn't send an offer:", e);
+      throw new HttpError(502, `The list is offered to ${email}, but the email didn't send. Ask them to sign in at ${config.webUrl} with that address.`);
+    }
+    return c.json({ ok: true });
+  });
+  app.delete("/api/kept/:id/invite", (c) => {
+    act.cancelKeptOffer(db, me(c).id, c.req.param("id"));
+    return c.json({ ok: true });
+  });
+  app.post("/api/offers/:id/accept", (c) => {
+    act.acceptKept(db, me(c).id, c.req.param("id"), today(), ymdOf);
+    return c.json({ ok: true });
+  });
+  app.post("/api/offers/:id/decline", (c) => {
+    act.declineKept(db, me(c).id, c.req.param("id"));
     return c.json({ ok: true });
   });
   app.delete("/api/kept/:id", (c) => {
