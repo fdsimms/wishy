@@ -84,6 +84,8 @@ export interface Item {
   qty: number;
   /** "Any book by this author": more than one person can get it, so it's never used up. */
   openEnded: boolean;
+  /** The owner only wants this exact one (this model, color, size), so gifters shouldn't swap in something similar. */
+  exact: boolean;
   links: Link[];
   /** A picture of it (an https address on the store's site), or "" for none. */
   image: string;

@@ -294,6 +294,10 @@ const MIGRATIONS = [
     PRIMARY KEY (group_id, a_id, b_id)
   );
   `,
+  `
+  -- exact = 1: the owner only wants this exact one (this model, color, size), not something similar.
+  ALTER TABLE items ADD COLUMN exact INTEGER NOT NULL DEFAULT 0;
+  `,
 ];
 
 export function openDb(path: string): DB {

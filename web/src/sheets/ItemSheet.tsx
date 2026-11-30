@@ -14,6 +14,7 @@ export function ItemSheet({ listId, listTitle, occasions, item, people, forName,
   const [priority, setPriority] = useState<Priority>(item?.priority ?? "like");
   const [qty, setQty] = useState(String(item?.qty ?? 1));
   const [openEnded, setOpenEnded] = useState(item?.openEnded ?? false);
+  const [exact, setExact] = useState(item?.exact ?? false);
   const [notes, setNotes] = useState(item?.notes ?? "");
   // Each link keeps its name, so editing an item doesn't lose a name the owner gave it.
   const [links, setLinks] = useState(item?.links.length ? item.links.map((l) => ({ ...l })) : [{ url: "", label: "" }]);
@@ -69,6 +70,7 @@ export function ItemSheet({ listId, listTitle, occasions, item, people, forName,
       ...(occasions.length ? { occasion } : {}),
       qty: openEnded ? 1 : Number(qty) || 1,
       openEnded,
+      exact,
       notes,
       image,
       // Icons aren't picked anymore; an item keeps the one it had.
@@ -215,6 +217,21 @@ export function ItemSheet({ listId, listTitle, occasions, item, people, forName,
             ? `${forName ? "Only the people who look after the list" : "Only you"} can see a draft. Nobody else knows it's there. Uncheck this when you want it on ${yourList}.`
             : `A draft stays off ${yourList}, so nobody can see it or get it yet.`}</span>
       </div>
+      <div className="field">
+        <label className="check">
+          <input
+            id="item-exact"
+            type="checkbox"
+            checked={exact}
+            onChange={(e) => {
+              setExact(e.target.checked);
+              if (e.target.checked) setOpenEnded(false);
+            }}
+          />{" "}
+          I only want this exact one
+        </label>
+        <span className="hint">Use the notes and link to say which one (the model, color or size). People will see "Please don't swap it for something similar."</span>
+      </div>
       <details className="more" open={qty !== "1" || openEnded}>
         <summary>More than one of it?</summary>
         {!openEnded && (
@@ -224,7 +241,10 @@ export function ItemSheet({ listId, listTitle, occasions, item, people, forName,
           </div>
         )}
         <label className="check">
-          <input id="item-open" type="checkbox" checked={openEnded} onChange={(e) => setOpenEnded(e.target.checked)} /> More than one person can get this (e.g. "any book by this author")
+          <input id="item-open" type="checkbox" checked={openEnded} onChange={(e) => {
+            setOpenEnded(e.target.checked);
+            if (e.target.checked) setExact(false);
+          }} /> More than one person can get this (e.g. "any book by this author")
         </label>
       </details>
       {people.length > 0 && (
