@@ -107,10 +107,26 @@ export function Nothing({ icon = "gift", children }: { icon?: IconName; children
  */
 export function Thumb({ src, size = 72, secret }: { src: string; size?: number; secret?: boolean }) {
   const [broken, setBroken] = useState(false);
+  const [big, setBig] = useState(false);
   useEffect(() => setBroken(false), [src]);
   if (!src || broken) return null;
   const style = { "--t": `${size / 16}rem` } as React.CSSProperties;
-  return <img className={secret ? "thumb gift-private" : "thumb"} style={style} src={src.startsWith("/") ? BASE + src : src} alt="" width={size} height={size} loading="lazy" referrerPolicy="no-referrer" onError={() => setBroken(true)} />;
+  const url = src.startsWith("/") ? BASE + src : src;
+  const img = <img className={secret ? "thumb gift-private" : "thumb"} style={secret ? style : undefined} src={url} alt="" width={size} height={size} loading="lazy" referrerPolicy="no-referrer" onError={() => setBroken(true)} />;
+  // With "Hide gift details" on, the picture stays hidden, so there's nothing to enlarge.
+  if (secret) return img;
+  return (
+    <>
+      <button type="button" className="thumbbtn" style={style} onClick={() => setBig(true)} aria-label="Enlarge picture">
+        {img}
+      </button>
+      {big && (
+        <Sheet title="Picture" onClose={() => setBig(false)} closeLabel={null} action={<button className="btn primary" onClick={() => setBig(false)}>Close</button>}>
+          <img className="bigpic" src={url} alt="" referrerPolicy="no-referrer" />
+        </Sheet>
+      )}
+    </>
+  );
 }
 
 export function money(cents: number | null | undefined): string {
