@@ -17,7 +17,7 @@ import { AboutCard, AboutSheet } from "../sheets/AboutSheet.tsx";
 import { ThankYous } from "../sheets/ThankYous.tsx";
 import { ChangeDayButton, TakeButton, dayLabel, type Day } from "../sheets/DaySheet.tsx";
 
-type SheetState = { kind: "item"; item?: Item } | { kind: "bulk" } | { kind: "share" } | { kind: "offlist" } | { kind: "idea" } | { kind: "saved" } | { kind: "settings" } | { kind: "about" } | null;
+type SheetState = { kind: "item"; item?: Item; category?: string } | { kind: "bulk" } | { kind: "share" } | { kind: "offlist" } | { kind: "idea" } | { kind: "saved" } | { kind: "settings" } | { kind: "about" } | null;
 
 export function ListScreen({ id, share }: { id: string; share?: boolean }) {
   const me = useMe();
@@ -455,7 +455,7 @@ export function ListScreen({ id, share }: { id: string; share?: boolean }) {
           </div>
         )}
 
-        {!revealing && open.length > 0 && (grouped && categories.length > 0 && !arranging ? <CategoryGroups groups={groupByCategory(open)} card={card} /> : <div className={`items${arranging ? " arranging" : ""}`}>{open.map(card)}</div>)}
+        {!revealing && open.length > 0 && (grouped && categories.length > 0 && !arranging ? <CategoryGroups groups={groupByCategory(open)} card={card} onAdd={editor ? (key) => setSheet({ kind: "item", category: key }) : undefined} /> : <div className={`items${arranging ? " arranging" : ""}`}>{open.map(card)}</div>)}
       </div>
 
       {owner && !arranging && <ThankYous view={view} meId={me.id} run={run} />}
@@ -555,7 +555,7 @@ export function ListScreen({ id, share }: { id: string; share?: boolean }) {
 
       {gifter && view.comments && <Comments comments={view.comments} newIds={newIds} ownerName={ownerName} run={run} listId={view.id} />}
 
-      {sheet?.kind === "item" && <ItemSheet listId={view.id} listTitle={view.title} occasions={view.occasions} item={sheet.item} people={view.people} forName={view.keeper ? ownerName : undefined} onSaved={setView} onClose={() => setSheet(null)} />}
+      {sheet?.kind === "item" && <ItemSheet listId={view.id} listTitle={view.title} occasions={view.occasions} item={sheet.item} category={sheet.category} people={view.people} forName={view.keeper ? ownerName : undefined} onSaved={setView} onClose={() => setSheet(null)} />}
       {sheet?.kind === "about" && <AboutSheet personId={view.owner.id} name={ownerName} own={owner} about={view.about} onSaved={load} onClose={() => setSheet(null)} />}
       {sheet?.kind === "bulk" && <BulkSheet listId={view.id} onSaved={setView} onClose={() => setSheet(null)} />}
       {sheet?.kind === "share" && <ShareSheet view={view} onChanged={setView} onClose={() => setSheet(null)} />}
