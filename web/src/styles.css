@@ -374,6 +374,22 @@ button, input, select, textarea { overflow-wrap: normal; }
 .tour-pic { display: flex; flex-direction: column; justify-content: center; gap: var(--s-3); min-width: 0; padding: var(--s-4); background: var(--surface-2); border-radius: var(--r); pointer-events: none; user-select: none; -webkit-user-select: none; }
 .tour-pic .item, .tour-pic .group, .tour-pic .banner, .tour-pic .card { background: var(--surface); }
 .tour-pic .item.taken { background: transparent; }
+/* A practice (Practice): the same picture, but its buttons work. What to try is at its top, so on a
+   short screen it shows first, and any room left over is at the bottom. */
+.tour-pic.live { justify-content: flex-start; pointer-events: auto; user-select: auto; -webkit-user-select: auto; }
+.tour-try { display: flex; align-items: flex-start; gap: var(--s-2); font-size: var(--fs-sm); color: var(--ink); }
+.tour-try .icon { flex: none; margin-top: 1px; color: var(--pine); }
+.tour-try.tried .icon { color: var(--ink); }
+/* Each state in one grid cell, only the current one showing (Swap). A hidden state inherits the
+   step's own visibility when it's the current one, so a step that isn't showing stays hidden. */
+.tour-swap { display: grid; grid-template-columns: minmax(0, 1fr); }
+.tour-swap > * { grid-area: 1 / 1; display: flex; flex-direction: column; gap: var(--s-3); min-width: 0; }
+.tour-swap > :not(.on) { visibility: hidden; }
+.tour-add { display: flex; flex-direction: column; gap: var(--s-3); }
+.tour-menu .tour-swap { width: 100%; }
+.tour-menu .tour-swap > * { align-items: flex-end; }
+.tour-menu .menu [role="menuitem"].off { color: var(--muted); }
+.tour-menu .menu [role="menuitem"].off:hover { background: transparent; }
 .tour-words { display: flex; flex-direction: column; gap: var(--s-3); }
 .tour-title { font-size: var(--fs-lg); font-weight: 600; color: var(--ink); }
 .tour-hero { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--s-2); flex: 1; margin: calc(-1 * var(--s-4)); padding: var(--s-6) var(--s-5); border-radius: var(--r); background: var(--hero); color: #dcebe2; text-align: center; font-size: var(--fs-sm); }

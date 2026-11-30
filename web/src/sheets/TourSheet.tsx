@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Avatar, GiftProgress, Icon, Logo, PeoplePicker, PriorityBadge, Sheet, useMe } from "../ui.tsx";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { Avatar, GiftProgress, Icon, Logo, PeoplePicker, PriorityBadge, Sheet, confettiFrom, joinNames, useMe, type GiftStep } from "../ui.tsx";
 
 /**
  * How Wishy works, a step at a time. It opens by itself the first time someone gets in (App.tsx) and
@@ -8,14 +8,21 @@ import { Avatar, GiftProgress, Icon, Logo, PeoplePicker, PriorityBadge, Sheet, u
  * Written for people who don't use many apps: one idea per step, the buttons named exactly as the
  * app names them, Back as well as Next, and the step it's on in words beside them. The words come
  * before the picture, so on a small phone with big text what to do is on screen without scrolling.
- * Each picture is made of the app's own pieces, so it looks like what they'll see, but nothing in it
- * can be tapped. Nothing moves from one step to the next: the sheet is as tall as the tallest step,
- * and every picture starts where the others do (styles.css, "The tour").
+ *
+ * Each picture is made of the app's own pieces, so it looks like what they'll see, and from the
+ * second step on it's a practice (`Practice`): its buttons work the way the real ones do, so they
+ * can try "I'll get this" before doing it for real. Nothing in a practice is saved or sent, and it
+ * starts over each time the tour opens. A line at its top says what to try and, once they have,
+ * what that did. Trying is never required: Next always works.
+ *
+ * Nothing moves from one step to the next: the sheet is as tall as the tallest step, and every
+ * picture starts where the others do (styles.css, "The tour"). Trying something doesn't move
+ * anything either: each state a part of a picture can be in sits in the same spot (`Swap`), so the
+ * picture is as tall as its tallest state from the start.
  */
 export function TourSheet({ onClose }: { onClose: () => void }) {
-  const me = useMe();
   const [at, setAt] = useState(0);
-  const steps = STEPS(me.name);
+  const steps = STEPS;
   const last = at === steps.length - 1;
   const box = useRef<HTMLDivElement>(null);
   const next = useRef<HTMLButtonElement>(null);
@@ -33,9 +40,10 @@ export function TourSheet({ onClose }: { onClose: () => void }) {
     box.current?.closest(".sheet-body")?.scrollTo(0, 0);
   }, [at]);
 
-  // The arrow keys move between steps too.
+  // The arrow keys move between steps too, except in a practice's text box, where they move the cursor.
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
+      if ((e.target as HTMLElement).closest?.("input, textarea, select")) return;
       if (e.key === "ArrowRight" && !last) goTo(at + 1);
       else if (e.key === "ArrowLeft") goTo(at - 1);
     };
@@ -82,7 +90,7 @@ export function TourSheet({ onClose }: { onClose: () => void }) {
               </h2>
               {s.text}
             </div>
-            <Picture>{s.pic}</Picture>
+            {s.pic}
           </section>
         ))}
       </div>
@@ -94,7 +102,7 @@ export function TourSheet({ onClose }: { onClose: () => void }) {
   );
 }
 
-/** A picture of part of the app. It's only a picture: hidden from screen readers, and nothing in it can be tapped or reached with Tab. */
+/** A picture of part of the app that's only a picture: hidden from screen readers, and nothing in it can be tapped or reached with Tab. */
 function Picture({ children }: { children: ReactNode }) {
   return (
     <div className="tour-pic" aria-hidden="true" ref={(el) => el?.setAttribute("inert", "")}>
@@ -103,165 +111,347 @@ function Picture({ children }: { children: ReactNode }) {
   );
 }
 
+/**
+ * A picture to try things in. `ask` is what to try; once `tried`, `said` takes its place and says
+ * what that did. A screen reader reads the line out when it changes.
+ */
+function Practice({ ask, said, tried, children }: { ask: ReactNode; said: ReactNode; tried: boolean; children: ReactNode }) {
+  return (
+    <div className="tour-pic live" role="group" aria-label="Practice. Nothing here is saved.">
+      <div aria-hidden="true">
+        <Swap at={tried ? 1 : 0}>
+          <p className="tour-try">
+            <Icon name="arrow-down" size={18} />
+            <span>
+              <b>Try it:</b> {ask}
+            </span>
+          </p>
+          <p className="tour-try tried">
+            <Icon name="check" size={18} />
+            <span>{said}</span>
+          </p>
+        </Swap>
+      </div>
+      <p className="sr-only" aria-live="polite">
+        {tried ? said : <>Try it: {ask}</>}
+      </p>
+      {children}
+    </div>
+  );
+}
+
+/**
+ * Every state a part of a picture can be in, in one spot, with only the one at `at` showing. It's
+ * as tall as the tallest of them, so changing state doesn't move what's below it. When it changes,
+ * the new state is scrolled into view, since on a short phone it can be below the bottom of the sheet.
+ */
+function Swap({ at, children }: { at: number; children: ReactNode[] }) {
+  const box = useRef<HTMLDivElement>(null);
+  const first = useRef(true);
+  useEffect(() => {
+    if (first.current) return void (first.current = false);
+    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    box.current?.querySelector(":scope > .on")?.scrollIntoView({ block: "nearest", behavior: still ? "auto" : "smooth" });
+  }, [at]);
+  return (
+    <div className="tour-swap" ref={box}>
+      {children.map((c, i) => (
+        <div key={i} className={i === at ? "on" : ""}>
+          {c}
+        </div>
+      ))}
+    </div>
+  );
+}
+
 // Made-up people for the pictures. Their ids only pick their colors.
 const GRANDMA = { id: "tour-grandma", name: "Grandma" };
 const JOE = { id: "tour-joe", name: "Uncle Joe" };
 const SAM = { id: "tour-sam-1", name: "Sam" };
+const PEOPLE = [GRANDMA, JOE, SAM];
 
-const STEPS = (name: string): { title: string; text: ReactNode; pic: ReactNode }[] => [
+/** An item card like the ones on a list. */
+function Item({ title, price, notes, eyebrow, tags, actions, taken }: { title: string; price?: string; notes?: string; eyebrow?: ReactNode; tags?: ReactNode; actions?: ReactNode; taken?: boolean }) {
+  return (
+    <div className={`item${taken ? " taken" : ""}`}>
+      <div className="itext">
+        {eyebrow && <span className="eyebrow">{eyebrow}</span>}
+        <div className="head">
+          <h3>{title}</h3>
+          {price && <span className="price">{price}</span>}
+        </div>
+        {notes && <div className="notes">{notes}</div>}
+      </div>
+      {tags && <div className="tags">{tags}</div>}
+      {actions && <div className="actions">{actions}</div>}
+    </div>
+  );
+}
+
+/** "Add something", the box for its name, and the new thing on the list. */
+function AddPractice() {
+  const [open, setOpen] = useState(false);
+  const [text, setText] = useState("");
+  const [added, setAdded] = useState("");
+  const input = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (open) input.current?.focus();
+  }, [open]);
+
+  const add = (e: FormEvent) => {
+    e.preventDefault();
+    const title = text.trim();
+    if (!title) return input.current?.focus();
+    setAdded(title);
+    setText("");
+    setOpen(false);
+  };
+  const addButton = (
+    <button type="button" className="btn primary full" onClick={() => setOpen(true)}>
+      Add something
+    </button>
+  );
+
+  return (
+    <Practice ask={<>tap "Add something", type what you'd like, then tap "Add to my list".</>} said={<>"{added}" is on your list. On your real list, everyone you share it with would see it.</>} tried={!!added}>
+      {/* Like the real thing: "Add something" opens a form over the list, and saving shows the list again. */}
+      <Swap at={open ? 1 : added ? 2 : 0}>
+        <>
+          {addButton}
+          <Slippers />
+        </>
+        <form className="tour-add" onSubmit={add}>
+          <div className="field">
+            <label htmlFor="tour-add-title">What is it?</label>
+            <input id="tour-add-title" ref={input} value={text} onChange={(e) => setText(e.target.value)} placeholder="e.g. Wool hiking socks" autoComplete="off" />
+          </div>
+          <button className="btn primary full">Add to my list</button>
+        </form>
+        <>
+          {addButton}
+          <Item title={added} />
+        </>
+      </Swap>
+    </Practice>
+  );
+}
+
+const Slippers = () => <Item title="Warm slippers" price="$40" notes="Size 9, in gray" eyebrow={<PriorityBadge priority="really" />} />;
+
+/** The people picker from Share, checking for real. */
+function SharePractice() {
+  const [chosen, setChosen] = useState<string[]>([]);
+  const people = PEOPLE.filter((p) => chosen.includes(p.id));
+  return (
+    <Practice ask={<>check the people who should see your list.</>} said={<>{joinNames(people)} would get an email with a link to your list.</>} tried={people.length > 0}>
+      <PeoplePicker label="Who can see your list" people={PEOPLE} chosen={chosen} onToggle={(id, on) => setChosen(on ? [...chosen, id] : chosen.filter((c) => c !== id))} />
+    </Practice>
+  );
+}
+
+/** The same item, as its owner sees it and as someone buying for them does. */
+function SurprisePractice() {
+  const [as, setAs] = useState<"you" | "grandma">("you");
+  const [tried, setTried] = useState(false);
+  const pick = (to: "you" | "grandma") => {
+    setAs(to);
+    if (to === "grandma") setTried(true);
+  };
+  return (
+    <Practice ask={<>tap "What Grandma sees" to look at your list the way Grandma would.</>} said={<>Grandma can see that Uncle Joe is getting your slippers. You can't, until December 26.</>} tried={tried}>
+      <div className="seg" role="group" aria-label="Whose view of your list">
+        <button type="button" className={as === "you" ? "on" : ""} aria-pressed={as === "you"} onClick={() => pick("you")}>
+          What you see
+        </button>
+        <button type="button" className={as === "grandma" ? "on" : ""} aria-pressed={as === "grandma"} onClick={() => pick("grandma")}>
+          What Grandma sees
+        </button>
+      </div>
+      <Swap at={as === "you" ? 0 : 1}>
+        <Item title="Warm slippers" price="$40" />
+        <Item title="Warm slippers" price="$40" tags={<span className="status other">Uncle Joe is getting this</span>} />
+      </Swap>
+    </Practice>
+  );
+}
+
+/** "I'll get this" on someone's list, and taking it back. */
+function ClaimPractice() {
+  const [mine, setMine] = useState(false);
+  return (
+    <Practice ask={<>tap "I'll get this" on Uncle Joe's cookbook.</>} said={<>You're getting this. Everyone else now sees that it's taken, but Uncle Joe can't.</>} tried={mine}>
+      <Swap at={mine ? 1 : 0}>
+        <Item
+          title="Big cookbook"
+          price="$25"
+          tags={<span className="status open">Available</span>}
+          actions={
+            <button
+              type="button"
+              className="btn small primary"
+              onClick={(e) => {
+                confettiFrom(e.currentTarget);
+                setMine(true);
+              }}
+            >
+              I'll get this
+            </button>
+          }
+        />
+        <Item
+          title="Big cookbook"
+          price="$25"
+          tags={<span className="status mine">You're getting this</span>}
+          actions={
+            <button type="button" className="btn ghost small" onClick={() => setMine(false)}>
+              I'm not getting it
+            </button>
+          }
+        />
+      </Swap>
+    </Practice>
+  );
+}
+
+const WHERE: Record<GiftStep, ReactNode> = {
+  none: <>Moved back to not bought.</>,
+  ordered: <>Marked as ordered. When it comes, tap "Arrived".</>,
+  arrived: <>Marked as arrived. Once it's wrapped, tap "Wrapped".</>,
+  wrapped: <>Marked as wrapped. That gift is ready.</>,
+};
+
+/** A gift on Your shopping, moving from not bought to wrapped. */
+function ShoppingPractice() {
+  const [step, setStep] = useState<GiftStep>("none");
+  const [tried, setTried] = useState(false);
+  return (
+    <Practice ask={<>you've ordered Uncle Joe's cookbook, so tap "Ordered".</>} said={WHERE[step]} tried={tried}>
+      <div className="card stack">
+        <div className="gift">
+          <div className="what">
+            <div>Big cookbook</div>
+            <div className="hint">Your share $25</div>
+          </div>
+          <GiftProgress
+            title="Big cookbook"
+            status={step === "none" ? "getting" : "bought"}
+            stage={step === "none" ? null : step}
+            onPick={(to, el) => {
+              // Confetti the first time it's bought, as on the real list.
+              if (step === "none") confettiFrom(el);
+              setStep(to);
+              setTried(true);
+            }}
+          />
+        </div>
+      </div>
+    </Practice>
+  );
+}
+
+/** The menu on your name, where the tour is. */
+function MenuPractice() {
+  const me = useMe();
+  const [open, setOpen] = useState(false);
+  const [found, setFound] = useState(false);
+  return (
+    <Practice ask={<>tap your name, then tap "How Wishy works".</>} said={<>That's where to find this tour again.</>} tried={found}>
+      <div className="tour-menu">
+        <button type="button" className="who" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>
+          <Avatar person={me} size={28} />
+          <span className="who-name">{me.name}</span>
+          <Icon name="chevron-down" size={16} />
+        </button>
+        <Swap at={open ? 1 : 0}>
+          <span />
+          <div className="menu" role="menu" aria-label="Your account">
+            <span role="menuitem" aria-disabled="true" className="off">
+              <Icon name="pencil" size={18} /> Change name
+            </span>
+            <button type="button" role="menuitem" className={found ? "here" : ""} onClick={() => setFound(true)}>
+              <Icon name="help" size={18} /> How Wishy works
+            </button>
+            <span role="menuitem" aria-disabled="true" className="off">
+              <Icon name="log-out" size={18} /> Sign out
+            </span>
+          </div>
+        </Swap>
+      </div>
+    </Practice>
+  );
+}
+
+const STEPS: { title: string; text: ReactNode; pic: ReactNode }[] = [
   {
     title: "Welcome to Wishy",
     text: (
       <>
-        <p>Wishy keeps your family's Christmas lists in one place. Everyone can see what you'd like, and nobody buys the same gift twice.</p>
-        <p>This short tour shows you how it works. You can close it at any time.</p>
+        <p>Wishy keeps your family's Christmas lists in one place, so nobody buys the same gift twice.</p>
+        <p>Try each part of this tour as you go. Nothing you do here is saved.</p>
       </>
     ),
     pic: (
-      <div className="tour-hero">
-        <Logo size={40} />
-        <span className="tour-brand">Wishy</span>
-        <span>Christmas lists for family and friends</span>
-      </div>
+      <Picture>
+        <div className="tour-hero">
+          <Logo size={40} />
+          <span className="tour-brand">Wishy</span>
+          <span>Christmas lists for family and friends</span>
+        </div>
+      </Picture>
     ),
   },
   {
     title: "Make your list",
     text: (
       <p>
-        Your list for this Christmas is ready for you on the home screen. Open it, tap <b>"Add something"</b> and type what you'd like. You can add a
-        price and a link to the store too.
+        Your list for this Christmas is on the home screen. Open it and tap <b>"Add something"</b>. You can add a price and a link to the store
+        too.
       </p>
     ),
-    pic: (
-      <>
-        <span className="btn primary full">Add something</span>
-        <div className="item">
-          <div className="itext">
-            <span className="eyebrow">
-              <PriorityBadge priority="really" />
-            </span>
-            <div className="head">
-              <h3>Warm slippers</h3>
-              <span className="price">$40</span>
-            </div>
-            <div className="notes">Size 9, in gray</div>
-          </div>
-        </div>
-      </>
-    ),
+    pic: <AddPractice />,
   },
   {
     title: "Share it with your family",
     text: (
       <p>
-        On your list, tap <b>"Share"</b>. Check the people who should see it, or type a new person's email address. They get an email with a link
-        that opens your list.
+        On your list, tap <b>"Share"</b>. Check the people who should see it, or type a new person's email address.
       </p>
     ),
-    pic: <PeoplePicker people={[GRANDMA, JOE, SAM]} chosen={[GRANDMA.id, JOE.id]} onToggle={() => {}} />,
+    pic: <SharePractice />,
   },
   {
     title: "Your gifts stay a surprise",
     text: (
       <p>You never see what anyone is getting you, on your list or in an email. On December 26, your list shows you who got you what.</p>
     ),
-    pic: (
-      <div className="banner">
-        <Icon name="eye-off" className="em" size={20} />
-        <div className="banner-text">
-          <p>
-            <b>You won't see what's been bought until December 26.</b> Everyone you share with can.
-          </p>
-        </div>
-      </div>
-    ),
+    pic: <SurprisePractice />,
   },
   {
     title: "Pick a gift for someone",
     text: (
       <p>
-        Lists other people share with you are on the home screen. Open one and tap <b>"I'll get this"</b> under a gift. Everyone else then sees
-        that it's taken, but the person whose list it is never does.
+        Lists other people share with you are on the home screen. Open one and tap <b>"I'll get this"</b> under a gift.
       </p>
     ),
-    pic: (
-      <>
-        <div className="item">
-          <div className="head">
-            <h3>Big cookbook</h3>
-            <span className="price">$25</span>
-          </div>
-          <div className="tags">
-            <span className="status open">Available</span>
-          </div>
-          <div className="actions">
-            <span className="btn small primary">I'll get this</span>
-          </div>
-        </div>
-        <div className="item taken">
-          <div className="head">
-            <h3>Garden gloves</h3>
-            <span className="price">$15</span>
-          </div>
-          <div className="tags">
-            <span className="status other">Grandma is getting this</span>
-          </div>
-        </div>
-      </>
-    ),
+    pic: <ClaimPractice />,
   },
   {
     title: "Keep track of your shopping",
     text: (
       <p>
-        <b>"Your shopping"</b>, on the home screen, shows every gift you're getting. As you go, tap where each one is: Ordered, Arrived or
-        Wrapped.
+        <b>"Your shopping"</b>, on the home screen, shows every gift you're getting. As you go, tap where each one is.
       </p>
     ),
-    pic: (
-      <div className="card stack">
-        <div className="row">
-          <Avatar person={JOE} size={32} />
-          <h3>Uncle Joe</h3>
-        </div>
-        <div className="gift">
-          <div className="what">
-            <div>Big cookbook</div>
-            <div className="hint">Your share $25</div>
-          </div>
-          <GiftProgress title="Big cookbook" status="bought" stage="arrived" onPick={() => {}} />
-        </div>
-      </div>
-    ),
+    pic: <ShoppingPractice />,
   },
   {
     title: "You're ready",
     text: (
       <p>
-        To see this tour again, tap your name at the top of the screen, then tap <b>"How Wishy works"</b> in the menu. It's also at the bottom of
-        the home screen.
+        To see this tour again, tap your name at the top of the screen. It's also at the bottom of the home screen.
       </p>
     ),
-    pic: (
-      <div className="tour-menu">
-        <span className="who">
-          <Avatar person={{ id: "tour-you", name }} size={28} />
-          <span className="who-name">{name}</span>
-          <Icon name="chevron-down" size={16} />
-        </span>
-        <div className="menu">
-          <span role="menuitem">
-            <Icon name="pencil" size={18} /> Change name
-          </span>
-          <span role="menuitem" className="here">
-            <Icon name="help" size={18} /> How Wishy works
-          </span>
-          <span role="menuitem">
-            <Icon name="log-out" size={18} /> Sign out
-          </span>
-        </div>
-      </div>
-    ),
+    pic: <MenuPractice />,
   },
 ];
