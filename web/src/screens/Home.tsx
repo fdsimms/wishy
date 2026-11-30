@@ -245,21 +245,35 @@ export function Home() {
           {groups.length ? "Manage groups" : "New group"}
         </button>
       </div>
-      {groups.length ? (
-        <div className="groupchips">
-          {groups.map((g) => (
-            <button key={g.id} className="chip" onClick={() => setManaging(g.id)}>
-              <Icon name="users" size={15} />
-              {g.name}
-              {g.autoShare ? " · shares lists" : ""}
-            </button>
-          ))}
-        </div>
-      ) : (
-        <p className="hint">
-          Make a group, like Family, and everyone in it sees each other's lists.
-        </p>
-      )}
+      <div className="group">
+        {groups.map((g) => (
+          <button key={g.id} className="listcard" onClick={() => setManaging(g.id)}>
+            <span className="iconchip small" aria-hidden="true">
+              <Icon name="users" size={16} />
+            </span>
+            <span className="meta">
+              <span className="rowtitle">{g.name}</span>
+              {g.autoShare && <span className="sub">Shares lists with its members</span>}
+            </span>
+            <Icon name="chevron-right" className="chev" size={18} />
+          </button>
+        ))}
+        {!groups.length && (
+          <p className="hint" style={{ padding: "var(--s-4)", margin: 0 }}>
+            Make a group, like Family, and everyone in it sees each other's lists.
+          </p>
+        )}
+        {/* The tour, for anyone who wants to see it again and hasn't found it under their name. */}
+        <button className="listcard" onClick={account.tour}>
+          <span className="iconchip small" aria-hidden="true">
+            <Icon name="help" size={16} />
+          </span>
+          <span className="meta">
+            <span className="rowtitle">How Wishy works</span>
+          </span>
+          <Icon name="chevron-right" className="chev" size={18} />
+        </button>
+      </div>
     </div>
   );
 
@@ -307,12 +321,6 @@ export function Home() {
           <div className="home-aside">
             {wide && sharedFirst && shoppingBlock}
             {groupsBlock}
-            {/* The tour, for anyone who wants to see it again and hasn't found it under their name. */}
-            <div className="section">
-              <button className="btn ghost start" onClick={account.tour}>
-                <Icon name="help" size={18} /> How Wishy works
-              </button>
-            </div>
           </div>
         )}
       </div>
