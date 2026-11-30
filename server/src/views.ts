@@ -291,8 +291,9 @@ export function listView(db: DB, list: ListRow, viewerId: string, today: string)
       .filter((c) => c.item_id == null)
       .map((c): OffListGift => {
         const claim = toClaim(c);
-        // What a gift cost is for the people giving. The owner never gets it, not even after the reveal date.
-        return { id: c.id, title: c.title ?? "", priceCents: isOwner ? null : c.price_cents, ...(claim.mine ? { paidCents: c.paid_cents } : {}), note: c.note, givers: claim.givers, status: c.status, mine: claim.mine, ...(isOwner ? { thanked: !!c.thanked_at } : {}) };
+        // What a gift cost is for the people giving it. Nobody else gets it: not the owner (not even after
+        // the reveal date) and not the other people on the list.
+        return { id: c.id, title: c.title ?? "", priceCents: claim.mine ? c.price_cents : null, ...(claim.mine ? { paidCents: c.paid_cents } : {}), note: c.note, givers: claim.givers, status: c.status, mine: claim.mine, ...(isOwner ? { thanked: !!c.thanked_at } : {}) };
       });
     const ideaRows = db.prepare("SELECT id, title, url, suggested_by FROM ideas WHERE list_id = ? ORDER BY created_at, rowid").all(list.id) as {
       id: string;

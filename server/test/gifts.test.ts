@@ -213,7 +213,7 @@ describe("changing a gift that isn't on the list", () => {
     expect(res.status).toBe(200);
     expect(res.json.offList[0]).toMatchObject({ title: "Miniature whisk", priceCents: 1200, note: "Wrapped", paidCents: 1099 });
     const seenByDad = (await t.dad.call("GET", `/api/lists/${t.listId}`)).json.offList[0];
-    expect(seenByDad).toMatchObject({ title: "Miniature whisk", priceCents: 1200 });
+    expect(seenByDad).toMatchObject({ title: "Miniature whisk", priceCents: null });
     expect(seenByDad.paidCents).toBeUndefined();
     const cleared = await t.mum.call("PATCH", `/api/claims/${id}`, { priceCents: null });
     expect(cleared.json.offList[0]).toMatchObject({ title: "Miniature whisk", priceCents: null, paidCents: 1099 });
