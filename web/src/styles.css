@@ -549,6 +549,9 @@ details.more .picker { margin-top: var(--s-3); }
 /* On an owner's item: who it's kept for. */
 .occasion-edit { display: flex; flex-direction: column; gap: var(--s-2); padding: var(--s-3); border: 1px solid var(--line); border-radius: var(--r-sm); }
 .occasion-edit input { width: 100%; min-height: 48px; padding: var(--s-3); background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--r-sm); }
+.occasion-fields { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-3); }
+.settings-group { padding-top: var(--s-4); border-top: 1px solid var(--line); }
+.settings-more { display: flex; flex-direction: column; gap: var(--s-5); padding-top: var(--s-2); }
 .occasion-edit input:focus { outline: none; border-color: var(--pine); box-shadow: 0 0 0 3px color-mix(in srgb, var(--pine) 22%, transparent); }
 .onlyfor { display: inline-flex; align-items: center; gap: var(--s-1); font-size: var(--fs-xs); font-weight: 600; color: var(--muted); }
 details.more > :not(summary) { margin-top: var(--s-2); }
