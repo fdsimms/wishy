@@ -195,23 +195,16 @@ button, input, select, textarea { overflow-wrap: normal; }
 .plainlink { display: inline-flex; align-items: center; min-height: 44px; color: inherit; text-decoration: none; }
 .callout { display: flex; flex-direction: column; gap: var(--s-3); border-color: var(--pine); }
 
-/* ----- Buttons: primary, secondary (.btn), text (.ghost) ----- */
+/* ----- Buttons: primary, secondary (.btn). .ghost is kept as a name but looks like secondary: no link-styled text buttons. ----- */
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: var(--s-2); min-height: 44px; padding: 0 var(--s-4); border-radius: var(--r-sm); border: 1px solid var(--line-strong); background: var(--surface); color: var(--ink); font-size: var(--fs-sm); font-weight: 600; line-height: 1.2; text-align: center; }
 .btn:hover { background: var(--surface-2); }
 .btn.primary { background: var(--pine); border-color: var(--pine); color: var(--pine-ink); }
 .btn.primary:hover { background: var(--pine-hover); border-color: var(--pine-hover); }
 .btn.small { padding: 0 var(--s-3); }
-.btn.ghost { background: transparent; border-color: transparent; color: var(--pine); padding: 0 var(--s-2); }
-.btn.ghost:hover { background: var(--surface-2); }
-.btn.danger { color: var(--berry); }
+.btn.ghost { color: var(--ink); }
+.btn.danger, .btn.ghost.danger { color: var(--berry); }
 .btn.full { width: 100%; }
 .btn:disabled { opacity: 0.45; cursor: not-allowed; }
-/* A text button that starts a line lines its words up with the text above it, not its padding. */
-:is(.card, .item, .section, .banner, .remove-zone, .actions, .row) > .btn.ghost:first-child,
-.budget > .btn.ghost, .gift .stage + .btn.ghost, .stack > .btn.ghost { margin-left: calc(-1 * var(--s-2)); }
-.sechead .btn.ghost { margin-right: calc(-1 * var(--s-2)); }
-.budget > .btn.ghost { align-self: flex-start; }
-/* A button that reads as a link inside a sentence. */
 
 /* ----- Notices ----- */
 .banner { display: flex; gap: var(--s-3); align-items: flex-start; padding: var(--s-3) var(--s-4); background: var(--surface-2); border-radius: var(--r-sm); }
