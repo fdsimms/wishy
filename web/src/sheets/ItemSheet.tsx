@@ -1,16 +1,20 @@
 import { useRef, useState } from "react";
-import { CATEGORIES, type Item, type LinkPreview, type ListView, type MaybeCategory, type Occasion, type Person, type Priority } from "../../../shared/types.ts";
+import { CATEGORIES, CATEGORY_MAX, categoryLabel, type Item, type LinkPreview, type ListView, type MaybeCategory, type Occasion, type Person, type Priority } from "../../../shared/types.ts";
 import { api, errorText } from "../api.ts";
+import { categoriesInUse } from "../viewing.ts";
 import { PictureField } from "./PictureField.tsx";
 import { PRIORITY_LABEL, PeoplePicker, PriceInput, Sheet, filledIn, dollars, parsePrice, useToast } from "../ui.tsx";
 
 /** Adds an item to the owner's list, or edits one. `forName`: whose list it is, when you look after it for them. */
-export function ItemSheet({ listId, listTitle, occasions, item, category: startCategory, people, forName, onSaved, onClose }: { listId: string; listTitle: string; occasions: Occasion[]; item?: Item; category?: string; people: Person[]; forName?: string; onSaved: (v: ListView) => void; onClose: () => void }) {
+export function ItemSheet({ listId, listTitle, occasions, item, category: startCategory, people, usedCategories, forName, onSaved, onClose }: { listId: string; listTitle: string; occasions: Occasion[]; item?: Item; category?: string; people: Person[]; usedCategories: MaybeCategory[]; forName?: string; onSaved: (v: ListView) => void; onClose: () => void }) {
   const toast = useToast();
   const yourList = forName ? `${forName}'s list` : "your list";
   const [title, setTitle] = useState(item?.title ?? "");
   const [price, setPrice] = useState(dollars(item?.priceCents ?? null));
-  const [category, setCategory] = useState<MaybeCategory>(item?.category ?? (startCategory as MaybeCategory | undefined) ?? "");
+  const [category, setCategory] = useState<MaybeCategory>(item?.category ?? startCategory ?? "");
+  // "Something else": the owner types a category of their own. Their other own ones on this list are offered too.
+  const [typing, setTyping] = useState(false);
+  const ownCategories = categoriesInUse(typing ? usedCategories : [...usedCategories, category]).filter((c) => !CATEGORIES.some((p) => p.id === c));
   const [occasion, setOccasion] = useState(item?.occasion ?? (occasions.length ? "any" : ""));
   const [priority, setPriority] = useState<Priority>(item?.priority ?? "like");
   const [qty, setQty] = useState(String(item?.qty ?? 1));
@@ -157,14 +161,29 @@ export function ItemSheet({ listId, listTitle, occasions, item, category: startC
       )}
       <div className="field">
         <label htmlFor="item-category">What kind of thing is it?</label>
-        <select id="item-category" value={category} onChange={(e) => setCategory(e.target.value as MaybeCategory)}>
+        <select
+          id="item-category"
+          value={typing ? "__own__" : category}
+          onChange={(e) => {
+            const typed = e.target.value === "__own__";
+            setTyping(typed);
+            setCategory(typed ? "" : e.target.value);
+          }}
+        >
           <option value="">No category</option>
           {CATEGORIES.map((c) => (
             <option key={c.id} value={c.id}>
               {c.label}
             </option>
           ))}
+          {ownCategories.map((c) => (
+            <option key={c} value={c}>
+              {categoryLabel(c)}
+            </option>
+          ))}
+          <option value={"__own__"}>Something else (type your own)</option>
         </select>
+        {typing && <input id="item-category-own" aria-label="Your own category" value={category} maxLength={CATEGORY_MAX} placeholder="For example: Records" onChange={(e) => setCategory(e.target.value)} autoFocus />}
         <span className="hint">Optional. It lets people show just one kind of thing, like all the books.</span>
       </div>
       <div className="field">

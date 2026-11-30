@@ -4,7 +4,7 @@ import { PICTURE_PATH } from "./pictures.ts";
 import { type ListRow, canEdit, canView, getList, giftableList, isKeeper, ANY_OCCASION, itemSeesGifts, itemVisibleTo, occasionsOf, peopleOf, person, pickSeesGifts, takenQty } from "./views.ts";
 import { announceItem } from "./watching.ts";
 import { currentSeason, listSeason, revealOnForSeason, seasonRevealOn, seasonTitle, titleForSeason } from "./seasons.ts";
-import { ABOUT_FIELDS, CATEGORIES, type Category, type ClaimStatus, type Link, type MaybeCategory, type Priority, type Stage } from "../../shared/types.ts";
+import { ABOUT_FIELDS, CATEGORIES, CATEGORY_MAX, type ClaimStatus, type Link, type MaybeCategory, type Priority, type Stage } from "../../shared/types.ts";
 
 // ===== input checks =====
 
@@ -274,14 +274,23 @@ function exact(body: Record<string, unknown>): 0 | 1 | undefined {
 }
 
 /**
- * An item's category: one from the fixed list, or "" for none. Left out of the body it's undefined, so an
- * edit from an out-of-date copy of the app keeps the category the item has instead of wiping it.
+ * An item's category: one from the list (stored as its id), the owner's own short name for it, or "" for none.
+ * Typing a name the list already has ("book", "Toy or game") gives that category, so there's one of each.
+ * Left out of the body it's undefined, so an edit from an out-of-date copy of the app keeps the category the
+ * item has instead of wiping it.
  */
 function category(v: unknown): MaybeCategory | undefined {
   if (v === undefined) return undefined;
-  if (v === null || v === "") return "";
-  if (typeof v === "string" && CATEGORIES.some((c) => c.id === v)) return v as Category;
-  throw new HttpError(400, "Pick a category from the list, or choose none.");
+  if (v === null) return "";
+  if (typeof v !== "string") throw new HttpError(400, "Pick a category from the list, type your own, or choose none.");
+  const name = v.replace(/\s+/g, " ").trim();
+  if (!name) return "";
+  const lower = name.toLowerCase();
+  const preset = CATEGORIES.find((c) => c.id === lower || c.label.toLowerCase() === lower);
+  if (preset) return preset.id;
+  if (name.length > CATEGORY_MAX) throw new HttpError(400, `Make the category ${CATEGORY_MAX} letters or fewer.`);
+  if (/[<>&"]/.test(name)) throw new HttpError(400, "A category can't have < > & or quotation marks in it.");
+  return name;
 }
 
 /** One emoji, or nothing. Short, starts with a pictograph, and has no letters or markup in it. */

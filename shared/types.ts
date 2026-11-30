@@ -19,9 +19,13 @@ export const CATEGORIES = [
   { id: "other", label: "Other" },
 ] as const;
 export type Category = (typeof CATEGORIES)[number]["id"];
-/** "" is no category. */
-export type MaybeCategory = Category | "";
-export const CATEGORY_LABEL: Record<Category, string> = Object.fromEntries(CATEGORIES.map((c) => [c.id, c.label])) as Record<Category, string>;
+/** A category from the list above (its id), or one the person typed themselves (the words they used). "" is no category. */
+export type MaybeCategory = string;
+/** The longest a category someone types can be. */
+export const CATEGORY_MAX = 30;
+const CATEGORY_LABEL: Record<string, string> = Object.fromEntries(CATEGORIES.map((c) => [c.id, c.label]));
+/** What people read for a category: the list's label, or the person's own words. */
+export const categoryLabel = (category: MaybeCategory) => CATEGORY_LABEL[category] ?? category;
 
 export interface Person {
   id: string;
