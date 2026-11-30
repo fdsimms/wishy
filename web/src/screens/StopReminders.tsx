@@ -1,0 +1,38 @@
+import { useEffect, useRef, useState } from "react";
+import { api, errorText } from "../api.ts";
+import { go } from "../route.ts";
+import { Logo, useTitle } from "../ui.tsx";
+
+/** The "stop these emails" link from a reminder. Works without signing in. */
+export function StopReminders({ token }: { token: string }) {
+  useTitle("Reminder emails");
+  const [state, setState] = useState<"working" | "done" | string>("working");
+  const sent = useRef(false);
+  useEffect(() => {
+    // StrictMode runs effects twice in development; once is enough.
+    if (sent.current) return;
+    sent.current = true;
+    api("POST", "/api/stop-reminders", { token }).then(
+      () => setState("done"),
+      (e) => setState(errorText(e)),
+    );
+  }, [token]);
+  return (
+    <div className="center stack">
+      <Logo size={36} />
+      {state === "working" ? (
+        <p className="hint">One moment…</p>
+      ) : state === "done" ? (
+        <>
+          <h1>You won't get reminder emails anymore</h1>
+          <p className="hint">To turn them back on, sign in to Wishy, tap your name and choose "Send me reminder emails".</p>
+        </>
+      ) : (
+        <p className="error">{state}</p>
+      )}
+      <button className="btn start" onClick={() => go("")}>
+        Open Wishy
+      </button>
+    </div>
+  );
+}

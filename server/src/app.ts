@@ -3,11 +3,13 @@ import { cors } from "hono/cors";
 import { getCookie, setCookie, deleteCookie } from "hono/cookie";
 import type { DB } from "./db.ts";
 import { HttpError } from "./errors.ts";
-import { type Mailer, accountDeletedEmail, groupInviteEmail, inviteEmail, itemChangedEmail, listDeletedEmail, signInEmail } from "./mail.ts";
+import { type Mailer, drawEmail, accountDeletedEmail, groupInviteEmail, inviteEmail, itemChangedEmail, listDeletedEmail, signInEmail } from "./mail.ts";
 import * as auth from "./auth.ts";
 import * as act from "./actions.ts";
-import { getList, canView, budgetsOf, groupsOf, homeView, listView, peopleOf, savedIdeasOf, shoppingView, todayIn } from "./views.ts";
+import { aboutsFor, giftableList, getList, canView, budgetsOf, groupsOf, homeView, listView, peopleOf, person, savedIdeasOf, shoppingView, todayIn } from "./views.ts";
 import { fetchPreview } from "./preview.ts";
+import { currentSeason } from "./seasons.ts";
+import { cancelDraw, drawsOf, runDraw } from "./draws.ts";
 import type { Me, ShoppingView } from "../../shared/types.ts";
 
 export interface Config {
@@ -80,6 +82,8 @@ export function createApp(db: DB, mailer: Mailer, config: Config) {
     const email = auth.normalizeEmail((await body(c)).email);
     let user = auth.findUserByEmail(db, email);
     if (!user && config.adminEmails.has(email)) user = auth.createUser(db, email, now());
+    // Someone whose list others look after never signs in.
+    if (user?.kept) user = undefined;
     // Unknown addresses get the same answer, so the page doesn't say who has an account.
     if (user) {
       const { token, code } = auth.issueLoginToken(db, user.id, now(), auth.SIGN_IN_MINUTES * 60_000);
@@ -117,6 +121,14 @@ export function createApp(db: DB, mailer: Mailer, config: Config) {
     return c.json({ ok: true });
   });
 
+  // "Stop these emails", from the link in a reminder. Works without signing in: the link is the person's own.
+  app.post("/api/stop-reminders", async (c) => {
+    const token = String((await body(c)).token ?? "");
+    const { changes } = db.prepare("UPDATE users SET reminders = 0 WHERE reminder_token = ? AND reminder_token != ''").run(token);
+    if (!changes) throw new HttpError(404, "This link doesn't work. To stop reminder emails, sign in to Wishy, tap your name and choose \"Stop reminder emails\".");
+    return c.json({ ok: true });
+  });
+
   // Everything below needs a signed-in user.
   app.use("/api/*", async (c, next) => {
     const user = auth.sessionUser(db, getCookie(c, COOKIE), now());
@@ -136,7 +148,7 @@ export function createApp(db: DB, mailer: Mailer, config: Config) {
 
   app.get("/api/me", (c) => {
     const u = me(c);
-    const out: Me = { id: u.id, email: u.email, name: u.name || u.suggested_name || u.email.split("@")[0], named: !!u.name, suggestedName: u.suggested_name ?? undefined, tourSeen: !!u.tour_seen_at };
+    const out: Me = { id: u.id, email: u.email, name: u.name || u.suggested_name || u.email.split("@")[0], named: !!u.name, suggestedName: u.suggested_name ?? undefined, tourSeen: !!u.tour_seen_at, reminders: u.reminders !== 0 };
     return c.json(out);
   });
 
@@ -149,6 +161,11 @@ export function createApp(db: DB, mailer: Mailer, config: Config) {
   // The tour of how Wishy works opens by itself until it's been closed once (it can be opened again from the menu).
   app.post("/api/me/tour", (c) => {
     db.prepare("UPDATE users SET tour_seen_at = ? WHERE id = ?").run(now().toISOString(), me(c).id);
+    return c.json({ ok: true });
+  });
+
+  app.put("/api/me/reminders", async (c) => {
+    db.prepare("UPDATE users SET reminders = ? WHERE id = ?").run((await body(c)).on ? 1 : 0, me(c).id);
     return c.json({ ok: true });
   });
 
@@ -167,10 +184,13 @@ export function createApp(db: DB, mailer: Mailer, config: Config) {
 
   app.get("/api/home", (c) => {
     act.ensureSeasonList(db, me(c).id, today(), ymdOf);
-    return c.json(homeView(db, me(c).id));
+    return c.json(homeView(db, me(c).id, today(), ymdOf));
   });
   app.get("/api/shopping", (c) => {
-    const out: ShoppingView = { gifts: shoppingView(db, me(c).id), budgets: budgetsOf(db, me(c).id), saved: savedIdeasOf(db, me(c).id) };
+    // This Christmas's gifts, and what you gave in earlier years, kept apart.
+    const season = currentSeason(today());
+    const all = shoppingView(db, me(c).id, ymdOf);
+    const out: ShoppingView = { gifts: all.filter((g) => g.season >= season), past: all.filter((g) => g.season < season).sort((a, b) => b.season - a.season), budgets: budgetsOf(db, me(c).id), saved: savedIdeasOf(db, me(c).id), about: aboutsFor(db, me(c).id) };
     return c.json(out);
   });
   app.put("/api/budgets/:personId", async (c) => {
@@ -207,6 +227,26 @@ export function createApp(db: DB, mailer: Mailer, config: Config) {
     }
     return c.json(groupsOf(db, owner.id));
   });
+  // Drawing names in a group. Every answer is only the asker's own name drawn.
+  app.get("/api/draws", (c) => c.json(drawsOf(db, me(c).id, currentSeason(today()))));
+  app.put("/api/groups/:id/draw", async (c) => {
+    const u = me(c);
+    const season = currentSeason(today());
+    const again = drawsOf(db, u.id, season).some((d) => d.group.id === c.req.param("id") && d.drawn);
+    const { group, budget, pairs } = runDraw(db, u.id, c.req.param("id"), await body(c), season, now().toISOString());
+    for (const [giver, receiver] of pairs) {
+      const to = db.prepare("SELECT email, kept FROM users WHERE id = ?").get(giver) as { email: string; kept: number };
+      if (to.kept) continue;
+      const listId = giftableListFor(giver, receiver);
+      sendQuietly(drawEmail(to.email, u.name || u.email.split("@")[0], group.name, person(db, receiver).name, budget, listId ? linkTo(`list/${listId}`) : config.webUrl, again, giver === u.id ? undefined : u.email));
+    }
+    return c.json(drawsOf(db, u.id, season));
+  });
+  app.delete("/api/groups/:id/draw", (c) => {
+    cancelDraw(db, me(c).id, c.req.param("id"), currentSeason(today()));
+    return c.json(drawsOf(db, me(c).id, currentSeason(today())));
+  });
+
   app.post("/api/groups/:id/leave", (c) => {
     act.leaveGroup(db, me(c).id, c.req.param("id"));
     return c.json(groupsOf(db, me(c).id));
@@ -247,13 +287,14 @@ export function createApp(db: DB, mailer: Mailer, config: Config) {
   app.post("/api/lists/:id/next-year", (c) => {
     const list = act.ownedList(db, c.req.param("id"), me(c).id);
     // Once a list has rolled over by itself (or was started already), this goes to it instead of making a second.
-    const existing = act.existingNextList(db, me(c).id, list.id, ymdOf);
+    const existing = act.existingNextList(db, list.owner_id, list.id, ymdOf);
     if (existing) return c.json({ id: existing, copied: 0, left: 0, existing: true });
     return c.json(act.carryOver(db, me(c).id, list.id, today()));
   });
   app.delete("/api/lists/:id", (c) => {
     const { list, giftsByEmail } = act.deleteList(db, me(c).id, c.req.param("id"));
-    const name = me(c).name || me(c).email.split("@")[0];
+    // The list's person, who may not be the one deleting it (someone who looks after it).
+    const name = person(db, list.owner_id).name;
     for (const [email, gifts] of giftsByEmail) sendQuietly(listDeletedEmail(email, name, list.title, gifts, linkTo("shopping")));
     // Says nothing about whether anyone had marked gifts: the owner mustn't learn that.
     return c.json({ ok: true });
@@ -271,15 +312,45 @@ export function createApp(db: DB, mailer: Mailer, config: Config) {
     if (email === owner.email.toLowerCase()) throw new HttpError(400, "That's your own email address. Type someone else's.");
     const name = act.text(b.name, "Their name", 40) || null;
     const user = auth.findUserByEmail(db, email) ?? auth.createUser(db, email, now(), { invitedBy: owner.id, suggestedName: name });
+    if (user.kept) throw new HttpError(400, "That address can't be invited.");
     act.addViewer(db, list.id, user.id);
     const { token } = auth.issueLoginToken(db, user.id, now(), auth.INVITE_DAYS * 86400_000);
     try {
-      await mailer.send(inviteEmail(email, owner.name || owner.email, list.title, linkTo(`signin/${token}/${list.id}`), config.webUrl, owner.email));
+      const forName = list.owner_id === owner.id ? undefined : person(db, list.owner_id).name;
+      await mailer.send(inviteEmail(email, owner.name || owner.email, list.title, linkTo(`signin/${token}/${list.id}`), config.webUrl, owner.email, forName));
     } catch (e) {
       console.error("Couldn't send an invite:", e);
       throw new HttpError(502, `Your list is shared with ${email}, but the email didn't send. Ask them to sign in at ${config.webUrl} with that address.`);
     }
     return c.json(viewOf(list.id, owner.id));
+  });
+
+  app.put("/api/claims/:id/thanked", async (c) => {
+    const listId = act.setThanked(db, me(c).id, c.req.param("id"), (await body(c)).thanked, today());
+    return c.json(viewOf(listId, me(c).id));
+  });
+
+  // Sizes and likes: your own, or those of someone whose list you look after.
+  app.put("/api/people/:id/about", async (c) => {
+    act.setAbout(db, me(c).id, c.req.param("id"), await body(c));
+    return c.json({ ok: true });
+  });
+
+  // ===== people whose lists others look after =====
+
+  app.post("/api/kept", async (c) => c.json(act.addKept(db, me(c).id, await body(c), today(), ymdOf)));
+  app.patch("/api/kept/:id", async (c) => {
+    act.renameKept(db, me(c).id, c.req.param("id"), await body(c));
+    return c.json({ ok: true });
+  });
+  app.put("/api/kept/:id/keepers", async (c) => {
+    act.setKeepers(db, me(c).id, c.req.param("id"), (await body(c)).userIds);
+    return c.json({ ok: true });
+  });
+  app.delete("/api/kept/:id", (c) => {
+    const { name, told } = act.removeKept(db, me(c).id, c.req.param("id"));
+    for (const [email, lists] of told) sendQuietly(accountDeletedEmail(email, name, lists, linkTo("shopping"), true));
+    return c.json({ ok: true });
   });
 
   // ===== items =====
@@ -294,20 +365,22 @@ export function createApp(db: DB, mailer: Mailer, config: Config) {
     return c.json({ added: n, view: viewOf(c.req.param("id"), me(c).id) });
   });
 
-  const ownerName = (c: Context<Env>) => me(c).name || me(c).email.split("@")[0];
+  /** The name of the person whose list it is, for emails about it. */
+  const giftableListFor = (giver: string, receiver: string) => giftableList(db, giver, receiver);
+  const ownerName = (listId: string) => person(db, getList(db, listId)!.owner_id).name;
 
   app.patch("/api/items/:id", async (c) => {
     const { item, claimers, dropped } = act.updateItem(db, me(c).id, c.req.param("id"), await body(c));
     const gone = new Set(dropped.map((u) => u.id));
     for (const u of claimers) {
-      sendQuietly(gone.has(u.id) ? itemChangedEmail(u.email, ownerName(c), item.title, true, linkTo("shopping")) : itemChangedEmail(u.email, ownerName(c), item.title, false, linkTo(`list/${item.list_id}`)));
+      sendQuietly(gone.has(u.id) ? itemChangedEmail(u.email, ownerName(item.list_id), item.title, true, linkTo("shopping")) : itemChangedEmail(u.email, ownerName(item.list_id), item.title, false, linkTo(`list/${item.list_id}`)));
     }
     return c.json(viewOf(item.list_id, me(c).id));
   });
 
   app.delete("/api/items/:id", (c) => {
     const { item, claimers } = act.removeItem(db, me(c).id, c.req.param("id"));
-    for (const u of claimers) sendQuietly(itemChangedEmail(u.email, ownerName(c), item.title, true, linkTo("shopping")));
+    for (const u of claimers) sendQuietly(itemChangedEmail(u.email, ownerName(item.list_id), item.title, true, linkTo("shopping")));
     return c.json(viewOf(item.list_id, me(c).id));
   });
 

@@ -1,6 +1,6 @@
 import { type DB, newId, tx } from "./db.ts";
 import { HttpError } from "./errors.ts";
-import { type ListRow, canView, getList, giftableList, itemSeesGifts, itemVisibleTo, occasionsOf, peopleOf, person, takenQty } from "./views.ts";
+import { type ListRow, canEdit, canView, getList, giftableList, isKeeper, itemSeesGifts, itemVisibleTo, occasionsOf, peopleOf, person, takenQty } from "./views.ts";
 import { announceItem } from "./watching.ts";
 import { currentSeason, listSeason, revealOnForSeason, seasonRevealOn, seasonTitle, titleForSeason } from "./seasons.ts";
 import { CATEGORIES, type Category, type ClaimStatus, type Link, type MaybeCategory, type Priority, type Stage } from "../../shared/types.ts";
@@ -76,9 +76,10 @@ function listFor(db: DB, listId: string, userId: string): ListRow {
   return list;
 }
 
+/** A list the user may change: their own, or one they look after for someone (see the keepers table). */
 export function ownedList(db: DB, listId: string, userId: string): ListRow {
   const list = listFor(db, listId, userId);
-  if (list.owner_id !== userId) throw new HttpError(403, "Only the list's owner can change it.");
+  if (!canEdit(db, list, userId)) throw new HttpError(403, "Only the list's owner can change it.");
   return list;
 }
 
@@ -130,9 +131,15 @@ export function createList(db: DB, userId: string, body: Record<string, unknown>
     dateOrNull(body.revealOn),
     now(),
   );
+  // Whoever looks after the person's lists sees each new one.
+  addKeepersAsViewers(db, id, userId);
   // A new list goes straight to anyone in an auto-sharing group with its owner.
   syncGroups(db);
   return id;
+}
+
+function addKeepersAsViewers(db: DB, listId: string, ownerId: string) {
+  db.prepare("INSERT OR IGNORE INTO list_viewers (list_id, user_id, added_at) SELECT ?, keeper_id, ? FROM keepers WHERE person_id = ?").run(listId, now(), ownerId);
 }
 
 export function updateList(db: DB, userId: string, listId: string, body: Record<string, unknown>) {
@@ -201,12 +208,15 @@ function occasionFrom(db: DB, listId: string, body: Record<string, unknown>): st
  * People it's shared with through a group stay: take them off by changing the group.
  */
 export function setViewers(db: DB, userId: string, listId: string, ids: unknown) {
-  ownedList(db, listId, userId);
-  const wanted = connected(db, userId, ids, "to share with");
+  const list = ownedList(db, listId, userId);
+  // The list's own person isn't someone to share it with (a keeper's people include them).
+  const wanted = connected(db, userId, ids, "to share with", true).filter((id) => id !== list.owner_id);
   tx(db, () => {
     const rows = db.prepare("SELECT user_id, via_group FROM list_viewers WHERE list_id = ?").all(listId) as { user_id: string; via_group: string | null }[];
     const current = rows.map((r) => r.user_id);
-    for (const r of rows) if (!r.via_group && !wanted.includes(r.user_id)) db.prepare("DELETE FROM list_viewers WHERE list_id = ? AND user_id = ?").run(listId, r.user_id);
+    // People who look after the list stay on it: they're taken off by changing who looks after it.
+    for (const r of rows)
+      if (!r.via_group && !wanted.includes(r.user_id) && !isKeeper(db, list.owner_id, r.user_id)) db.prepare("DELETE FROM list_viewers WHERE list_id = ? AND user_id = ?").run(listId, r.user_id);
     for (const id of wanted) if (!current.includes(id)) db.prepare("INSERT INTO list_viewers (list_id, user_id, added_at) VALUES (?, ?, ?)").run(listId, id, now());
     // Someone taken off by hand who a group still covers goes back on, as the group's.
     syncGroups(db);
@@ -588,17 +598,24 @@ export function takeIdea(db: DB, userId: string, ideaId: string) {
 
 // ===== groups (a person's own sets of people, for sharing in one tap) =====
 
-function connected(db: DB, userId: string, ids: unknown, what: string): string[] {
+/**
+ * The people asked for, if every one is someone this person knows on Wishy. `signsIn`: only people who use
+ * Wishy themselves, not someone whose list others look after (they can't be shared with or be in a group).
+ */
+function connected(db: DB, userId: string, ids: unknown, what: string, signsIn = false): string[] {
   if (!Array.isArray(ids)) throw new HttpError(400, `Send the people ${what} as a list.`);
-  const known = new Set(peopleOf(db, userId).map((p) => p.id));
+  const people = peopleOf(db, userId);
+  const known = new Set(people.map((p) => p.id));
+  const kept = new Set(people.filter((p) => p.kept).map((p) => p.id));
   const wanted = [...new Set(ids.map(String))];
   for (const id of wanted) if (!known.has(id)) throw new HttpError(400, "You can only add people you've shared a list with, or who've shared one with you.");
+  if (signsIn && wanted.some((id) => kept.has(id))) throw new HttpError(400, `${person(db, wanted.find((id) => kept.has(id))!).name} doesn't use Wishy themselves, so you can't add them here.`);
   return wanted;
 }
 
 export function saveGroup(db: DB, userId: string, groupId: string | null, body: Record<string, unknown>) {
   const name = text(body.name, "The group's name", 40, true);
-  const members = connected(db, userId, body.userIds, "in the group");
+  const members = connected(db, userId, body.userIds, "in the group", true);
   return tx(db, () => {
     let id = groupId;
     if (id) {
@@ -719,14 +736,16 @@ export function carryOver(db: DB, userId: string, listId: string, today: string,
   const list = ownedList(db, listId, userId);
   return tx(db, () => {
     const id = newId();
+    // The new list is the list's owner's, even when someone who looks after it starts it.
     db.prepare("INSERT INTO lists (id, owner_id, title, reveal_on, created_at) VALUES (?, ?, ?, ?, ?)").run(
       id,
-      userId,
+      list.owner_id,
       target ? target.title : nextYearTitle(list.title),
       target ? target.revealOn : nextYearDate(list.reveal_on),
       now(),
     );
     db.prepare("INSERT INTO list_viewers (list_id, user_id, added_at) SELECT ?, user_id, ? FROM list_viewers WHERE list_id = ? AND via_group IS NULL").run(id, now(), listId);
+    addKeepersAsViewers(db, id, list.owner_id);
     syncGroups(db);
     const years = target?.years ?? 1;
     const occasions = occasionsOf(db, listId);
@@ -900,6 +919,13 @@ export function deleteList(db: DB, userId: string, listId: string) {
 export function deleteAccount(db: DB, userId: string) {
   return tx(db, () => {
     const told = new Map<string, { list: string; gifts: string[] }[]>();
+    // Anyone whose list only they looked after goes too, since nobody else could look after it.
+    const orphans = db
+      .prepare("SELECT person_id FROM keepers k WHERE keeper_id = ? AND NOT EXISTS (SELECT 1 FROM keepers o WHERE o.person_id = k.person_id AND o.keeper_id != ?)")
+      .all(userId, userId) as { person_id: string }[];
+    for (const o of orphans) {
+      for (const [email, lists] of deleteAccount(db, o.person_id)) told.set(email, [...(told.get(email) ?? []), ...lists]);
+    }
     const lists = db.prepare("SELECT id FROM lists WHERE owner_id = ? ORDER BY created_at, rowid").all(userId) as { id: string }[];
     for (const { id } of lists) {
       const { list, giftsByEmail } = deleteList(db, userId, id);
@@ -963,4 +989,87 @@ export function markRead(db: DB, listId: string, userId: string) {
     userId,
     now(),
   );
+}
+
+// ===== thank-you notes (the owner's, after the reveal) =====
+
+/**
+ * Ticks off (or un-ticks) thanking whoever gave a gift. Only the list's owner, and only for a gift they can
+ * already see: anything else is "not there", exactly like a gift that doesn't exist.
+ */
+export function setThanked(db: DB, userId: string, claimId: string, thanked: unknown, today: string) {
+  const c = db.prepare("SELECT c.list_id, i.occasion_id FROM claims c LEFT JOIN items i ON i.id = c.item_id WHERE c.id = ?").get(claimId) as { list_id: string; occasion_id: string | null } | undefined;
+  const list = c && getList(db, c.list_id);
+  const revealOn = c?.occasion_id ? (occasionsOf(db, c.list_id).find((o) => o.id === c.occasion_id)?.revealOn ?? null) : null;
+  if (!c || !list || list.owner_id !== userId || !itemSeesGifts(list, revealOn, userId, today)) throw new HttpError(404, "That gift isn't there anymore.");
+  db.prepare("UPDATE claims SET thanked_at = ? WHERE id = ?").run(thanked ? now() : null, claimId);
+  return list.id;
+}
+
+// ===== sizes and likes =====
+
+/** Saves a person's sizes and likes: your own, or those of someone whose list you look after. */
+export function setAbout(db: DB, userId: string, personId: string, body: Record<string, unknown>) {
+  if (personId !== userId && !isKeeper(db, personId, userId)) throw new HttpError(403, "You can only change what it says about you.");
+  db.prepare("UPDATE users SET about_sizes = ?, about_likes = ?, about_avoid = ? WHERE id = ?").run(
+    text(body.sizes, "Sizes", 300),
+    text(body.likes, "What they like", 300),
+    text(body.avoid, "What not to get", 300),
+    personId,
+  );
+}
+
+// ===== people whose lists others look after =====
+
+/**
+ * Adds someone who won't use Wishy themselves (a young child, a grandparent), looked after by this person.
+ * They get a list for the current Christmas, shared with whoever looks after it. Returns its id.
+ */
+export function addKept(db: DB, keeperId: string, body: Record<string, unknown>, today: string, ymdOf: (d: Date) => string) {
+  const name = text(body.name, "Their name", 40, true);
+  return tx(db, () => {
+    const id = newId();
+    // A placeholder address nobody can receive at. Sign-in emails are never sent to a kept person.
+    db.prepare("INSERT INTO users (id, email, name, kept, invited_by, created_at) VALUES (?, ?, ?, 1, ?, ?)").run(id, `${id}@kept.wishy.invalid`, name, keeperId, now());
+    db.prepare("INSERT INTO keepers (person_id, keeper_id) VALUES (?, ?)").run(id, keeperId);
+    ensureSeasonList(db, id, today, ymdOf);
+    const list = db.prepare("SELECT id FROM lists WHERE owner_id = ? ORDER BY created_at DESC, rowid DESC").get(id) as { id: string };
+    return { personId: id, listId: list.id };
+  });
+}
+
+/** Someone this person looks after. Anyone else is "not here". */
+export function keptPerson(db: DB, userId: string, personId: string) {
+  if (!isKeeper(db, personId, userId)) throw new HttpError(404, "You don't look after this person's list.");
+  return person(db, personId);
+}
+
+export function renameKept(db: DB, userId: string, personId: string, body: Record<string, unknown>) {
+  keptPerson(db, userId, personId);
+  db.prepare("UPDATE users SET name = ? WHERE id = ?").run(text(body.name, "Their name", 40, true), personId);
+}
+
+/**
+ * Replaces who looks after someone's lists. There's always at least one, and each must be someone who uses
+ * Wishy and whom the person changing it knows. New ones are put on every one of their lists.
+ */
+export function setKeepers(db: DB, userId: string, personId: string, ids: unknown) {
+  keptPerson(db, userId, personId);
+  if (!Array.isArray(ids)) throw new HttpError(400, "Send the people to look after the list as a list.");
+  // You can keep yourself on it; everyone else must be someone you know.
+  const others = connected(db, userId, ids.map(String).filter((id) => id !== userId && id !== personId), "to look after the list", true);
+  const wanted = ids.map(String).includes(userId) ? [userId, ...others] : others;
+  if (!wanted.length) throw new HttpError(400, "Someone has to look after the list. Pick at least one person.");
+  tx(db, () => {
+    db.prepare("DELETE FROM keepers WHERE person_id = ?").run(personId);
+    for (const id of wanted) db.prepare("INSERT INTO keepers (person_id, keeper_id) VALUES (?, ?)").run(personId, id);
+    const lists = db.prepare("SELECT id FROM lists WHERE owner_id = ?").all(personId) as { id: string }[];
+    for (const l of lists) addKeepersAsViewers(db, l.id, personId);
+  });
+}
+
+/** Takes someone whose list you look after off Wishy: everything of theirs goes, as when anyone deletes their account. */
+export function removeKept(db: DB, userId: string, personId: string) {
+  const who = keptPerson(db, userId, personId);
+  return { name: who.name, told: deleteAccount(db, personId) };
 }

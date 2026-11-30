@@ -32,6 +32,14 @@ Christmas wishlists for family and friends, at [frankiesimms.com/wishy](https://
 - Add things one at a time, or tap "Add several" and paste a pile, one per line (`Wool socks $30`;
   a pasted link becomes the item's link). Prices are dollars only: the box takes digits and a
   decimal point, nothing else.
+- Make a list for someone who won't use Wishy themselves, like a young child or a grandparent ("Lists you
+  look after" on the home screen, "Add someone"). You add to it and share it, and, unlike an owner, you see
+  what's been bought for them, like everyone you share it with. They never get a sign-in email. Others can look
+  after it too (Edit list, "Who looks after"), it rolls over each Christmas like anyone's, and "Take them off
+  Wishy" deletes it. If the only person looking after it deletes their account, it goes too.
+- Say your sizes, what you like and what not to get ("Your sizes and likes" on your list). Everyone who can
+  see one of your lists sees it at the top of the list and on their "Your shopping". Whoever looks after
+  someone's list can fill it in for them.
 - Everyone else marks what they're getting or have bought, splits a gift with others, records
   gifts that weren't on the list, and suggests ideas.
 - Keep gift ideas for yourself: on Your shopping, "Add an idea" under anyone you know saves a name,
@@ -41,6 +49,10 @@ Christmas wishlists for family and friends, at [frankiesimms.com/wishy](https://
   gifters and "Save an idea just for me" keeps it private.
 - Gifters can leave comments on a list to plan together ("Should we all split the bike?"). The
   home screen shows how many are new.
+- Draw names in a group you made (Groups, "Draw names"): everyone gets one other person to buy for, with an
+  optional amount to spend and pairs who shouldn't draw each other (a couple). Each person is emailed whose
+  name they drew and sees it on their home screen. Nobody sees anyone else's, not even whoever ran it. Nobody
+  draws the same person as last year if it can be helped. It can be drawn again or called off.
 - Say you're done buying for someone ("I'm done buying for Frankie" on their list). It marks the list
   "Done buying" on your home screen, and "Not done buying" narrows the home screen to the rest. Only
   you see it: not the list's owner, not the other gifters.
@@ -58,6 +70,10 @@ Christmas wishlists for family and friends, at [frankiesimms.com/wishy](https://
 - You can arrange your list so what you want most is at the top: drag the handle, or use the arrows.
 - **You never see any of that on your own list** until its reveal date (December 26 by default).
   Everyone you shared with does.
+- Your shopping is for this Christmas only. Gifts you gave in earlier years move to "Gifts you gave before"
+  at the bottom, by person, so you don't give the same thing twice.
+- After the reveal date, your list has "Thank-you notes": every gift you were given, on the list or not, by
+  who gave it, with a box to tick once you've said thank you. Only you see it.
 - Your shopping: everything you're getting for everyone, what it all comes to, your share of each price, whether each
   gift is ordered, arrived or wrapped, and a budget per person that only you see.
 - Everyone has a list for the current Christmas without making one: a blank "Christmas 2026" that
@@ -81,6 +97,14 @@ Christmas wishlists for family and friends, at [frankiesimms.com/wishy](https://
   not on the list, ideas and comments. It is a choice for that device (kept in the browser, not on the
   server), stays on until you turn it off, and a bar at the top says so with a button to show them again.
 - Reveal dates start at midnight New York time (`APP_TZ` in `fly.toml`).
+
+Reminder emails go out in November and December: to someone whose shared list for this Christmas is
+still empty (at most twice), to gifters once a week with what's new on lists shared with them, and on
+December 15 to anyone with gifts they haven't marked as bought. None ever says anything about someone's own
+gifts, and the weekly one leaves out lists you get "Email me about new things" emails for or are done buying
+for. Each has a link that turns them off without signing in, and the menu on your name turns them off or
+back on. The server checks every hour (`server/src/reminders.ts`). Fly suspends it when idle, so the Wake
+workflow pings it hourly.
 
 Signing in is by email: a link, or a 6-digit code from the same email for when it's opened on
 another device. It's invite-only. Only the addresses in `ADMIN_EMAILS`, and people someone has

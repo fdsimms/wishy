@@ -8,6 +8,7 @@ import { SignIn, NamePrompt } from "./screens/SignIn.tsx";
 import { Home } from "./screens/Home.tsx";
 import { ListScreen } from "./screens/ListScreen.tsx";
 import { Shopping } from "./screens/Shopping.tsx";
+import { StopReminders } from "./screens/StopReminders.tsx";
 import { NameSheet } from "./sheets/NameSheet.tsx";
 import { DeleteAccountSheet } from "./sheets/DeleteAccountSheet.tsx";
 import { TourSheet } from "./sheets/TourSheet.tsx";
@@ -52,6 +53,10 @@ export function App() {
     () => ({
       rename: () => setNaming(true),
       tour: () => setTouring(true),
+      reminders: async (on: boolean) => {
+        await api("PUT", "/api/me/reminders", { on }).catch(() => {});
+        await load();
+      },
       remove: () => setDeleting(true),
       hideGifts,
       setHideGifts,
@@ -60,13 +65,13 @@ export function App() {
         setState({ kind: "out" });
       },
     }),
-    [hideGifts, setHideGifts],
+    [hideGifts, setHideGifts, load],
   );
 
   useEffect(() => {
     // A sign-in link is handled by its own screen, which signs in first.
-    if (route.name !== "signin") load();
-  }, [load, route.name === "signin"]);
+    if (route.name !== "signin" && route.name !== "stop-reminders") load();
+  }, [load, route.name === "signin" || route.name === "stop-reminders"]);
 
   // The tour opens by itself for someone who hasn't closed it yet, once they've picked a name.
   const firstTour = state.kind === "in" && state.me.named && !state.me.tourSeen;
@@ -80,7 +85,8 @@ export function App() {
   };
 
   let screen;
-  if (route.name === "signin") screen = <SignIn token={route.token} listId={route.listId} onSignedIn={load} />;
+  if (route.name === "stop-reminders") screen = <StopReminders token={route.token} />;
+  else if (route.name === "signin") screen = <SignIn token={route.token} listId={route.listId} onSignedIn={load} />;
   else if (state.kind === "loading")
     // Before we know who you are: the page's shape, so nothing jumps, and a note if it takes a while.
     screen = (

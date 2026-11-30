@@ -4,6 +4,7 @@ import { api, errorText } from "../api.ts";
 import { Sheet, defaultRevealOn, filledIn, longDate, useToast } from "../ui.tsx";
 import { go } from "../route.ts";
 import { RevealField } from "./NewListSheet.tsx";
+import { KeptSettings } from "./KeptSheets.tsx";
 
 export function ListSettingsSheet({ view, onSaved, onClose }: { view: ListView; onSaved: (v: ListView) => void; onClose: () => void }) {
   const [title, setTitle] = useState(view.title);
@@ -70,7 +71,8 @@ export function ListSettingsSheet({ view, onSaved, onClose }: { view: ListView; 
         <label htmlFor="settings-title">Name</label>
         <input id="settings-title" value={title} onChange={(e) => setTitle(e.target.value)} />
       </div>
-      <RevealField revealOn={revealOn} never={never} onDate={setRevealOn} onNever={setNever} />
+      {/* Someone whose list is looked after for them never signs in, so when they'd see their gifts doesn't come up. */}
+      {!view.keeper && <RevealField revealOn={revealOn} never={never} onDate={setRevealOn} onNever={setNever} />}
       <div className="field">
         <span className="fieldlabel">Other occasions</span>
         <span className="hint">
@@ -102,7 +104,7 @@ export function ListSettingsSheet({ view, onSaved, onClose }: { view: ListView; 
         <span className="fieldlabel">Next year</span>
         <span className="hint">
           {view.seesGifts
-            ? "Start a new list shared with the same people, with everything nobody got you."
+            ? `Start a new list shared with the same people, with everything nobody got ${view.keeper ? view.owner.name : "you"}.`
             : `Start a new list shared with the same people, with everything on this one.${view.revealOn ? ` From ${longDate(view.revealOn)}, this leaves off what you were given.` : ""}`}
         </span>
         {confirmNext ? (
@@ -144,6 +146,7 @@ export function ListSettingsSheet({ view, onSaved, onClose }: { view: ListView; 
           </button>
         )}
       </div>
+      {view.keeper && <KeptSettings view={view} onChanged={onSaved} />}
       {error && <p className="error">{error}</p>}
     </Sheet>
   );

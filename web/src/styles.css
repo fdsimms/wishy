@@ -538,3 +538,8 @@ details.more > :not(summary) { margin-top: var(--s-2); }
   @keyframes netslide { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
 }
 body.is-busy { cursor: progress; }
+
+/* Someone's sizes and likes: a label over each line. */
+.about { display: flex; flex-direction: column; gap: var(--s-2); margin: 0; }
+.about dt { font-size: var(--fs-xs); font-weight: 600; color: var(--muted); }
+.about dd { margin: 0; white-space: pre-wrap; }

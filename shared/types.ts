@@ -26,6 +26,8 @@ export const CATEGORY_LABEL: Record<Category, string> = Object.fromEntries(CATEG
 export interface Person {
   id: string;
   name: string;
+  /** Someone who doesn't use Wishy themselves; others look after their list. Only set in /api/people. */
+  kept?: true;
 }
 
 export interface Me extends Person {
@@ -36,6 +38,8 @@ export interface Me extends Person {
   suggestedName?: string;
   /** True once they've closed the tour of how Wishy works, which opens by itself until then. */
   tourSeen: boolean;
+  /** They get reminder emails in November and December. */
+  reminders: boolean;
 }
 
 export interface Link {
@@ -55,6 +59,8 @@ export interface Claim {
   /** A tracking number or link. Only on your own gifts; empty on everyone else's. */
   tracking: string;
   mine: boolean;
+  /** The list's owner has thanked whoever gave it. Only ever sent to the owner, once they see the gift. */
+  thanked?: boolean;
 }
 
 /** Something besides the list's own occasion that gifts on it can be for, like a birthday. It reveals on its own date. */
@@ -99,6 +105,8 @@ export interface OffListGift {
   givers: Person[];
   status: ClaimStatus;
   mine: boolean;
+  /** The list's owner has thanked whoever gave it. Only ever sent to the owner, once they see it. */
+  thanked?: boolean;
 }
 
 export interface Idea {
@@ -120,6 +128,13 @@ export interface Comment {
   isNew: boolean;
 }
 
+/** A person's sizes and what they like and don't. Each is "" when they haven't said. */
+export interface About {
+  sizes: string;
+  likes: string;
+  avoid: string;
+}
+
 /** What you've said about buying for a list. Only you ever see it: never the list's owner or the other gifters. */
 export interface BuyingStatus {
   /** You asked to be emailed when new things go on the list. */
@@ -139,8 +154,18 @@ export interface ListView {
   seesGifts: boolean;
   /** Other occasions on this list, like a birthday. An item with `occasion` "" is for the list itself. */
   occasions: Occasion[];
-  /** The owner sees everyone it's shared with; a gifter sees the other gifters. */
-  people: (Person & { email?: string; viaGroup?: string })[];
+  /** The list's person's sizes and likes, for anyone getting them a gift. */
+  about: About;
+  /**
+   * The owner sees everyone it's shared with; a gifter sees the other gifters. Someone who looks after the
+   * list sees everyone else it's shared with, and `keeper` marks the others who look after it too.
+   */
+  people: (Person & { email?: string; viaGroup?: string; keeper?: true })[];
+  /**
+   * You look after this list for its owner, who doesn't use Wishy themselves: you can change it and share it
+   * like an owner, and you see what's been bought like everyone else. Absent otherwise.
+   */
+  keeper?: true;
   /** The groups you and the list's owner are both in. Always empty on your own list. */
   ownerGroups: string[];
   /** Your own watching and done-buying choices. Absent on your own list. */
@@ -166,6 +191,8 @@ export interface HomeView {
     done: boolean;
     /** The names of the groups you and the list's owner are both in. Empty when there are none. */
     groups: string[];
+    /** You look after this list for its owner. */
+    keeper: boolean;
   }[];
   shopping: { gifts: number; people: number; notBought: number; saved: number };
 }
@@ -173,6 +200,8 @@ export interface HomeView {
 export interface ShoppingGift {
   claimId: string;
   listId: string;
+  /** The Christmas it's for, by its year: the season of the list it's on. */
+  season: number;
   for: Person;
   title: string;
   /** The category the owner gave the item. "" for a gift that wasn't on the list. */
@@ -214,6 +243,26 @@ export interface Group {
   autoShare: boolean;
 }
 
+/**
+ * Drawing names in a group, for this Christmas. Everyone in the group sees whom they drew and nobody
+ * else's, not even whoever runs it.
+ */
+export interface Draw {
+  group: { id: string; name: string };
+  /** You made the group, so you run the drawing. */
+  mine: boolean;
+  /** Names have been drawn this Christmas. */
+  drawn: boolean;
+  /** What to spend, in the drawer's own words ("About $50"). "" for nothing said. */
+  budget: string;
+  /** Who you're getting a gift for, and their newest list you can see (null if none). Absent before the drawing. */
+  drew?: Person & { listId: string | null };
+  /** Everyone in the drawing: the group, its owner included. */
+  people: Person[];
+  /** For whoever runs it: pairs who shouldn't draw each other. */
+  rules?: [Person, Person][];
+}
+
 export interface Budget {
   for: Person;
   cents: number;
@@ -232,10 +281,15 @@ export interface SavedIdea {
 }
 
 export interface ShoppingView {
+  /** This Christmas's gifts (and any for a later one). */
   gifts: ShoppingGift[];
+  /** What you gave in earlier years, newest first: so you don't give the same thing twice. */
+  past: ShoppingGift[];
   budgets: Budget[];
   /** Ideas to buy, kept just for you. */
   saved: SavedIdea[];
+  /** Sizes and likes of the people you know, by their id. Only people who've said something. */
+  about: Record<string, About>;
 }
 
 export interface ApiError {

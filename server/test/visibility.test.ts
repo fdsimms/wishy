@@ -16,7 +16,7 @@ async function giftEverything() {
   return t;
 }
 
-const SECRETS = ["Cascadia", "Wrapped already", "Bike lights", "bought", "getting", "claims", "offList", "ideas", "stage", "arrived", "paid", "4217", "tracking", "1Z999AA10123456784"];
+const SECRETS = ["Cascadia", "thanked", "Wrapped already", "Bike lights", "bought", "getting", "claims", "offList", "ideas", "stage", "arrived", "paid", "4217", "tracking", "1Z999AA10123456784"];
 
 describe("what a list's owner sees", () => {
   it("contains nothing about gifts before the reveal date", async () => {

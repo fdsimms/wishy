@@ -186,9 +186,10 @@ export const MeContext = createContext<Me>(null as unknown as Me);
 export const useMe = () => useContext(MeContext);
 
 /** What the account menu in the top bar can do. The app owns all of it, so it works from any screen. */
-export const AccountContext = createContext<{ rename: () => void; tour: () => void; signOut: () => void; remove: () => void; hideGifts: boolean; setHideGifts: (on: boolean) => void }>({
+export const AccountContext = createContext<{ rename: () => void; tour: () => void; reminders: (on: boolean) => void; signOut: () => void; remove: () => void; hideGifts: boolean; setHideGifts: (on: boolean) => void }>({
   rename: () => {},
   tour: () => {},
+  reminders: () => {},
   signOut: () => {},
   remove: () => {},
   hideGifts: false,
@@ -477,6 +478,9 @@ function AccountMenu() {
           </button>
           <button role="menuitem" tabIndex={-1} onClick={() => choose(() => account.setHideGifts(!account.hideGifts))}>
             <Icon name={account.hideGifts ? "eye" : "eye-off"} size={18} /> {account.hideGifts ? "Show gift details" : "Hide gift details"}
+          </button>
+          <button role="menuitem" tabIndex={-1} onClick={() => choose(() => account.reminders(!me.reminders))}>
+            <Icon name="message" size={18} /> {me.reminders ? "Stop reminder emails" : "Send me reminder emails"}
           </button>
           <button role="menuitem" tabIndex={-1} onClick={() => choose(account.tour)}>
             <Icon name="help" size={18} /> How Wishy works

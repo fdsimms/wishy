@@ -1,0 +1,13 @@
+# Wakes the API every hour. Fly suspends it when nobody is using it, and a suspended machine runs no
+# timers, so without this the hourly checks (each Christmas's lists, reminder emails) would wait until
+# someone opened the app. Any request runs a check that's due (server/src/index.ts).
+name: Wake
+on:
+  schedule:
+    - cron: "17 * * * *"
+  workflow_dispatch:
+jobs:
+  wake:
+    runs-on: ubuntu-latest
+    steps:
+      - run: curl --fail --silent --show-error --max-time 30 --retry 2 https://wishy-api.frankiesimms.com/health

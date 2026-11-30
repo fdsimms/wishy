@@ -6,6 +6,8 @@ import { ShoppingSkeleton } from "../skeletons.tsx";
 import { api, errorText, useLastAnswer } from "../api.ts";
 import { Avatar, GiftProgress, Icon, Nothing, PriceInput, SlowNote, TopBar, useTitle, confetti, dollars, joinNames, money, parsePrice, stepBody, useToast, ViewSelect } from "../ui.tsx";
 import { categoryOptions, inCategory } from "../viewing.ts";
+import { AboutLines, saysAnything } from "../sheets/AboutSheet.tsx";
+import { PastGifts } from "../sheets/PastGifts.tsx";
 
 /** Everything this person is getting, for everyone, grouped by who it's for, with their budgets. */
 export function Shopping() {
@@ -218,6 +220,12 @@ export function Shopping() {
                   <i style={{ width: `${Math.min(100, (total / budget) * 100)}%` }} />
                 </div>
               )}
+              {saysAnything(data.about?.[p.id]) && (
+                <details className="more">
+                  <summary>{p.name}'s sizes and likes</summary>
+                  <AboutLines about={data.about[p.id]} />
+                </details>
+              )}
               {allWrapped && <span className="allwrapped">Everything for {p.name} is wrapped.</span>}
               {budget != null && total > budget && <span className="removed">{money(total - budget)} over your budget</span>}
               {editing === p.id ? (
@@ -362,6 +370,7 @@ export function Shopping() {
           </div>
         )}
       </div>
+      <PastGifts past={data.past ?? []} />
       {sheet && <SavedIdeaSheet person={sheet.person} idea={sheet.idea} onSaved={load} onClose={() => setSheet(null)} />}
     </>
   );
