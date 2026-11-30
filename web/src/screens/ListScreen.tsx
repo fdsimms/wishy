@@ -3,8 +3,9 @@ import { CATEGORY_LABEL, type Claim, type Comment, type Item, type ListView, typ
 import { ApiError, api, errorText, useLastAnswer } from "../api.ts";
 import { ListSkeleton } from "../skeletons.tsx";
 import { Avatar, Bow, GiftProgress, Icon, Nothing, PriorityBadge, Thumb, SlowNote, TopBar, confetti, useTitle, filledIn, joinNames, longDate, money, stepBody, useMe, useToast, ViewSelect, type IconName } from "../ui.tsx";
-import { ITEM_SORT_LABEL, categoryOptions, inCategory, inOccasion, occasionOptions, sortItems, type ItemSort } from "../viewing.ts";
+import { ITEM_SORT_LABEL, categoryOptions, groupByCategory, inCategory, inOccasion, occasionOptions, sortItems, type ItemSort } from "../viewing.ts";
 import { BuyingCard } from "../BuyingCard.tsx";
+import { CategoryGroups } from "../CategoryGroups.tsx";
 import { ItemSheet } from "../sheets/ItemSheet.tsx";
 import { BulkSheet } from "../sheets/BulkSheet.tsx";
 import { ShareSheet } from "../sheets/ShareSheet.tsx";
@@ -39,7 +40,9 @@ export function ListScreen({ id, share }: { id: string; share?: boolean }) {
   const [category, setCategory] = useState("");
   const [occasion, setOccasion] = useState("");
   const [show, setShow] = useState<"all" | "available" | "mine">("all");
+  const [grouped, setGrouped] = useState(false);
   useEffect(() => {
+    setGrouped(false);
     setSort("order");
     setCategory("");
     setOccasion("");
@@ -412,6 +415,7 @@ export function ListScreen({ id, share }: { id: string; share?: boolean }) {
               />
               {occasions.length > 0 && <ViewSelect label="For" value={chosenOccasion} onChange={setOccasion} options={occasions} />}
               {categories.length > 0 && <ViewSelect label="Category" value={chosenCategory} onChange={setCategory} options={categories} />}
+              {categories.length > 0 && <ViewSelect label="Group by" value={grouped ? "category" : ""} onChange={(v) => setGrouped(v === "category")} options={[{ value: "", label: "No grouping" }, { value: "category", label: "Category" }]} />}
               {gifter && (
                 <ViewSelect
                   label="Show"
@@ -449,7 +453,7 @@ export function ListScreen({ id, share }: { id: string; share?: boolean }) {
           </div>
         )}
 
-        {!revealing && open.length > 0 && <div className={`items${arranging ? " arranging" : ""}`}>{open.map(card)}</div>}
+        {!revealing && open.length > 0 && (grouped && categories.length > 0 && !arranging ? <CategoryGroups groups={groupByCategory(open)} card={card} /> : <div className={`items${arranging ? " arranging" : ""}`}>{open.map(card)}</div>)}
       </div>
 
       {owner && !arranging && <ThankYous view={view} meId={me.id} run={run} />}

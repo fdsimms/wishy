@@ -45,6 +45,18 @@ export function categoryOptions(used: MaybeCategory[]): { value: string; label: 
 /** Does something with this category pass the chosen filter? "" is everything and "none" is no category. */
 export const inCategory = (category: MaybeCategory, chosen: string) => !chosen || (chosen === "none" ? category === "" : category === chosen);
 
+/**
+ * Splits rows holding an item into one group per category, in the usual category order, with the things that
+ * have no category last. Rows keep their order inside each group, so a sort still applies. Empty groups are left out.
+ */
+export function groupByCategory<T extends { it: Item }>(rows: T[]): { key: string; label: string; rows: T[] }[] {
+  const groups = [...CATEGORIES.map((c) => ({ key: c.id as string, label: c.label })), { key: "", label: "No category" }].map((g) => ({
+    ...g,
+    rows: rows.filter((r) => r.it.category === g.key),
+  }));
+  return groups.filter((g) => g.rows.length > 0);
+}
+
 /** The occasions a list's gifts are for, to choose between: the list's own ("" ) and each other one. Empty when there's only the list's own. */
 export function occasionOptions(listTitle: string, occasions: Occasion[]): { value: string; label: string }[] {
   if (!occasions.length) return [];
