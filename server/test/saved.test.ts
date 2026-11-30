@@ -15,6 +15,18 @@ describe("ideas you keep for yourself", () => {
     expect((await t.mum.call("GET", "/api/home")).json.shopping.saved).toBe(1);
   });
 
+  it("shows on the list page of the person it's about, to you only", async () => {
+    const t = await family();
+    await save(t.mum, t.frankie.id, { note: "The 10 inch" });
+    await save(t.mum, t.dad.id, { title: "Something for Dad" });
+    const mine = (await t.mum.call("GET", `/api/lists/${t.listId}`)).json;
+    expect(mine.saved).toHaveLength(1);
+    expect(mine.saved[0]).toMatchObject({ title: "Cast iron skillet", note: "The 10 inch", for: { id: t.frankie.id } });
+    // Dad has his own ideas for nobody here, and Frankie, the owner, has no such field at all.
+    expect((await t.dad.call("GET", `/api/lists/${t.listId}`)).json.saved).toEqual([]);
+    expect((await t.frankie.call("GET", `/api/lists/${t.listId}`)).json).not.toHaveProperty("saved");
+  });
+
   it("is seen by nobody else, including the person it's about", async () => {
     const t = await family();
     await save(t.mum, t.frankie.id, { note: "Secret note about the skillet" });
