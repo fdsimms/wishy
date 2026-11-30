@@ -362,7 +362,7 @@ export function ListScreen({ id, share }: { id: string; share?: boolean }) {
 
         {view.keeper && <KeeperBanner name={ownerName} onShare={() => setSheet({ kind: "share" })} onSettings={() => setSheet({ kind: "settings" })} />}
 
-        {gifter && view.buying && <BuyingCard buying={view.buying} ownerName={ownerName} onChange={(change) => run("PUT", `/api/lists/${view.id}/buying`, change)} />}
+        {gifter && !view.keeper && view.buying && <BuyingCard buying={view.buying} ownerName={ownerName} onChange={(change) => run("PUT", `/api/lists/${view.id}/buying`, change)} />}
 
         {/* Gifters see the person's sizes and likes first; whoever keeps the list fills them in under it. */}
         {!editor && <AboutCard about={view.about} name={ownerName} own={false} editable={false} onEdit={() => {}} />}
