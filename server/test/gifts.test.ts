@@ -203,3 +203,28 @@ describe("what you paid", () => {
     expect(JSON.stringify(dadsView)).not.toContain("4217");
   });
 });
+
+describe("changing a gift that isn't on the list", () => {
+  it("lets the giver change its name, price and note, and add what they paid later", async () => {
+    const t = await family();
+    const made = await t.mum.call("POST", `/api/lists/${t.listId}/offlist`, { title: "Whisk", priceCents: null });
+    const id = made.json.offList[0].id;
+    const res = await t.mum.call("PATCH", `/api/claims/${id}`, { title: "Miniature whisk", priceCents: 1200, note: "Wrapped", paidCents: 1099 });
+    expect(res.status).toBe(200);
+    expect(res.json.offList[0]).toMatchObject({ title: "Miniature whisk", priceCents: 1200, note: "Wrapped", paidCents: 1099 });
+    const seenByDad = (await t.dad.call("GET", `/api/lists/${t.listId}`)).json.offList[0];
+    expect(seenByDad).toMatchObject({ title: "Miniature whisk", priceCents: 1200 });
+    expect(seenByDad.paidCents).toBeUndefined();
+    const cleared = await t.mum.call("PATCH", `/api/claims/${id}`, { priceCents: null });
+    expect(cleared.json.offList[0]).toMatchObject({ title: "Miniature whisk", priceCents: null, paidCents: 1099 });
+  });
+
+  it("refuses anyone who isn't giving it, and a gift that is on the list", async () => {
+    const t = await family();
+    const made = await t.mum.call("POST", `/api/lists/${t.listId}/offlist`, { title: "Whisk" });
+    expect((await t.dad.call("PATCH", `/api/claims/${made.json.offList[0].id}`, { title: "Nope" })).status).toBe(403);
+    const claimed = await t.mum.call("POST", `/api/items/${t.itemId}/claim`);
+    const claimId = claimed.json.items[0].claims[0].id;
+    expect((await t.mum.call("PATCH", `/api/claims/${claimId}`, { title: "Other" })).status).toBe(400);
+  });
+});

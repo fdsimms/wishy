@@ -109,6 +109,8 @@ export interface OffListGift {
   id: string;
   title: string;
   priceCents: number | null;
+  /** What the viewer paid in total, only for a gift they are giving and have bought. */
+  paidCents?: number | null;
   note: string;
   givers: Person[];
   status: ClaimStatus;

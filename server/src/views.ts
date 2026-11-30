@@ -291,7 +291,7 @@ export function listView(db: DB, list: ListRow, viewerId: string, today: string)
       .filter((c) => c.item_id == null)
       .map((c): OffListGift => {
         const claim = toClaim(c);
-        return { id: c.id, title: c.title ?? "", priceCents: c.price_cents, note: c.note, givers: claim.givers, status: c.status, mine: claim.mine, ...(isOwner ? { thanked: !!c.thanked_at } : {}) };
+        return { id: c.id, title: c.title ?? "", priceCents: c.price_cents, ...(claim.mine ? { paidCents: c.paid_cents } : {}), note: c.note, givers: claim.givers, status: c.status, mine: claim.mine, ...(isOwner ? { thanked: !!c.thanked_at } : {}) };
       });
     const ideaRows = db.prepare("SELECT id, title, url, suggested_by FROM ideas WHERE list_id = ? ORDER BY created_at, rowid").all(list.id) as {
       id: string;
