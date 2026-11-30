@@ -83,12 +83,22 @@ export async function uploadPicture(jpeg: Blob): Promise<string> {
   inflight++;
   emit();
   try {
-    let res: Response;
-    try {
-      res = await fetch(BASE + "/api/pictures", { method: "POST", credentials: "include", headers: { "Content-Type": "image/jpeg" }, body: jpeg });
-    } catch {
-      throw new ApiError(0, "Couldn't reach Wishy. Check your connection and try again.");
+    // The server may have been asleep, leaving the first connection dead. So give up on a slow try
+    // after a while (like `api`) and try once more on a fresh connection. A picture sent twice is harmless:
+    // the unused one is cleared the next day.
+    let res: Response | undefined;
+    for (let attempt = 0; attempt < 2 && !res; attempt++) {
+      const stop = new AbortController();
+      const timer = setTimeout(() => stop.abort(), GIVE_UP_AFTER_MS);
+      try {
+        res = await fetch(BASE + "/api/pictures", { method: "POST", credentials: "include", signal: stop.signal, headers: { "Content-Type": "image/jpeg" }, body: jpeg });
+      } catch {
+        // Fall through to the next try.
+      } finally {
+        clearTimeout(timer);
+      }
     }
+    if (!res) throw new ApiError(0, "Couldn't reach Wishy. Check your connection and try again.");
     const json = (await res.json().catch(() => ({}))) as { image?: string; error?: string };
     if (!res.ok || !json.image) throw new ApiError(res.status, json.error ?? "Something went wrong. Try again in a minute.");
     return json.image;
