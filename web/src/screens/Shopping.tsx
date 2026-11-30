@@ -90,18 +90,25 @@ export function Shopping() {
 
   const { gifts, budgets, saved } = data;
   const budgetFor = (id: string) => budgets.find((b) => b.for.id === id)?.cents ?? null;
+  // A gift for two people counts against both budgets, half each. The first person gets the odd cent.
+  const isFor = (g: ShoppingGift, id: string) => g.for.id === id || g.alsoFor?.id === id;
+  const shareOn = (g: ShoppingGift, id: string) => {
+    if (g.myShareCents == null) return 0;
+    if (!g.alsoFor) return g.myShareCents;
+    return g.for.id === id ? Math.ceil(g.myShareCents / 2) : Math.floor(g.myShareCents / 2);
+  };
   // Everyone with a gift, a budget or a saved idea, in the order their first gift was picked.
-  const everyonePicked = [...new Map([...gifts.map((g) => [g.for.id, g.for] as const), ...budgets.map((b) => [b.for.id, b.for] as const), ...saved.map((s) => [s.for.id, s.for] as const)]).values()];
+  const everyonePicked = [...new Map([...gifts.flatMap((g) => (g.alsoFor ? [g.for, g.alsoFor] : [g.for])).map((p) => [p.id, p] as const), ...budgets.map((b) => [b.for.id, b.for] as const), ...saved.map((s) => [s.for.id, s.for] as const)]).values()];
   const categories = categoryOptions(gifts.map((g) => g.category));
   const chosenCategory = categories.some((c) => c.value === category) ? category : "";
   const wrappedGift = (g: ShoppingGift) => g.status === "bought" && g.stage === "wrapped";
   const showGift = (g: ShoppingGift) =>
     inCategory(g.category, chosenCategory) && (stage === "all" || (stage === "notbought" ? g.status === "getting" : stage === "notwrapped" ? !wrappedGift(g) : wrappedGift(g)));
   const narrowing = stage !== "all" || chosenCategory !== "";
-  const leftToBuy = (id: string) => gifts.filter((g) => g.for.id === id && g.status === "getting").length;
+  const leftToBuy = (id: string) => gifts.filter((g) => isFor(g, id) && g.status === "getting").length;
   // While narrowing down, only people with a gift that fits are shown.
   const people = everyonePicked
-    .filter((p) => !narrowing || gifts.some((g) => g.for.id === p.id && showGift(g)))
+    .filter((p) => !narrowing || gifts.some((g) => isFor(g, p.id) && showGift(g)))
     .sort((a, b) => (peopleOrder === "name" ? a.name.localeCompare(b.name, undefined, { sensitivity: "base" }) : peopleOrder === "left" ? leftToBuy(b.id) - leftToBuy(a.id) : 0));
   const unbudgeted = everyone.filter((p) => budgetFor(p.id) == null);
   // Everything at once, for the top of the page: what you're spending (your share of each), what you
@@ -189,10 +196,10 @@ export function Shopping() {
           </div>
         )}
         {people.map((p) => {
-          const all = gifts.filter((g) => g.for.id === p.id);
+          const all = gifts.filter((g) => isFor(g, p.id));
           const theirs = all.filter(showGift);
           const ideas = saved.filter((s) => s.for.id === p.id);
-          const total = all.reduce((n, g) => n + (g.myShareCents ?? 0), 0);
+          const total = all.reduce((n, g) => n + shareOn(g, p.id), 0);
           const budget = budgetFor(p.id);
           const allWrapped = all.length > 0 && all.every(wrappedGift);
           return (
@@ -200,8 +207,8 @@ export function Shopping() {
               <div className="row">
                 <Avatar person={p} size={30} />
                 <h3 className="spacer">
-                  {all[0] ? (
-                    <a className="plainlink" href={`#/list/${all[0].listId}`}>
+                  {all.find((g) => g.for.id === p.id) ? (
+                    <a className="plainlink" href={`#/list/${all.find((g) => g.for.id === p.id)!.listId}`}>
                       {p.name}
                     </a>
                   ) : (
@@ -249,7 +256,7 @@ export function Shopping() {
                           ? `Your share ${money(g.myShareCents)}`
                           : "No price"}
                       {g.with.length > 0 && ` · with ${joinNames(g.with)}`}
-                      {g.alsoFor && ` · also for ${g.alsoFor.name}`}
+                      {g.alsoFor && ` · also for ${g.for.id === p.id ? g.alsoFor.name : g.for.name}, split between both budgets`}
                       {g.offList && " · not on the list"}
                       {g.occasion && ` · for ${g.occasion}`}
                     </div>
