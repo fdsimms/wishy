@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 
 // The server lives on its own subdomain; the session cookie is sent because both are frankiesimms.com.
-const BASE = (import.meta.env.VITE_API_URL as string | undefined) ?? "http://localhost:8787";
+export const BASE = (import.meta.env.VITE_API_URL as string | undefined) ?? "http://localhost:8787";
 
 export class ApiError extends Error {
   status: number;
@@ -73,6 +73,26 @@ export async function api<T>(method: string, path: string, body?: unknown): Prom
     return json as T;
   } finally {
     clearTimeout(timer);
+    inflight--;
+    emit();
+  }
+}
+
+/** Sends a photo's bytes (one JPEG from `shrinkPhoto`) and answers with the path to keep as an item's picture. */
+export async function uploadPicture(jpeg: Blob): Promise<string> {
+  inflight++;
+  emit();
+  try {
+    let res: Response;
+    try {
+      res = await fetch(BASE + "/api/pictures", { method: "POST", credentials: "include", headers: { "Content-Type": "image/jpeg" }, body: jpeg });
+    } catch {
+      throw new ApiError(0, "Couldn't reach Wishy. Check your connection and try again.");
+    }
+    const json = (await res.json().catch(() => ({}))) as { image?: string; error?: string };
+    if (!res.ok || !json.image) throw new ApiError(res.status, json.error ?? "Something went wrong. Try again in a minute.");
+    return json.image;
+  } finally {
     inflight--;
     emit();
   }

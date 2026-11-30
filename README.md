@@ -5,6 +5,10 @@ Christmas wishlists for family and friends, at [frankiesimms.com/wishy](https://
 - Make a list, with links, prices, notes and how much you want each thing. Paste a link and tap
   "Fill in" to take the name and price from the store's page (the Wishy server reads the page, so
   the store sees the server, not you; some stores, Amazon especially, refuse and you type it).
+- Add your own picture to an item ("Add a picture" in the item's sheet), from your photos or the camera. The
+  app shrinks it to a small JPEG, which also drops the location stored in the photo, and the server keeps it
+  in the database. Only people who can see the item can load it (a draft or an item kept from someone
+  stays hidden from them), and one that no item uses is deleted after a day.
 - Choose who can see it, one by one or by a group you saved ("Family"). New people get an email
   that signs them in and opens your list. It comes from you ("Frankie (via Wishy)"), and a reply
   reaches you, so it reads like a note rather than an advert. The app also offers a message to

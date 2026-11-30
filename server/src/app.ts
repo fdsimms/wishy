@@ -8,6 +8,7 @@ import * as auth from "./auth.ts";
 import * as act from "./actions.ts";
 import { aboutsFor, giftableList, getList, canView, budgetsOf, groupsOf, homeView, listView, peopleOf, person, savedIdeasOf, shoppingView, todayIn } from "./views.ts";
 import { fetchPreview } from "./preview.ts";
+import { MAX_PICTURE_BYTES, addPicture, pictureFor } from "./pictures.ts";
 import { currentSeason } from "./seasons.ts";
 import { cancelDraw, drawsOf, runDraw } from "./draws.ts";
 import type { Me, ShoppingView } from "../../shared/types.ts";
@@ -257,6 +258,19 @@ export function createApp(db: DB, mailer: Mailer, config: Config) {
   });
 
   // "Fill in": the item's name and price from its store page.
+  // Pictures people add to their items. Added as the raw bytes of one JPEG; shown only to people who can see an item that uses it.
+  app.post("/api/pictures", async (c) => {
+    const length = Number(c.req.header("Content-Length") ?? 0);
+    if (length > MAX_PICTURE_BYTES) throw new HttpError(400, "That picture is too big. Try a smaller one.");
+    return c.json({ image: addPicture(db, me(c).id, new Uint8Array(await c.req.arrayBuffer()), now()) });
+  });
+
+  app.get("/api/pictures/:id", (c) => {
+    const bytes = pictureFor(db, me(c).id, c.req.param("id"));
+    // The address changes whenever the picture does, so it can be kept for good, but only by the person's own browser.
+    return c.body(bytes, 200, { "Content-Type": "image/jpeg", "Cache-Control": "private, max-age=31536000, immutable", "X-Content-Type-Options": "nosniff" });
+  });
+
   app.post("/api/preview", async (c) => c.json(await fetchPreview(String((await body(c)).url ?? ""))));
   app.get("/api/people", (c) => c.json(peopleOf(db, me(c).id)));
 

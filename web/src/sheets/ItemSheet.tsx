@@ -1,7 +1,8 @@
 import { useRef, useState } from "react";
 import { CATEGORIES, type Item, type LinkPreview, type ListView, type MaybeCategory, type Occasion, type Person, type Priority } from "../../../shared/types.ts";
 import { api, errorText } from "../api.ts";
-import { PRIORITY_LABEL, PeoplePicker, PriceInput, Sheet, Thumb, filledIn, dollars, parsePrice, useToast } from "../ui.tsx";
+import { PictureField } from "./PictureField.tsx";
+import { PRIORITY_LABEL, PeoplePicker, PriceInput, Sheet, filledIn, dollars, parsePrice, useToast } from "../ui.tsx";
 
 /** Adds an item to the owner's list, or edits one. `forName`: whose list it is, when you look after it for them. */
 export function ItemSheet({ listId, listTitle, occasions, item, people, forName, onSaved, onClose }: { listId: string; listTitle: string; occasions: Occasion[]; item?: Item; people: Person[]; forName?: string; onSaved: (v: ListView) => void; onClose: () => void }) {
@@ -180,15 +181,8 @@ export function ItemSheet({ listId, listTitle, occasions, item, people, forName,
           )}
         </div>
         {fillNote && <span className="hint">{fillNote}</span>}
-        {image && (
-          <div className="sheet-pic">
-            <Thumb src={image} />
-            <button className="btn small" onClick={() => setImage("")}>
-              Remove picture
-            </button>
-          </div>
-        )}
       </div>
+      <PictureField image={image} onChange={setImage} />
       <div className="field">
         <label htmlFor="item-price">Price</label>
         <PriceInput id="item-price" value={price} onChange={setPrice} placeholder="Optional, e.g. 30.00" />

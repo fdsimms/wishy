@@ -1,5 +1,6 @@
 import { type DB, newId, tx } from "./db.ts";
 import { HttpError } from "./errors.ts";
+import { PICTURE_PATH } from "./pictures.ts";
 import { type ListRow, canEdit, canView, getList, giftableList, isKeeper, itemSeesGifts, itemVisibleTo, occasionsOf, peopleOf, person, takenQty } from "./views.ts";
 import { announceItem } from "./watching.ts";
 import { currentSeason, listSeason, revealOnForSeason, seasonRevealOn, seasonTitle, titleForSeason } from "./seasons.ts";
@@ -269,6 +270,7 @@ export function cleanImage(v: unknown): string {
   if (typeof v !== "string") return "";
   const t = v.trim();
   if (!t || t.length > 600) return "";
+  if (PICTURE_PATH.test(t)) return t;
   try {
     return new URL(t).protocol === "https:" ? t : "";
   } catch {

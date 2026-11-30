@@ -8,6 +8,7 @@ import { todayIn } from "./views.ts";
 import { sendNewItemNotices } from "./watching.ts";
 import { LogMailer, ResendMailer, type Mailer } from "./mail.ts";
 import { dueReminders } from "./reminders.ts";
+import { sweepPictures } from "./pictures.ts";
 
 const env = process.env;
 const dbPath = env.DATABASE_PATH ?? "./data/wishy.db";
@@ -45,6 +46,11 @@ const sweep = () => {
     if (made) console.log(`Made ${made} list${made === 1 ? "" : "s"} for the current Christmas.`);
   } catch (e) {
     console.error("Couldn't make this Christmas's lists:", e);
+  }
+  try {
+    sweepPictures(db, new Date());
+  } catch (e) {
+    console.error("Couldn't clear unused pictures:", e);
   }
   // Reminder emails, checked every hour like the lists.
   try {
