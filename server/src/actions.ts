@@ -514,18 +514,45 @@ function shareWithPartner(db: DB, list: ListRow, itemId: string, ymdOf: YmdOf) {
   const { top } = db
     .prepare("SELECT COALESCE(MIN(CASE WHEN list_id = ? THEN position ELSE also_position END), 0) AS top FROM items WHERE (list_id = ? OR also_list_id = ?) AND removed_at IS NULL")
     .get(theirs.id, theirs.id, theirs.id) as { top: number };
-  db.prepare("UPDATE items SET also_list_id = ?, also_position = ? WHERE id = ?").run(theirs.id, top - 1, itemId);
+  db.prepare("UPDATE items SET also_list_id = ?, also_position = ?, wants_partner = 0 WHERE id = ?").run(theirs.id, top - 1, itemId);
+  // It's new on their list, so whoever watches that list is told too.
+  announceItem(db, theirs.id, itemId, now());
 }
 
 /** Takes an item off the other list it was on. It stays on the list it began on, with everything claimed on it. */
 function unshare(db: DB, itemId: string) {
-  db.prepare("UPDATE items SET also_list_id = NULL, also_position = 0 WHERE id = ?").run(itemId);
+  db.prepare("DELETE FROM item_news WHERE item_id = ? AND list_id = (SELECT also_list_id FROM items WHERE id = ?)").run(itemId, itemId);
+  db.prepare("UPDATE items SET also_list_id = NULL, also_position = 0, wants_partner = 0 WHERE id = ?").run(itemId);
+}
+
+/**
+ * Puts items carried into a new Christmas on the partner's list once it exists. A carried item that was on both lists
+ * is marked wants_partner; whichever list is made second finds it here. One that can't go yet (their list isn't made, or
+ * it has other occasions) stays marked and is tried again the next time either list is carried over.
+ */
+function linkPending(db: DB, ownerIds: string[], ymdOf: YmdOf) {
+  const pairs = ownerIds.flatMap((id) => {
+    const p = partnerOf(db, id);
+    return p?.state === "linked" ? [id, p.person.id] : [];
+  });
+  for (const ownerId of new Set(pairs)) {
+    const rows = db
+      .prepare("SELECT i.id, l.id AS list_id FROM items i JOIN lists l ON l.id = i.list_id WHERE l.owner_id = ? AND i.wants_partner = 1 AND i.also_list_id IS NULL AND i.removed_at IS NULL")
+      .all(ownerId) as { id: string; list_id: string }[];
+    for (const r of rows) {
+      try {
+        shareWithPartner(db, getList(db, r.list_id)!, r.id, ymdOf);
+      } catch (e) {
+        if (!(e instanceof HttpError)) throw e;
+      }
+    }
+  }
 }
 
 /** The list that began an item takes it off: it moves to the other list for good, and its gifts move with it. */
 function handOver(db: DB, itemId: string) {
   db.prepare("UPDATE claims SET list_id = (SELECT also_list_id FROM items WHERE id = ?) WHERE item_id = ?").run(itemId, itemId);
-  db.prepare("UPDATE items SET list_id = also_list_id, position = also_position, also_list_id = NULL, also_position = 0 WHERE id = ?").run(itemId);
+  db.prepare("UPDATE items SET list_id = also_list_id, position = also_position, also_list_id = NULL, also_position = 0, wants_partner = 0 WHERE id = ?").run(itemId);
   // It was already on that list, so it's not new there.
   db.prepare("DELETE FROM item_news WHERE item_id = ?").run(itemId);
 }
@@ -560,12 +587,10 @@ export function endPartner(db: DB, userId: string) {
   tx(db, () => {
     const row = db.prepare("SELECT requester_id, other_id FROM partners WHERE requester_id = ? OR other_id = ?").get(userId, userId) as { requester_id: string; other_id: string } | undefined;
     if (!row) return;
-    db.prepare("UPDATE items SET also_list_id = NULL, also_position = 0 WHERE also_list_id IN (SELECT id FROM lists WHERE owner_id IN (?, ?)) AND list_id IN (SELECT id FROM lists WHERE owner_id IN (?, ?))").run(
-      row.requester_id,
-      row.other_id,
-      row.requester_id,
-      row.other_id,
-    );
+    const owners = [row.requester_id, row.other_id];
+    db.prepare("DELETE FROM item_news WHERE item_id IN (SELECT id FROM items WHERE also_list_id IN (SELECT id FROM lists WHERE owner_id IN (?, ?)) AND list_id IN (SELECT id FROM lists WHERE owner_id IN (?, ?))) AND list_id IN (SELECT id FROM lists WHERE owner_id IN (?, ?)) AND list_id != (SELECT list_id FROM items WHERE id = item_news.item_id)").run(...owners, ...owners, ...owners);
+    db.prepare("UPDATE items SET also_list_id = NULL, also_position = 0 WHERE also_list_id IN (SELECT id FROM lists WHERE owner_id IN (?, ?)) AND list_id IN (SELECT id FROM lists WHERE owner_id IN (?, ?))").run(...owners, ...owners);
+    db.prepare("UPDATE items SET wants_partner = 0 WHERE list_id IN (SELECT id FROM lists WHERE owner_id IN (?, ?))").run(...owners);
     db.prepare("DELETE FROM partners WHERE requester_id = ?").run(row.requester_id);
   });
 }
@@ -940,7 +965,7 @@ function dayFrom(db: DB, listId: string, body: Record<string, unknown>): string 
  * what was bought, so every item comes over and the answer says nothing about gifts. The list's other
  * occasions come along with their dates a year later (`years` later, for a list that was missed for a while).
  */
-export function carryOver(db: DB, userId: string, listId: string, today: string, target?: { title: string; revealOn: string | null; years?: number }) {
+export function carryOver(db: DB, userId: string, listId: string, today: string, ymdOf: YmdOf, target?: { title: string; revealOn: string | null; years?: number }) {
   const list = ownedList(db, listId, userId);
   return tx(db, () => {
     const id = newId();
@@ -964,8 +989,8 @@ export function carryOver(db: DB, userId: string, listId: string, today: string,
       newOccasion.set(o.id, copy);
     }
     const items = db
-      .prepare("SELECT id, title, notes, price_cents, priority, category, qty, open_ended, exact, links, image, emoji, restricted, draft, position, occasion_id, either FROM items WHERE list_id = ? AND removed_at IS NULL ORDER BY position")
-      .all(listId) as { id: string; title: string; notes: string; price_cents: number | null; priority: string; category: string; qty: number; open_ended: number; exact: number; links: string; image: string; emoji: string; restricted: number; draft: number; position: number; occasion_id: string | null; either: number }[];
+      .prepare("SELECT id, title, notes, price_cents, priority, category, qty, open_ended, exact, links, image, emoji, restricted, draft, position, occasion_id, either, also_list_id IS NOT NULL OR wants_partner AS shared FROM items WHERE list_id = ? AND removed_at IS NULL ORDER BY position")
+      .all(listId) as { shared: number; id: string; title: string; notes: string; price_cents: number | null; priority: string; category: string; qty: number; open_ended: number; exact: number; links: string; image: string; emoji: string; restricted: number; draft: number; position: number; occasion_id: string | null; either: number }[];
     let copied = 0;
     for (const it of items) {
       // An item left for the giver to place counts only the gifts whose day has come, so the answer tells nothing about the rest.
@@ -980,13 +1005,15 @@ export function carryOver(db: DB, userId: string, listId: string, today: string,
       if (qty <= 0) continue;
       const copy = newId();
       db.prepare(
-        `INSERT INTO items (id, list_id, title, notes, price_cents, priority, category, qty, open_ended, exact, links, image, emoji, restricted, draft, position, occasion_id, either, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      ).run(copy, id, it.title, it.notes, it.price_cents, it.priority, it.category, qty, it.open_ended, it.exact, it.links, it.image, it.emoji, it.restricted, it.draft, it.position, it.occasion_id ? (newOccasion.get(it.occasion_id) ?? null) : null, it.either, now(), now());
+        `INSERT INTO items (id, list_id, title, notes, price_cents, priority, category, qty, open_ended, exact, links, image, emoji, restricted, draft, position, occasion_id, either, wants_partner, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      ).run(copy, id, it.title, it.notes, it.price_cents, it.priority, it.category, qty, it.open_ended, it.exact, it.links, it.image, it.emoji, it.restricted, it.draft, it.position, it.occasion_id ? (newOccasion.get(it.occasion_id) ?? null) : null, it.either, it.shared, now(), now());
       // An item kept from some people stays kept from them next year.
       db.prepare("INSERT INTO item_audience (item_id, user_id) SELECT ?, user_id FROM item_audience WHERE item_id = ?").run(copy, it.id);
       copied++;
     }
+    // Items that were on a partner's list go on their list for the new Christmas, if it's there yet.
+    linkPending(db, [list.owner_id], ymdOf);
     return { id, copied, left: items.length - copied };
   });
 }
@@ -1078,8 +1105,12 @@ export function ensureSeasonList(db: DB, userId: string, today: string, ymdOf: (
   if (lists.some((l) => l.season === season)) return null;
   // The latest Christmas they had a list for; of several, the one made last.
   const prev = lists.reduce<OwnedList | null>((best, l) => (l.season < season && (!best || l.season > best.season) ? l : best), null);
-  if (!prev) return createList(db, userId, { title: seasonTitle(season), revealOn: seasonRevealOn(season) });
-  return carryOver(db, userId, prev.id, today, {
+  if (!prev) {
+    const id = createList(db, userId, { title: seasonTitle(season), revealOn: seasonRevealOn(season) });
+    linkPending(db, [userId], ymdOf);
+    return id;
+  }
+  return carryOver(db, userId, prev.id, today, ymdOf, {
     title: titleForSeason(prev.title, season),
     revealOn: revealOnForSeason(prev.reveal_on, season - prev.season),
     years: season - prev.season,

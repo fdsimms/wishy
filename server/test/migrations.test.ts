@@ -6,6 +6,7 @@ import { openDb } from "../src/db.ts";
 /** Undoes the migration for gifts on two lists and partners, so a test can run it again. */
 function undoTwoLists(db: { exec: (sql: string) => void }) {
   db.exec("DROP INDEX items_also_list; DROP INDEX claims_also_list; DROP TABLE partners;");
+  db.exec("ALTER TABLE items DROP COLUMN wants_partner;");
   db.exec("ALTER TABLE items DROP COLUMN also_list_id; ALTER TABLE items DROP COLUMN also_position; ALTER TABLE claims DROP COLUMN also_list_id;");
 }
 
@@ -53,7 +54,7 @@ describe("the migration that makes every item on a list with other occasions 'ei
     const old = new DatabaseSync(path);
     old.exec("DROP TABLE kept_invites");
     undoTwoLists(old);
-    old.exec(`PRAGMA user_version = ${user_version - 3}`);
+    old.exec(`PRAGMA user_version = ${user_version - 4}`);
     old.close();
     const again = openDb(path);
     const claims = (id: string) => again.prepare("SELECT occasion_pick FROM claims WHERE item_id = ?").get(id) as { occasion_pick: string };

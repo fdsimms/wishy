@@ -366,6 +366,22 @@ const MIGRATIONS = [
     created_at TEXT NOT NULL
   );
   `,
+  `
+  -- An item can be new on two lists at once, so item_news is keyed by item and list. wants_partner marks an item
+  -- copied into next year's list from one that was on a partner's list: it goes on the partner's list too once that
+  -- list exists (see linkPending).
+  CREATE TABLE item_news_new (
+    item_id TEXT NOT NULL REFERENCES items(id) ON DELETE CASCADE,
+    list_id TEXT NOT NULL REFERENCES lists(id) ON DELETE CASCADE,
+    listed_at TEXT NOT NULL,
+    PRIMARY KEY (item_id, list_id)
+  );
+  INSERT INTO item_news_new SELECT item_id, list_id, listed_at FROM item_news;
+  DROP TABLE item_news;
+  ALTER TABLE item_news_new RENAME TO item_news;
+  CREATE INDEX item_news_list ON item_news(list_id);
+  ALTER TABLE items ADD COLUMN wants_partner INTEGER NOT NULL DEFAULT 0;
+  `,
 ];
 
 export function openDb(path: string): DB {

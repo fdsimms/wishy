@@ -57,7 +57,7 @@ Christmas wishlists for family and friends, at [frankiesimms.com/wishy](https://
   one item: whoever takes it, it's taken on both, and either of you can change it. Who sees it, drafts and other
   occasions belong to the list it began on, so a shared item can't be a draft, kept for only some people or for another
   occasion, and a list with other occasions can't share items. Taking it off your list leaves it on theirs, with its
-  gifts; removing the partner puts each item back on the list it began on. (`shareWithPartner`, `handOver` in
+  gifts; removing the partner puts each item back on the list it began on. Next year's list brings shared items onto both lists again, once both lists for the new Christmas exist; whoever watches the second list is emailed when an item goes onto it. (`shareWithPartner`, `handOver` in
   `server/src/actions.ts`, `server/test/together.test.ts`.)
 - Say your sizes (shirt, pants, shoes and so on), what you like and what not to get ("Your sizes and likes" on your list). Everyone who can
   see one of your lists sees it at the top of the list and on their "Your shopping". Whoever looks after

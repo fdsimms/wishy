@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { setup } from "./helpers.ts";
+import { setup, WEB } from "./helpers.ts";
+import { sendNewItemNotices } from "../src/watching.ts";
 
 // Gifts for two people, like Mom and Dad: a gift one person gives to both, and an item that partners
 // have on both their lists. Neither owner sees anything about gifts before their own reveal date.
@@ -270,5 +271,69 @@ describe("an item on both partners' lists", () => {
     const order = (await t.dad.call("PUT", `/api/lists/${t.dadList}/order`, { itemIds: [socks, t.couch] })).json;
     expect(order.items.map((i: { title: string }) => i.title)).toEqual(["Socks", "Couch"]);
     expect((await t.mom.call("GET", `/api/lists/${t.momList}`)).json.items.map((i: { title: string }) => i.title)).toEqual(["Lamp", "Couch"]);
+  });
+});
+
+describe("shared items and the rest of the app", () => {
+  async function sharedCouch() {
+    const t = await couple();
+    await partners(t);
+    const view = (await t.mom.call("POST", `/api/lists/${t.momList}/items`, { title: "Couch", sharedWithPartner: true })).json;
+    return { ...t, couch: idOf(view, "Couch") };
+  }
+  const titles = async (who: { call: (m: string, p: string) => Promise<{ json: any }> }, list: string) => (await who.call("GET", `/api/lists/${list}`)).json.items.map((i: { title: string }) => i.title);
+  const nextOf = async (who: { call: (m: string, p: string) => Promise<{ json: any }> }, list: string) => (await who.call("POST", `/api/lists/${list}/next-year`)).json.id as string;
+
+  it("goes on both lists next year, whichever list is carried over first", async () => {
+    const t = await sharedCouch();
+    t.clock.now = new Date(2027, 0, 5, 12);
+    const momNext = await nextOf(t.mom, t.momList);
+    // Dad's list for the new year isn't there yet, so for now it's only on Mom's.
+    expect(await titles(t.mom, momNext)).toEqual(["Couch"]);
+    expect((await t.mom.call("GET", `/api/lists/${momNext}`)).json.items[0]).not.toHaveProperty("shared");
+    const dadNext = await nextOf(t.dad, t.dadList);
+    expect(await titles(t.dad, dadNext)).toEqual(["Couch"]);
+    expect((await t.mom.call("GET", `/api/lists/${momNext}`)).json.items[0].shared).toMatchObject({ with: { name: "Dad" }, hosted: true });
+    expect((await t.dad.call("GET", `/api/lists/${dadNext}`)).json.items[0].shared).toMatchObject({ with: { name: "Mom" }, hosted: false });
+    // Last year's stays as it was.
+    expect((await t.dad.call("GET", `/api/lists/${t.dadList}`)).json.items[0].shared).toBeDefined();
+  });
+
+  it("goes on both lists next year when the partner's list was made first", async () => {
+    const t = await sharedCouch();
+    t.clock.now = new Date(2027, 0, 5, 12);
+    const dadNext = await nextOf(t.dad, t.dadList);
+    // The couch began on Mom's list, so it comes along when hers does.
+    expect(await titles(t.dad, dadNext)).toEqual([]);
+    const momNext = await nextOf(t.mom, t.momList);
+    expect((await t.dad.call("GET", `/api/lists/${dadNext}`)).json.items[0].shared).toMatchObject({ with: { name: "Mom" } });
+    expect((await t.mom.call("GET", `/api/lists/${momNext}`)).json.items[0].shared).toMatchObject({ with: { name: "Dad" } });
+  });
+
+  it("isn't carried to the partner's list once they're no longer partners", async () => {
+    const t = await sharedCouch();
+    t.clock.now = new Date(2027, 0, 5, 12);
+    const momNext = await nextOf(t.mom, t.momList);
+    await t.mom.call("DELETE", "/api/partner");
+    const dadNext = await nextOf(t.dad, t.dadList);
+    expect(await titles(t.dad, dadNext)).toEqual([]);
+    expect((await t.mom.call("GET", `/api/lists/${momNext}`)).json.items[0]).not.toHaveProperty("shared");
+  });
+
+  it("emails someone watching the second list that it's new there, and takes that back if it comes off", async () => {
+    const t = await couple();
+    await partners(t);
+    await t.kid.call("PUT", `/api/lists/${t.dadList}/buying`, { watching: true });
+    t.clock.now = new Date(t.clock.now.getTime() + 60_000);
+    await t.mom.call("POST", `/api/lists/${t.momList}/items`, { title: "Couch", sharedWithPartner: true });
+    await t.mom.call("POST", `/api/lists/${t.momList}/items`, { title: "Lamp", sharedWithPartner: true });
+    const lamp = (await t.mom.call("GET", `/api/lists/${t.momList}`)).json.items.find((i: { title: string }) => i.title === "Lamp").id as string;
+    await t.mom.call("PATCH", `/api/items/${lamp}`, { title: "Lamp", sharedWithPartner: false });
+    t.clock.now = new Date(t.clock.now.getTime() + 11 * 60_000);
+    t.mailer.sent.length = 0;
+    expect(await sendNewItemNotices(t.db, t.mailer, { now: t.clock.now, webUrl: WEB })).toBe(1);
+    const mail = JSON.stringify(t.mailer.sent[0]);
+    expect(mail).toContain("Couch");
+    expect(mail).not.toContain("Lamp");
   });
 });

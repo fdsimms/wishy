@@ -303,7 +303,7 @@ export function createApp(db: DB, mailer: Mailer, config: Config) {
     // Once a list has rolled over by itself (or was started already), this goes to it instead of making a second.
     const existing = act.existingNextList(db, list.owner_id, list.id, ymdOf);
     if (existing) return c.json({ id: existing, copied: 0, left: 0, existing: true });
-    return c.json(act.carryOver(db, me(c).id, list.id, today()));
+    return c.json(act.carryOver(db, me(c).id, list.id, today(), ymdOf));
   });
   app.delete("/api/lists/:id", (c) => {
     const { list, giftsByEmail } = act.deleteList(db, me(c).id, c.req.param("id"));
