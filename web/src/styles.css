@@ -188,6 +188,7 @@ button, input, select, textarea { overflow-wrap: normal; }
 .catgroup .grouplabel { padding-bottom: var(--s-1); border-bottom: 1px solid var(--line); }
 .catcount { font-weight: 400; }
 .groupadd { margin-left: auto; }
+.grouptoggle { display: flex; align-items: center; gap: var(--s-1); padding: var(--s-1) 0; border: 0; background: none; font: inherit; color: inherit; cursor: pointer; }
 .iconchip { flex: none; width: 2.75rem; height: 2.75rem; border-radius: 50%; display: grid; place-items: center; background: var(--surface-2); color: var(--pine); }
 .iconchip.small { width: 1.75rem; height: 1.75rem; }
 /* Something new to look at: a small filled tag. */
