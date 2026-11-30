@@ -228,12 +228,18 @@ export function ItemSheet({ listId, listTitle, occasions, item, people, forName,
       </div>
       <details className="more" open={qty !== "1" || openEnded}>
         <summary>More than one of it?</summary>
-        {!openEnded && (
-          <div className="field">
-            <label htmlFor="item-qty">How many?</label>
-            <input id="item-qty" value={qty} onChange={(e) => setQty(e.target.value.replace(/\D/g, ""))} inputMode="numeric" />
-          </div>
-        )}
+        <div className="field">
+          <label htmlFor="item-qty">How many?</label>
+          <input
+            id="item-qty"
+            value={openEnded ? "" : qty}
+            onChange={(e) => setQty(e.target.value.replace(/\D/g, ""))}
+            inputMode="numeric"
+            disabled={openEnded}
+            aria-describedby={openEnded ? "item-qty-hint" : undefined}
+          />
+          {openEnded && <span className="hint" id="item-qty-hint">Not needed. Any number of people can get this.</span>}
+        </div>
         <label className="check">
           <input id="item-open" type="checkbox" checked={openEnded} onChange={(e) => {
             setOpenEnded(e.target.checked);
