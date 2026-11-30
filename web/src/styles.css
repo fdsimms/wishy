@@ -173,6 +173,7 @@ button, input, select, textarea { overflow-wrap: normal; }
 .listcard .sub { color: var(--muted); font-size: var(--fs-sm); }
 .listhead .groupline, .listcard .groupline { display: flex; align-items: center; gap: var(--s-1); }
 .listcard .bar { margin-top: var(--s-1); }
+.listcard .bar + .badge, .listcard .sub + .badge { margin-top: var(--s-2); }
 .chev { color: var(--muted); }
 .sharedgroup { margin-top: var(--s-3); }
 .grouplabel { display: flex; align-items: center; gap: var(--s-1); margin: 0 0 var(--s-2); font-size: var(--fs-sm); font-weight: 600; color: var(--muted); }
