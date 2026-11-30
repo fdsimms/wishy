@@ -611,7 +611,7 @@ function ItemBody({ item: it, showPriority, secret, occasion, onOpen }: { item: 
           <span className="eyebrow">
             {showPriority && <PriorityBadge priority={it.priority} />}
             {occasion && <span>For {occasion}</span>}
-            {it.category && <span className={hide}>{CATEGORY_LABEL[it.category]}</span>}
+            {it.category && <span className={hide ? `pill ${hide}` : "pill"}>{CATEGORY_LABEL[it.category]}</span>}
             {it.openEnded && <span>More than one person can get this</span>}
             {it.exact && <span>Exact one only</span>}
           </span>

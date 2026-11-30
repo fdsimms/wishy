@@ -67,7 +67,7 @@ export function Icon({ name, size = 20, className = "", fill = false }: { name: 
 /** How much someone wants something, as a badge: a heart for the ones they really want. The words stay, so it never relies on color. */
 export function PriorityBadge({ priority }: { priority: Priority }) {
   return (
-    <span className={`prio-pill ${priority}`}>
+    <span className={`pill prio-pill ${priority}`}>
       {priority === "really" && <Icon name="heart" size={13} fill />}
       {PRIORITY_LABEL[priority]}
     </span>
