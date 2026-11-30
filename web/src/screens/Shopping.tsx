@@ -163,10 +163,10 @@ export function Shopping() {
               )}
             </div>
             {narrowing && (
-              <p className="hint">
-                {gifts.filter(showGift).length} of {gifts.length} gifts ·{" "}
+              <p className="hint stack">
+                {gifts.filter(showGift).length} of {gifts.length} gifts
                 <button
-                  className="linkbtn"
+                  className="btn small start"
                   onClick={() => {
                     setStage("all");
                     setCategory("");

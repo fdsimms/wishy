@@ -430,10 +430,10 @@ export function ListScreen({ id, share }: { id: string; share?: boolean }) {
               )}
             </div>
             {narrowing && (
-              <p className="hint">
-                Showing {narrowed.length} of {listed.length} ·{" "}
+              <p className="hint stack">
+                Showing {narrowed.length} of {listed.length}
                 <button
-                  className="linkbtn"
+                  className="btn small start"
                   onClick={() => {
                     setCategory("");
                     setOccasion("");
