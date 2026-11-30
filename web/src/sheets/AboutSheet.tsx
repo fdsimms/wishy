@@ -1,27 +1,21 @@
 import { useState } from "react";
-import type { About } from "../../../shared/types.ts";
+import { ABOUT_FIELDS, type About, type AboutKey } from "../../../shared/types.ts";
 import { api, errorText } from "../api.ts";
 import { Sheet, useToast } from "../ui.tsx";
 
 // A person's sizes and what they like and don't, so whoever is getting them a gift can pick one that fits.
-// Everyone who sees one of their lists sees it. It holds nothing about gifts.
+// Everyone who sees one of their lists sees it. It holds nothing about gifts. The fields are ABOUT_FIELDS.
 
-const ROWS: { key: keyof About; label: string }[] = [
-  { key: "sizes", label: "Sizes" },
-  { key: "likes", label: "Likes" },
-  { key: "avoid", label: "Please don't get" },
-];
+export const saysAnything = (a: About | undefined) => !!a && ABOUT_FIELDS.some((f) => a[f.key]);
 
-export const saysAnything = (a: About | undefined) => !!a && !!(a.sizes || a.likes || a.avoid);
-
-/** What someone has said about themselves, as a few short lines. */
+/** What someone has said about themselves: short answers side by side, longer ones across the card. */
 export function AboutLines({ about }: { about: About }) {
   return (
     <dl className="about">
-      {ROWS.filter((r) => about[r.key]).map((r) => (
-        <div key={r.key}>
-          <dt>{r.label}</dt>
-          <dd>{about[r.key]}</dd>
+      {ABOUT_FIELDS.filter((f) => about[f.key]).map((f) => (
+        <div key={f.key} className={"long" in f ? "wide" : undefined}>
+          <dt>{f.label}</dt>
+          <dd>{about[f.key]}</dd>
         </div>
       ))}
     </dl>
@@ -65,7 +59,17 @@ export function AboutSheet({ personId, name, own, about, onSaved, onClose }: { p
   const toast = useToast();
   const [value, setValue] = useState<About>(about);
   const [error, setError] = useState("");
-  const set = (key: keyof About) => (e: React.ChangeEvent<HTMLTextAreaElement>) => setValue({ ...value, [key]: e.target.value });
+  const set = (key: AboutKey) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setValue({ ...value, [key]: e.target.value });
+  const field = (f: (typeof ABOUT_FIELDS)[number]) => (
+    <div className={`field ${"long" in f ? "" : "short"}`} key={f.key}>
+      <label htmlFor={`about-${f.key}`}>{f.label}</label>
+      {"long" in f ? (
+        <textarea id={`about-${f.key}`} rows={2} value={value[f.key]} onChange={set(f.key)} placeholder={f.hint} />
+      ) : (
+        <input id={`about-${f.key}`} value={value[f.key]} onChange={set(f.key)} placeholder={f.hint} />
+      )}
+    </div>
+  );
   const save = async () => {
     try {
       await api("PUT", `/api/people/${personId}/about`, value);
@@ -87,18 +91,11 @@ export function AboutSheet({ personId, name, own, about, onSaved, onClose }: { p
       }
     >
       <p className="hint">Everyone who can see {own ? "your" : `${name}'s`} list sees this. Leave anything blank.</p>
-      <div className="field">
-        <label htmlFor="about-sizes">Sizes</label>
-        <textarea id="about-sizes" rows={2} value={value.sizes} onChange={set("sizes")} placeholder="e.g. Shirt M, pants 32 x 30, shoes 9" />
-      </div>
-      <div className="field">
-        <label htmlFor="about-likes">{own ? "Things you like" : "Things they like"}</label>
-        <textarea id="about-likes" rows={2} value={value.likes} onChange={set("likes")} placeholder="e.g. Green, birds, mystery novels" />
-      </div>
-      <div className="field">
-        <label htmlFor="about-avoid">Please don't get</label>
-        <textarea id="about-avoid" rows={2} value={value.avoid} onChange={set("avoid")} placeholder="e.g. Mugs, candles. I'm allergic to wool." />
-      </div>
+      <h4 className="about-group">Sizes</h4>
+      <div className="about-fields">{ABOUT_FIELDS.filter((f) => f.group === "sizes").map(field)}</div>
+      <h4 className="about-group">Likes</h4>
+      <div className="about-fields">{ABOUT_FIELDS.filter((f) => f.group === "likes").map(field)}</div>
+      {ABOUT_FIELDS.filter((f) => f.group === "avoid").map(field)}
       {error && <p className="error">{error}</p>}
     </Sheet>
   );

@@ -1,6 +1,6 @@
 import type { DB } from "./db.ts";
 import { currentSeason, listSeason } from "./seasons.ts";
-import type { About, BuyingStatus, Budget, Claim, Comment, Group, HomeView, Idea, Item, Link, ListView, OffListGift, Occasion, Person, Priority, SavedIdea, ShoppingGift, Stage, ClaimStatus, MaybeCategory } from "../../shared/types.ts";
+import { ABOUT_FIELDS, type About, type BuyingStatus, type Budget, type Claim, type Comment, type Group, type HomeView, type Idea, type Item, type Link, type ListView, type OffListGift, type Occasion, type Person, type Priority, type SavedIdea, type ShoppingGift, type Stage, type ClaimStatus, type MaybeCategory } from "../../shared/types.ts";
 
 export interface ListRow {
   id: string;
@@ -54,8 +54,8 @@ export function getList(db: DB, id: string): ListRow | undefined {
 
 /** A person's sizes and likes. */
 export function aboutOf(db: DB, userId: string): About {
-  const r = db.prepare("SELECT about_sizes, about_likes, about_avoid FROM users WHERE id = ?").get(userId) as { about_sizes: string; about_likes: string; about_avoid: string } | undefined;
-  return { sizes: r?.about_sizes ?? "", likes: r?.about_likes ?? "", avoid: r?.about_avoid ?? "" };
+  const r = db.prepare(`SELECT ${ABOUT_FIELDS.map((f) => `about_${f.key}`).join(", ")} FROM users WHERE id = ?`).get(userId) as Record<string, string> | undefined;
+  return Object.fromEntries(ABOUT_FIELDS.map((f) => [f.key, r?.[`about_${f.key}`] ?? ""])) as About;
 }
 
 /** The sizes and likes of everyone this person knows on Wishy who has said anything. */
@@ -63,7 +63,7 @@ export function aboutsFor(db: DB, userId: string): Record<string, About> {
   const out: Record<string, About> = {};
   for (const p of peopleOf(db, userId)) {
     const a = aboutOf(db, p.id);
-    if (a.sizes || a.likes || a.avoid) out[p.id] = a;
+    if (ABOUT_FIELDS.some((f) => a[f.key])) out[p.id] = a;
   }
   return out;
 }

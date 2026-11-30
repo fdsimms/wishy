@@ -555,7 +555,12 @@ details.more > :not(summary) { margin-top: var(--s-2); }
 }
 body.is-busy { cursor: progress; }
 
-/* Someone's sizes and likes: a label over each line. */
-.about { display: flex; flex-direction: column; gap: var(--s-2); margin: 0; }
+/* Someone's sizes and likes: short answers side by side, longer ones across the card. */
+.about { display: grid; grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr)); gap: var(--s-2) var(--s-4); margin: 0; }
 .about dt { font-size: var(--fs-xs); font-weight: 600; color: var(--muted); }
-.about dd { margin: 0; white-space: pre-wrap; }
+.about dd { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.about .wide { grid-column: 1 / -1; }
+/* The same fields on the sheet: two short boxes to a row, a longer one across. */
+.about-group { margin: var(--s-2) 0 0; font-size: var(--fs-sm); font-weight: 800; }
+.about-fields { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-3); }
+.about-fields .field:not(.short) { grid-column: 1 / -1; }

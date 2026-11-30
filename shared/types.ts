@@ -130,12 +130,29 @@ export interface Comment {
   isNew: boolean;
 }
 
+/**
+ * What a person can say about their sizes and likes, in the order the sheet and the list show them. A key is
+ * also its column on `users` (`about_<key>`), so a new field needs a migration and an entry here, nothing else.
+ * "sizes" and "likes" are the free text this started as, kept as "Other sizes" and "Anything else they like".
+ */
+export const ABOUT_FIELDS = [
+  { key: "shirt", group: "sizes", label: "Shirt", hint: "e.g. M", max: 40 },
+  { key: "pants", group: "sizes", label: "Pants", hint: "e.g. 32 x 30", max: 40 },
+  { key: "shoes", group: "sizes", label: "Shoes", hint: "e.g. 9", max: 40 },
+  { key: "jacket", group: "sizes", label: "Jacket or coat", hint: "e.g. L", max: 40 },
+  { key: "ring", group: "sizes", label: "Ring", hint: "e.g. 7", max: 40 },
+  { key: "sizes", group: "sizes", label: "Other sizes", hint: "e.g. Hat 7 1/4, gloves S", max: 300, long: true },
+  { key: "colors", group: "likes", label: "Favorite colors", hint: "e.g. Green, blue", max: 100 },
+  { key: "interests", group: "likes", label: "Hobbies and interests", hint: "e.g. Birds, mystery novels", max: 200 },
+  { key: "stores", group: "likes", label: "Favorite stores", hint: "e.g. Target, Barnes & Noble", max: 200 },
+  { key: "likes", group: "likes", label: "Anything else they like", hint: "", max: 300, long: true },
+  { key: "avoid", group: "avoid", label: "Please don't get", hint: "e.g. Mugs, candles. I'm allergic to wool.", max: 300, long: true },
+] as const;
+
+export type AboutKey = (typeof ABOUT_FIELDS)[number]["key"];
+
 /** A person's sizes and what they like and don't. Each is "" when they haven't said. */
-export interface About {
-  sizes: string;
-  likes: string;
-  avoid: string;
-}
+export type About = Record<AboutKey, string>;
 
 /** What you've said about buying for a list. Only you ever see it: never the list's owner or the other gifters. */
 export interface BuyingStatus {
