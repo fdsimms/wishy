@@ -73,22 +73,21 @@ export function ListSettingsSheet({ view, onSaved, onClose }: { view: ListView; 
       </div>
       {/* Someone whose list is looked after for them never signs in, so when they'd see their gifts doesn't come up. */}
       {!view.keeper && <RevealField revealOn={revealOn} never={never} onDate={setRevealOn} onNever={setNever} />}
-      <div className="field">
+      <div className="field settings-group">
         <span className="fieldlabel">Other occasions</span>
-        <span className="hint">
-          For gifts on this list that are for something else, like your birthday. Each one has its own date for when you see what you were given. Anything
-          you don't mark for one of these uses the date above.
-        </span>
+        <span className="hint">For gifts on this list that are for something else, like your birthday. Each one has its own date.</span>
         {occasions.map((o, i) => (
           <div className="occasion-edit" key={o.id ?? `new-${i}`}>
-            <label htmlFor={`occasion-name-${i}`} className="fieldlabel">
-              Name
-            </label>
-            <input id={`occasion-name-${i}`} value={o.name} maxLength={40} onChange={(e) => setOccasions(occasions.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)))} />
-            <label htmlFor={`occasion-date-${i}`} className="fieldlabel">
-              Show me what I was given from
-            </label>
-            <input id={`occasion-date-${i}`} type="date" value={o.revealOn} onChange={(e) => setOccasions(occasions.map((x, j) => (j === i ? { ...x, revealOn: e.target.value } : x)))} />
+            <div className="occasion-fields">
+              <div className="field">
+                <label htmlFor={`occasion-name-${i}`}>Name</label>
+                <input id={`occasion-name-${i}`} value={o.name} maxLength={40} onChange={(e) => setOccasions(occasions.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)))} />
+              </div>
+              <div className="field">
+                <label htmlFor={`occasion-date-${i}`}>Show me from</label>
+                <input id={`occasion-date-${i}`} type="date" value={o.revealOn} onChange={(e) => setOccasions(occasions.map((x, j) => (j === i ? { ...x, revealOn: e.target.value } : x)))} />
+              </div>
+            </div>
             <button className="btn ghost small danger start" onClick={() => setOccasions(occasions.filter((_, j) => j !== i))}>
               Remove {o.name.trim() || "this occasion"}
             </button>
@@ -100,52 +99,57 @@ export function ListSettingsSheet({ view, onSaved, onClose }: { view: ListView; 
           </button>
         )}
       </div>
-      <div className="field">
-        <span className="fieldlabel">Next year</span>
-        <span className="hint">
-          {view.seesGifts
-            ? `Start a new list shared with the same people, with everything nobody got ${view.keeper ? view.owner.name : "you"}.`
-            : `Start a new list shared with the same people, with everything on this one.${view.revealOn ? ` From ${longDate(view.revealOn)}, this leaves off what you were given.` : ""}`}
-        </span>
-        {confirmNext ? (
-          <div className="inline-confirm">
-            You'll have two lists. You can delete either one from Edit list.
-            <div className="actions">
-              <button className="btn small primary" onClick={startNextYear}>
-                Start it
+      <details className="more">
+        <summary>Next year and delete</summary>
+        <div className="settings-more">
+          <div className="field">
+            <span className="fieldlabel">Next year</span>
+            <span className="hint">
+              {view.seesGifts
+                ? `Start a new list shared with the same people, with everything nobody got ${view.keeper ? view.owner.name : "you"}.`
+                : `Start a new list shared with the same people, with everything on this one.${view.revealOn ? ` From ${longDate(view.revealOn)}, this leaves off what you were given.` : ""}`}
+            </span>
+            {confirmNext ? (
+              <div className="inline-confirm">
+                You'll have two lists. You can delete either one from Edit list.
+                <div className="actions">
+                  <button className="btn small primary" onClick={startNextYear}>
+                    Start it
+                  </button>
+                  <button className="btn small" onClick={() => setConfirmNext(false)}>
+                    Not now
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <button className="btn small start" onClick={() => setConfirmNext(true)}>
+                Start next year's list
               </button>
-              <button className="btn small" onClick={() => setConfirmNext(false)}>
-                Not now
-              </button>
-            </div>
+            )}
           </div>
-        ) : (
-          <button className="btn small start" onClick={() => setConfirmNext(true)}>
-            Start next year's list
-          </button>
-        )}
-      </div>
-      <div className="field">
-        <span className="fieldlabel">Delete</span>
-        {confirmDelete ? (
-          <div className="inline-confirm">
-            Delete {view.title}? It's gone for everyone you shared it with, including anything they marked as bought. Each of them gets an email
-            listing what they'd marked, if anything. This can't be undone.
-            <div className="actions">
-              <button className="btn small danger" onClick={deleteList}>
-                Delete list
+          <div className="field">
+            <span className="fieldlabel">Delete</span>
+            {confirmDelete ? (
+              <div className="inline-confirm">
+                Delete {view.title}? It's gone for everyone you shared it with, including anything they marked as bought. Each of them gets an email
+                listing what they'd marked, if anything. This can't be undone.
+                <div className="actions">
+                  <button className="btn small danger" onClick={deleteList}>
+                    Delete list
+                  </button>
+                  <button className="btn small" onClick={() => setConfirmDelete(false)}>
+                    Keep it
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <button className="btn small danger start" onClick={() => setConfirmDelete(true)}>
+                Delete this list
               </button>
-              <button className="btn small" onClick={() => setConfirmDelete(false)}>
-                Keep it
-              </button>
-            </div>
+            )}
           </div>
-        ) : (
-          <button className="btn ghost small danger start" onClick={() => setConfirmDelete(true)}>
-            Delete this list
-          </button>
-        )}
-      </div>
+        </div>
+      </details>
       {view.keeper && <KeptSettings view={view} onChanged={onSaved} />}
       {error && <p className="error">{error}</p>}
     </Sheet>
