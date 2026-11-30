@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { family } from "./helpers.ts";
 
-const ABOUT = { sizes: "Shirt M, shoes 9", likes: "Birds, mystery novels", avoid: "Mugs" };
+const BLANK = { shirt: "", pants: "", shoes: "", jacket: "", ring: "", sizes: "", colors: "", interests: "", stores: "", likes: "", avoid: "" };
+const ABOUT = { ...BLANK, shirt: "M", pants: "32 x 30", shoes: "9", ring: "7", colors: "Green", interests: "Birds, mystery novels", stores: "Target", avoid: "Mugs" };
 
 describe("sizes and likes", () => {
   it("are saved by the person and shown to everyone who sees their list", async () => {
@@ -23,11 +24,13 @@ describe("sizes and likes", () => {
     const t = await family();
     const { json } = await t.frankie.call("POST", "/api/kept", { name: "Lily" });
     expect((await t.frankie.call("PUT", `/api/people/${json.personId}/about`, { sizes: "2T" })).status).toBe(200);
-    expect((await t.frankie.call("GET", `/api/lists/${json.listId}`)).json.about).toEqual({ sizes: "2T", likes: "", avoid: "" });
+    expect((await t.frankie.call("GET", `/api/lists/${json.listId}`)).json.about).toEqual({ ...BLANK, sizes: "2T" });
   });
 
   it("are kept short", async () => {
     const t = await family();
     expect((await t.frankie.call("PUT", `/api/people/${t.frankie.id}/about`, { sizes: "x".repeat(301) })).status).toBe(400);
+    // A single size is shorter still.
+    expect((await t.frankie.call("PUT", `/api/people/${t.frankie.id}/about`, { shirt: "x".repeat(41) })).status).toBe(400);
   });
 });

@@ -4,7 +4,7 @@ import { PICTURE_PATH } from "./pictures.ts";
 import { type ListRow, canEdit, canView, getList, giftableList, isKeeper, itemSeesGifts, itemVisibleTo, occasionsOf, peopleOf, person, takenQty } from "./views.ts";
 import { announceItem } from "./watching.ts";
 import { currentSeason, listSeason, revealOnForSeason, seasonRevealOn, seasonTitle, titleForSeason } from "./seasons.ts";
-import { CATEGORIES, type Category, type ClaimStatus, type Link, type MaybeCategory, type Priority, type Stage } from "../../shared/types.ts";
+import { ABOUT_FIELDS, CATEGORIES, type Category, type ClaimStatus, type Link, type MaybeCategory, type Priority, type Stage } from "../../shared/types.ts";
 
 // ===== input checks =====
 
@@ -1027,12 +1027,8 @@ export function setThanked(db: DB, userId: string, claimId: string, thanked: unk
 /** Saves a person's sizes and likes: your own, or those of someone whose list you look after. */
 export function setAbout(db: DB, userId: string, personId: string, body: Record<string, unknown>) {
   if (personId !== userId && !isKeeper(db, personId, userId)) throw new HttpError(403, "You can only change what it says about you.");
-  db.prepare("UPDATE users SET about_sizes = ?, about_likes = ?, about_avoid = ? WHERE id = ?").run(
-    text(body.sizes, "Sizes", 300),
-    text(body.likes, "What they like", 300),
-    text(body.avoid, "What not to get", 300),
-    personId,
-  );
+  const values = ABOUT_FIELDS.map((f) => text(body[f.key], f.label, f.max));
+  db.prepare(`UPDATE users SET ${ABOUT_FIELDS.map((f) => `about_${f.key} = ?`).join(", ")} WHERE id = ?`).run(...values, personId);
 }
 
 // ===== people whose lists others look after =====

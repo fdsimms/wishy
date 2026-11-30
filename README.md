@@ -41,7 +41,7 @@ Christmas wishlists for family and friends, at [frankiesimms.com/wishy](https://
   what's been bought for them, like everyone you share it with. They never get a sign-in email. Others can look
   after it too (Edit list, "Who looks after"), it rolls over each Christmas like anyone's, and "Take them off
   Wishy" deletes it. If the only person looking after it deletes their account, it goes too.
-- Say your sizes, what you like and what not to get ("Your sizes and likes" on your list). Everyone who can
+- Say your sizes (shirt, pants, shoes and so on), what you like and what not to get ("Your sizes and likes" on your list). Everyone who can
   see one of your lists sees it at the top of the list and on their "Your shopping". Whoever looks after
   someone's list can fill it in for them.
 - Everyone else marks what they're getting or have bought, splits a gift with others, records
