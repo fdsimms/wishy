@@ -492,6 +492,7 @@ export function ListScreen({ id, share }: { id: string; share?: boolean }) {
                   <div>{o.title}</div>
                   <div className="by">
                     {o.status === "getting" ? `${joinNames(o.givers, me.id)} ${o.givers.length > 1 || o.mine ? "are" : "is"} getting this` : `From ${joinNames(o.givers, me.id)}`}
+                    {o.alsoFor ? ` · also for ${o.alsoFor.name}` : ""}
                     {o.note ? ` · ${o.note}` : ""}
                   </div>
                 </div>
@@ -568,7 +569,7 @@ export function ListScreen({ id, share }: { id: string; share?: boolean }) {
 
       {gifter && view.comments && <Comments comments={view.comments} newIds={newIds} ownerName={ownerName} run={run} listId={view.id} />}
 
-      {sheet?.kind === "item" && <ItemSheet listId={view.id} listTitle={view.title} occasions={view.occasions} item={sheet.item} category={sheet.category} people={view.people} usedCategories={view.items.map((i) => i.category)} forName={view.keeper ? ownerName : undefined} onSaved={setView} onClose={() => setSheet(null)} />}
+      {sheet?.kind === "item" && <ItemSheet listId={view.id} listTitle={view.title} occasions={view.occasions} item={sheet.item} category={sheet.category} people={view.people} partner={view.partner} usedCategories={view.items.map((i) => i.category)} forName={view.keeper ? ownerName : undefined} onSaved={setView} onClose={() => setSheet(null)} />}
       {sheet?.kind === "about" && <AboutSheet personId={view.owner.id} name={ownerName} own={owner} about={view.about} onSaved={load} onClose={() => setSheet(null)} />}
       {sheet?.kind === "bulk" && <BulkSheet listId={view.id} onSaved={setView} onClose={() => setSheet(null)} />}
       {sheet?.kind === "share" && <ShareSheet view={view} onChanged={setView} onClose={() => setSheet(null)} />}
@@ -664,6 +665,7 @@ function ItemBody({ item: it, showPriority, secret, occasion, onOpen }: { item: 
         </div>
         {it.notes && <div className={hide ? `notes ${hide}` : "notes"}>{it.notes}</div>}
         {it.exact && !onOpen && <div className="hint">Please don't swap it for something similar.</div>}
+        {it.shared && <div className="hint">Also on {it.shared.with.name}'s list</div>}
         {it.links.length > 0 && (
           <div className={hide ? `links ${hide}` : "links"}>
             {it.links.map((l, i) => (

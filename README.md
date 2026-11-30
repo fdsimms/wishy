@@ -49,6 +49,16 @@ Christmas wishlists for family and friends, at [frankiesimms.com/wishy](https://
   folded into it. The people who looked after it stay on it as people it's shared with, so they keep their gifts
   and comments but stop seeing what's been bought for the new owner until the reveal date, and ideas saved
   for them stay private to whoever saved them. (`acceptKept` in `server/src/actions.ts`, `server/test/takeover.test.ts`.) If the only person looking after it deletes their account, it goes too.
+- Give one gift to two people, like Mom and Dad. In "A gift not on the list", "Is it for someone else too?" picks the
+  other person (from the lists you can see for the same Christmas). It shows once in Your shopping, and on both lists,
+  and each of them sees it from their own reveal date. Either one can tick it off in their thank-you notes.
+- Put an item on two lists with a partner. One of you asks someone you share lists with (Home, "Partner") and the other
+  says yes. Then "Also put this on their list" in Edit item shows it on both lists, in a place of its own on each. It's
+  one item: whoever takes it, it's taken on both, and either of you can change it. Who sees it, drafts and other
+  occasions belong to the list it began on, so a shared item can't be a draft, kept for only some people or for another
+  occasion, and a list with other occasions can't share items. Taking it off your list leaves it on theirs, with its
+  gifts; removing the partner puts each item back on the list it began on. Next year's list brings shared items onto both lists again, once both lists for the new Christmas exist; whoever watches the second list is emailed when an item goes onto it. (`shareWithPartner`, `handOver` in
+  `server/src/actions.ts`, `server/test/together.test.ts`.)
 - Say your sizes (shirt, pants, shoes and so on), what you like and what not to get ("Your sizes and likes" on your list). Everyone who can
   see one of your lists sees it at the top of the list and on their "Your shopping". Whoever looks after
   someone's list can fill it in for them.

@@ -101,6 +101,11 @@ export interface Item {
   onlyFor?: Person[];
   /** For the owner only: an idea they're still working out. Nobody else sees it. Absent on everything else. */
   draft?: true;
+  /**
+   * Set when the item is on two people's lists (partners). `with` is the owner of the other list it's on,
+   * and `hosted` is true when it began on this list, which is the one that can change who sees it.
+   */
+  shared?: { with: Person; hosted: boolean };
   /** Absent, not empty, when the viewer may not see this item's gifts (see `itemSeesGifts` on the server). */
   claims?: Claim[];
 }
@@ -115,6 +120,8 @@ export interface OffListGift {
   givers: Person[];
   status: ClaimStatus;
   mine: boolean;
+  /** For a gift that is for two people: the owner of the other list it is for. */
+  alsoFor?: Person;
   /** For an item left for the giver to place (`occasion` "any"): the day they chose, "" for the list's own or an occasion's id. */
   occasionPick?: string;
   /** The list's owner has thanked whoever gave it. Only ever sent to the owner, once they see it. */
@@ -199,6 +206,8 @@ export interface ListView {
   offeredTo?: string;
   /** The groups you and the list's owner are both in. Always empty on your own list. */
   ownerGroups: string[];
+  /** For whoever changes the list: the partner whose list an item here can also go on. Absent without one. */
+  partner?: Person;
   /** Your own watching and done-buying choices. Absent on your own list. */
   buying?: BuyingStatus;
   items: Item[];
@@ -220,6 +229,8 @@ export interface HomeView {
     itemCount: number;
     availableCount: number;
     newComments: number;
+    /** The Christmas it's for, by its year. */
+    season: number;
     /** You said you're done buying for them. */
     done: boolean;
     /** The names of the groups you and the list's owner are both in. Empty when there are none. */
@@ -230,6 +241,14 @@ export interface HomeView {
   shopping: { gifts: number; people: number; notBought: number; saved: number };
   /** Lists someone has been keeping for you, waiting for you to take them over. */
   offers: { personId: string; name: string; from: string }[];
+  /** The person whose lists share items with yours, or a request waiting on either of you. Absent when there is none. */
+  partner?: Partner;
+}
+
+/** Two people who can put an item on both their lists. `asked`: you asked and they haven't answered. `invited`: they asked you. */
+export interface Partner {
+  person: Person;
+  state: "linked" | "asked" | "invited";
 }
 
 export interface ShoppingGift {
@@ -238,6 +257,8 @@ export interface ShoppingGift {
   /** The Christmas it's for, by its year: the season of the list it's on. */
   season: number;
   for: Person;
+  /** For a gift that is for two people (a gift for both Mom and Dad): the other one. */
+  alsoFor?: Person;
   title: string;
   /** The category the owner gave the item. "" for a gift that wasn't on the list. */
   category: MaybeCategory;

@@ -347,6 +347,41 @@ const MIGRATIONS = [
   );
   CREATE INDEX kept_invites_email ON kept_invites(email);
   `,
+  `
+  -- Gifts for two people. A gift not on a list can be for the list's person and also for the owner of
+  -- also_list_id (a gift for both Mom and Dad). An item can also sit on a second list: the item stays on
+  -- list_id, where its gifts are kept, and also_list_id is the partner's list it shows on too, in its own
+  -- place there (also_position). Either list going away just drops the second place.
+  ALTER TABLE claims ADD COLUMN also_list_id TEXT REFERENCES lists(id) ON DELETE SET NULL;
+  ALTER TABLE items ADD COLUMN also_list_id TEXT REFERENCES lists(id) ON DELETE SET NULL;
+  ALTER TABLE items ADD COLUMN also_position REAL NOT NULL DEFAULT 0;
+  CREATE INDEX items_also_list ON items(also_list_id);
+  CREATE INDEX claims_also_list ON claims(also_list_id);
+  -- Two people who put items on each other's lists. The one who asked is requester_id; nothing is shared
+  -- until the other accepts (accepted_at). A person is in at most one pair.
+  CREATE TABLE partners (
+    requester_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+    other_id TEXT NOT NULL UNIQUE REFERENCES users(id) ON DELETE CASCADE,
+    accepted_at TEXT,
+    created_at TEXT NOT NULL
+  );
+  `,
+  `
+  -- An item can be new on two lists at once, so item_news is keyed by item and list. wants_partner marks an item
+  -- copied into next year's list from one that was on a partner's list: it goes on the partner's list too once that
+  -- list exists (see linkPending).
+  CREATE TABLE item_news_new (
+    item_id TEXT NOT NULL REFERENCES items(id) ON DELETE CASCADE,
+    list_id TEXT NOT NULL REFERENCES lists(id) ON DELETE CASCADE,
+    listed_at TEXT NOT NULL,
+    PRIMARY KEY (item_id, list_id)
+  );
+  INSERT INTO item_news_new SELECT item_id, list_id, listed_at FROM item_news;
+  DROP TABLE item_news;
+  ALTER TABLE item_news_new RENAME TO item_news;
+  CREATE INDEX item_news_list ON item_news(list_id);
+  ALTER TABLE items ADD COLUMN wants_partner INTEGER NOT NULL DEFAULT 0;
+  `,
 ];
 
 export function openDb(path: string): DB {

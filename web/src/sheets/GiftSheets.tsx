@@ -1,5 +1,5 @@
-import { useState } from "react";
-import type { ListView, OffListGift } from "../../../shared/types.ts";
+import { useEffect, useState } from "react";
+import type { HomeView, ListView, OffListGift } from "../../../shared/types.ts";
 import { api, errorText } from "../api.ts";
 import { Icon, PeoplePicker, PriceInput, Sheet, dollars, filledIn, money, parsePrice, trackingUrl, useToast } from "../ui.tsx";
 
@@ -10,6 +10,15 @@ export function OffListSheet({ view, onSaved, onClose }: { view: ListView; onSav
   const [price, setPrice] = useState("");
   const [note, setNote] = useState("");
   const [withIds, setWithIds] = useState<string[]>([]);
+  // A gift can be for two people, like Mom and Dad. The other one is picked from the lists you can see for the same Christmas.
+  const [lists, setLists] = useState<HomeView["shared"]>([]);
+  const [alsoId, setAlsoId] = useState("");
+  useEffect(() => {
+    api<HomeView>("GET", "/api/home").then((h) => setLists(h.shared), () => {});
+  }, []);
+  const season = lists.find((l) => l.id === view.id)?.season;
+  const others = [...new Map(lists.filter((l) => l.season === season && l.owner.id !== view.owner.id).map((l) => [l.owner.id, l])).values()];
+  const also = others.find((l) => l.id === alsoId);
   const [error, setError] = useState("");
 
   const save = async () => {
@@ -17,7 +26,7 @@ export function OffListSheet({ view, onSaved, onClose }: { view: ListView; onSav
     const priceCents = parsePrice(price);
     if (priceCents === undefined) return setError("That doesn't look like a price. Try 30 or 29.99.");
     try {
-      onSaved(await api<ListView>("POST", `/api/lists/${view.id}/offlist`, { title, priceCents, note, withUserIds: withIds }));
+      onSaved(await api<ListView>("POST", `/api/lists/${view.id}/offlist`, { title, priceCents, note, withUserIds: withIds.filter((id) => id !== also?.owner.id), ...(also ? { alsoListId: also.id } : {}) }));
       toast("Added. Everyone else can see it now.");
       onClose();
     } catch (e) {
@@ -36,7 +45,7 @@ export function OffListSheet({ view, onSaved, onClose }: { view: ListView; onSav
       }
     >
       <p className="hint">
-        Everyone but {view.owner.name} will see this.
+        Everyone but {also ? `${view.owner.name} and ${also.owner.name}` : view.owner.name} will see this.
       </p>
       <div className="field">
         <label htmlFor="off-title">What did you get?</label>
@@ -50,10 +59,24 @@ export function OffListSheet({ view, onSaved, onClose }: { view: ListView; onSav
         <label htmlFor="off-note">Note for the others</label>
         <input id="off-note" value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. Already wrapped" />
       </div>
-      {view.people.length > 0 && (
+      {others.length > 0 && (
+        <div className="field">
+          <label htmlFor="off-also">Is it for someone else too?</label>
+          <select id="off-also" value={alsoId} onChange={(e) => setAlsoId(e.target.value)}>
+            <option value="">No, just {view.owner.name}</option>
+            {others.map((l) => (
+              <option key={l.id} value={l.id}>
+                Yes, {l.owner.name} too
+              </option>
+            ))}
+          </select>
+          {also && <span className="hint">It shows on both {view.owner.name}'s list and {also.owner.name}'s, and each of them sees it from their own reveal date.</span>}
+        </div>
+      )}
+      {view.people.filter((p) => p.id !== also?.owner.id).length > 0 && (
         <div className="field">
           <span className="fieldlabel">Splitting it with anyone?</span>
-          <PeoplePicker label="Splitting it with" people={view.people} chosen={withIds} onToggle={(id, on) => setWithIds(on ? [...withIds, id] : withIds.filter((x) => x !== id))} />
+          <PeoplePicker label="Splitting it with" people={view.people.filter((p) => p.id !== also?.owner.id)} chosen={withIds} onToggle={(id, on) => setWithIds(on ? [...withIds, id] : withIds.filter((x) => x !== id))} />
         </div>
       )}
       {error && <p className="error">{error}</p>}

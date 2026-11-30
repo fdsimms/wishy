@@ -6,7 +6,7 @@ import { PictureField } from "./PictureField.tsx";
 import { PRIORITY_LABEL, PeoplePicker, PriceInput, Sheet, filledIn, dollars, parsePrice, useToast } from "../ui.tsx";
 
 /** Adds an item to the owner's list, or edits one. `forName`: whose list it is, when you look after it for them. */
-export function ItemSheet({ listId, listTitle, occasions, item, category: startCategory, people, usedCategories, forName, onSaved, onClose }: { listId: string; listTitle: string; occasions: Occasion[]; item?: Item; category?: string; people: Person[]; usedCategories: MaybeCategory[]; forName?: string; onSaved: (v: ListView) => void; onClose: () => void }) {
+export function ItemSheet({ listId, listTitle, occasions, item, category: startCategory, people, partner, usedCategories, forName, onSaved, onClose }: { listId: string; listTitle: string; occasions: Occasion[]; item?: Item; category?: string; people: Person[]; partner?: Person; usedCategories: MaybeCategory[]; forName?: string; onSaved: (v: ListView) => void; onClose: () => void }) {
   const toast = useToast();
   const yourList = forName ? `${forName}'s list` : "your list";
   const [title, setTitle] = useState(item?.title ?? "");
@@ -30,6 +30,10 @@ export function ItemSheet({ listId, listTitle, occasions, item, category: startC
   const [image, setImage] = useState(item?.image ?? "");
   // A draft is still being worked out: only you see it, until you add it to your list.
   const [draft, setDraft] = useState(item?.draft ?? false);
+  // An item on a partner's list too. Who sees it, whether it's a draft and what it's for belong to the list it began on.
+  const hosted = item?.shared?.hosted !== false;
+  const [shareIt, setShareIt] = useState(!!item?.shared);
+  const canShareHere = hosted && !!partner && !occasions.length;
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
   const [removing, setRemoving] = useState(false);
@@ -89,7 +93,7 @@ export function ItemSheet({ listId, listTitle, occasions, item, category: startC
       priority,
       category,
       // Only said when the list has other occasions, so an item's occasion is never changed by accident.
-      ...(occasions.length ? { occasion } : {}),
+      ...(occasions.length && hosted ? { occasion } : {}),
       qty: openEnded ? 1 : Number(qty) || 1,
       openEnded,
       exact,
@@ -97,14 +101,14 @@ export function ItemSheet({ listId, listTitle, occasions, item, category: startC
       image,
       // Icons aren't picked anymore; an item keeps the one it had.
       emoji: item?.emoji ?? "",
-      audience: only ? chosen : null,
-      draft,
+      ...(hosted ? { audience: only ? chosen : null, draft } : {}),
+      ...(canShareHere || (hosted && item?.shared) ? { sharedWithPartner: canShareHere && shareIt } : {}),
       // A link whose address changed gets a fresh name from its site.
       links: links.filter((l) => l.url.trim()).map((l) => ({ url: l.url.trim(), label: item?.links.some((o) => o.url === l.url && o.label === l.label) ? l.label : "" })),
     };
     try {
       onSaved(await api<ListView>(item ? "PATCH" : "POST", item ? `/api/items/${item.id}` : `/api/lists/${listId}/items`, body));
-      toast(draft ? (item?.draft ? "Draft saved" : "Saved as a draft") : item?.draft ? `Added to ${yourList}` : item ? "Saved" : `Added to ${yourList}`);
+      toast(draft ? (item?.draft ? "Draft saved" : "Saved as a draft") : item?.draft ? `Added to ${yourList}` : item ? "Saved" : shareIt && partner ? `Added to ${yourList} and ${partner.name}'s` : `Added to ${yourList}`);
       onClose();
     } catch (e) {
       setError(errorText(e));
@@ -240,14 +244,35 @@ export function ItemSheet({ listId, listTitle, occasions, item, category: startC
         <label htmlFor="item-notes">Notes</label>
         <textarea id="item-notes" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="e.g. Size M, any color except yellow" />
       </div>
+      {item?.shared && !hosted && (
+        <p className="hint">
+          This item is also on {item.shared.with.name}'s list, so a change here shows on both. {item.shared.with.name} decides who else can see it.
+        </p>
+      )}
+      {canShareHere && partner && (
+        <div className="field">
+          <label className="check">
+            <input id="item-share" type="checkbox" checked={shareIt} disabled={!shareIt && (draft || only)} onChange={(e) => setShareIt(e.target.checked)} /> Also put this on {partner.name}'s list
+          </label>
+          <span className="hint">
+            {shareIt
+              ? `It's on both lists. Whoever gets it, it's taken on both, and neither of you sees who until your own reveal date.`
+              : draft || only
+                ? "Not available for a draft or an item kept for only some people."
+                : `So it only gets bought once. ${partner.name} can change it too.`}
+          </span>
+        </div>
+      )}
+      {hosted && (
       <div className="field">
         <label className="check">
-          <input id="item-draft" type="checkbox" checked={draft} onChange={(e) => setDraft(e.target.checked)} /> I'm still deciding. Keep this as a draft.
+          <input id="item-draft" type="checkbox" checked={draft} disabled={shareIt} onChange={(e) => setDraft(e.target.checked)} /> I'm still deciding. Keep this as a draft.
         </label>
         <span className="hint">{draft
             ? `${forName ? "Only the people who look after the list" : "Only you"} can see a draft. Nobody else knows it's there. Uncheck this when you want it on ${yourList}.`
             : `A draft stays off ${yourList}, so nobody can see it or get it yet.`}</span>
       </div>
+      )}
       <div className="field">
         <label className="check">
           <input
@@ -284,7 +309,7 @@ export function ItemSheet({ listId, listTitle, occasions, item, category: startC
           }} /> More than one person can get this (e.g. "any book by this author")
         </label>
       </details>
-      {people.length > 0 && (
+      {hosted && people.length > 0 && (
         <details className="more" open={only}>
           <summary>Who can see this?</summary>
           <div className="seg" role="group" aria-label="Who can see this">
@@ -299,7 +324,7 @@ export function ItemSheet({ listId, listTitle, occasions, item, category: startC
             >
               Everyone
             </button>
-            <button type="button" className={only ? "on" : ""} aria-pressed={only} onClick={() => setOnly(true)}>
+            <button type="button" className={only ? "on" : ""} aria-pressed={only} disabled={shareIt} onClick={() => setOnly(true)}>
               Only some people
             </button>
           </div>
@@ -332,7 +357,9 @@ export function ItemSheet({ listId, listTitle, occasions, item, category: startC
         <div className="remove-zone">
           {removing ? (
             <div className="inline-confirm">
-              Remove {item.title}? If someone is already getting it, they'll get an email so they can cancel it.
+              {item.shared
+                ? `Take ${item.title} off ${yourList}? It stays on ${item.shared.with.name}'s list, and anyone who is getting it keeps their gift.`
+                : `Remove ${item.title}? If someone is already getting it, they'll get an email so they can cancel it.`}
               <div className="actions">
                 <button className="btn small danger" onClick={remove} disabled={saving}>
                   Remove
