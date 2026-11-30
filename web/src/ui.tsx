@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import type { ClaimStatus, Me, Person, Priority, Stage } from "../../shared/types.ts";
 import { BASE, isBusy, subscribeBusy } from "./api.ts";
-import { setChristmasLook, useChristmasLook } from "./season.ts";
+import { setChristmasLook, setTheme, useChristmasLook, useTheme } from "./season.ts";
 
 export const PRIORITY_LABEL: Record<Priority, string> = { really: "Really want", like: "Would like", idea: "Just an idea" };
 
@@ -37,6 +37,8 @@ const ICON_PATHS: Record<string, string[]> = {
   phone: ["M7 2h10a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z", "M12 18h.01"],
   coffee: ["M10 2v2", "M14 2v2", "M6 2v2", "M16 8a1 1 0 0 1 1 1v8a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V9a1 1 0 0 1 1-1h14a4 4 0 1 1 0 8h-1"],
   utensils: ["M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2", "M7 2v20", "M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3zm0 0v7"],
+  sun: ["M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0z", "M12 2v2", "M12 20v2", "m4.93 4.93 1.41 1.41", "m17.66 17.66 1.41 1.41", "M2 12h2", "M20 12h2", "m6.34 17.66-1.41 1.41", "m19.07 4.93-1.41 1.41"],
+  moon: ["M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9z"],
   star: ["M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"],
   palette: ["M12 22a1 1 0 0 1 0-20 10 9 0 0 1 10 9 5 5 0 0 1-5 5h-2.25a1.75 1.75 0 0 0-1.4 2.8l.3.4A1.75 1.75 0 0 1 12 22z", "M13.5 6.5h.01", "M17.5 10.5h.01", "M6.5 12.5h.01", "M8.5 7.5h.01"],
   ball: ["M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0z", "M4.9 4.9c3.5 3.5 3.5 10.7 0 14.2", "M19.1 4.9c-3.5 3.5-3.5 10.7 0 14.2", "M2 12h20"],
@@ -429,12 +431,13 @@ export function TopBar({ back }: { back?: boolean }) {
 
 /**
  * Your picture and name in the top bar. Tapping it opens a small menu: who you're signed in as,
- * Change name, How Wishy works (the tour), the Christmas look on or off, Sign out and, set apart at the bottom, Delete my account. Arrow keys move through it; Escape, Tab or a tap elsewhere closes it.
+ * Change name, How Wishy works (the tour), light or dark mode, the Christmas look on or off, Sign out and, set apart at the bottom, Delete my account. Arrow keys move through it; Escape, Tab or a tap elsewhere closes it.
  */
 function AccountMenu() {
   const me = useMe();
   const account = useContext(AccountContext);
   const christmas = useChristmasLook();
+  const theme = useTheme();
   const [open, setOpen] = useState(false);
   const wrap = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -501,6 +504,14 @@ function AccountMenu() {
           <button role="menuitem" tabIndex={-1} onClick={() => choose(account.tour)}>
             <Icon name="help" size={18} /> How Wishy works
           </button>
+          <button role="menuitem" tabIndex={-1} onClick={() => choose(() => setTheme(theme.dark ? "light" : "dark"))}>
+            <Icon name={theme.dark ? "sun" : "moon"} size={18} /> {theme.dark ? "Switch to light mode" : "Switch to dark mode"}
+          </button>
+          {theme.chosen && (
+            <button role="menuitem" tabIndex={-1} onClick={() => choose(() => setTheme(null))}>
+              <Icon name="phone" size={18} /> Match my device's setting
+            </button>
+          )}
           <button role="menuitem" tabIndex={-1} onClick={() => choose(() => setChristmasLook(!christmas))}>
             <Icon name="star" size={18} /> {christmas ? "Turn off Christmas look" : "Turn on Christmas look"}
           </button>
