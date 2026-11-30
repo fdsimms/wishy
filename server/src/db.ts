@@ -328,6 +328,13 @@ const MIGRATIONS = [
   ALTER TABLE items ADD COLUMN either INTEGER NOT NULL DEFAULT 0;
   ALTER TABLE claims ADD COLUMN occasion_pick TEXT;
   `,
+  `
+  -- One time: every item on a list that has other occasions becomes "either day", so its giver chooses. A gift
+  -- already taken keeps the day its item was for (the list's own when the item had none).
+  UPDATE claims SET occasion_pick = COALESCE((SELECT i.occasion_id FROM items i WHERE i.id = claims.item_id), '')
+    WHERE occasion_pick IS NULL AND item_id IN (SELECT id FROM items WHERE either = 0 AND list_id IN (SELECT list_id FROM occasions));
+  UPDATE items SET either = 1, occasion_id = NULL WHERE list_id IN (SELECT list_id FROM occasions);
+  `,
 ];
 
 export function openDb(path: string): DB {

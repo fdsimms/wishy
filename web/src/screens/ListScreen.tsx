@@ -239,7 +239,7 @@ export function ListScreen({ id, share }: { id: string; share?: boolean }) {
       >
         {/* A gift you're getting is wrapped, with a bow (styles.css, "Wrapped gifts"). */}
         {mine && <Bow />}
-        <ItemBody item={it} showPriority={mixedPriorities && !isDraft} secret={gifter} occasion={view.occasions.length ? (it.occasion === "any" ? "either day" : (view.occasions.find((o) => o.id === it.occasion)?.name ?? view.title)) : ""} onOpen={editable ? () => setSheet({ kind: "item", item: it }) : undefined} />
+        <ItemBody item={it} showPriority={mixedPriorities && !isDraft} secret={gifter} occasion={view.occasions.length ? (it.occasion === "any" ? "" : (view.occasions.find((o) => o.id === it.occasion)?.name ?? view.title)) : ""} onOpen={editable ? () => setSheet({ kind: "item", item: it }) : undefined} />
         {it.claims && !isDraft && <ClaimTags item={it} meId={me.id} owner={owner} days={days} />}
         {isDraft ? (
           <div className="actions">
