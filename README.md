@@ -68,8 +68,8 @@ Christmas wishlists for family and friends, at [frankiesimms.com/wishy](https://
   sends one email per list, so adding a pile of things is one email, not many (a check runs every 5
   minutes, `index.ts`). No emails while you're done buying; turning "done" off starts them again from
   that moment. The owner never learns who is watching.
-- Give each item a category (Book, Clothing, Toy or game and so on) when you add or edit it. It's optional, and
-  it comes along to next year's list. Lists, Your shopping and the home screen can then be sorted and narrowed
+- Give each item a category (Book, Clothing, Toy or game and so on, or your own, like "Records") when you add
+  or edit it. It's optional, and it comes along to next year's list. Lists, Your shopping and the home screen can then be sorted and narrowed
   down: a list by most wanted, price, name or category (gifters can also show just what's still available or
   what they're getting), Your shopping by how far along each gift is, category or person, and the lists shared
   with you by name, what's still available or new comments. A list can also be grouped by category, with a

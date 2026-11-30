@@ -32,12 +32,26 @@ describe("item categories", () => {
     expect(categoryOf(edited.json, "AeroPress Go (travel)")).toBe("kitchen");
   });
 
-  it("must be one from the list", async () => {
+  it("can be the owner's own words, tidied up", async () => {
+    const t = await family();
+    const added = await t.frankie.call("POST", `/api/lists/${t.listId}/items`, { title: "Kind of Blue", category: "  Vinyl   records " });
+    expect(categoryOf(added.json, "Kind of Blue")).toBe("Vinyl records");
+    expect(categoryOf((await t.mum.call("GET", `/api/lists/${t.listId}`)).json, "Kind of Blue")).toBe("Vinyl records");
+  });
+
+  it("typed as a name the list already has become that category", async () => {
+    const t = await family();
+    expect(categoryOf((await t.frankie.call("POST", `/api/lists/${t.listId}/items`, { title: "A", category: "toy or game" })).json, "A")).toBe("toy");
+    expect(categoryOf((await t.frankie.call("POST", `/api/lists/${t.listId}/items`, { title: "B", category: "Book" })).json, "B")).toBe("book");
+  });
+
+  it("can't be markup, too long or not text", async () => {
     const t = await family();
     const bad = await t.frankie.call("POST", `/api/lists/${t.listId}/items`, { title: "Thing", category: "<b>nope</b>" });
     expect(bad.status).toBe(400);
-    expect((await t.frankie.call("PATCH", `/api/items/${t.itemId}`, { title: "AeroPress Go", category: "nope" })).status).toBe(400);
-    const bulk = await t.frankie.call("POST", `/api/lists/${t.listId}/items/bulk`, { items: [{ title: "A", category: "book" }, { title: "B", category: "nope" }] });
+    expect((await t.frankie.call("PATCH", `/api/items/${t.itemId}`, { title: "AeroPress Go", category: "x".repeat(31) })).status).toBe(400);
+    expect((await t.frankie.call("PATCH", `/api/items/${t.itemId}`, { title: "AeroPress Go", category: 5 })).status).toBe(400);
+    const bulk = await t.frankie.call("POST", `/api/lists/${t.listId}/items/bulk`, { items: [{ title: "A", category: "book" }, { title: "B", category: "<nope>" }] });
     expect(bulk.status).toBe(400);
     expect(bulk.json.error).toMatch(/^Item 2:/);
   });

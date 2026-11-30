@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { CATEGORY_LABEL, type Claim, type Comment, type Item, type ListView, type OffListGift } from "../../../shared/types.ts";
+import { categoryLabel, type Claim, type Comment, type Item, type ListView, type OffListGift } from "../../../shared/types.ts";
 import { ApiError, api, errorText, useLastAnswer } from "../api.ts";
 import { ListSkeleton } from "../skeletons.tsx";
 import { Avatar, Bow, GiftProgress, Icon, Nothing, PriorityBadge, Thumb, SlowNote, TopBar, confetti, useTitle, filledIn, joinNames, longDate, money, stepBody, useMe, useToast, ViewSelect, type IconName } from "../ui.tsx";
@@ -555,7 +555,7 @@ export function ListScreen({ id, share }: { id: string; share?: boolean }) {
 
       {gifter && view.comments && <Comments comments={view.comments} newIds={newIds} ownerName={ownerName} run={run} listId={view.id} />}
 
-      {sheet?.kind === "item" && <ItemSheet listId={view.id} listTitle={view.title} occasions={view.occasions} item={sheet.item} people={view.people} forName={view.keeper ? ownerName : undefined} onSaved={setView} onClose={() => setSheet(null)} />}
+      {sheet?.kind === "item" && <ItemSheet listId={view.id} listTitle={view.title} occasions={view.occasions} item={sheet.item} people={view.people} usedCategories={view.items.map((i) => i.category)} forName={view.keeper ? ownerName : undefined} onSaved={setView} onClose={() => setSheet(null)} />}
       {sheet?.kind === "about" && <AboutSheet personId={view.owner.id} name={ownerName} own={owner} about={view.about} onSaved={load} onClose={() => setSheet(null)} />}
       {sheet?.kind === "bulk" && <BulkSheet listId={view.id} onSaved={setView} onClose={() => setSheet(null)} />}
       {sheet?.kind === "share" && <ShareSheet view={view} onChanged={setView} onClose={() => setSheet(null)} />}
@@ -617,7 +617,7 @@ function ItemBody({ item: it, showPriority, secret, occasion, onOpen }: { item: 
           <span className="eyebrow">
             {showPriority && <PriorityBadge priority={it.priority} />}
             {occasion && <span className="pill">For {occasion}</span>}
-            {it.category && <span className={hide ? `pill ${hide}` : "pill"}>{CATEGORY_LABEL[it.category]}</span>}
+            {it.category && <span className={hide ? `pill ${hide}` : "pill"}>{categoryLabel(it.category)}</span>}
             {it.openEnded && <span className="pill">More than one person can get this</span>}
             {it.exact && <span className="pill">Exact one only</span>}
           </span>

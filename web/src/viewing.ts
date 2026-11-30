@@ -1,4 +1,4 @@
-import { CATEGORIES, type Item, type MaybeCategory, type Occasion } from "../../shared/types.ts";
+import { CATEGORIES, categoryLabel, type Item, type MaybeCategory, type Occasion } from "../../shared/types.ts";
 
 // How a list is shown: sorted and narrowed down. None of this changes the list itself; the owner's order is
 // still the order everyone gets by default.
@@ -31,13 +31,19 @@ export function sortItems<T extends { it: Item }>(rows: T[], sort: ItemSort): T[
   });
 }
 
+/** The categories in use, in the usual order, then people's own ones by name. Leaves out "no category". */
+export function categoriesInUse(used: MaybeCategory[]): string[] {
+  const own = [...new Set(used)].filter((c) => c && !CATEGORIES.some((p) => p.id === c)).sort((a, b) => a.localeCompare(b));
+  return [...CATEGORIES.map((c) => c.id as string).filter((id) => used.includes(id)), ...own];
+}
+
 /** The categories someone has used, in the usual order, plus "none" when some things have no category too. */
 export function categoryOptions(used: MaybeCategory[]): { value: string; label: string }[] {
-  const present = CATEGORIES.filter((c) => used.includes(c.id));
+  const present = categoriesInUse(used);
   if (!present.length) return [];
   return [
     { value: "", label: "All categories" },
-    ...present.map((c) => ({ value: c.id as string, label: c.label })),
+    ...present.map((c) => ({ value: c, label: categoryLabel(c) })),
     ...(used.includes("") ? [{ value: "none", label: "No category" }] : []),
   ];
 }
@@ -50,7 +56,7 @@ export const inCategory = (category: MaybeCategory, chosen: string) => !chosen |
  * have no category last. Rows keep their order inside each group, so a sort still applies. Empty groups are left out.
  */
 export function groupByCategory<T extends { it: Item }>(rows: T[]): { key: string; label: string; rows: T[] }[] {
-  const groups = [...CATEGORIES.map((c) => ({ key: c.id as string, label: c.label })), { key: "", label: "No category" }].map((g) => ({
+  const groups = [...categoriesInUse(rows.map((r) => r.it.category)).map((c) => ({ key: c, label: categoryLabel(c) })), { key: "", label: "No category" }].map((g) => ({
     ...g,
     rows: rows.filter((r) => r.it.category === g.key),
   }));
