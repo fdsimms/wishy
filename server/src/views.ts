@@ -106,6 +106,7 @@ interface ItemRow {
   category: MaybeCategory;
   qty: number;
   open_ended: number;
+  exact: number;
   links: string;
   image: string;
   emoji: string;
@@ -156,7 +157,7 @@ export function listView(db: DB, list: ListRow, viewerId: string, today: string)
   // An item kept from some people is simply not there for anyone who isn't one of them: not in the list, not in any count.
   const itemRows = db
     .prepare(
-      `SELECT id, title, notes, price_cents, priority, category, qty, open_ended, links, image, emoji, restricted, draft, occasion_id FROM items
+      `SELECT id, title, notes, price_cents, priority, category, qty, open_ended, exact, links, image, emoji, restricted, draft, occasion_id FROM items
        WHERE list_id = ? AND removed_at IS NULL ${edits ? "" : "AND draft = 0 AND (restricted = 0 OR id IN (SELECT item_id FROM item_audience WHERE user_id = ?))"}
        ORDER BY position`,
     )
@@ -185,6 +186,7 @@ export function listView(db: DB, list: ListRow, viewerId: string, today: string)
       occasion: r.occasion_id ?? "",
       qty: r.qty,
       openEnded: !!r.open_ended,
+      exact: !!r.exact,
       links: JSON.parse(r.links) as Link[],
       image: r.image,
       emoji: r.emoji,
