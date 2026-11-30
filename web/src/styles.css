@@ -56,29 +56,29 @@
    for the colors it sets, and the dark Christmas blocks further down put the festive ones back. */
 :root[data-season="christmas"] {
   --bg: #f7eedc; --surface-2: #efe3ca; --line: #e2d3b3; --line-strong: #c9b98f;
-  --hero: #1d5a40; --gold: #c99a2e; --bow-knot: var(--gold);
+  --hero: #1d5a40; --hero-deep: #164632; --gold: #c99a2e; --bow-knot: var(--gold);
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --bg: #0f1713; --surface: #16211b; --surface-2: #1d2b23; --ink: #e7eee9; --muted: #9fb1a6; --line: #263629; --line-strong: #3d5446;
+    --bg: #131614; --surface: #1b1f1c; --surface-2: #242925; --ink: #e9eeea; --muted: #a4aea7; --line: #2f3631; --line-strong: #4a534c;
     --pine: #4aa77a; --pine-hover: #5bb98b; --pine-ink: #05140c; --berry: #ef6b7d; --green: #7fd8a0;
-    --ribbon: #e0525e; --ribbon-dark: #b23a46; --paper: #231a1c; --hero: #243228; --stripe-a: #c23a4f; --stripe-b: #0f1713;
+    --ribbon: #e0525e; --ribbon-dark: #b23a46; --paper: #231a1c; --hero: #2d352f; --stripe-a: #c23a4f; --stripe-b: #131614;
     --scrim: rgba(0, 0, 0, 0.6); --float: 0 12px 32px -12px rgba(0, 0, 0, 0.8);
     color-scheme: dark;
   }
 }
 :root[data-theme="dark"] {
-  --bg: #0f1713; --surface: #16211b; --surface-2: #1d2b23; --ink: #e7eee9; --muted: #9fb1a6; --line: #263629; --line-strong: #3d5446;
+  --bg: #131614; --surface: #1b1f1c; --surface-2: #242925; --ink: #e9eeea; --muted: #a4aea7; --line: #2f3631; --line-strong: #4a534c;
   --pine: #4aa77a; --pine-hover: #5bb98b; --pine-ink: #05140c; --berry: #ef6b7d; --green: #7fd8a0;
-  --ribbon: #e0525e; --ribbon-dark: #b23a46; --paper: #231a1c; --hero: #243228; --stripe-a: #c23a4f; --stripe-b: #0f1713;
+  --ribbon: #e0525e; --ribbon-dark: #b23a46; --paper: #231a1c; --hero: #2d352f; --stripe-a: #c23a4f; --stripe-b: #131614;
   --scrim: rgba(0, 0, 0, 0.6); --float: 0 12px 32px -12px rgba(0, 0, 0, 0.8);
   color-scheme: dark;
 }
 
 @media (prefers-color-scheme: dark) {
-  :root[data-season="christmas"]:not([data-theme="light"]) { --hero: #14402d; --gold: #e3b650; }
+  :root[data-season="christmas"]:not([data-theme="light"]) { --bg: #0d1c14; --surface: #13261b; --surface-2: #1b3326; --line: #2a4a38; --line-strong: #46705a; --hero: #14402d; --hero-deep: #0f3324; --gold: #e3b650; --stripe-b: #0d1c14; }
 }
-:root[data-season="christmas"][data-theme="dark"] { --hero: #14402d; --gold: #e3b650; }
+:root[data-season="christmas"][data-theme="dark"] { --bg: #0d1c14; --surface: #13261b; --surface-2: #1b3326; --line: #2a4a38; --line-strong: #46705a; --hero: #14402d; --hero-deep: #0f3324; --gold: #e3b650; --stripe-b: #0d1c14; }
 
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: var(--fs-md); font-weight: 400; line-height: 1.5; -webkit-font-smoothing: antialiased; }
@@ -104,14 +104,21 @@ button, input, select, textarea { overflow-wrap: normal; }
 .stripe { height: var(--s-1); background: var(--pine); }
 :root[data-season="christmas"] .stripe { height: var(--s-2); background: repeating-linear-gradient(-45deg, var(--stripe-a) 0 8px, var(--stripe-b) 8px 16px); }
 /* The Christmas banners get a gold hairline and a string of lights along the bottom. */
+/* Every screen has the top bar, so in the Christmas look it becomes a deep pine band with its own lights. */
+:root[data-season="christmas"] .topbar { position: relative; padding: var(--s-1) var(--s-4) var(--s-4); border: 0; border-radius: var(--r); background: var(--hero-deep); outline: 1px solid var(--gold); outline-offset: -1px; }
+:root[data-season="christmas"] .topbar .brand { color: #fff; }
+:root[data-season="christmas"] .topbar .brand .logo { color: var(--gold); }
+:root[data-season="christmas"] .topbar .who { color: #dcebe2; }
+:root[data-season="christmas"] .topbar .who:hover, :root[data-season="christmas"] .topbar .who[aria-expanded="true"] { background: rgba(255, 255, 255, 0.14); color: #fff; }
 :root[data-season="christmas"] :is(.hero, .countdown) { outline: 1px solid var(--gold); outline-offset: -1px; }
-:root[data-season="christmas"] :is(.hero, .countdown)::after {
+:root[data-season="christmas"] :is(.hero, .countdown, .topbar)::after {
   content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 10px; pointer-events: none;
   background:
     radial-gradient(circle at 6px 5px, var(--ribbon) 0 3px, transparent 3.5px) 0 0 / 36px 10px,
     radial-gradient(circle at 6px 5px, var(--gold) 0 3px, transparent 3.5px) 12px 0 / 36px 10px,
     radial-gradient(circle at 6px 5px, #3f9a6e 0 3px, transparent 3.5px) 24px 0 / 36px 10px;
 }
+:root[data-season="christmas"] .topbar::after { left: var(--s-3); right: var(--s-3); }
 .topbar { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); padding: var(--s-1) 0; margin-bottom: var(--s-5); border-bottom: 1px solid var(--line); }
 .brand { flex: none; white-space: nowrap; display: inline-flex; align-items: center; gap: var(--s-2); min-height: 44px; font-family: var(--font-display); font-weight: 800; font-size: var(--fs-lg); letter-spacing: -0.01em; color: var(--ink); text-decoration: none; }
 .brand .logo, .hero .logo { color: var(--berry); }
