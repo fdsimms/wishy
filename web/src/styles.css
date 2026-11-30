@@ -76,9 +76,9 @@
 }
 
 @media (prefers-color-scheme: dark) {
-  :root[data-season="christmas"]:not([data-theme="light"]) { --bg: #0d1c14; --surface: #13261b; --surface-2: #1b3326; --line: #2a4a38; --line-strong: #46705a; --hero: #14402d; --hero-deep: #0f3324; --gold: #e3b650; --stripe-b: #0d1c14; }
+  :root[data-season="christmas"]:not([data-theme="light"]) { --bg: #0d1c14; --surface: #13261b; --surface-2: #1b3326; --line: #2a4a38; --line-strong: #46705a; --hero: #14402d; --hero-deep: #0f3324; --gold: #e3b650; --stripe-b: #d9d2c3; --stripe-w: 6px; }
 }
-:root[data-season="christmas"][data-theme="dark"] { --bg: #0d1c14; --surface: #13261b; --surface-2: #1b3326; --line: #2a4a38; --line-strong: #46705a; --hero: #14402d; --hero-deep: #0f3324; --gold: #e3b650; --stripe-b: #0d1c14; }
+:root[data-season="christmas"][data-theme="dark"] { --bg: #0d1c14; --surface: #13261b; --surface-2: #1b3326; --line: #2a4a38; --line-strong: #46705a; --hero: #14402d; --hero-deep: #0f3324; --gold: #e3b650; --stripe-b: #d9d2c3; --stripe-w: 6px; }
 
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: var(--fs-md); font-weight: 400; line-height: 1.5; -webkit-font-smoothing: antialiased; }
@@ -102,10 +102,10 @@ button, input, select, textarea { overflow-wrap: normal; }
 
 /* ----- The frame ----- */
 .stripe { height: var(--s-1); background: var(--pine); }
-:root[data-season="christmas"] .stripe { height: var(--s-2); background: repeating-linear-gradient(-45deg, var(--stripe-a) 0 8px, var(--stripe-b) 8px 16px); }
+:root[data-season="christmas"] .stripe { height: var(--s-2); background: repeating-linear-gradient(-45deg, var(--stripe-a) 0 var(--stripe-w, 8px), var(--stripe-b) var(--stripe-w, 8px) calc(var(--stripe-w, 8px) * 2)); }
 /* The Christmas banners get a gold hairline and a string of lights along the bottom. */
 /* Every screen has the top bar, so in the Christmas look it becomes a deep pine band with its own lights. */
-:root[data-season="christmas"] .topbar { position: relative; padding: var(--s-1) var(--s-4) var(--s-4); border: 0; border-radius: var(--r); background: var(--hero-deep); outline: 1px solid var(--gold); outline-offset: -1px; }
+:root[data-season="christmas"] .topbar { position: relative; margin-top: var(--s-3); padding: var(--s-1) var(--s-4) var(--s-4); border: 0; border-radius: var(--r); background: var(--hero-deep); outline: 1px solid var(--gold); outline-offset: -1px; }
 :root[data-season="christmas"] .topbar .brand { color: #fff; }
 :root[data-season="christmas"] .topbar .brand .logo { color: var(--gold); }
 :root[data-season="christmas"] .topbar .who { color: #dcebe2; }
