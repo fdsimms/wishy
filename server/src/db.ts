@@ -249,18 +249,6 @@ const MIGRATIONS = [
   ALTER TABLE users ADD COLUMN about_avoid TEXT NOT NULL DEFAULT '';
   `,
   `
-  -- Sizes and likes as separate fields. The free text from before stays in about_sizes and about_likes, now
-  -- "Other sizes" and "Anything else they like", so nothing anyone wrote is lost.
-  ALTER TABLE users ADD COLUMN about_shirt TEXT NOT NULL DEFAULT '';
-  ALTER TABLE users ADD COLUMN about_pants TEXT NOT NULL DEFAULT '';
-  ALTER TABLE users ADD COLUMN about_shoes TEXT NOT NULL DEFAULT '';
-  ALTER TABLE users ADD COLUMN about_jacket TEXT NOT NULL DEFAULT '';
-  ALTER TABLE users ADD COLUMN about_ring TEXT NOT NULL DEFAULT '';
-  ALTER TABLE users ADD COLUMN about_colors TEXT NOT NULL DEFAULT '';
-  ALTER TABLE users ADD COLUMN about_interests TEXT NOT NULL DEFAULT '';
-  ALTER TABLE users ADD COLUMN about_stores TEXT NOT NULL DEFAULT '';
-  `,
-  `
   -- When the list's owner ticked off thanking whoever gave this gift. Only the owner ever sees it, and only
   -- once they can see the gift. Null means not yet.
   ALTER TABLE claims ADD COLUMN thanked_at TEXT;
@@ -320,6 +308,18 @@ const MIGRATIONS = [
     data BLOB NOT NULL,
     created_at TEXT NOT NULL
   );
+  `,
+  `
+  -- Sizes and likes as separate fields. The free text from before stays in about_sizes and about_likes, now
+  -- "Other sizes" and "Anything else they like", so nothing anyone wrote is lost.
+  ALTER TABLE users ADD COLUMN about_shirt TEXT NOT NULL DEFAULT '';
+  ALTER TABLE users ADD COLUMN about_pants TEXT NOT NULL DEFAULT '';
+  ALTER TABLE users ADD COLUMN about_shoes TEXT NOT NULL DEFAULT '';
+  ALTER TABLE users ADD COLUMN about_jacket TEXT NOT NULL DEFAULT '';
+  ALTER TABLE users ADD COLUMN about_ring TEXT NOT NULL DEFAULT '';
+  ALTER TABLE users ADD COLUMN about_colors TEXT NOT NULL DEFAULT '';
+  ALTER TABLE users ADD COLUMN about_interests TEXT NOT NULL DEFAULT '';
+  ALTER TABLE users ADD COLUMN about_stores TEXT NOT NULL DEFAULT '';
   `,
 ];
 
