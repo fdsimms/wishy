@@ -13,6 +13,7 @@ describe("migrations", () => {
     // Later migrations ran in this copy too, so they're undone here to run again.
     db.exec("ALTER TABLE items DROP COLUMN either");
     db.exec("ALTER TABLE claims DROP COLUMN occasion_pick");
+    db.exec("DROP TABLE kept_invites");
     db.exec("PRAGMA user_version = 21");
     const path = `${process.env.TMPDIR ?? "/tmp"}/wishy-migration-${process.pid}.db`;
     db.exec(`VACUUM INTO '${path}'`);
@@ -38,12 +39,13 @@ describe("the migration that makes every item on a list with other occasions 'ei
     const other = (await t.frankie.call("POST", "/api/lists", { title: "Other", revealOn: "2026-12-26" })).json.id as string;
     await t.frankie.call("POST", `/api/lists/${other}/items`, { title: "Plain" });
 
-    // Run only the last migration again, as a deploy would.
+    // Run only that migration again, as a deploy would: the one after it is undone too.
     const { user_version } = t.db.prepare("PRAGMA user_version").get() as { user_version: number };
     const path = `${process.env.TMPDIR ?? "/tmp"}/wishy-either-${process.pid}.db`;
     t.db.exec(`VACUUM INTO '${path}'`);
     const old = new DatabaseSync(path);
-    old.exec(`PRAGMA user_version = ${user_version - 1}`);
+    old.exec("DROP TABLE kept_invites");
+    old.exec(`PRAGMA user_version = ${user_version - 2}`);
     old.close();
     const again = openDb(path);
     const claims = (id: string) => again.prepare("SELECT occasion_pick FROM claims WHERE item_id = ?").get(id) as { occasion_pick: string };

@@ -42,7 +42,13 @@ Christmas wishlists for family and friends, at [frankiesimms.com/wishy](https://
   look after" on the home screen, "Add someone"). You add to it and share it, and, unlike an owner, you see
   what's been bought for them, like everyone you share it with. They never get a sign-in email. Others can look
   after it too (Edit list, "Who looks after"), it rolls over each Christmas like anyone's, and "Take them off
-  Wishy" deletes it. If the only person looking after it deletes their account, it goes too.
+  Wishy" deletes it.
+  Use it to plan gifts for someone who hasn't joined yet (what you're buying, ideas, comments); none of that
+  reaches them. "Invite them to Wishy" (Edit list) emails them an offer, and nothing changes until they accept it
+  while signed in with that address. Then the list is theirs: for a Christmas they already have a list for, it's
+  folded into it. The people who looked after it stay on it as people it's shared with, so they keep their gifts
+  and comments but stop seeing what's been bought for the new owner until the reveal date, and ideas saved
+  for them stay private to whoever saved them. (`acceptKept` in `server/src/actions.ts`, `server/test/takeover.test.ts`.) If the only person looking after it deletes their account, it goes too.
 - Say your sizes (shirt, pants, shoes and so on), what you like and what not to get ("Your sizes and likes" on your list). Everyone who can
   see one of your lists sees it at the top of the list and on their "Your shopping". Whoever looks after
   someone's list can fill it in for them.

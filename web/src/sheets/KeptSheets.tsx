@@ -103,6 +103,99 @@ export function KeptLists({ lists, onAdd }: { lists: HomeView["shared"]; onAdd: 
   );
 }
 
+/** In Edit list, on a list you look after: invite the person it's for, so the list becomes theirs when they join. */
+function InviteKept({ view, onChanged }: { view: ListView; onChanged: () => Promise<void> }) {
+  const toast = useToast();
+  const who = view.owner;
+  const [email, setEmail] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const send = async () => {
+    if (!filledIn(email, "kept-invite", "Type their email address first.", setError)) return;
+    setBusy(true);
+    setError("");
+    try {
+      await api("POST", `/api/kept/${who.id}/invite`, { email });
+      setEmail("");
+      await onChanged();
+      toast("Invite sent");
+    } catch (e) {
+      setError(errorText(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const cancel = async () => {
+    try {
+      await api("DELETE", `/api/kept/${who.id}/invite`);
+      await onChanged();
+      toast("Invite cancelled");
+    } catch (e) {
+      setError(errorText(e));
+    }
+  };
+  return (
+    <div className="field">
+      <label htmlFor="kept-invite">Invite {who.name} to Wishy</label>
+      <span className="hint">
+        When {who.name} joins, this list becomes theirs and everything on it shows as what they'd like. They won't see what's been bought, any ideas, or any comments
+        until the reveal date, and ideas you saved stay private to you. You keep seeing the list, but you stop looking after it.
+      </span>
+      {view.offeredTo ? (
+        <div className="row">
+          <span className="grow">Invited {view.offeredTo}. The list stays yours until they accept it.</span>
+          <button className="btn small" onClick={cancel}>
+            Cancel invite
+          </button>
+        </div>
+      ) : (
+        <div className="row">
+          <input id="kept-invite" className="grow" type="email" inputMode="email" autoComplete="off" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Their email address" />
+          <button className="btn small" disabled={busy} onClick={send}>
+            Send invite
+          </button>
+        </div>
+      )}
+      {error && <p className="error">{error}</p>}
+    </div>
+  );
+}
+
+/** On Home: a list someone has been keeping for you, for you to take over or leave. */
+export function OfferedLists({ offers, onChanged }: { offers: HomeView["offers"]; onChanged: () => void }) {
+  const toast = useToast();
+  const [error, setError] = useState("");
+  const answer = async (personId: string, accept: boolean) => {
+    setError("");
+    try {
+      await api("POST", `/api/offers/${personId}/${accept ? "accept" : "decline"}`);
+      toast(accept ? "The list is yours" : "Okay");
+      onChanged();
+    } catch (e) {
+      setError(errorText(e));
+    }
+  };
+  return (
+    <>
+      {offers.map((o) => (
+        <div className="card callout" key={o.personId}>
+          <h3>{o.from} started a list for you</h3>
+          <p className="hint">Take it to make it yours. You can change anything on it, and you choose who sees it. {o.from} can still see it.</p>
+          <div className="actions">
+            <button className="btn primary" onClick={() => answer(o.personId, true)}>
+              Take my list
+            </button>
+            <button className="btn ghost" onClick={() => answer(o.personId, false)}>
+              No thanks
+            </button>
+          </div>
+        </div>
+      ))}
+      {error && <p className="error">{error}</p>}
+    </>
+  );
+}
+
 /** In Edit list, on a list you look after: their name, who else looks after it, and taking them off Wishy. */
 export function KeptSettings({ view, onChanged }: { view: ListView; onChanged: (v: ListView) => void }) {
   const me = useMe();
@@ -173,6 +266,7 @@ export function KeptSettings({ view, onChanged }: { view: ListView; onChanged: (
           onToggle={(id, on) => saveKeepers(on ? [...keepers, id] : keepers.filter((x) => x !== id))}
         />
       </div>
+      <InviteKept view={view} onChanged={reload} />
       <div className="field">
         <span className="fieldlabel">Take {who.name} off Wishy</span>
         {confirm ? (

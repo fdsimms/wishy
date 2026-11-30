@@ -174,6 +174,26 @@ export function inviteEmail(to: string, fromName: string, listTitle: string, lin
   };
 }
 
+/** Offers someone the list a person has been keeping for them. Says nothing about gifts: only that the list is theirs to take. */
+export function takeoverEmail(to: string, fromName: string, link: string, home: string, fromEmail?: string): Email {
+  return {
+    ...compose(
+      to,
+      `${fromName} started a wishlist for you on Wishy`,
+      `${fromName} started a wishlist for you`,
+      [
+        { p: `${fromName} started a Christmas wishlist for you on Wishy, so your family knows what you'd like. Open it to see it and make it yours.` },
+        { button: "Open my list", href: link },
+        { p: `You can change anything on it, and you choose who sees it.` },
+        { note: `The link signs you in and works once, in the next ${INVITE_DAYS} days. After that, go to ${home} and sign in with this email address.${fromEmail ? ` To reach ${fromName}, reply to this email.` : ""}` },
+      ],
+      true,
+    ),
+    fromName,
+    replyTo: fromEmail,
+  };
+}
+
 export function groupInviteEmail(to: string, fromName: string, groupName: string, autoShare: boolean, link: string, home: string, fromEmail?: string): Email {
   return {
     ...compose(

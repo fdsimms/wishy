@@ -1135,6 +1135,89 @@ export function setKeepers(db: DB, userId: string, personId: string, ids: unknow
   });
 }
 
+/**
+ * Offers the list you look after to the person it's for, at their own email address. Nothing changes until they
+ * accept it (acceptKept), so a mistyped address gives a stranger nothing. A second offer replaces the first.
+ */
+export function offerKept(db: DB, userId: string, personId: string, email: string) {
+  const who = keptPerson(db, userId, personId);
+  const me = db.prepare("SELECT email FROM users WHERE id = ?").get(userId) as { email: string };
+  if (email === me.email.toLowerCase()) throw new HttpError(400, "That's your own email address. Type the address of the person the list is for.");
+  const other = db.prepare("SELECT kept FROM users WHERE email = ?").get(email) as { kept: number } | undefined;
+  if (other?.kept) throw new HttpError(400, "That address can't be invited.");
+  db.prepare("INSERT OR REPLACE INTO kept_invites (person_id, email, invited_by, created_at) VALUES (?, ?, ?, ?)").run(personId, email, userId, now());
+  return who;
+}
+
+/** Withdraws an offer you made. */
+export function cancelKeptOffer(db: DB, userId: string, personId: string) {
+  keptPerson(db, userId, personId);
+  db.prepare("DELETE FROM kept_invites WHERE person_id = ?").run(personId);
+}
+
+function offeredTo(db: DB, userId: string, personId: string) {
+  const row = db
+    .prepare("SELECT k.invited_by FROM kept_invites k JOIN users u ON u.email = k.email WHERE k.person_id = ? AND u.id = ? AND u.kept = 0")
+    .get(personId, userId) as { invited_by: string } | undefined;
+  if (!row) throw new HttpError(404, "That list isn't offered to you anymore.");
+  return row;
+}
+
+/** Says no thanks. The list stays with whoever looks after it. */
+export function declineKept(db: DB, userId: string, personId: string) {
+  offeredTo(db, userId, personId);
+  db.prepare("DELETE FROM kept_invites WHERE person_id = ?").run(personId);
+}
+
+/**
+ * Takes over a list that was kept for you. Everything on it becomes yours, as if you'd made it: for a Christmas
+ * you already have a list for, it's folded into that one. Those who looked after it stay on as people it's shared
+ * with, so they keep seeing it and keep their gifts, but they stop seeing what's been bought for you. What they
+ * saved as ideas stays theirs alone. Returns the lists that are now yours.
+ */
+export function acceptKept(db: DB, userId: string, personId: string, today: string, ymdOf: (d: Date) => string) {
+  offeredTo(db, userId, personId);
+  return tx(db, () => {
+    // Their list for this Christmas, so there's one to fold into even for someone who hasn't opened the app yet.
+    if (db.prepare("SELECT name FROM users WHERE id = ?").get(userId)) ensureSeasonList(db, userId, today, ymdOf);
+    const keepers = (db.prepare("SELECT keeper_id FROM keepers WHERE person_id = ?").all(personId) as { keeper_id: string }[]).map((r) => r.keeper_id);
+    const mine = listsWithSeasons(db, userId, ymdOf);
+    const moved: string[] = [];
+    for (const k of listsWithSeasons(db, personId, ymdOf)) {
+      const t = mine.find((l) => l.season === k.season);
+      if (!t) {
+        db.prepare("UPDATE lists SET owner_id = ? WHERE id = ?").run(userId, k.id);
+        moved.push(k.id);
+        continue;
+      }
+      const room = (db.prepare("SELECT COALESCE(MAX(position) + 1, 0) AS n FROM items WHERE list_id = ?").get(t.id) as { n: number }).n;
+      db.prepare("UPDATE items SET list_id = ?, position = position + ? WHERE list_id = ?").run(t.id, room, k.id);
+      for (const table of ["claims", "ideas", "comments", "occasions", "item_news"]) db.prepare(`UPDATE ${table} SET list_id = ? WHERE list_id = ?`).run(t.id, k.id);
+      db.prepare("INSERT OR IGNORE INTO list_viewers (list_id, user_id, added_at) SELECT ?, user_id, added_at FROM list_viewers WHERE list_id = ?").run(t.id, k.id);
+      db.prepare("INSERT OR IGNORE INTO list_reads (list_id, user_id, seen_at) SELECT ?, user_id, seen_at FROM list_reads WHERE list_id = ?").run(t.id, k.id);
+      db.prepare("INSERT OR IGNORE INTO buying_status (list_id, user_id, watching_since, done_at) SELECT ?, user_id, watching_since, done_at FROM buying_status WHERE list_id = ?").run(t.id, k.id);
+      db.prepare("DELETE FROM lists WHERE id = ?").run(k.id);
+      moved.push(t.id);
+    }
+    // Whoever looked after it is now someone it's shared with, on every list. Nobody shares or reads their own list.
+    for (const id of moved) for (const keeper of keepers) if (keeper !== userId) db.prepare("INSERT OR IGNORE INTO list_viewers (list_id, user_id, added_at) VALUES (?, ?, ?)").run(id, keeper, now());
+    for (const table of ["list_viewers", "list_reads", "buying_status"]) {
+      db.prepare(`DELETE FROM ${table} WHERE user_id = ? AND list_id IN (SELECT id FROM lists WHERE owner_id = ?)`).run(userId, userId);
+    }
+    // Ideas and budgets people kept about them carry on, and stay private to whoever made them.
+    db.prepare("UPDATE saved_ideas SET for_user_id = ? WHERE for_user_id = ?").run(userId, personId);
+    db.prepare("UPDATE OR IGNORE budgets SET for_user_id = ? WHERE for_user_id = ?").run(userId, personId);
+    db.prepare("DELETE FROM budgets WHERE user_id = for_user_id").run();
+    // Sizes and likes filled in for them, where they haven't said anything themselves.
+    const cols = ABOUT_FIELDS.map((f) => `about_${f.key}`);
+    const theirs = db.prepare(`SELECT ${cols.join(", ")} FROM users WHERE id = ?`).get(personId) as Record<string, string>;
+    for (const c of cols) if (theirs[c]) db.prepare(`UPDATE users SET ${c} = ? WHERE id = ? AND ${c} = ''`).run(theirs[c], userId);
+    db.prepare("UPDATE users SET invited_by = NULL WHERE invited_by = ?").run(personId);
+    db.prepare("DELETE FROM users WHERE id = ?").run(personId);
+    return moved;
+  });
+}
+
 /** Takes someone whose list you look after off Wishy: everything of theirs goes, as when anyone deletes their account. */
 export function removeKept(db: DB, userId: string, personId: string) {
   const who = keptPerson(db, userId, personId);
