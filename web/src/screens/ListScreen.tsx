@@ -41,9 +41,9 @@ export function ListScreen({ id, share }: { id: string; share?: boolean }) {
   const [category, setCategory] = useState("");
   const [occasion, setOccasion] = useState("");
   const [show, setShow] = useState<"all" | "available" | "mine">("all");
-  const [grouped, setGrouped] = useState(false);
+  const [grouped, setGrouped] = useState(true);
   useEffect(() => {
-    setGrouped(false);
+    setGrouped(true);
     setSort("order");
     setCategory("");
     setOccasion("");
