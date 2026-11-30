@@ -496,7 +496,7 @@ export function ListScreen({ id, share }: { id: string; share?: boolean }) {
                     {o.note ? ` · ${o.note}` : ""}
                   </div>
                 </div>
-                {!view.isOwner && <span className="price">{money(o.priceCents)}</span>}
+                {o.mine && <span className="price">{money(o.priceCents)}</span>}
                 {o.mine && gifter && (
                   <div className="actions">
                     <button className="btn ghost small" onClick={() => setSheet({ kind: "editOffList", gift: o })}>

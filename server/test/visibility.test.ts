@@ -87,8 +87,11 @@ describe("what a list's owner sees", () => {
     expect(json.offList.map((o: { title: string }) => o.title)).toContain("Pottery class");
     for (const o of json.offList) expect(o.priceCents).toBeNull();
     expect(JSON.stringify(json)).not.toMatch(/8765|4217/);
-    // The people giving it still see it.
-    const { json: seen } = await t.mum.call("GET", `/api/lists/${t.listId}`);
+    // Only the people giving it see it, not the other people on the list.
+    const { json: other } = await t.mum.call("GET", `/api/lists/${t.listId}`);
+    expect(other.offList.find((o: { title: string }) => o.title === "Pottery class").priceCents).toBeNull();
+    expect(JSON.stringify(other)).not.toContain("8765");
+    const { json: seen } = await t.dad.call("GET", `/api/lists/${t.listId}`);
     expect(seen.offList.find((o: { title: string }) => o.title === "Pottery class").priceCents).toBe(8765);
   });
 
