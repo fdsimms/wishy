@@ -321,6 +321,13 @@ const MIGRATIONS = [
   ALTER TABLE users ADD COLUMN about_interests TEXT NOT NULL DEFAULT '';
   ALTER TABLE users ADD COLUMN about_stores TEXT NOT NULL DEFAULT '';
   `,
+  `
+  -- An item on a list with other occasions can be left for the giver to place: "either Christmas or the
+  -- birthday". The giver then says which day on their claim. occasion_pick is null until they have, "" for the
+  -- list's own occasion, and an occasion's id otherwise. It only means something on a claim for an item with either = 1.
+  ALTER TABLE items ADD COLUMN either INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE claims ADD COLUMN occasion_pick TEXT;
+  `,
 ];
 
 export function openDb(path: string): DB {

@@ -403,8 +403,8 @@ export function createApp(db: DB, mailer: Mailer, config: Config) {
 
   const claimList = (claimId: string) => (db.prepare("SELECT list_id FROM claims WHERE id = ?").get(claimId) as { list_id: string } | undefined)?.list_id;
 
-  app.post("/api/items/:id/claim", (c) => {
-    act.claimItem(db, me(c).id, c.req.param("id"));
+  app.post("/api/items/:id/claim", async (c) => {
+    act.claimItem(db, me(c).id, c.req.param("id"), await body(c));
     const { list_id } = db.prepare("SELECT list_id FROM items WHERE id = ?").get(c.req.param("id")) as { list_id: string };
     return c.json(viewOf(list_id, me(c).id));
   });

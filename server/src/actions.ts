@@ -1,7 +1,7 @@
 import { type DB, newId, tx } from "./db.ts";
 import { HttpError } from "./errors.ts";
 import { PICTURE_PATH } from "./pictures.ts";
-import { type ListRow, canEdit, canView, getList, giftableList, isKeeper, itemSeesGifts, itemVisibleTo, occasionsOf, peopleOf, person, takenQty } from "./views.ts";
+import { type ListRow, canEdit, canView, getList, giftableList, isKeeper, ANY_OCCASION, itemSeesGifts, itemVisibleTo, occasionsOf, peopleOf, person, pickSeesGifts, takenQty } from "./views.ts";
 import { announceItem } from "./watching.ts";
 import { currentSeason, listSeason, revealOnForSeason, seasonRevealOn, seasonTitle, titleForSeason } from "./seasons.ts";
 import { ABOUT_FIELDS, CATEGORIES, type Category, type ClaimStatus, type Link, type MaybeCategory, type Priority, type Stage } from "../../shared/types.ts";
@@ -97,11 +97,12 @@ interface ItemRow {
   title: string;
   qty: number;
   open_ended: number;
+  either: number;
   removed_at: string | null;
 }
 
 function itemRow(db: DB, itemId: string): ItemRow {
-  const item = db.prepare("SELECT id, list_id, title, qty, open_ended, removed_at FROM items WHERE id = ?").get(itemId) as ItemRow | undefined;
+  const item = db.prepare("SELECT id, list_id, title, qty, open_ended, either, removed_at FROM items WHERE id = ?").get(itemId) as ItemRow | undefined;
   if (!item || item.removed_at) throw new HttpError(404, "That item isn't on the list anymore.");
   return item;
 }
@@ -189,7 +190,16 @@ function saveOccasions(db: DB, listId: string, occasions: { id: string | null; n
     }
   }
   for (const { id } of db.prepare("SELECT id FROM occasions WHERE list_id = ?").all(listId) as { id: string }[]) {
-    if (!keep.has(id)) db.prepare("DELETE FROM occasions WHERE id = ?").run(id);
+    if (!keep.has(id)) {
+      // Gifts that were to be given on a day that's gone fall back to the list's own.
+      db.prepare("UPDATE claims SET occasion_pick = '' WHERE occasion_pick = ?").run(id);
+      db.prepare("DELETE FROM occasions WHERE id = ?").run(id);
+    }
+  }
+  // With no other occasion left there's nothing to choose between.
+  if (!occasions.length) {
+    db.prepare("UPDATE claims SET occasion_pick = '' WHERE occasion_pick IS NULL AND item_id IN (SELECT id FROM items WHERE list_id = ? AND either = 1)").run(listId);
+    db.prepare("UPDATE items SET either = 0 WHERE list_id = ?").run(listId);
   }
 }
 
@@ -201,6 +211,8 @@ function occasionFrom(db: DB, listId: string, body: Record<string, unknown>): st
   if (body.occasion === undefined) return undefined;
   if (body.occasion === null || body.occasion === "") return null;
   if (typeof body.occasion === "string" && db.prepare("SELECT 1 FROM occasions WHERE id = ? AND list_id = ?").get(body.occasion, listId)) return body.occasion;
+  // "Either": left for whoever gives it to say which day. Only means something when there is more than one day.
+  if (body.occasion === ANY_OCCASION && db.prepare("SELECT 1 FROM occasions WHERE list_id = ?").get(listId)) return ANY_OCCASION;
   throw new HttpError(400, "Pick one of this list's occasions, or the list itself.");
 }
 
@@ -331,9 +343,9 @@ export function addItem(db: DB, userId: string, listId: string, body: Record<str
     // New items go on top.
     const { min } = db.prepare("SELECT COALESCE(MIN(position), 0) AS min FROM items WHERE list_id = ?").get(listId) as { min: number };
     db.prepare(
-      `INSERT INTO items (id, list_id, title, notes, price_cents, priority, category, qty, open_ended, exact, links, image, emoji, draft, position, occasion_id, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    ).run(id, listId, f.title, f.notes, f.priceCents, f.priority, f.category ?? "", f.qty, f.openEnded, f.exact ?? 0, f.links, f.image, f.emoji, draft, min - 1, occasion, now(), now());
+      `INSERT INTO items (id, list_id, title, notes, price_cents, priority, category, qty, open_ended, exact, links, image, emoji, draft, position, occasion_id, either, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    ).run(id, listId, f.title, f.notes, f.priceCents, f.priority, f.category ?? "", f.qty, f.openEnded, f.exact ?? 0, f.links, f.image, f.emoji, draft, min - 1, occasion === ANY_OCCASION ? null : occasion, occasion === ANY_OCCASION ? 1 : 0, now(), now());
     if (audience) setAudience(db, id, audience);
     if (!draft) announceItem(db, listId, id, now());
     return id;
@@ -363,9 +375,9 @@ export function addItems(db: DB, userId: string, listId: string, items: unknown)
     fields.forEach((f, i) => {
       const id = newId();
       db.prepare(
-        `INSERT INTO items (id, list_id, title, notes, price_cents, priority, category, qty, open_ended, exact, links, image, emoji, position, occasion_id, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      ).run(id, listId, f.title, f.notes, f.priceCents, f.priority, f.category ?? "", f.qty, f.openEnded, f.exact ?? 0, f.links, f.image, f.emoji, min - fields.length + i, occasionIds[i], now(), now());
+        `INSERT INTO items (id, list_id, title, notes, price_cents, priority, category, qty, open_ended, exact, links, image, emoji, position, occasion_id, either, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      ).run(id, listId, f.title, f.notes, f.priceCents, f.priority, f.category ?? "", f.qty, f.openEnded, f.exact ?? 0, f.links, f.image, f.emoji, min - fields.length + i, occasionIds[i] === ANY_OCCASION ? null : occasionIds[i], occasionIds[i] === ANY_OCCASION ? 1 : 0, now(), now());
       const a = audiences[i];
       if (a) setAudience(db, id, a);
       announceItem(db, listId, id, now());
@@ -392,7 +404,14 @@ export function updateItem(db: DB, userId: string, itemId: string, body: Record<
   const draft = draftFrom(body);
   tx(db, () => {
     const wasDraft = !!(db.prepare("SELECT draft FROM items WHERE id = ?").get(itemId) as { draft: number }).draft;
-    if (occasion !== undefined) db.prepare("UPDATE items SET occasion_id = ? WHERE id = ?").run(occasion, itemId);
+    if (occasion !== undefined) {
+      // Turning an item into "either" keeps the day it was for on whoever already has it, so none of their gifts moves.
+      if (occasion === ANY_OCCASION && !item.either) {
+        const was = (db.prepare("SELECT occasion_id FROM items WHERE id = ?").get(itemId) as { occasion_id: string | null }).occasion_id;
+        db.prepare("UPDATE claims SET occasion_pick = ? WHERE item_id = ? AND occasion_pick IS NULL").run(was ?? "", itemId);
+      }
+      db.prepare("UPDATE items SET occasion_id = ?, either = ? WHERE id = ?").run(occasion === ANY_OCCASION ? null : occasion, occasion === ANY_OCCASION ? 1 : 0, itemId);
+    }
     db.prepare(
       "UPDATE items SET title = ?, notes = ?, price_cents = ?, priority = ?, category = COALESCE(?, category), qty = ?, open_ended = ?, exact = COALESCE(?, exact), links = ?, image = ?, emoji = ?, updated_at = ? WHERE id = ?",
     ).run(f.title, f.notes, f.priceCents, f.priority, f.category ?? null, f.qty, f.openEnded, f.exact ?? null, f.links, f.image, f.emoji, now(), itemId);
@@ -419,7 +438,7 @@ export function removeItem(db: DB, userId: string, itemId: string) {
 
 // ===== gifts (everyone but the owner) =====
 
-export function claimItem(db: DB, userId: string, itemId: string) {
+export function claimItem(db: DB, userId: string, itemId: string, body: Record<string, unknown> = {}) {
   return tx(db, () => {
     const item = itemRow(db, itemId);
     const list = giftingList(db, item.list_id, userId);
@@ -434,6 +453,8 @@ export function claimItem(db: DB, userId: string, itemId: string) {
         .get(itemId) as { name: string } | undefined;
       throw new HttpError(409, `${last?.name ?? "Someone"} just took ${item.qty > 1 ? "the last one" : "this one"}, so we've updated the list.`);
     }
+    // An item left for the giver to place can't be taken without saying which day it's for.
+    const day = item.either ? dayFrom(db, item.list_id, body) : undefined;
     const mine = db
       .prepare("SELECT c.id FROM claims c JOIN claim_givers g ON g.claim_id = c.id WHERE c.item_id = ? AND g.user_id = ?")
       .get(itemId, userId) as { id: string } | undefined;
@@ -442,8 +463,9 @@ export function claimItem(db: DB, userId: string, itemId: string) {
       db.prepare("UPDATE claims SET qty = qty + 1 WHERE id = ?").run(mine.id);
       return mine.id;
     }
+    if (item.either && day === undefined) throw new HttpError(400, "Choose which day you're giving it first.");
     const id = newId();
-    db.prepare("INSERT INTO claims (id, list_id, item_id, qty, status, created_at) VALUES (?, ?, ?, 1, 'getting', ?)").run(id, item.list_id, itemId, now());
+    db.prepare("INSERT INTO claims (id, list_id, item_id, qty, status, occasion_pick, created_at) VALUES (?, ?, ?, 1, 'getting', ?, ?)").run(id, item.list_id, itemId, day ?? null, now());
     db.prepare("INSERT INTO claim_givers (claim_id, user_id) VALUES (?, ?)").run(id, userId);
     return id;
   });
@@ -524,6 +546,9 @@ export function updateClaim(db: DB, userId: string, claimId: string, body: Recor
   }
   if (status === "getting") tracking = "";
   db.prepare("UPDATE claims SET status = ?, stage = ?, paid_cents = ?, tracking = ? WHERE id = ?").run(status, stage, paid, tracking, claimId);
+  // Changing the day on a gift for an item that was left for the giver to place. Anyone giving it can.
+  const day = dayFrom(db, c.list_id, body);
+  if (day !== undefined && c.item_id && (db.prepare("SELECT either FROM items WHERE id = ?").get(c.item_id) as { either: number }).either) db.prepare("UPDATE claims SET occasion_pick = ? WHERE id = ?").run(day, claimId);
 }
 
 /**
@@ -743,6 +768,17 @@ export function nextYearTitle(title: string): string {
 const nextYearDate = (ymd: string | null) => (ymd ? `${Number(ymd.slice(0, 4)) + 1}${ymd.slice(4)}` : null);
 
 /**
+ * The day a giver says they're giving an item that was left for them to place: "" for the list's own occasion, or one
+ * of its occasions' ids. Undefined when they didn't say. Anything but an item left for them to place ignores it.
+ */
+function dayFrom(db: DB, listId: string, body: Record<string, unknown>): string | undefined {
+  if (body.occasion === undefined || body.occasion === null) return undefined;
+  if (body.occasion === "") return "";
+  if (typeof body.occasion === "string" && db.prepare("SELECT 1 FROM occasions WHERE id = ? AND list_id = ?").get(body.occasion, listId)) return body.occasion;
+  throw new HttpError(400, "Pick which day you're giving it. The list may have changed, so close this and open it again.");
+}
+
+/**
  * Starts next year's list with the same people. For items whose reveal date has passed it brings over only
  * what nobody got (and what's left of an item wanted several times). For the rest, the owner mustn't learn
  * what was bought, so every item comes over and the answer says nothing about gifts. The list's other
@@ -772,18 +808,25 @@ export function carryOver(db: DB, userId: string, listId: string, today: string,
       newOccasion.set(o.id, copy);
     }
     const items = db
-      .prepare("SELECT id, title, notes, price_cents, priority, category, qty, open_ended, exact, links, image, emoji, restricted, draft, position, occasion_id FROM items WHERE list_id = ? AND removed_at IS NULL ORDER BY position")
-      .all(listId) as { id: string; title: string; notes: string; price_cents: number | null; priority: string; category: string; qty: number; open_ended: number; exact: number; links: string; image: string; emoji: string; restricted: number; draft: number; position: number; occasion_id: string | null }[];
+      .prepare("SELECT id, title, notes, price_cents, priority, category, qty, open_ended, exact, links, image, emoji, restricted, draft, position, occasion_id, either FROM items WHERE list_id = ? AND removed_at IS NULL ORDER BY position")
+      .all(listId) as { id: string; title: string; notes: string; price_cents: number | null; priority: string; category: string; qty: number; open_ended: number; exact: number; links: string; image: string; emoji: string; restricted: number; draft: number; position: number; occasion_id: string | null; either: number }[];
     let copied = 0;
     for (const it of items) {
-      const revealed = itemSeesGifts(list, occasions.find((o) => o.id === it.occasion_id)?.revealOn ?? null, userId, today);
-      const qty = revealed && !it.open_ended ? it.qty - takenQty(db, it.id) : it.qty;
+      // An item left for the giver to place counts only the gifts whose day has come, so the answer tells nothing about the rest.
+      const taken = it.either
+        ? (db.prepare("SELECT qty, occasion_pick FROM claims WHERE item_id = ?").all(it.id) as { qty: number; occasion_pick: string | null }[])
+            .filter((c) => pickSeesGifts(list, occasions, c.occasion_pick, userId, today))
+            .reduce((n, c) => n + c.qty, 0)
+        : itemSeesGifts(list, occasions.find((o) => o.id === it.occasion_id)?.revealOn ?? null, userId, today)
+          ? takenQty(db, it.id)
+          : 0;
+      const qty = !it.open_ended ? it.qty - taken : it.qty;
       if (qty <= 0) continue;
       const copy = newId();
       db.prepare(
-        `INSERT INTO items (id, list_id, title, notes, price_cents, priority, category, qty, open_ended, exact, links, image, emoji, restricted, draft, position, occasion_id, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      ).run(copy, id, it.title, it.notes, it.price_cents, it.priority, it.category, qty, it.open_ended, it.exact, it.links, it.image, it.emoji, it.restricted, it.draft, it.position, it.occasion_id ? (newOccasion.get(it.occasion_id) ?? null) : null, now(), now());
+        `INSERT INTO items (id, list_id, title, notes, price_cents, priority, category, qty, open_ended, exact, links, image, emoji, restricted, draft, position, occasion_id, either, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      ).run(copy, id, it.title, it.notes, it.price_cents, it.priority, it.category, qty, it.open_ended, it.exact, it.links, it.image, it.emoji, it.restricted, it.draft, it.position, it.occasion_id ? (newOccasion.get(it.occasion_id) ?? null) : null, it.either, now(), now());
       // An item kept from some people stays kept from them next year.
       db.prepare("INSERT INTO item_audience (item_id, user_id) SELECT ?, user_id FROM item_audience WHERE item_id = ?").run(copy, it.id);
       copied++;
@@ -1014,10 +1057,13 @@ export function markRead(db: DB, listId: string, userId: string) {
  * already see: anything else is "not there", exactly like a gift that doesn't exist.
  */
 export function setThanked(db: DB, userId: string, claimId: string, thanked: unknown, today: string) {
-  const c = db.prepare("SELECT c.list_id, i.occasion_id FROM claims c LEFT JOIN items i ON i.id = c.item_id WHERE c.id = ?").get(claimId) as { list_id: string; occasion_id: string | null } | undefined;
+  const c = db.prepare("SELECT c.list_id, c.occasion_pick, i.occasion_id, i.either FROM claims c LEFT JOIN items i ON i.id = c.item_id WHERE c.id = ?").get(claimId) as
+    | { list_id: string; occasion_pick: string | null; occasion_id: string | null; either: number | null }
+    | undefined;
   const list = c && getList(db, c.list_id);
   const revealOn = c?.occasion_id ? (occasionsOf(db, c.list_id).find((o) => o.id === c.occasion_id)?.revealOn ?? null) : null;
-  if (!c || !list || list.owner_id !== userId || !itemSeesGifts(list, revealOn, userId, today)) throw new HttpError(404, "That gift isn't there anymore.");
+  const sees = c && list && (c.either ? pickSeesGifts(list, occasionsOf(db, c.list_id), c.occasion_pick, userId, today) : itemSeesGifts(list, revealOn, userId, today));
+  if (!c || !list || list.owner_id !== userId || !sees) throw new HttpError(404, "That gift isn't there anymore.");
   db.prepare("UPDATE claims SET thanked_at = ? WHERE id = ?").run(thanked ? now() : null, claimId);
   return list.id;
 }

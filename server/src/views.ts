@@ -35,6 +35,29 @@ export function itemSeesGifts(list: ListRow, occasionRevealOn: string | null, vi
   return on != null && today >= on;
 }
 
+/** What an item's occasion is when the owner leaves it to whoever gives it: Christmas or the birthday, the giver's choice. */
+export const ANY_OCCASION = "any";
+
+/**
+ * The date from which a list's owner sees a gift that was left for the giver to place, going by the day the giver
+ * picked ("" is the list's own occasion). Before they've picked, it waits for the last date, so nothing is told early.
+ * Null means never: the list has no date set.
+ */
+export function pickedRevealOn(list: ListRow, occasions: Occasion[], pick: string | null): string | null {
+  if (pick === "") return list.reveal_on;
+  const chosen = pick ? occasions.find((o) => o.id === pick) : undefined;
+  if (chosen) return chosen.revealOn;
+  const dates = [list.reveal_on, ...occasions.map((o) => o.revealOn)];
+  return dates.some((d) => d == null) ? null : (dates as string[]).sort().at(-1)!;
+}
+
+/** The same rule as `itemSeesGifts`, for one gift on an item that was left for the giver to place. */
+export function pickSeesGifts(list: ListRow, occasions: Occasion[], pick: string | null, viewerId: string, today: string): boolean {
+  if (list.owner_id !== viewerId) return true;
+  const on = pickedRevealOn(list, occasions, pick);
+  return on != null && today >= on;
+}
+
 /** What this person has said about buying for this list. */
 export function buyingOf(db: DB, listId: string, userId: string): BuyingStatus {
   const row = db.prepare("SELECT watching_since, done_at FROM buying_status WHERE list_id = ? AND user_id = ?").get(listId, userId) as
@@ -112,6 +135,7 @@ interface ItemRow {
   emoji: string;
   restricted: number;
   occasion_id: string | null;
+  either: number;
   draft: number;
 }
 
@@ -127,6 +151,7 @@ interface ClaimRow {
   stage: Stage | null;
   tracking: string;
   thanked_at: string | null;
+  occasion_pick: string | null;
 }
 
 export function viewersOf(db: DB, listId: string) {
@@ -157,14 +182,15 @@ export function listView(db: DB, list: ListRow, viewerId: string, today: string)
   // An item kept from some people is simply not there for anyone who isn't one of them: not in the list, not in any count.
   const itemRows = db
     .prepare(
-      `SELECT id, title, notes, price_cents, priority, category, qty, open_ended, exact, links, image, emoji, restricted, draft, occasion_id FROM items
+      `SELECT id, title, notes, price_cents, priority, category, qty, open_ended, exact, links, image, emoji, restricted, draft, occasion_id, either FROM items
        WHERE list_id = ? AND removed_at IS NULL ${edits ? "" : "AND draft = 0 AND (restricted = 0 OR id IN (SELECT item_id FROM item_audience WHERE user_id = ?))"}
        ORDER BY position`,
     )
     .all(list.id, ...(edits ? [] : [viewerId])) as unknown as ItemRow[];
 
   // Claims are read whenever any item might show them; each item (and the gifts not on the list) still checks its own rule below.
-  const claimRows = db.prepare("SELECT id, item_id, title, price_cents, paid_cents, note, qty, status, stage, tracking, thanked_at FROM claims WHERE list_id = ? ORDER BY created_at, rowid").all(list.id) as unknown as ClaimRow[];
+  const claimRows = db.prepare("SELECT id, item_id, title, price_cents, paid_cents, note, qty, status, stage, tracking, thanked_at, occasion_pick FROM claims WHERE list_id = ? ORDER BY created_at, rowid").all(list.id) as unknown as ClaimRow[];
+  const eitherItems = new Set(itemRows.filter((r) => r.either).map((r) => r.id));
   const toClaim = (c: ClaimRow): Claim => {
     const givers = giversOf(db, c.id);
     const mine = givers.some((g) => g.id === viewerId);
@@ -172,7 +198,19 @@ export function listView(db: DB, list: ListRow, viewerId: string, today: string)
     // What was paid is the same: only the people giving it see it, not the others on the list.
     // So is the tracking number.
     // Whether it's been thanked for is the owner's own note. This only runs for a claim they can see.
-    return { id: c.id, givers, qty: c.qty, status: c.status, stage: mine ? c.stage : null, paidCents: mine ? c.paid_cents : null, tracking: mine ? c.tracking : "", mine, ...(isOwner ? { thanked: !!c.thanked_at } : {}) };
+    return {
+      id: c.id,
+      givers,
+      qty: c.qty,
+      status: c.status,
+      stage: mine ? c.stage : null,
+      paidCents: mine ? c.paid_cents : null,
+      tracking: mine ? c.tracking : "",
+      mine,
+      ...(isOwner ? { thanked: !!c.thanked_at } : {}),
+      // The day the giver chose, for an item left for them to place. Only claims the viewer may see get here.
+      ...(c.item_id && eitherItems.has(c.item_id) && c.occasion_pick != null ? { occasionPick: c.occasion_pick } : {}),
+    };
   };
 
   const items: Item[] = itemRows.map((r) => {
@@ -183,7 +221,7 @@ export function listView(db: DB, list: ListRow, viewerId: string, today: string)
       priceCents: r.price_cents,
       priority: r.priority,
       category: r.category,
-      occasion: r.occasion_id ?? "",
+      occasion: r.either ? ANY_OCCASION : (r.occasion_id ?? ""),
       qty: r.qty,
       openEnded: !!r.open_ended,
       exact: !!r.exact,
@@ -199,6 +237,14 @@ export function listView(db: DB, list: ListRow, viewerId: string, today: string)
         .prepare("SELECT a.user_id AS id FROM item_audience a JOIN list_viewers v ON v.list_id = ? AND v.user_id = a.user_id WHERE a.item_id = ?")
         .all(list.id, r.id) as { id: string }[];
       item.onlyFor = ids.map((x) => person(db, x.id));
+    }
+    if (r.either) {
+      // Each gift on it reveals on the day its giver picked, so the owner sees some and not others.
+      const all = claimRows.filter((c) => c.item_id === r.id);
+      const seen = all.filter((c) => pickSeesGifts(list, occasions, c.occasion_pick, viewerId, today));
+      // Absent, not empty, until something is shown (or every date has come), so the owner can't tell a hidden gift from none.
+      if (seen.length || pickSeesGifts(list, occasions, null, viewerId, today)) item.claims = seen.map(toClaim);
+      return item;
     }
     const occasionRevealOn = occasions.find((o) => o.id === r.occasion_id)?.revealOn ?? null;
     if (itemSeesGifts(list, occasionRevealOn, viewerId, today)) item.claims = claimRows.filter((c) => c.item_id === r.id).map(toClaim);
@@ -347,7 +393,7 @@ export function shoppingView(db: DB, userId: string, ymdOf: (d: Date) => string)
        JOIN claims c ON c.id = g.claim_id
        JOIN lists l ON l.id = c.list_id
        LEFT JOIN items i ON i.id = c.item_id
-       LEFT JOIN occasions o ON o.id = i.occasion_id
+       LEFT JOIN occasions o ON o.id = CASE WHEN i.either = 1 THEN c.occasion_pick ELSE i.occasion_id END
        WHERE g.user_id = ?
        ORDER BY c.created_at, c.rowid`,
     )

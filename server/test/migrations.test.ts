@@ -9,6 +9,9 @@ describe("migrations", () => {
     // The database as it was deployed: 21 migrations run, with the sizes and likes columns not there yet.
     const db = openDb(":memory:");
     for (const c of ["shirt", "pants", "shoes", "jacket", "ring", "colors", "interests", "stores"]) db.exec(`ALTER TABLE users DROP COLUMN about_${c}`);
+    // Later migrations ran in this copy too, so they're undone here to run again.
+    db.exec("ALTER TABLE items DROP COLUMN either");
+    db.exec("ALTER TABLE claims DROP COLUMN occasion_pick");
     db.exec("PRAGMA user_version = 21");
     const path = `${process.env.TMPDIR ?? "/tmp"}/wishy-migration-${process.pid}.db`;
     db.exec(`VACUUM INTO '${path}'`);

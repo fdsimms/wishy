@@ -11,7 +11,7 @@ export function ItemSheet({ listId, listTitle, occasions, item, people, forName,
   const [title, setTitle] = useState(item?.title ?? "");
   const [price, setPrice] = useState(dollars(item?.priceCents ?? null));
   const [category, setCategory] = useState<MaybeCategory>(item?.category ?? "");
-  const [occasion, setOccasion] = useState(item?.occasion ?? "");
+  const [occasion, setOccasion] = useState(item?.occasion ?? (occasions.length ? "any" : ""));
   const [priority, setPriority] = useState<Priority>(item?.priority ?? "like");
   const [qty, setQty] = useState(String(item?.qty ?? 1));
   const [openEnded, setOpenEnded] = useState(item?.openEnded ?? false);
@@ -127,6 +127,7 @@ export function ItemSheet({ listId, listTitle, occasions, item, people, forName,
         <div className="field">
           <label htmlFor="item-occasion">What is it for?</label>
           <select id="item-occasion" value={occasion} onChange={(e) => setOccasion(e.target.value)}>
+            <option value="any">Either day. Whoever gives it chooses.</option>
             <option value="">{listTitle}</option>
             {occasions.map((o) => (
               <option key={o.id} value={o.id}>
@@ -134,7 +135,7 @@ export function ItemSheet({ listId, listTitle, occasions, item, people, forName,
               </option>
             ))}
           </select>
-          <span className="hint">You see who got you what on each date you set in Edit list.</span>
+          <span className="hint">You see who got you what on each date you set in Edit list. For "either day", you see each gift on the day its giver chose.</span>
         </div>
       )}
       <div className="field">

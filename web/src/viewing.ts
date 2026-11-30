@@ -63,5 +63,5 @@ export function occasionOptions(listTitle: string, occasions: Occasion[]): { val
   return [{ value: "", label: "All occasions" }, { value: "own", label: listTitle }, ...occasions.map((o) => ({ value: o.id, label: o.name }))];
 }
 
-/** Does an item for this occasion pass the chosen filter? "" is every occasion and "own" is the list's own. */
-export const inOccasion = (occasion: string, chosen: string) => !chosen || (chosen === "own" ? occasion === "" : occasion === chosen);
+/** Does an item for this occasion pass the chosen filter? "" is every occasion and "own" is the list's own. An item left for the giver to place ("any") is for each of them. */
+export const inOccasion = (occasion: string, chosen: string) => !chosen || occasion === "any" || (chosen === "own" ? occasion === "" : occasion === chosen);
