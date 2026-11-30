@@ -249,6 +249,7 @@ export function Shopping() {
                           ? `Your share ${money(g.myShareCents)}`
                           : "No price"}
                       {g.with.length > 0 && ` · with ${joinNames(g.with)}`}
+                      {g.alsoFor && ` · also for ${g.alsoFor.name}`}
                       {g.offList && " · not on the list"}
                       {g.occasion && ` · for ${g.occasion}`}
                     </div>

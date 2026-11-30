@@ -347,6 +347,25 @@ const MIGRATIONS = [
   );
   CREATE INDEX kept_invites_email ON kept_invites(email);
   `,
+  `
+  -- Gifts for two people. A gift not on a list can be for the list's person and also for the owner of
+  -- also_list_id (a gift for both Mom and Dad). An item can also sit on a second list: the item stays on
+  -- list_id, where its gifts are kept, and also_list_id is the partner's list it shows on too, in its own
+  -- place there (also_position). Either list going away just drops the second place.
+  ALTER TABLE claims ADD COLUMN also_list_id TEXT REFERENCES lists(id) ON DELETE SET NULL;
+  ALTER TABLE items ADD COLUMN also_list_id TEXT REFERENCES lists(id) ON DELETE SET NULL;
+  ALTER TABLE items ADD COLUMN also_position REAL NOT NULL DEFAULT 0;
+  CREATE INDEX items_also_list ON items(also_list_id);
+  CREATE INDEX claims_also_list ON claims(also_list_id);
+  -- Two people who put items on each other's lists. The one who asked is requester_id; nothing is shared
+  -- until the other accepts (accepted_at). A person is in at most one pair.
+  CREATE TABLE partners (
+    requester_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+    other_id TEXT NOT NULL UNIQUE REFERENCES users(id) ON DELETE CASCADE,
+    accepted_at TEXT,
+    created_at TEXT NOT NULL
+  );
+  `,
 ];
 
 export function openDb(path: string): DB {

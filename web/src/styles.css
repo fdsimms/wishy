@@ -362,6 +362,7 @@ button, input, select, textarea { overflow-wrap: normal; }
 .home-grid { display: flex; flex-direction: column; gap: var(--s-6); }
 .home-main { display: flex; flex-direction: column; gap: var(--s-6); }
 .home-main .section, .home-aside .section { margin-top: 0; }
+.home-aside { display: flex; flex-direction: column; gap: var(--s-6); }
 
 /* ----- Sheets ----- */
 /* --vv-h and --vv-top follow the visible area (set by Sheet), so the keyboard doesn't cover the sheet. */

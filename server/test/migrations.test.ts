@@ -3,6 +3,12 @@ import { rmSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import { openDb } from "../src/db.ts";
 
+/** Undoes the migration for gifts on two lists and partners, so a test can run it again. */
+function undoTwoLists(db: { exec: (sql: string) => void }) {
+  db.exec("DROP INDEX items_also_list; DROP INDEX claims_also_list; DROP TABLE partners;");
+  db.exec("ALTER TABLE items DROP COLUMN also_list_id; ALTER TABLE items DROP COLUMN also_position; ALTER TABLE claims DROP COLUMN also_list_id;");
+}
+
 // A deployed database remembers how many migrations it has run, so a migration added anywhere but the
 // end of MIGRATIONS makes the next deploy skip it and re-run another (the server then fails to start).
 describe("migrations", () => {
@@ -14,6 +20,7 @@ describe("migrations", () => {
     db.exec("ALTER TABLE items DROP COLUMN either");
     db.exec("ALTER TABLE claims DROP COLUMN occasion_pick");
     db.exec("DROP TABLE kept_invites");
+    undoTwoLists(db);
     db.exec("PRAGMA user_version = 21");
     const path = `${process.env.TMPDIR ?? "/tmp"}/wishy-migration-${process.pid}.db`;
     db.exec(`VACUUM INTO '${path}'`);
@@ -45,7 +52,8 @@ describe("the migration that makes every item on a list with other occasions 'ei
     t.db.exec(`VACUUM INTO '${path}'`);
     const old = new DatabaseSync(path);
     old.exec("DROP TABLE kept_invites");
-    old.exec(`PRAGMA user_version = ${user_version - 2}`);
+    undoTwoLists(old);
+    old.exec(`PRAGMA user_version = ${user_version - 3}`);
     old.close();
     const again = openDb(path);
     const claims = (id: string) => again.prepare("SELECT occasion_pick FROM claims WHERE item_id = ?").get(id) as { occasion_pick: string };

@@ -6,7 +6,7 @@ import { HttpError } from "./errors.ts";
 import { type Mailer, drawEmail, accountDeletedEmail, groupInviteEmail, inviteEmail, itemChangedEmail, listDeletedEmail, signInEmail, takeoverEmail } from "./mail.ts";
 import * as auth from "./auth.ts";
 import * as act from "./actions.ts";
-import { aboutsFor, giftableList, getList, canView, budgetsOf, groupsOf, homeView, listView, peopleOf, person, savedIdeasOf, shoppingView, todayIn } from "./views.ts";
+import { aboutsFor, giftableList, getList, canView, budgetsOf, groupsOf, homeView, listView, partnerOf, peopleOf, person, savedIdeasOf, shoppingView, todayIn } from "./views.ts";
 import { fetchPreview } from "./preview.ts";
 import { MAX_PICTURE_BYTES, addPicture, pictureFor } from "./pictures.ts";
 import { currentSeason } from "./seasons.ts";
@@ -397,7 +397,7 @@ export function createApp(db: DB, mailer: Mailer, config: Config) {
   // ===== items =====
 
   app.post("/api/lists/:id/items", async (c) => {
-    act.addItem(db, me(c).id, c.req.param("id"), await body(c));
+    act.addItem(db, me(c).id, c.req.param("id"), await body(c), ymdOf);
     return c.json(viewOf(c.req.param("id"), me(c).id));
   });
 
@@ -411,45 +411,67 @@ export function createApp(db: DB, mailer: Mailer, config: Config) {
   const ownerName = (listId: string) => person(db, getList(db, listId)!.owner_id).name;
 
   app.patch("/api/items/:id", async (c) => {
-    const { item, claimers, dropped } = act.updateItem(db, me(c).id, c.req.param("id"), await body(c));
+    const { item, claimers, dropped, listId } = act.updateItem(db, me(c).id, c.req.param("id"), await body(c), ymdOf);
     const gone = new Set(dropped.map((u) => u.id));
     for (const u of claimers) {
       sendQuietly(gone.has(u.id) ? itemChangedEmail(u.email, ownerName(item.list_id), item.title, true, linkTo("shopping")) : itemChangedEmail(u.email, ownerName(item.list_id), item.title, false, linkTo(`list/${item.list_id}`)));
     }
-    return c.json(viewOf(item.list_id, me(c).id));
+    return c.json(viewOf(listId, me(c).id));
   });
 
   app.delete("/api/items/:id", (c) => {
-    const { item, claimers } = act.removeItem(db, me(c).id, c.req.param("id"));
+    const { item, claimers, listId } = act.removeItem(db, me(c).id, c.req.param("id"));
     for (const u of claimers) sendQuietly(itemChangedEmail(u.email, ownerName(item.list_id), item.title, true, linkTo("shopping")));
-    return c.json(viewOf(item.list_id, me(c).id));
+    return c.json(viewOf(listId, me(c).id));
   });
 
   // ===== gifts =====
   // Each answers with the list as the gifter now sees it, so the screen shows anyone else's claim too.
 
-  const claimList = (claimId: string) => (db.prepare("SELECT list_id FROM claims WHERE id = ?").get(claimId) as { list_id: string } | undefined)?.list_id;
+  // The list to answer with: the one a gift is on, or for a gift on two lists, whichever of them this person can see.
+  const viewable = (userId: string, ...ids: (string | null | undefined)[]) => {
+    const lists = ids.filter((id): id is string => !!id);
+    return lists.find((id) => canView(db, getList(db, id)!, userId)) ?? lists[0];
+  };
+  const claimList = (claimId: string, userId: string) => {
+    const row = db.prepare("SELECT c.list_id, COALESCE(c.also_list_id, i.also_list_id) AS also_list_id FROM claims c LEFT JOIN items i ON i.id = c.item_id WHERE c.id = ?").get(claimId) as { list_id: string; also_list_id: string | null } | undefined;
+    return row && viewable(userId, row.list_id, row.also_list_id);
+  };
 
   app.post("/api/items/:id/claim", async (c) => {
     act.claimItem(db, me(c).id, c.req.param("id"), await body(c));
-    const { list_id } = db.prepare("SELECT list_id FROM items WHERE id = ?").get(c.req.param("id")) as { list_id: string };
-    return c.json(viewOf(list_id, me(c).id));
+    const row = db.prepare("SELECT list_id, also_list_id FROM items WHERE id = ?").get(c.req.param("id")) as { list_id: string; also_list_id: string | null };
+    return c.json(viewOf(viewable(me(c).id, row.list_id, row.also_list_id)!, me(c).id));
   });
 
   app.post("/api/claims/:id/join", (c) => {
     act.joinClaim(db, me(c).id, c.req.param("id"));
-    return c.json(viewOf(claimList(c.req.param("id"))!, me(c).id));
+    return c.json(viewOf(claimList(c.req.param("id"), me(c).id)!, me(c).id));
   });
 
   app.post("/api/claims/:id/leave", (c) => {
-    const listId = claimList(c.req.param("id"));
+    const listId = claimList(c.req.param("id"), me(c).id);
     act.leaveClaim(db, me(c).id, c.req.param("id"));
     return c.json(viewOf(listId!, me(c).id));
   });
 
   app.patch("/api/claims/:id", async (c) => {
     act.updateClaim(db, me(c).id, c.req.param("id"), await body(c));
-    return c.json(viewOf(claimList(c.req.param("id"))!, me(c).id));
+    return c.json(viewOf(claimList(c.req.param("id"), me(c).id)!, me(c).id));
+  });
+
+  // Partners: two people who can put an item on both their lists. One asks, the other accepts.
+  app.post("/api/partner", async (c) => {
+    act.requestPartner(db, me(c).id, String((await body(c)).personId ?? ""));
+    return c.json({ partner: partnerOf(db, me(c).id) ?? null });
+  });
+  app.post("/api/partner/accept", (c) => {
+    act.acceptPartner(db, me(c).id);
+    return c.json({ partner: partnerOf(db, me(c).id) ?? null });
+  });
+  app.delete("/api/partner", (c) => {
+    act.endPartner(db, me(c).id);
+    return c.json({ partner: null });
   });
 
   // Your own choices about a list: emails about new things, and being done buying. Never visible to anyone else.

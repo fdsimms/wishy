@@ -9,6 +9,7 @@ import { NewListSheet } from "../sheets/NewListSheet.tsx";
 import { GroupsSheet } from "../sheets/GroupsSheet.tsx";
 import { KeptLists, NewKeptSheet, OfferedLists } from "../sheets/KeptSheets.tsx";
 import { DrawCards } from "../sheets/DrawSheets.tsx";
+import { PartnerBlock, PartnerRequest } from "../sheets/PartnerSheet.tsx";
 
 export function Home() {
   useTitle("");
@@ -304,6 +305,7 @@ export function Home() {
           )}
           {nudge}
           {home && <OfferedLists offers={home.offers} onChanged={load} />}
+          {home && <PartnerRequest partner={home.partner} onChanged={load} />}
           <DrawCards draws={draws ?? []} />
           {home && (sharedFirst ? (
             <>
@@ -323,6 +325,7 @@ export function Home() {
         {home && (
           <div className="home-aside">
             {wide && sharedFirst && shoppingBlock}
+            <PartnerBlock partner={home.partner} onChanged={load} />
             {groupsBlock}
           </div>
         )}
