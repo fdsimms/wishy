@@ -6,15 +6,15 @@ import { PictureField } from "./PictureField.tsx";
 import { PRIORITY_LABEL, PeoplePicker, PriceInput, Sheet, filledIn, dollars, parsePrice, useToast } from "../ui.tsx";
 
 /** Adds an item to the owner's list, or edits one. `forName`: whose list it is, when you look after it for them. */
-export function ItemSheet({ listId, listTitle, occasions, item, people, usedCategories, forName, onSaved, onClose }: { listId: string; listTitle: string; occasions: Occasion[]; item?: Item; people: Person[]; usedCategories: MaybeCategory[]; forName?: string; onSaved: (v: ListView) => void; onClose: () => void }) {
+export function ItemSheet({ listId, listTitle, occasions, item, category: startCategory, people, usedCategories, forName, onSaved, onClose }: { listId: string; listTitle: string; occasions: Occasion[]; item?: Item; category?: string; people: Person[]; usedCategories: MaybeCategory[]; forName?: string; onSaved: (v: ListView) => void; onClose: () => void }) {
   const toast = useToast();
   const yourList = forName ? `${forName}'s list` : "your list";
   const [title, setTitle] = useState(item?.title ?? "");
   const [price, setPrice] = useState(dollars(item?.priceCents ?? null));
-  const [category, setCategory] = useState<MaybeCategory>(item?.category ?? "");
+  const [category, setCategory] = useState<MaybeCategory>(item?.category ?? startCategory ?? "");
   // "Something else": the owner types a category of their own. Their other own ones on this list are offered too.
-  const ownCategories = categoriesInUse([...usedCategories, category]).filter((c) => !CATEGORIES.some((p) => p.id === c));
   const [typing, setTyping] = useState(false);
+  const ownCategories = categoriesInUse(typing ? usedCategories : [...usedCategories, category]).filter((c) => !CATEGORIES.some((p) => p.id === c));
   const [occasion, setOccasion] = useState(item?.occasion ?? (occasions.length ? "any" : ""));
   const [priority, setPriority] = useState<Priority>(item?.priority ?? "like");
   const [qty, setQty] = useState(String(item?.qty ?? 1));
