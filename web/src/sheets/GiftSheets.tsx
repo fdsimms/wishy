@@ -1,5 +1,5 @@
 import { useState } from "react";
-import type { ListView } from "../../../shared/types.ts";
+import type { ListView, OffListGift } from "../../../shared/types.ts";
 import { api, errorText } from "../api.ts";
 import { Icon, PeoplePicker, PriceInput, Sheet, dollars, filledIn, money, parsePrice, trackingUrl, useToast } from "../ui.tsx";
 
@@ -197,5 +197,65 @@ export function TrackingButton({ title, tracking, splitting, save }: { title: st
         </Sheet>
       )}
     </>
+  );
+}
+
+/** Changes a gift that isn't on the list: its name, price and note, and what was paid once it is bought. */
+export function EditOffListSheet({ gift, onSaved, onClose }: { gift: OffListGift; onSaved: (v: ListView) => void; onClose: () => void }) {
+  const toast = useToast();
+  const [title, setTitle] = useState(gift.title);
+  const [price, setPrice] = useState(dollars(gift.priceCents));
+  const [paid, setPaid] = useState(dollars(gift.paidCents ?? null));
+  const [note, setNote] = useState(gift.note);
+  const [error, setError] = useState("");
+  const bought = gift.status === "bought";
+  const splitting = gift.givers.length > 1;
+
+  const save = async () => {
+    if (!filledIn(title, "edit-off-title", "Say what you got first.", setError)) return;
+    const priceCents = parsePrice(price);
+    const paidCents = parsePrice(paid);
+    if (priceCents === undefined || paidCents === undefined) return setError("That doesn't look like a price. Try 30 or 29.99.");
+    try {
+      onSaved(await api<ListView>("PATCH", `/api/claims/${gift.id}`, { title, priceCents, note, ...(bought ? { paidCents } : {}) }));
+      toast("Saved.");
+      onClose();
+    } catch (e) {
+      setError(errorText(e));
+    }
+  };
+
+  return (
+    <Sheet
+      title="Change this gift"
+      onClose={onClose}
+      action={
+        <button className="btn primary" onClick={save}>
+          Save
+        </button>
+      }
+    >
+      <div className="field">
+        <label htmlFor="edit-off-title">What did you get?</label>
+        <input id="edit-off-title" value={title} onChange={(e) => setTitle(e.target.value)} />
+      </div>
+      <div className="field">
+        <label htmlFor="edit-off-price">Price</label>
+        <PriceInput id="edit-off-price" value={price} onChange={setPrice} placeholder="Optional" />
+        <span className="hint">Everyone but the list's owner sees this.</span>
+      </div>
+      {bought && (
+        <div className="field">
+          <label htmlFor="edit-off-paid">{splitting ? "Total paid by everyone" : "What you paid"}</label>
+          <PriceInput id="edit-off-paid" value={paid} onChange={setPaid} placeholder="e.g. 29.99" />
+          <span className="hint">Include tax and shipping. Only you{splitting ? " and the people splitting it with you" : ""} can see this.</span>
+        </div>
+      )}
+      <div className="field">
+        <label htmlFor="edit-off-note">Note for the others</label>
+        <input id="edit-off-note" value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. Already wrapped" />
+      </div>
+      {error && <p className="error">{error}</p>}
+    </Sheet>
   );
 }
