@@ -270,12 +270,12 @@ export function useSnow(ref: React.RefObject<HTMLCanvasElement | null>) {
     const ctx = cv.getContext("2d")!;
     cv.width = cv.clientWidth * 2;
     cv.height = cv.clientHeight * 2;
-    const flakes = Array.from({ length: 30 }, () => ({ x: Math.random() * cv.width, y: Math.random() * cv.height, r: Math.random() * 2 + 1.2, v: Math.random() * 0.6 + 0.3, w: Math.random() * 6 }));
+    const flakes = Array.from({ length: 55 }, () => ({ x: Math.random() * cv.width, y: Math.random() * cv.height, r: Math.random() * 2 + 1.2, v: Math.random() * 0.6 + 0.3, w: Math.random() * 6 }));
     let raf = 0;
     const still = STILL();
     const draw = (t: number) => {
       ctx.clearRect(0, 0, cv.width, cv.height);
-      ctx.fillStyle = "rgba(255,255,255,.4)";
+      ctx.fillStyle = "rgba(255,255,255,.6)";
       for (const f of flakes) {
         if (!still) {
           f.y += f.v;

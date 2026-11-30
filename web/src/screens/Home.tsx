@@ -377,7 +377,7 @@ function Countdown({ shopping }: { shopping: boolean }) {
   return (
     <div className="countdown">
       <canvas ref={snow} aria-hidden="true" />
-      {christmas && <Icon name="star" size={16} fill className="countdown-star" />}
+      {christmas && <Icon name="star" size={20} fill className="countdown-star" />}
       <div className="num">{big}</div>
       <div className="txt">
         <b>{line}</b>

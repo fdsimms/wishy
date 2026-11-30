@@ -55,7 +55,7 @@
    a few colors; the rest of the app is the same. These come before the dark blocks so dark wins
    for the colors it sets, and the dark Christmas blocks further down put the festive ones back. */
 :root[data-season="christmas"] {
-  --bg: #faf4ea; --surface-2: #f3ebdb; --line: #e8dcc4;
+  --bg: #f7eedc; --surface-2: #efe3ca; --line: #e2d3b3; --line-strong: #c9b98f;
   --hero: #1d5a40; --gold: #c99a2e; --bow-knot: var(--gold);
 }
 @media (prefers-color-scheme: dark) {
@@ -102,7 +102,16 @@ button, input, select, textarea { overflow-wrap: normal; }
 
 /* ----- The frame ----- */
 .stripe { height: var(--s-1); background: var(--pine); }
-:root[data-season="christmas"] .stripe { background: repeating-linear-gradient(-45deg, var(--stripe-a) 0 8px, var(--stripe-b) 8px 16px); }
+:root[data-season="christmas"] .stripe { height: var(--s-2); background: repeating-linear-gradient(-45deg, var(--stripe-a) 0 8px, var(--stripe-b) 8px 16px); }
+/* The Christmas banners get a gold hairline and a string of lights along the bottom. */
+:root[data-season="christmas"] :is(.hero, .countdown) { outline: 1px solid var(--gold); outline-offset: -1px; }
+:root[data-season="christmas"] :is(.hero, .countdown)::after {
+  content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 10px; pointer-events: none;
+  background:
+    radial-gradient(circle at 6px 5px, var(--ribbon) 0 3px, transparent 3.5px) 0 0 / 36px 10px,
+    radial-gradient(circle at 6px 5px, var(--gold) 0 3px, transparent 3.5px) 12px 0 / 36px 10px,
+    radial-gradient(circle at 6px 5px, #3f9a6e 0 3px, transparent 3.5px) 24px 0 / 36px 10px;
+}
 .topbar { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); padding: var(--s-1) 0; margin-bottom: var(--s-5); border-bottom: 1px solid var(--line); }
 .brand { flex: none; white-space: nowrap; display: inline-flex; align-items: center; gap: var(--s-2); min-height: 44px; font-family: var(--font-display); font-weight: 800; font-size: var(--fs-lg); letter-spacing: -0.01em; color: var(--ink); text-decoration: none; }
 .brand .logo, .hero .logo { color: var(--berry); }
