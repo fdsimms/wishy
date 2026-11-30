@@ -301,6 +301,8 @@ export function listView(db: DB, list: ListRow, viewerId: string, today: string)
     }[];
     view.ideas = ideaRows.map((d): Idea => ({ id: d.id, title: d.title, url: d.url, suggestedBy: person(db, d.suggested_by), mine: d.suggested_by === viewerId }));
   }
+  // What this viewer keeps for themselves about the owner. Never the owner's own view: the query is the viewer's ideas about the owner.
+  if (!isOwner) view.saved = savedIdeasOf(db, viewerId, list.owner_id);
   return view;
 }
 
@@ -505,10 +507,10 @@ export function giftableList(db: DB, viewerId: string, ownerId: string): string 
 }
 
 /** The ideas this person is keeping for themselves. Never anyone else's, and never about them. */
-export function savedIdeasOf(db: DB, userId: string): SavedIdea[] {
+export function savedIdeasOf(db: DB, userId: string, aboutId?: string): SavedIdea[] {
   const rows = db
-    .prepare("SELECT id, for_user_id, title, url, price_cents, note FROM saved_ideas WHERE user_id = ? ORDER BY created_at, rowid")
-    .all(userId) as { id: string; for_user_id: string; title: string; url: string; price_cents: number | null; note: string }[];
+    .prepare(`SELECT id, for_user_id, title, url, price_cents, note FROM saved_ideas WHERE user_id = ? ${aboutId ? "AND for_user_id = ?" : ""} ORDER BY created_at, rowid`)
+    .all(...(aboutId ? [userId, aboutId] : [userId])) as { id: string; for_user_id: string; title: string; url: string; price_cents: number | null; note: string }[];
   return rows.map((r) => ({ id: r.id, for: person(db, r.for_user_id), title: r.title, url: r.url, priceCents: r.price_cents, note: r.note, listId: giftableList(db, userId, r.for_user_id) }));
 }
 

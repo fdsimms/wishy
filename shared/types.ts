@@ -202,6 +202,8 @@ export interface ListView {
   items: Item[];
   offList?: OffListGift[];
   ideas?: Idea[];
+  /** The ideas you're keeping just for yourself about this list's owner. Absent on your own list. */
+  saved?: SavedIdea[];
   /** Comments between gifters. Never present for the list's owner, even after the reveal date. */
   comments?: Comment[];
 }

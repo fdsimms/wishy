@@ -5,6 +5,7 @@ import { ListSkeleton } from "../skeletons.tsx";
 import { Avatar, Bow, GiftProgress, Icon, Nothing, PriorityBadge, Thumb, SlowNote, TopBar, confetti, useTitle, filledIn, joinNames, longDate, money, stepBody, useMe, useToast, ViewSelect, type IconName } from "../ui.tsx";
 import { ITEM_SORT_LABEL, categoryOptions, groupByCategory, inCategory, inOccasion, occasionOptions, sortItems, type ItemSort } from "../viewing.ts";
 import { BuyingCard } from "../BuyingCard.tsx";
+import { SavedIdeasCard } from "../SavedIdeasCard.tsx";
 import { CategoryGroups } from "../CategoryGroups.tsx";
 import { ItemSheet } from "../sheets/ItemSheet.tsx";
 import { BulkSheet } from "../sheets/BulkSheet.tsx";
@@ -542,13 +543,15 @@ export function ListScreen({ id, share }: { id: string; share?: boolean }) {
         </div>
       )}
 
+      {gifter && (view.saved?.length ?? 0) > 0 && <SavedIdeasCard ideas={view.saved!} owner={view.owner} onChanged={load} />}
+
       {gifter && (
         <div className="section no-print">
           <h2>Not on the list</h2>
           <div className="group">
             <RowButton icon="gift" title="Add a gift that's not on the list" sub="So nobody else buys the same thing." onClick={() => setSheet({ kind: "offlist" })} />
             <RowButton icon="lightbulb" title="Suggest an idea" sub={`Everyone but ${ownerName} will see it.`} onClick={() => setSheet({ kind: "idea" })} />
-            <RowButton icon="lock" title="Save an idea just for me" sub={'Only you will see it. You can find it later in "Your shopping".'} onClick={() => setSheet({ kind: "saved" })} />
+            <RowButton icon="lock" title="Save an idea just for me" sub={'Only you will see it. It shows on this page and in "Your shopping".'} onClick={() => setSheet({ kind: "saved" })} />
           </div>
         </div>
       )}
@@ -562,7 +565,7 @@ export function ListScreen({ id, share }: { id: string; share?: boolean }) {
       {sheet?.kind === "settings" && <ListSettingsSheet view={view} onSaved={setView} onClose={() => setSheet(null)} />}
       {sheet?.kind === "offlist" && <OffListSheet view={view} onSaved={setView} onClose={() => setSheet(null)} />}
       {sheet?.kind === "idea" && <IdeaSheet view={view} onSaved={setView} onClose={() => setSheet(null)} />}
-      {sheet?.kind === "saved" && <SavedIdeaSheet person={view.owner} onSaved={() => {}} onClose={() => setSheet(null)} />}
+      {sheet?.kind === "saved" && <SavedIdeaSheet person={view.owner} onSaved={load} onClose={() => setSheet(null)} />}
     </div>
   );
 }
