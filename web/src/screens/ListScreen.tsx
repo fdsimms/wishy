@@ -15,6 +15,7 @@ import { SavedIdeaSheet } from "../sheets/SavedIdeaSheet.tsx";
 import { KeeperBanner } from "../sheets/KeptSheets.tsx";
 import { AboutCard, AboutSheet } from "../sheets/AboutSheet.tsx";
 import { ThankYous } from "../sheets/ThankYous.tsx";
+import { ChangeDayButton, TakeButton, dayLabel, type Day } from "../sheets/DaySheet.tsx";
 
 type SheetState = { kind: "item"; item?: Item } | { kind: "bulk" } | { kind: "share" } | { kind: "offlist" } | { kind: "idea" } | { kind: "saved" } | { kind: "settings" } | { kind: "about" } | null;
 
@@ -207,6 +208,7 @@ export function ListScreen({ id, share }: { id: string; share?: boolean }) {
   const chosenCategory = categories.some((c) => c.value === category) ? category : "";
   const occasions = occasionOptions(view.title, view.occasions);
   const chosenOccasion = occasions.some((o) => o.value === occasion) ? occasion : "";
+  const days: Day[] = [{ value: "", label: view.title }, ...view.occasions.map((o) => ({ value: o.id, label: o.name }))];
   const chosenShow = gifter ? show : "all";
   const narrowed = arranging
     ? order
@@ -237,8 +239,8 @@ export function ListScreen({ id, share }: { id: string; share?: boolean }) {
       >
         {/* A gift you're getting is wrapped, with a bow (styles.css, "Wrapped gifts"). */}
         {mine && <Bow />}
-        <ItemBody item={it} showPriority={mixedPriorities && !isDraft} secret={gifter} occasion={view.occasions.length ? (view.occasions.find((o) => o.id === it.occasion)?.name ?? view.title) : ""} onOpen={editable ? () => setSheet({ kind: "item", item: it }) : undefined} />
-        {it.claims && !isDraft && <ClaimTags item={it} meId={me.id} owner={owner} />}
+        <ItemBody item={it} showPriority={mixedPriorities && !isDraft} secret={gifter} occasion={view.occasions.length ? (it.occasion === "any" ? "either day" : (view.occasions.find((o) => o.id === it.occasion)?.name ?? view.title)) : ""} onOpen={editable ? () => setSheet({ kind: "item", item: it }) : undefined} />
+        {it.claims && !isDraft && <ClaimTags item={it} meId={me.id} owner={owner} days={days} />}
         {isDraft ? (
           <div className="actions">
             <button className="btn small" onClick={() => run("PATCH", `/api/items/${it.id}`, publishBody(it), owner ? "Added to your list" : "Added to the list")}>
@@ -272,7 +274,7 @@ export function ListScreen({ id, share }: { id: string; share?: boolean }) {
             )}
           </div>
         ) : owner ? null : (
-          <GifterActions item={it} run={run} ownerName={ownerName} />
+          <GifterActions item={it} run={run} ownerName={ownerName} days={days} />
         )}
       </div>
     );
@@ -663,7 +665,7 @@ function ItemBody({ item: it, showPriority, secret, occasion, onOpen }: { item: 
   );
 }
 
-function ClaimTags({ item: it, meId, owner }: { item: Item; meId: string; owner: boolean }) {
+function ClaimTags({ item: it, meId, owner, days }: { item: Item; meId: string; owner: boolean; days: Day[] }) {
   const claims = it.claims ?? [];
   // The owner, once past the reveal date, was given these: "From Mom", not "Mom is getting this".
   if (owner) {
@@ -683,16 +685,18 @@ function ClaimTags({ item: it, meId, owner }: { item: Item; meId: string; owner:
   const tag = (c: Claim) => {
     // "one" for an open-ended item (anyone can get one), the number when they wanted several.
     const what = it.openEnded ? "one" : several ? String(c.qty) : "this";
+    // For an item left for the giver to place, the day they chose.
+    const day = it.occasion === "any" && dayLabel(days, c.occasionPick) ? ` for ${dayLabel(days, c.occasionPick)}` : "";
     if (c.mine) {
       const others = c.givers.filter((g) => g.id !== meId);
       const text = others.length ? `You're splitting ${what} with ${joinNames(others)}` : c.status === "bought" ? `You bought ${what}` : `You're getting ${what}`;
-      return <span key={c.id} className="status mine gift-private">{text}</span>;
+      return <span key={c.id} className="status mine gift-private">{text + day}</span>;
     }
     if (c.givers.length > 1)
-      return <span key={c.id} className="status other gift-private">{`${joinNames(c.givers)} are splitting ${what}${c.status === "bought" ? " · bought" : ""}`}</span>;
+      return <span key={c.id} className="status other gift-private">{`${joinNames(c.givers)} are splitting ${what}${day}${c.status === "bought" ? " · bought" : ""}`}</span>;
     return (
       <span key={c.id} className="status other gift-private">
-        {c.status === "bought" ? `${c.givers[0]?.name} bought ${what}` : `${c.givers[0]?.name} is getting ${what}`}
+        {(c.status === "bought" ? `${c.givers[0]?.name} bought ${what}` : `${c.givers[0]?.name} is getting ${what}`) + day}
       </span>
     );
   };
@@ -709,7 +713,7 @@ function ClaimTags({ item: it, meId, owner }: { item: Item; meId: string; owner:
   );
 }
 
-function GifterActions({ item: it, run, ownerName }: { item: Item; run: (m: string, p: string, b?: unknown, done?: string) => Promise<boolean>; ownerName: string }) {
+function GifterActions({ item: it, run, ownerName, days }: { item: Item; run: (m: string, p: string, b?: unknown, done?: string) => Promise<boolean>; ownerName: string; days: Day[] }) {
   const mine = it.claims?.find((c) => c.mine);
   const full = isTaken(it);
   const buttons = [];
@@ -740,6 +744,8 @@ function GifterActions({ item: it, run, ownerName }: { item: Item; run: (m: stri
           I'll get another
         </button>,
       );
+    if (it.occasion === "any")
+      buttons.push(<ChangeDayButton key="day" days={days} current={mine.occasionPick ?? ""} title={it.title} save={(occasion) => run("PATCH", `/api/claims/${mine.id}`, { occasion }, "Saved.")} />);
     buttons.push(
       <button key="l" className="btn ghost small" onClick={() => run("POST", `/api/claims/${mine.id}/leave`, undefined, "It's available again.")}>
         {mine.givers.length > 1 ? "Stop splitting it" : "I'm not getting it"}
@@ -756,10 +762,21 @@ function GifterActions({ item: it, run, ownerName }: { item: Item; run: (m: stri
       </div>
     );
   }
-  if (!full)
+  const takeLabel = it.openEnded && it.claims?.length ? "I'll get one too" : it.qty > 1 && !it.openEnded ? "I'll get one" : "I'll get this";
+  if (!full && it.occasion === "any")
+    buttons.push(
+      <TakeButton
+        key="c"
+        days={days}
+        label={takeLabel}
+        title={it.title}
+        onPick={(occasion, at) => run("POST", `/api/items/${it.id}/claim`, { occasion }, gettingMessage()).then((ok) => ok && confetti(at.x, at.y))}
+      />,
+    );
+  else if (!full)
     buttons.push(
       <button key="c" className="btn small primary" onClick={(e) => celebrate(e.currentTarget, () => run("POST", `/api/items/${it.id}/claim`, undefined, gettingMessage()))}>
-        {it.openEnded && it.claims?.length ? "I'll get one too" : it.qty > 1 && !it.openEnded ? "I'll get one" : "I'll get this"}
+        {takeLabel}
       </button>,
     );
   const group = it.claims?.find((c) => c.status === "getting");

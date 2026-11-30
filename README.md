@@ -33,6 +33,8 @@ Christmas wishlists for family and friends, at [frankiesimms.com/wishy](https://
   list to one. The owner sees who got what for an occasion from its date, and for everything else from
   the list's date. Gifts that weren't on the list and ideas follow the list's date. Next year's list
   keeps the occasions, a year later.
+  An item can also be marked "Either day": whoever gives it picks the occasion when they take it (and
+  can change it later), and the owner sees that gift from the date of the day they picked.
 - Add things one at a time, or tap "Add several" and paste a pile, one per line (`Wool socks $30`;
   a pasted link becomes the item's link). Prices are dollars only: the box takes digits and a
   decimal point, nothing else.

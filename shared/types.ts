@@ -59,6 +59,8 @@ export interface Claim {
   /** A tracking number or link. Only on your own gifts; empty on everyone else's. */
   tracking: string;
   mine: boolean;
+  /** For an item left for the giver to place (`occasion` "any"): the day they chose, "" for the list's own or an occasion's id. */
+  occasionPick?: string;
   /** The list's owner has thanked whoever gave it. Only ever sent to the owner, once they see the gift. */
   thanked?: boolean;
 }
@@ -79,7 +81,7 @@ export interface Item {
   priority: Priority;
   /** What kind of thing it is, or "" when the owner didn't say. */
   category: MaybeCategory;
-  /** The id of the occasion it's for, or "" for the list's own. */
+  /** The id of the occasion it's for, "" for the list's own, or "any" when whoever gives it chooses the day. */
   occasion: string;
   qty: number;
   /** "Any book by this author": more than one person can get it, so it's never used up. */
@@ -107,6 +109,8 @@ export interface OffListGift {
   givers: Person[];
   status: ClaimStatus;
   mine: boolean;
+  /** For an item left for the giver to place (`occasion` "any"): the day they chose, "" for the list's own or an occasion's id. */
+  occasionPick?: string;
   /** The list's owner has thanked whoever gave it. Only ever sent to the owner, once they see it. */
   thanked?: boolean;
 }
