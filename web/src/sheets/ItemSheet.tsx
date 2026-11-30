@@ -31,6 +31,7 @@ export function ItemSheet({ listId, listTitle, occasions, item, people, forName,
   const [removing, setRemoving] = useState(false);
   const [filling, setFilling] = useState(false);
   const [fillNote, setFillNote] = useState("");
+  const [warned, setWarned] = useState(false);
   const firstLink = useRef("");
   firstLink.current = links[0]?.url ?? "";
 
@@ -55,7 +56,23 @@ export function ItemSheet({ listId, listTitle, occasions, item, people, forName,
     }
   };
 
+  // A change someone getting this would care about. Typos in other fields don't count.
+  const changed =
+    !!item && !item.draft && !draft &&
+    (title.trim() !== item.title ||
+      notes.trim() !== item.notes.trim() ||
+      parsePrice(price) !== item.priceCents ||
+      exact !== item.exact ||
+      openEnded !== item.openEnded ||
+      (!openEnded && (Number(qty) || 1) !== item.qty) ||
+      links.filter((l) => l.url.trim()).map((l) => l.url.trim()).join("\n") !== item.links.map((l) => l.url).join("\n"));
+  // Only someone who may see gifts is told whether this one was bought. Everyone else gets the same general note.
+  const claims = item?.claims;
+  const bought = claims?.some((c) => c.status === "bought");
+  const warn = changed && !!claims?.length;
+
   const save = async () => {
+    if (warn && !warned) return setWarned(true);
     if (!filledIn(title, "item-title", "Give it a name first.", setError)) return;
     const priceCents = parsePrice(price);
     if (priceCents === undefined) return setError("That doesn't look like a price. Try 30 or 29.99.");
@@ -115,7 +132,7 @@ export function ItemSheet({ listId, listTitle, occasions, item, people, forName,
       onClose={onClose}
       action={
         <button className="btn primary" onClick={save} disabled={saving}>
-          {saving ? "Saving…" : draft ? "Save draft" : item?.draft ? "Add to my list" : item ? "Save" : "Add to my list"}
+          {saving ? "Saving…" : warn && warned ? "Save anyway" : draft ? "Save draft" : item?.draft ? "Add to my list" : item ? "Save" : "Add to my list"}
         </button>
       }
     >
@@ -284,6 +301,12 @@ export function ItemSheet({ listId, listTitle, occasions, item, people, forName,
             <span className="hint">Everyone this list is shared with sees it.</span>
           )}
         </details>
+      )}
+      {changed && !claims && <p className="hint">If anyone has already chosen this, they'll get an email about your change.</p>}
+      {warn && warned && (
+        <div className="inline-confirm" role="alert">
+          {bought ? "Someone has already bought this." : "Someone is already getting this."} If you change it, they'll get an email about it.
+        </div>
       )}
       {error && <p className="error">{error}</p>}
       {item && (
