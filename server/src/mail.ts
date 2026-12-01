@@ -202,7 +202,7 @@ export function groupInviteEmail(to: string, fromName: string, groupName: string
       `${fromName} added you to "${groupName}"`,
       [
         { p: `${fromName} added you to their group "${groupName}" on Wishy, for sharing Christmas wishlists.` },
-        ...(autoShare ? [{ p: "Everyone in the group can see each other's lists, so you'll see theirs and they'll see yours." }] : []),
+        ...(autoShare ? [{ p: "Everyone in the group can see each other's lists. You'll see theirs right away. They'll see yours once you tap \"Join and share my lists\" on the home screen." }] : []),
         { button: "Open Wishy", href: link },
         { p: "When you mark something as bought on someone's list, only the other people buying for them can see it, never the person it's for." },
         {

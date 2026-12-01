@@ -63,7 +63,7 @@ export function dueReminders(db: DB, config: ReminderConfig, now: Date): Email[]
       const lists = db.prepare("SELECT id, title, reveal_on, created_at FROM lists WHERE owner_id = ? ORDER BY created_at DESC, rowid DESC").all(u.id) as { id: string; title: string; reveal_on: string | null; created_at: string }[];
       const current = lists.find((l) => listSeason(l.reveal_on, ymdOf(new Date(l.created_at))) === season);
       if (current) {
-        const items = (db.prepare("SELECT COUNT(*) AS n FROM items WHERE list_id = ? AND removed_at IS NULL AND draft = 0").get(current.id) as { n: number }).n;
+        const items = (db.prepare("SELECT COUNT(*) AS n FROM items WHERE (list_id = ? OR also_list_id = ?) AND removed_at IS NULL AND draft = 0").get(current.id, current.id) as { n: number }).n;
         const viewers = viewersOf(db, current.id).filter((v) => !v.kept);
         if (items === 0 && viewers.length > 0) {
           const names = viewers.map((v) => v.name || v.email.split("@")[0]);
@@ -80,8 +80,8 @@ export function dueReminders(db: DB, config: ReminderConfig, now: Date): Email[]
       const since = last && now.getTime() - new Date(last).getTime() < 14 * DAY ? last : new Date(now.getTime() - 7 * DAY).toISOString();
       const rows = db
         .prepare(
-          `SELECT i.title, l.owner_id FROM items i JOIN lists l ON l.id = i.list_id JOIN list_viewers v ON v.list_id = l.id AND v.user_id = ?
-           WHERE l.owner_id != ? AND i.removed_at IS NULL AND i.draft = 0 AND i.created_at > ?
+          `SELECT i.title, l.owner_id FROM items i JOIN lists l ON l.id IN (i.list_id, i.also_list_id) JOIN list_viewers v ON v.list_id = l.id AND v.user_id = ?
+           WHERE l.owner_id != ? AND NOT EXISTS (SELECT 1 FROM lists own WHERE own.id IN (i.list_id, i.also_list_id) AND own.owner_id = v.user_id) AND i.removed_at IS NULL AND i.draft = 0 AND i.created_at > ?
              AND NOT EXISTS (SELECT 1 FROM buying_status b WHERE b.list_id = l.id AND b.user_id = v.user_id AND (b.watching_since IS NOT NULL OR b.done_at IS NOT NULL))
              AND (i.restricted = 0 OR i.id IN (SELECT item_id FROM item_audience WHERE user_id = ?) OR EXISTS (SELECT 1 FROM keepers k WHERE k.person_id = l.owner_id AND k.keeper_id = ?))
            ORDER BY i.created_at, i.rowid`,

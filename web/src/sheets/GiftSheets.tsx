@@ -70,7 +70,7 @@ export function OffListSheet({ view, onSaved, onClose }: { view: ListView; onSav
               </option>
             ))}
           </select>
-          {also && <span className="hint">It shows on both {view.owner.name}'s list and {also.owner.name}'s, and each of them sees it from their own reveal date.</span>}
+          {also && <span className="hint">It shows on both {view.owner.name}'s list and {also.owner.name}'s, and each of them sees it on the day their own list shows them what they were given.</span>}
         </div>
       )}
       {view.people.filter((p) => p.id !== also?.owner.id).length > 0 && (

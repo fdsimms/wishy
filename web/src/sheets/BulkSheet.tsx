@@ -27,7 +27,7 @@ export function BulkSheet({ listId, onSaved, onClose }: { listId: string; onSave
       const items = drafts.map((d) => ({ title: d.title, priceCents: d.priceCents, links: d.url ? [{ url: d.url }] : [] }));
       const { view } = await api<{ added: number; view: ListView }>("POST", `/api/lists/${listId}/items/bulk`, { items });
       onSaved(view);
-      toast(`Added ${drafts.length} ${drafts.length === 1 ? "thing" : "things"} to your list`);
+      toast(`Added ${drafts.length} ${drafts.length === 1 ? "item" : "items"} to your list`);
       onClose();
     } catch (e) {
       setError(errorText(e));
@@ -42,7 +42,7 @@ export function BulkSheet({ listId, onSaved, onClose }: { listId: string; onSave
       onClose={onClose}
       action={
         <button className="btn primary" onClick={save} disabled={saving}>
-          {drafts.length > 1 ? `Add ${drafts.length} items` : "Add to list"}
+          {drafts.length > 1 ? `Add ${drafts.length} items` : "Add to my list"}
         </button>
       }
     >

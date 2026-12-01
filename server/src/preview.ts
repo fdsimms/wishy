@@ -29,6 +29,14 @@ export function isPublicAddress(ip: string): boolean {
     if (s === "::" || s === "::1") return false;
     const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/.exec(s);
     if (mapped) return isPublicAddress(mapped[1]);
+    // The same address written in hex, which is how a URL's host comes out ("::ffff:7f00:1" is 127.0.0.1).
+    const hex = /^::ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/.exec(s);
+    if (hex) {
+      const [hi, lo] = [parseInt(hex[1], 16), parseInt(hex[2], 16)];
+      return isPublicAddress(`${hi >> 8}.${hi & 255}.${lo >> 8}.${lo & 255}`);
+    }
+    // Other addresses that carry an IPv4 one inside them: the rest of ::/96, and 6to4.
+    if (s.startsWith("::") || s.startsWith("2002:")) return false;
     const first = parseInt(s.split(":")[0] || "0", 16);
     if ((first & 0xfe00) === 0xfc00) return false; // unique local, including Fly's fdaa::/16
     if ((first & 0xffc0) === 0xfe80) return false; // link-local
@@ -132,8 +140,35 @@ const decode = (s: string) =>
     .replace(/\s+/g, " ")
     .trim();
 
+/**
+ * Every <name ...> tag in a page, with what's inside it up to its closing tag when `withBody`. It walks the page once
+ * with indexOf and stops at the first tag that never ends. A pattern like /<title[^>]*>([\s\S]*?)<\/title>/ instead
+ * rereads the rest of the page for every unfinished tag, so a page made of them held the whole server for minutes.
+ */
+function* tags(html: string, name: string, withBody = false): Generator<{ open: string; body: string }> {
+  const lower = html.toLowerCase();
+  let at = 0;
+  while ((at = lower.indexOf(`<${name}`, at)) !== -1) {
+    const end = lower.indexOf(">", at);
+    if (end === -1) return;
+    const after = lower[at + name.length + 1];
+    const open = html.slice(at, end + 1);
+    at = end + 1;
+    // "<metadata>" isn't a meta tag, and a tag this long isn't one anybody wrote.
+    if (!/[\s/>]/.test(after) || open.length > 4000) continue;
+    if (!withBody) {
+      yield { open, body: "" };
+      continue;
+    }
+    const close = lower.indexOf(`</${name}`, at);
+    if (close === -1) return;
+    yield { open, body: html.slice(at, close) };
+    at = close;
+  }
+}
+
 function meta(html: string, ...names: string[]): string | undefined {
-  for (const tag of html.match(/<meta\b[^>]*>/gi) ?? []) {
+  for (const { open: tag } of tags(html, "meta")) {
     const key = /\b(?:property|name|itemprop)\s*=\s*["']([^"']+)["']/i.exec(tag)?.[1]?.toLowerCase();
     if (!key || !names.includes(key)) continue;
     const content = /\bcontent\s*=\s*"([^"]*)"|\bcontent\s*=\s*'([^']*)'/i.exec(tag);
@@ -160,9 +195,10 @@ function jsonLdProducts(html: string): Record<string, unknown>[] {
     if (type === "Product" || (Array.isArray(type) && type.includes("Product"))) out.push(o);
     if (o["@graph"]) visit(o["@graph"]);
   };
-  for (const m of html.matchAll(/<script[^>]*type\s*=\s*["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi)) {
+  for (const { open, body } of tags(html, "script", true)) {
+    if (!/\btype\s*=\s*["']application\/ld\+json["']/i.test(open)) continue;
     try {
-      visit(JSON.parse(m[1]));
+      visit(JSON.parse(body));
     } catch {
       // A page's broken JSON-LD just means no price from it.
     }
@@ -187,7 +223,7 @@ export function parsePreview(html: string, base?: URL): LinkPreview {
   const title =
     (typeof product?.name === "string" ? decode(product.name) : undefined) ||
     meta(html, "og:title", "twitter:title") ||
-    decode(/<title[^>]*>([\s\S]*?)<\/title>/i.exec(html)?.[1] ?? "");
+    decode(tags(html, "title", true).next().value?.body ?? "");
   const priceCents =
     (product ? offerPrice(product) : null) ??
     toCents(meta(html, "product:price:amount", "og:price:amount", "price")) ??

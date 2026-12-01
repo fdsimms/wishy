@@ -52,6 +52,7 @@ describe("a list for every Christmas", () => {
     const mom = t.person("Mom");
     const group = (await frankie.call("POST", "/api/groups", { name: "Family", userIds: [], autoShare: true })).json[0].id;
     await frankie.call("POST", `/api/groups/${group}/invite`, { email: "mom@example.com" });
+    await mom.call("POST", `/api/groups/${group}/join`);
     await mom.call("GET", "/api/home");
     const home = (await frankie.call("GET", "/api/home")).json;
     expect(home.shared.map((l: { owner: { name: string } }) => l.owner.name)).toEqual(["Mom"]);

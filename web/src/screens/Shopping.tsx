@@ -313,7 +313,7 @@ export function Shopping() {
                             className="btn small primary"
                             onClick={(e) => {
                               const r = e.currentTarget.getBoundingClientRect();
-                              change("POST", `/api/saved/${s.id}/get`, undefined, `Moved to your gifts. Others giving to ${p.name} can see it under Also bought.`).then(
+                              change("POST", `/api/saved/${s.id}/get`, undefined, `Moved to your gifts. Others giving to ${p.name} can see it under Other gifts.`).then(
                                 (ok) => ok && confetti(r.left + r.width / 2, r.top + r.height / 2),
                               );
                             }}

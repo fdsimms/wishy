@@ -54,12 +54,6 @@ describe("signing in", () => {
     expect(mailer.sent).toEqual([]);
   });
 
-  it("stops sending after five emails an hour", async () => {
-    const { app } = setup();
-    for (let i = 0; i < 5; i++) await post(app, "/api/auth/start", { email: "admin@example.com" });
-    expect((await post(app, "/api/auth/start", { email: "admin@example.com" })).status).toBe(429);
-  });
-
   it("refuses a change that didn't come from the web app", async () => {
     const { app } = setup();
     expect((await post(app, "/api/auth/start", { email: "admin@example.com" }, "https://evil.frankiesimms.com")).status).toBe(403);
@@ -81,5 +75,28 @@ describe("signing in", () => {
     // The name Frankie typed is only a suggestion: Nana is asked, starting from it.
     const me = await t.app.request("/api/me", { headers: { Cookie: res.headers.get("set-cookie")!.split(";")[0] } });
     expect(await me.json()).toMatchObject({ name: "Nana", named: false, suggestedName: "Nana" });
+  });
+});
+
+describe("the limit on sign-in emails", () => {
+  it("answers the same for an address that has had too many, so it doesn't say who has an account", async () => {
+    const { app, mailer } = setup();
+    for (let i = 0; i < 8; i++) expect((await post(app, "/api/auth/start", { email: "admin@example.com" })).status).toBe(200);
+    expect(mailer.sent).toHaveLength(5);
+  });
+
+  it("isn't used up by invites from someone else", async () => {
+    const t = setup();
+    const frankie = t.person("Frankie");
+    t.person("Dad");
+    const list = (await frankie.call("POST", "/api/lists", { title: "Christmas 2026" })).json.id as string;
+    const statuses = [];
+    for (let i = 0; i < 7; i++) statuses.push((await frankie.call("POST", `/api/lists/${list}/invite`, { email: "dad@example.com" })).status);
+    // The sender is told to wait; Dad can still ask for his own sign-in email.
+    expect(statuses.slice(0, 5)).toEqual([200, 200, 200, 200, 200]);
+    expect(statuses[6]).toBe(429);
+    const before = t.mailer.sent.length;
+    expect((await post(t.app, "/api/auth/start", { email: "dad@example.com" })).status).toBe(200);
+    expect(t.mailer.sent).toHaveLength(before + 1);
   });
 });

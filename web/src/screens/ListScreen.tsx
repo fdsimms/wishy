@@ -54,7 +54,7 @@ export function ListScreen({ id, share }: { id: string; share?: boolean }) {
   // On and after the reveal date, the owner's list opens as boxes to unwrap; this shows it as usual.
   const [plainView, setPlainView] = useState(false);
   const busy = useRef(false);
-  useTitle(view ? (view.isOwner ? "Your wish list" : `${view.owner.name}'s list`) : "A wish list");
+  useTitle(view ? (view.isOwner ? "Your wishlist" : `${view.owner.name}'s list`) : "A wishlist");
 
   const [failedStatus, setFailedStatus] = useState(0);
   const load = () => {
@@ -295,7 +295,7 @@ export function ListScreen({ id, share }: { id: string; share?: boolean }) {
       {owner ? (
         <div className="pagehead">
           <div className="spacer">
-            <h1>Your wish list</h1>
+            <h1>Your wishlist</h1>
             <p className="hint">
               {view.title} · {listed.length === 1 ? "1 wish" : `${listed.length} wishes`}
             </p>
@@ -338,7 +338,7 @@ export function ListScreen({ id, share }: { id: string; share?: boolean }) {
               <p>
                 {view.seesGifts ? (
                   <>
-                    <b>It's past your reveal date,</b> so you can now see who got you what.{waiting}
+                    <b>You can now see who got you what.</b>{waiting}
                   </>
                 ) : (
                   <>
@@ -365,7 +365,7 @@ export function ListScreen({ id, share }: { id: string; share?: boolean }) {
               </p>
               {newComments > 0 && (
                 <div>
-                  <button className="btn small" onClick={() => document.getElementById("comments")?.scrollIntoView({ behavior: "smooth", block: "start" })}>
+                  <button className="btn small" onClick={() => document.getElementById("comments")?.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" })}>
                     Read {newComments === 1 ? "the new comment" : `the ${newComments} new comments`}
                   </button>
                 </div>
@@ -492,7 +492,7 @@ export function ListScreen({ id, share }: { id: string; share?: boolean }) {
 
       {view.seesGifts && !revealing && (view.offList?.length ?? 0) > 0 && (
         <div className="section">
-          <h2>Also bought (not on the list)</h2>
+          <h2>Other gifts (not on the list)</h2>
           <div className="card">
             {view.offList!.map((o) => (
               <div key={o.id} className="offlist">
@@ -551,7 +551,7 @@ export function ListScreen({ id, share }: { id: string; share?: boolean }) {
                         Remove
                       </button>
                     )}
-                    <button className="btn small" onClick={() => run("POST", `/api/ideas/${d.id}/take`, undefined, "Moved to Also bought")}>
+                    <button className="btn small" onClick={() => run("POST", `/api/ideas/${d.id}/take`, undefined, "Moved to Other gifts")}>
                       I'll get this
                     </button>
                   </div>

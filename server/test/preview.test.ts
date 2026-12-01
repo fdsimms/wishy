@@ -45,9 +45,9 @@ describe("reading a store page", () => {
 
 describe("what the server may fetch", () => {
   it("knows private addresses from public ones", () => {
-    for (const ip of ["127.0.0.1", "10.1.2.3", "172.20.0.1", "192.168.1.1", "169.254.169.254", "100.64.0.1", "0.0.0.0", "::1", "fdaa:0:1::3", "fe80::1", "::ffff:127.0.0.1"])
+    for (const ip of ["127.0.0.1", "10.1.2.3", "172.20.0.1", "192.168.1.1", "169.254.169.254", "100.64.0.1", "0.0.0.0", "::1", "fdaa:0:1::3", "fe80::1", "::ffff:127.0.0.1", "::ffff:7f00:1", "::ffff:a9fe:a9fe", "::7f00:1", "2002:7f00:1::"])
       expect(isPublicAddress(ip), ip).toBe(false);
-    for (const ip of ["93.184.216.34", "8.8.8.8", "2606:4700::1111", "::ffff:8.8.8.8"]) expect(isPublicAddress(ip), ip).toBe(true);
+    for (const ip of ["93.184.216.34", "8.8.8.8", "2606:4700::1111", "::ffff:8.8.8.8", "::ffff:808:808"]) expect(isPublicAddress(ip), ip).toBe(true);
   });
 
   it("refuses private addresses, by number or by name, and anything that isn't a web link", async () => {
@@ -84,5 +84,18 @@ describe("fetching a page", () => {
       server.close();
       await open.close();
     }
+  });
+});
+
+describe("a page built to be slow to read", () => {
+  it("is read in one pass, however many tags it leaves open", () => {
+    const started = Date.now();
+    for (const piece of ["<title>", "<title", "<meta ", '<script type="application/ld+json">', "<script"]) parsePreview(piece.repeat(200_000), new URL("https://example.com/"));
+    expect(Date.now() - started).toBeLessThan(2000);
+  });
+
+  it("still finds the name and price in an ordinary page", () => {
+    const html = '<html><head><TITLE lang="en">Wool socks &amp; more</TITLE><meta property="product:price:amount" content="12.50"><metadata name="og:title" content="no"></head></html>';
+    expect(parsePreview(html, new URL("https://example.com/"))).toMatchObject({ title: "Wool socks & more", priceCents: 1250 });
   });
 });

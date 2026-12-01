@@ -34,8 +34,31 @@ describe("adding several items at once", () => {
 });
 
 describe("groups that share lists automatically", () => {
-  const make = async (t: Awaited<ReturnType<typeof family>>) =>
-    (await t.frankie.call("POST", "/api/groups", { name: "Family", userIds: [t.mum.id, t.dad.id], autoShare: true })).json[0].id as string;
+  const make = async (t: Awaited<ReturnType<typeof family>>) => {
+    const id = (await t.frankie.call("POST", "/api/groups", { name: "Family", userIds: [t.mum.id, t.dad.id], autoShare: true })).json[0].id as string;
+    // Each of them says yes: nobody's lists go to a group they were only put in.
+    for (const who of [t.mum, t.dad]) expect((await who.call("POST", `/api/groups/${id}/join`)).status).toBe(200);
+    return id;
+  };
+
+  it("doesn't share the lists of someone who was put in a group until they say yes", async () => {
+    const t = await family();
+    await t.mum.call("POST", `/api/items/${t.itemId}/claim`);
+    expect((await t.stranger.call("GET", `/api/lists/${t.listId}`)).status).toBe(404);
+    const id = (await t.stranger.call("POST", "/api/groups", { name: "x", userIds: [], autoShare: true })).json[0].id as string;
+    expect((await t.stranger.call("POST", `/api/groups/${id}/invite`, { email: "frankie@example.com" })).status).toBe(200);
+    expect((await t.stranger.call("GET", `/api/lists/${t.listId}`)).status).toBe(404);
+    // Frankie is asked, and sees the stranger's lists meanwhile.
+    const { json: theirs } = await t.stranger.call("POST", "/api/lists", { title: "Wishes" });
+    expect((await t.frankie.call("GET", "/api/groups")).json.find((g: { id: string }) => g.id === id)).toMatchObject({ asked: true });
+    expect((await t.frankie.call("GET", `/api/lists/${theirs.id}`)).status).toBe(200);
+    // Saving the group again doesn't count as their yes.
+    await t.stranger.call("PUT", `/api/groups/${id}`, { name: "x", userIds: [t.frankie.id], autoShare: true });
+    expect((await t.stranger.call("GET", `/api/lists/${t.listId}`)).status).toBe(404);
+    expect((await t.frankie.call("POST", `/api/groups/${id}/join`)).status).toBe(200);
+    expect((await t.stranger.call("GET", `/api/lists/${t.listId}`)).status).toBe(200);
+    expect((await t.frankie.call("GET", "/api/groups")).json.find((g: { id: string }) => g.id === id)).not.toHaveProperty("asked");
+  });
 
   it("shares each member's existing and new lists with the others", async () => {
     const t = await family();

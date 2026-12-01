@@ -56,7 +56,7 @@ export function GroupsSheet({ onClose, openId = null }: { onClose: () => void; o
               <div className="hint">
                 {g.mine ? (g.members.length ? `You, ${joinNames(g.members)}` : "Just you so far") : `${g.owner.name}'s group: ${joinNames(g.members)}`}
               </div>
-              <div className="hint">{g.autoShare ? "Everyone in it sees each other's lists." : "Just a shortcut for sharing your list. Nothing is shared automatically."}</div>
+              <div className="hint">{g.asked ? "You see the lists of the people in it. They'll see yours once you join." : g.autoShare ? "Everyone in it sees each other's lists." : "Just a shortcut for sharing your list. Nothing is shared automatically."}</div>
             </div>
             <button className="btn ghost small" aria-expanded={showing === g.id} onClick={() => setShowing(showing === g.id ? null : g.id)}>
               <Icon name="users" size={15} /> {showing === g.id ? "Hide members" : "Show members"}
@@ -101,6 +101,11 @@ export function GroupsSheet({ onClose, openId = null }: { onClose: () => void; o
               </div>
             ) : (
               <div className="actions">
+                {g.asked && (
+                  <button className="btn small" onClick={() => act("POST", `/api/groups/${g.id}/join`, `You joined ${g.name}. Everyone in it can see your lists now.`)}>
+                    Join and share my lists
+                  </button>
+                )}
                 <button className="btn small" onClick={() => act("POST", `/api/groups/${g.id}/leave`, `You left ${g.name}`)}>
                   Leave group
                 </button>
@@ -165,7 +170,7 @@ function InviteForm({ group, onInvited }: { group: Group; onInvited: (g: Group[]
         <label htmlFor={`${emailId}-name`}>Their name</label>
         <input id={`${emailId}-name`} value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Nana" />
       </div>
-      <button className="btn primary" disabled={sending}>
+      <button className="btn" disabled={sending}>
         {sending ? "Sending…" : `Add to ${group.name} and send an email`}
       </button>
       <span className="hint">
@@ -214,7 +219,7 @@ function GroupForm({ group, people, onSaved, onCancel }: { group?: Group; people
       </label>
       {error && <p className="error">{error}</p>}
       <div className="actions">
-        <button className="btn primary small">{group ? "Save group" : "Make group"}</button>
+        <button className="btn small">{group ? "Save group" : "Make group"}</button>
         <button type="button" className="btn ghost small" onClick={onCancel}>
           Cancel
         </button>
