@@ -79,7 +79,7 @@ export function DrawForm({ group }: { group: Group }) {
     try {
       take(await api<Draw[]>(method, `/api/groups/${group.id}/draw`, method === "PUT" ? { budget, rules: rules.map(([x, y]) => [x.id, y.id]) } : undefined));
       setConfirm(null);
-      toast(method === "PUT" ? "Names are drawn. Everyone has an email saying whose name they drew." : "Called off. Nobody has a name now.");
+      toast(method === "PUT" ? "Names are drawn. Everyone has an email saying whose name they drew." : "The draw is canceled. Nobody has a name now.");
     } catch (e) {
       setError(errorText(e));
     } finally {
@@ -110,7 +110,7 @@ export function DrawForm({ group }: { group: Group }) {
       </div>
       <div className="field">
         <span className="fieldlabel">Who shouldn't draw each other?</span>
-        <span className="hint">Optional. For example, a couple who'll buy for each other anyway.</span>
+        <span className="hint">Optional, e.g. a couple who'll buy for each other anyway.</span>
         {rules.map(([x, y], i) => (
           <div key={`${x.id}/${y.id}`} className="row">
             <span className="spacer">
@@ -155,7 +155,7 @@ export function DrawForm({ group }: { group: Group }) {
         <div className="inline-confirm">
           Draw again? Everyone gets a new name, and a new email saying so.
           <div className="actions">
-            <button className="btn small primary" disabled={busy} onClick={() => run("PUT")}>
+            <button className="btn small" disabled={busy} onClick={() => run("PUT")}>
               Draw again
             </button>
             <button className="btn small" onClick={() => setConfirm(null)}>
@@ -168,7 +168,7 @@ export function DrawForm({ group }: { group: Group }) {
           Call off the drawing? Nobody will have a name anymore. Nobody is emailed.
           <div className="actions">
             <button className="btn small danger" disabled={busy} onClick={() => run("DELETE")}>
-              Call it off
+              Cancel the draw
             </button>
             <button className="btn small" onClick={() => setConfirm(null)}>
               Keep the names
@@ -181,7 +181,7 @@ export function DrawForm({ group }: { group: Group }) {
             Draw again
           </button>
           <button className="btn ghost small danger" onClick={() => setConfirm("off")}>
-            Call it off
+            Cancel the draw
           </button>
         </div>
       )}

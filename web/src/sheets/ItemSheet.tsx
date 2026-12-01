@@ -257,7 +257,7 @@ export function ItemSheet({ listId, listTitle, occasions, item, category: startC
           </label>
           <span className="hint">
             {shareIt
-              ? `It's on both lists. Whoever gets it, it's taken on both, and neither of you sees who until your own reveal date.`
+              ? `It's on both lists. Once someone is getting it, both lists show that, and neither of you sees who until the day your own list shows you what you were given.`
               : draft || only
                 ? "Not available for a draft or an item kept for only some people."
                 : `So it only gets bought once. ${partner.name} can change it too.`}

@@ -297,6 +297,8 @@ export interface Group {
   mine: boolean;
   /** Everyone in it, owner included, sees each other's lists (and new ones) without being asked. */
   autoShare: boolean;
+  /** You were put in this group and haven't said yes: you see its lists, and yours aren't shared with it yet. */
+  asked?: true;
 }
 
 /**

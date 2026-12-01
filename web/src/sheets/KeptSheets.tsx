@@ -139,7 +139,7 @@ function InviteKept({ view, onChanged }: { view: ListView; onChanged: () => Prom
       <label htmlFor="kept-invite">Invite {who.name} to Wishy</label>
       <span className="hint">
         When {who.name} joins, this list becomes theirs and everything on it shows as what they'd like. They won't see what's been bought, any ideas, or any comments
-        until the reveal date, and ideas you saved stay private to you. You keep seeing the list, but you stop looking after it.
+        until the day their list shows them what they were given, and ideas you saved stay private to you. You keep seeing the list, but you stop looking after it.
       </span>
       {view.offeredTo ? (
         <div className="row">
@@ -169,7 +169,7 @@ export function OfferedLists({ offers, onChanged }: { offers: HomeView["offers"]
     setError("");
     try {
       await api("POST", `/api/offers/${personId}/${accept ? "accept" : "decline"}`);
-      toast(accept ? "The list is yours" : "Okay");
+      toast(accept ? "The list is yours" : "You didn't take the list. Nothing changed.");
       onChanged();
     } catch (e) {
       setError(errorText(e));

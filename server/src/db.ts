@@ -382,6 +382,14 @@ const MIGRATIONS = [
   CREATE INDEX item_news_list ON item_news(list_id);
   ALTER TABLE items ADD COLUMN wants_partner INTEGER NOT NULL DEFAULT 0;
   `,
+  // A member's own lists go to a group only once they've said yes to it. Everyone already in one stays in.
+  // An item taken off one of its two lists remembers that list, so its owner still can't see who is getting it.
+  `
+  ALTER TABLE group_members ADD COLUMN accepted INTEGER NOT NULL DEFAULT 1;
+  ALTER TABLE items ADD COLUMN was_also_list_id TEXT;
+  -- Who asked for a sign-in link that came with an invite. Null for one the person asked for themselves.
+  ALTER TABLE login_tokens ADD COLUMN invited_by TEXT;
+  `,
 ];
 
 export function openDb(path: string): DB {

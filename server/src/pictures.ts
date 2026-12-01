@@ -30,10 +30,13 @@ export function pictureFor(db: DB, userId: string, id: string): Uint8Array {
   const gone = new HttpError(404, "That picture isn't there anymore.");
   if (!row) throw gone;
   if (row.user_id === userId) return row.data;
-  const users = db.prepare("SELECT id, list_id FROM items WHERE image = ? AND removed_at IS NULL").all(`/api/pictures/${id}`) as { id: string; list_id: string }[];
+  const users = db.prepare("SELECT id, list_id, also_list_id FROM items WHERE image = ? AND removed_at IS NULL").all(`/api/pictures/${id}`) as { id: string; list_id: string; also_list_id: string | null }[];
   for (const it of users) {
-    const list = getList(db, it.list_id);
-    if (list && canView(db, list, userId) && itemVisibleTo(db, it.id, userId, list.owner_id)) return row.data;
+    // An item on two lists shows its picture to whoever sees either one.
+    for (const listId of [it.list_id, it.also_list_id]) {
+      const list = listId ? getList(db, listId) : undefined;
+      if (list && canView(db, list, userId) && itemVisibleTo(db, it.id, userId, list.owner_id)) return row.data;
+    }
   }
   throw gone;
 }

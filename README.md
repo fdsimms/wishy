@@ -15,7 +15,7 @@ Christmas wishlists for family and friends, at [frankiesimms.com/wishy](https://
   text them yourself, in case the email lands in Promotions or spam.
 - Turn on automatic sharing for a group and everyone in it sees everyone else's lists, including
   new ones, with nothing to set up per list. Whoever made the group edits it and can invite people to it by email (no list
-  needed first); anyone in it can leave. Lists you shared by hand stay shared if you leave.
+  needed first); anyone in it can leave. Someone put in a group sees its lists right away, but their own lists are shared with it only once they tap "Join and share my lists" (so nobody can read a person's lists by adding them to a group). Lists you shared by hand stay shared if you leave.
 - Keep an item for only some of the people a list is shared with (Edit item, "Who can see this?"),
   like something for the house you only want your wife to see. To everyone else it isn't there: not
   on the list, not in the "x of y still available" counts, and trying to take it says what it says

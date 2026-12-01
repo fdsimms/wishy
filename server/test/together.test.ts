@@ -337,3 +337,70 @@ describe("shared items and the rest of the app", () => {
     expect(mail).not.toContain("Lamp");
   });
 });
+
+describe("an item on both lists, when things change around it", () => {
+  const shared = async () => {
+    const t = await couple();
+    await partners(t);
+    const view = (await t.mom.call("POST", `/api/lists/${t.momList}/items`, { title: "Couch", sharedWithPartner: true })).json;
+    return { ...t, couch: idOf(view, "Couch") };
+  };
+
+  it("still hides who is getting it from an owner who took it off their own list", async () => {
+    const t = await shared();
+    await t.kid.call("POST", `/api/items/${t.couch}/claim`);
+    expect((await t.dad.call("DELETE", `/api/items/${t.couch}`)).status).toBe(200);
+    const seen = (await t.dad.call("GET", `/api/lists/${t.momList}`)).json;
+    expect(seen.items[0]).not.toHaveProperty("claims");
+    expect(JSON.stringify(seen.items)).not.toContain("Kid");
+    // Trying to take it doesn't tell him it's taken either.
+    expect((await t.dad.call("POST", `/api/items/${t.couch}/claim`)).status).toBe(403);
+    t.clock.now = new Date(2026, 11, 27, 12);
+    expect((await t.dad.call("GET", `/api/lists/${t.momList}`)).json.items[0].claims).toHaveLength(1);
+  });
+
+  it("comes along to next year while the other owner is still waiting for their reveal date", async () => {
+    const t = await shared();
+    await t.dad.call("PATCH", `/api/lists/${t.dadList}`, { title: "Christmas 2026", revealOn: "2027-01-15" });
+    await t.kid.call("POST", `/api/items/${t.couch}/claim`);
+    t.clock.now = new Date(2026, 11, 27, 12);
+    const next = (await t.mom.call("POST", `/api/lists/${t.momList}/next-year`)).json.id as string;
+    expect((await t.mom.call("GET", `/api/lists/${next}`)).json.items.map((i: { title: string }) => i.title)).toEqual(["Couch"]);
+  });
+
+  it("can go from a draft onto both lists in one save", async () => {
+    const t = await shared();
+    const view = (await t.mom.call("POST", `/api/lists/${t.momList}/items`, { title: "Rug", draft: true })).json;
+    const rug = idOf(view, "Rug");
+    expect((await t.mom.call("PATCH", `/api/items/${rug}`, { title: "Rug", draft: false, sharedWithPartner: true })).status).toBe(200);
+    expect((await t.dad.call("GET", `/api/lists/${t.dadList}`)).json.items.map((i: { title: string }) => i.title)).toContain("Rug");
+  });
+
+  it("still goes on the partner's new list after it's edited while waiting for that list", async () => {
+    const t = await shared();
+    const momNext = (await t.mom.call("POST", `/api/lists/${t.momList}/next-year`)).json.id as string;
+    const copy = idOf((await t.mom.call("GET", `/api/lists/${momNext}`)).json, "Couch");
+    expect((await t.mom.call("PATCH", `/api/items/${copy}`, { title: "Big couch", sharedWithPartner: false })).status).toBe(200);
+    const dadNext = (await t.dad.call("POST", `/api/lists/${t.dadList}/next-year`)).json.id as string;
+    expect((await t.dad.call("GET", `/api/lists/${dadNext}`)).json.items.map((i: { title: string }) => i.title)).toContain("Big couch");
+  });
+
+  it("stays on the partner's list, with its gifts, when the list it began on is deleted", async () => {
+    const t = await shared();
+    await t.kid.call("POST", `/api/items/${t.couch}/claim`);
+    expect((await t.mom.call("DELETE", `/api/lists/${t.momList}`)).status).toBe(200);
+    const seen = (await t.kid.call("GET", `/api/lists/${t.dadList}`)).json;
+    expect(seen.items.map((i: { title: string }) => i.title)).toEqual(["Couch"]);
+    expect(seen.items[0].claims).toHaveLength(1);
+  });
+
+  it("shows in Your shopping under the list the giver can open", async () => {
+    const t = await shared();
+    const cousin = t.person("Cousin");
+    await t.dad.call("POST", `/api/lists/${t.dadList}/invite`, { email: "cousin@example.com" });
+    expect((await cousin.call("POST", `/api/items/${t.couch}/claim`)).status).toBe(200);
+    const gift = (await cousin.call("GET", "/api/shopping")).json.gifts[0];
+    expect(gift).toMatchObject({ listId: t.dadList, for: { name: "Dad" }, alsoFor: { name: "Mom" } });
+    expect((await cousin.call("GET", `/api/lists/${gift.listId}`)).status).toBe(200);
+  });
+});

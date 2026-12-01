@@ -40,7 +40,7 @@ function PickPartnerSheet({ onDone, onClose }: { onDone: () => void; onClose: ()
     >
       <p className="hint">
         Pick someone you share lists with, like your husband or wife. Once they say yes, either of you can put an item on both your lists, so it only gets bought once.
-        Neither of you sees who is getting what before your own reveal date.
+        Neither of you sees who is getting what before the day your own list shows you what you were given.
       </p>
       {people && people.length === 0 && <p className="hint">You don't share lists with anyone yet. Share your list with them first, then come back.</p>}
       {people && people.length > 0 && (
@@ -70,7 +70,7 @@ export function PartnerRequest({ partner, onChanged }: { partner?: Partner; onCh
     try {
       if (accept) await api<Answer>("POST", "/api/partner/accept");
       else await api<Answer>("DELETE", "/api/partner");
-      toast(accept ? `You and ${name} can share items now` : "Okay");
+      toast(accept ? `You and ${name} can share items now` : `You said no to ${name}. Nothing is shared.`);
       onChanged();
     } catch (e) {
       setError(errorText(e));
@@ -80,7 +80,7 @@ export function PartnerRequest({ partner, onChanged }: { partner?: Partner; onCh
     <div className="card callout">
       <h3>{name} wants to share items with you</h3>
       <p className="hint">
-        If you say yes, either of you can put an item on both your lists, so it only gets bought once. Neither of you sees who is getting what before your own reveal date.
+        If you say yes, either of you can put an item on both your lists, so it only gets bought once. Neither of you sees who is getting what before the day your own list shows you what you were given.
       </p>
       <div className="actions">
         <button className="btn primary" onClick={() => answer(true)}>

@@ -7,6 +7,7 @@ export const SIGN_IN_MINUTES = 15;
 export const INVITE_DAYS = 7;
 const MAX_CODE_ATTEMPTS = 5;
 const MAX_EMAILS_PER_HOUR = 5;
+const MAX_INVITES_PER_HOUR = 60;
 
 const sha256 = (s: string) => createHash("sha256").update(s).digest("hex");
 const iso = (d: Date) => d.toISOString();
@@ -59,18 +60,24 @@ export function createUser(
  * Makes a one-time sign-in link token and a 6-digit code for the same sign-in, so it works when
  * the email is opened on a different device than the one signing in.
  */
-export function issueLoginToken(db: DB, userId: string, now: Date, ttlMs: number) {
-  const recent = db
-    .prepare("SELECT COUNT(*) AS n FROM login_tokens WHERE user_id = ? AND created_at > ?")
-    .get(userId, iso(addMs(now, -3600_000))) as { n: number };
-  if (recent.n >= MAX_EMAILS_PER_HOUR) {
-    throw new HttpError(429, "Too many sign-in emails were sent to this address. Wait an hour, then try again.");
+export function issueLoginToken(db: DB, userId: string, now: Date, ttlMs: number, invitedBy: string | null = null) {
+  // Invites are counted for whoever sends them, apart from the emails a person asks for themselves. Counted
+  // together, anyone could stop someone signing in by inviting them over and over.
+  const since = iso(addMs(now, -3600_000));
+  if (invitedBy) {
+    const sent = db.prepare("SELECT COUNT(*) AS n FROM login_tokens WHERE invited_by = ? AND created_at > ?").get(invitedBy, since) as { n: number };
+    const toThem = db.prepare("SELECT COUNT(*) AS n FROM login_tokens WHERE invited_by = ? AND user_id = ? AND created_at > ?").get(invitedBy, userId, since) as { n: number };
+    if (toThem.n >= MAX_EMAILS_PER_HOUR) throw new HttpError(429, "You've sent this person several emails in the last hour. Wait an hour, then try again.");
+    if (sent.n >= MAX_INVITES_PER_HOUR) throw new HttpError(429, "You've sent a lot of invites in the last hour. Wait an hour, then try again.");
+  } else {
+    const recent = db.prepare("SELECT COUNT(*) AS n FROM login_tokens WHERE user_id = ? AND invited_by IS NULL AND created_at > ?").get(userId, since) as { n: number };
+    if (recent.n >= MAX_EMAILS_PER_HOUR) throw new HttpError(429, "Too many sign-in emails were sent to this address. Wait an hour, then try again.");
   }
   const token = randomBytes(24).toString("base64url");
   const code = String(randomInt(0, 1_000_000)).padStart(6, "0");
   db.prepare(
-    "INSERT INTO login_tokens (id, user_id, token_hash, code_hash, expires_at, created_at) VALUES (?, ?, ?, ?, ?, ?)",
-  ).run(newId(), userId, sha256(token), sha256(code), iso(addMs(now, ttlMs)), iso(now));
+    "INSERT INTO login_tokens (id, user_id, token_hash, code_hash, expires_at, created_at, invited_by) VALUES (?, ?, ?, ?, ?, ?, ?)",
+  ).run(newId(), userId, sha256(token), sha256(code), iso(addMs(now, ttlMs)), iso(now), invitedBy);
   return { token, code };
 }
 

@@ -1,5 +1,6 @@
 import { Hono, type Context } from "hono";
 import { cors } from "hono/cors";
+import { bodyLimit } from "hono/body-limit";
 import { getCookie, setCookie, deleteCookie } from "hono/cookie";
 import type { DB } from "./db.ts";
 import { HttpError } from "./errors.ts";
@@ -47,17 +48,27 @@ export function createApp(db: DB, mailer: Mailer, config: Config) {
 
   app.get("/health", (c) => c.text("ok"));
 
+  // Nothing the app sends is bigger than a picture.
+  app.use("/api/*", bodyLimit({ maxSize: MAX_PICTURE_BYTES + 100_000, onError: () => { throw new HttpError(400, "That's too big to send. Try something smaller."); } }));
   app.use("/api/*", cors({ origin: webOrigin, credentials: true, allowMethods: ["GET", "POST", "PATCH", "PUT", "DELETE"], allowHeaders: ["Content-Type"] }));
 
   // The session cookie is SameSite=Lax, which still lets another frankiesimms.com subdomain send it.
   // So a request that changes anything has to come from the web app itself.
   app.use("/api/*", async (c, next) => {
     if (c.req.method !== "GET" && c.req.method !== "OPTIONS" && c.req.header("Origin") !== webOrigin) {
-      throw new HttpError(403, "This request didn't come from Wishy.");
+      throw new HttpError(403, "Something went wrong. Close this and try again.");
     }
     await next();
   });
 
+  const issueQuietly = (userId: string) => {
+    try {
+      return auth.issueLoginToken(db, userId, now(), auth.SIGN_IN_MINUTES * 60_000);
+    } catch (e) {
+      if (e instanceof HttpError && e.status === 429) return undefined;
+      throw e;
+    }
+  };
   const body = async (c: Context) => {
     try {
       const b = await c.req.json();
@@ -86,8 +97,10 @@ export function createApp(db: DB, mailer: Mailer, config: Config) {
     // Someone whose list others look after never signs in.
     if (user?.kept) user = undefined;
     // Unknown addresses get the same answer, so the page doesn't say who has an account.
-    if (user) {
-      const { token, code } = auth.issueLoginToken(db, user.id, now(), auth.SIGN_IN_MINUTES * 60_000);
+    // So does an address that's had too many emails this hour: saying so would tell anyone that it has an account.
+    const issued = user ? issueQuietly(user.id) : undefined;
+    if (user && issued) {
+      const { token, code } = issued;
       try {
         await mailer.send(signInEmail(email, linkTo(`signin/${token}`), code));
       } catch (e) {
@@ -220,7 +233,7 @@ export function createApp(db: DB, mailer: Mailer, config: Config) {
     const user = auth.findUserByEmail(db, email) ?? auth.createUser(db, email, now(), { invitedBy: owner.id, suggestedName: name });
     if (user.kept) throw new HttpError(400, "That address can't be invited.");
     act.addGroupMember(db, owner.id, group.id, user.id);
-    const { token } = auth.issueLoginToken(db, user.id, now(), auth.INVITE_DAYS * 86400_000);
+    const { token } = auth.issueLoginToken(db, user.id, now(), auth.INVITE_DAYS * 86400_000, me(c).id);
     try {
       await mailer.send(groupInviteEmail(email, owner.name || owner.email, group.name, !!group.auto_share, linkTo(`signin/${token}`), config.webUrl, owner.email));
     } catch (e) {
@@ -249,6 +262,10 @@ export function createApp(db: DB, mailer: Mailer, config: Config) {
     return c.json(drawsOf(db, me(c).id, currentSeason(today())));
   });
 
+  app.post("/api/groups/:id/join", (c) => {
+    act.joinGroup(db, me(c).id, c.req.param("id"));
+    return c.json(groupsOf(db, me(c).id));
+  });
   app.post("/api/groups/:id/leave", (c) => {
     act.leaveGroup(db, me(c).id, c.req.param("id"));
     return c.json(groupsOf(db, me(c).id));
@@ -329,7 +346,7 @@ export function createApp(db: DB, mailer: Mailer, config: Config) {
     const user = auth.findUserByEmail(db, email) ?? auth.createUser(db, email, now(), { invitedBy: owner.id, suggestedName: name });
     if (user.kept) throw new HttpError(400, "That address can't be invited.");
     act.addViewer(db, list.id, user.id);
-    const { token } = auth.issueLoginToken(db, user.id, now(), auth.INVITE_DAYS * 86400_000);
+    const { token } = auth.issueLoginToken(db, user.id, now(), auth.INVITE_DAYS * 86400_000, me(c).id);
     try {
       const forName = list.owner_id === owner.id ? undefined : person(db, list.owner_id).name;
       await mailer.send(inviteEmail(email, owner.name || owner.email, list.title, linkTo(`signin/${token}/${list.id}`), config.webUrl, owner.email, forName));
@@ -368,7 +385,7 @@ export function createApp(db: DB, mailer: Mailer, config: Config) {
     const email = auth.normalizeEmail((await body(c)).email);
     const who = act.offerKept(db, keeper.id, c.req.param("id"), email);
     const user = auth.findUserByEmail(db, email) ?? auth.createUser(db, email, now(), { invitedBy: keeper.id, suggestedName: who.name });
-    const { token } = auth.issueLoginToken(db, user.id, now(), auth.INVITE_DAYS * 86400_000);
+    const { token } = auth.issueLoginToken(db, user.id, now(), auth.INVITE_DAYS * 86400_000, me(c).id);
     try {
       await mailer.send(takeoverEmail(email, keeper.name || keeper.email, linkTo(`signin/${token}`), config.webUrl, keeper.email));
     } catch (e) {
@@ -415,7 +432,7 @@ export function createApp(db: DB, mailer: Mailer, config: Config) {
     const { item, claimers, dropped, listId } = act.updateItem(db, me(c).id, c.req.param("id"), await body(c), ymdOf);
     const gone = new Set(dropped.map((u) => u.id));
     for (const u of claimers) {
-      sendQuietly(gone.has(u.id) ? itemChangedEmail(u.email, ownerName(item.list_id), item.title, true, linkTo("shopping")) : itemChangedEmail(u.email, ownerName(item.list_id), item.title, false, linkTo(`list/${item.list_id}`)));
+      sendQuietly(gone.has(u.id) ? itemChangedEmail(u.email, ownerName(item.list_id), item.title, true, linkTo("shopping")) : itemChangedEmail(u.email, ownerName(item.list_id), item.title, false, linkTo(`list/${[item.list_id, item.also_list_id].find((id) => id && canView(db, getList(db, id)!, u.id)) ?? item.list_id}`)));
     }
     return c.json(viewOf(listId, me(c).id));
   });
@@ -440,7 +457,7 @@ export function createApp(db: DB, mailer: Mailer, config: Config) {
   };
 
   app.post("/api/items/:id/claim", async (c) => {
-    act.claimItem(db, me(c).id, c.req.param("id"), await body(c));
+    act.claimItem(db, me(c).id, c.req.param("id"), await body(c), today());
     const row = db.prepare("SELECT list_id, also_list_id FROM items WHERE id = ?").get(c.req.param("id")) as { list_id: string; also_list_id: string | null };
     return c.json(viewOf(viewable(me(c).id, row.list_id, row.also_list_id)!, me(c).id));
   });

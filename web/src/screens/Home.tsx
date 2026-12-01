@@ -1,4 +1,5 @@
 import { useContext, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { GroupInvites } from "../sheets/GroupInvites.tsx";
 import type { Draw, Group, HomeView } from "../../../shared/types.ts";
 import { api, errorText, useLastAnswer } from "../api.ts";
 import { AccountContext, Avatar, Icon, Nothing, SlowNote, TopBar, ViewSelect, useMe, useSnow, useTitle } from "../ui.tsx";
@@ -305,6 +306,7 @@ export function Home() {
           )}
           {nudge}
           {home && <OfferedLists offers={home.offers} onChanged={load} />}
+          {home && <GroupInvites groups={groups} onChanged={(gs) => { setGroups(gs); load(); }} />}
           {home && <PartnerRequest partner={home.partner} onChanged={load} />}
           <DrawCards draws={draws ?? []} />
           {home && (sharedFirst ? (

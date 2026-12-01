@@ -280,7 +280,7 @@ function SurprisePractice() {
 function ClaimPractice() {
   const [mine, setMine] = useState(false);
   return (
-    <Practice ask={<>tap "I'll get this" on Uncle Joe's cookbook.</>} said={<>You're getting this. Everyone else now sees that it's taken, but Uncle Joe can't.</>} tried={mine}>
+    <Practice ask={<>tap "I'll get this" on Uncle Joe's cookbook.</>} said={<>You're getting this. Everyone else now sees that you're getting it, but Uncle Joe can't.</>} tried={mine}>
       <Swap at={mine ? 1 : 0}>
         <Item
           title="Big cookbook"

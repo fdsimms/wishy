@@ -113,7 +113,7 @@ export function ListSettingsSheet({ view, onSaved, onClose }: { view: ListView; 
               <div className="inline-confirm">
                 You'll have two lists. You can delete either one from Edit list.
                 <div className="actions">
-                  <button className="btn small primary" onClick={startNextYear}>
+                  <button className="btn small" onClick={startNextYear}>
                     Start it
                   </button>
                   <button className="btn small" onClick={() => setConfirmNext(false)}>
