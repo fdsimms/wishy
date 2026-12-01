@@ -8,6 +8,7 @@ import { BuyingCard } from "../BuyingCard.tsx";
 import { SavedIdeasCard } from "../SavedIdeasCard.tsx";
 import { CategoryGroups } from "../CategoryGroups.tsx";
 import { ItemSheet } from "../sheets/ItemSheet.tsx";
+import { hasSharedLink, takeSharedLink } from "../sharedLink.ts";
 import { BulkSheet } from "../sheets/BulkSheet.tsx";
 import { ShareSheet } from "../sheets/ShareSheet.tsx";
 import { EditOffListSheet, OffListSheet, IdeaSheet, PaidButton, TrackingButton } from "../sheets/GiftSheets.tsx";
@@ -18,7 +19,7 @@ import { AboutCard, AboutSheet } from "../sheets/AboutSheet.tsx";
 import { ThankYous } from "../sheets/ThankYous.tsx";
 import { ChangeDayButton, TakeButton, dayLabel, type Day } from "../sheets/DaySheet.tsx";
 
-type SheetState = { kind: "item"; item?: Item; category?: string } | { kind: "bulk" } | { kind: "share" } | { kind: "offlist" } | { kind: "editOffList"; gift: OffListGift } | { kind: "idea" } | { kind: "saved" } | { kind: "settings" } | { kind: "about" } | null;
+type SheetState = { kind: "item"; item?: Item; category?: string; link?: string } | { kind: "bulk" } | { kind: "share" } | { kind: "offlist" } | { kind: "editOffList"; gift: OffListGift } | { kind: "idea" } | { kind: "saved" } | { kind: "settings" } | { kind: "about" } | null;
 
 export function ListScreen({ id, share }: { id: string; share?: boolean }) {
   const me = useMe();
@@ -73,6 +74,13 @@ export function ListScreen({ id, share }: { id: string; share?: boolean }) {
     asked.current = false;
     history.replaceState(null, "", `#/list/${id}`);
     if (view.isOwner || view.keeper) setSheet({ kind: "share" });
+  }, [view]);
+
+  // A link sent from another app (sharedLink.ts) starts a new item on your own list.
+  useEffect(() => {
+    if (!view?.isOwner || !hasSharedLink()) return;
+    const link = takeSharedLink();
+    if (link) setSheet({ kind: "item", link });
   }, [view]);
 
   /**
@@ -569,7 +577,7 @@ export function ListScreen({ id, share }: { id: string; share?: boolean }) {
 
       {gifter && view.comments && <Comments comments={view.comments} newIds={newIds} ownerName={ownerName} run={run} listId={view.id} />}
 
-      {sheet?.kind === "item" && <ItemSheet listId={view.id} listTitle={view.title} occasions={view.occasions} item={sheet.item} category={sheet.category} people={view.people} partner={view.partner} usedCategories={view.items.map((i) => i.category)} forName={view.keeper ? ownerName : undefined} onSaved={setView} onClose={() => setSheet(null)} />}
+      {sheet?.kind === "item" && <ItemSheet listId={view.id} listTitle={view.title} occasions={view.occasions} item={sheet.item} link={sheet.link} category={sheet.category} people={view.people} partner={view.partner} usedCategories={view.items.map((i) => i.category)} forName={view.keeper ? ownerName : undefined} onSaved={setView} onClose={() => setSheet(null)} />}
       {sheet?.kind === "about" && <AboutSheet personId={view.owner.id} name={ownerName} own={owner} about={view.about} onSaved={load} onClose={() => setSheet(null)} />}
       {sheet?.kind === "bulk" && <BulkSheet listId={view.id} onSaved={setView} onClose={() => setSheet(null)} />}
       {sheet?.kind === "share" && <ShareSheet view={view} onChanged={setView} onClose={() => setSheet(null)} />}

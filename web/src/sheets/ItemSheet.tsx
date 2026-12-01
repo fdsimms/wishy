@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { CATEGORIES, CATEGORY_MAX, categoryLabel, type Item, type LinkPreview, type ListView, type MaybeCategory, type Occasion, type Person, type Priority } from "../../../shared/types.ts";
 import { api, errorText } from "../api.ts";
 import { categoriesInUse } from "../viewing.ts";
@@ -6,7 +6,7 @@ import { PictureField } from "./PictureField.tsx";
 import { PRIORITY_LABEL, PeoplePicker, PriceInput, Sheet, filledIn, dollars, parsePrice, useToast } from "../ui.tsx";
 
 /** Adds an item to the owner's list, or edits one. `forName`: whose list it is, when you look after it for them. */
-export function ItemSheet({ listId, listTitle, occasions, item, category: startCategory, people, partner, usedCategories, forName, onSaved, onClose }: { listId: string; listTitle: string; occasions: Occasion[]; item?: Item; category?: string; people: Person[]; partner?: Person; usedCategories: MaybeCategory[]; forName?: string; onSaved: (v: ListView) => void; onClose: () => void }) {
+export function ItemSheet({ listId, listTitle, occasions, item, link: startLink, category: startCategory, people, partner, usedCategories, forName, onSaved, onClose }: { listId: string; listTitle: string; occasions: Occasion[]; item?: Item; link?: string; category?: string; people: Person[]; partner?: Person; usedCategories: MaybeCategory[]; forName?: string; onSaved: (v: ListView) => void; onClose: () => void }) {
   const toast = useToast();
   const yourList = forName ? `${forName}'s list` : "your list";
   const addLabel = forName ? `Add to ${yourList}` : "Add to my list";
@@ -23,7 +23,7 @@ export function ItemSheet({ listId, listTitle, occasions, item, category: startC
   const [exact, setExact] = useState(item?.exact ?? false);
   const [notes, setNotes] = useState(item?.notes ?? "");
   // Each link keeps its name, so editing an item doesn't lose a name the owner gave it.
-  const [links, setLinks] = useState(item?.links.length ? item.links.map((l) => ({ ...l })) : [{ url: "", label: "" }]);
+  const [links, setLinks] = useState(item?.links.length ? item.links.map((l) => ({ ...l })) : [{ url: startLink ?? "", label: "" }]);
   // Who sees it: everyone the list is shared with, or only the people picked here. An item already kept
   // from some people starts with them picked.
   const [only, setOnly] = useState(item?.onlyFor !== undefined);
@@ -64,6 +64,11 @@ export function ItemSheet({ listId, listTitle, occasions, item, category: startC
       setFilling(false);
     }
   };
+
+  // A link sent from another app (sharedLink.ts) is read right away, as if "Fill in" had been tapped.
+  useEffect(() => {
+    if (startLink && !item) fillIn();
+  }, []);
 
   // A change someone getting this would care about. Typos in other fields don't count.
   const changed =
