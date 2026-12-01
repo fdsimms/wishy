@@ -2,7 +2,8 @@ import { useEffect, useState } from "react";
 
 // GitHub Pages can't send every path to index.html, so the app routes on the hash:
 // #/ (home), #/list/<id>[/share], #/shopping, #/signin/<token>[/<listId>]. "/share" opens the list
-// with its sharing sheet up, for Home's "Share your list".
+// with its sharing sheet up, for Home's "Share your list". #/add?url=<link> isn't a page: sharedLink.ts
+// takes the link before the app starts, and your list opens with "Add something" filled in.
 export type Route =
   | { name: "home" }
   | { name: "list"; id: string; share?: boolean }

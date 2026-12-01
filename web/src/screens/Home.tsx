@@ -9,6 +9,7 @@ import { NewListSheet } from "../sheets/NewListSheet.tsx";
 import { GroupsSheet } from "../sheets/GroupsSheet.tsx";
 import { KeptLists, NewKeptSheet, OfferedLists } from "../sheets/KeptSheets.tsx";
 import { DrawCards } from "../sheets/DrawSheets.tsx";
+import { hasSharedLink } from "../sharedLink.ts";
 import { PartnerBlock, PartnerRequest } from "../sheets/PartnerSheet.tsx";
 
 export function Home() {
@@ -35,6 +36,12 @@ export function Home() {
     api<Draw[]>("GET", "/api/draws").then(setDraws, () => {});
   };
   useEffect(load, []);
+
+  // A link sent from another app (sharedLink.ts) goes to your list for this Christmas, which opens
+  // "Add something" with it.
+  useEffect(() => {
+    if (home?.mine[0] && hasSharedLink()) go(`list/${home.mine[0].id}`);
+  }, [home]);
 
   // On a wide screen, Your shopping sits in the right-hand column, under the countdown.
   const wide = useWide();
