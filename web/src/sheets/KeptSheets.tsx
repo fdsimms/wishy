@@ -129,7 +129,7 @@ function InviteKept({ view, onChanged }: { view: ListView; onChanged: () => Prom
     try {
       await api("DELETE", `/api/kept/${who.id}/invite`);
       await onChanged();
-      toast("Invite cancelled");
+      toast("Invite canceled");
     } catch (e) {
       setError(errorText(e));
     }

@@ -144,6 +144,7 @@ interface ItemRow {
 interface ClaimRow {
   id: string;
   item_id: string | null;
+  list_id: string;
   also_list_id: string | null;
   title: string | null;
   price_cents: number | null;
@@ -155,6 +156,16 @@ interface ClaimRow {
   tracking: string;
   thanked_at: string | null;
   occasion_pick: string | null;
+}
+
+/**
+ * A gift for two people, and an item on two lists, each have two owners, and one of them is often looking at the
+ * other's list. True when the viewer owns that other list and its reveal date hasn't come: they see nothing of the gift.
+ */
+export function ownGiftHidden(db: DB, otherListId: string | null, viewerId: string, today: string): boolean {
+  if (!otherListId) return false;
+  const other = getList(db, otherListId);
+  return !!other && !seesGifts(other, viewerId, today);
 }
 
 export function viewersOf(db: DB, listId: string) {
@@ -195,7 +206,7 @@ export function listView(db: DB, list: ListRow, viewerId: string, today: string)
   // That includes gifts for two people and items on two lists, whose gifts are kept with the list they began on.
   const claimRows = db
     .prepare(
-      `SELECT id, item_id, also_list_id, title, price_cents, paid_cents, note, qty, status, stage, tracking, thanked_at, occasion_pick FROM claims
+      `SELECT id, item_id, list_id, also_list_id, title, price_cents, paid_cents, note, qty, status, stage, tracking, thanked_at, occasion_pick FROM claims
        WHERE list_id = ? OR also_list_id = ? OR item_id IN (SELECT id FROM items WHERE also_list_id = ?) ORDER BY created_at, rowid`,
     )
     .all(list.id, list.id, list.id) as unknown as ClaimRow[];
@@ -252,6 +263,8 @@ export function listView(db: DB, list: ListRow, viewerId: string, today: string)
         .all(list.id, r.id) as { id: string }[];
       item.onlyFor = ids.map((x) => person(db, x.id));
     }
+    // The viewer's own list holds this item too: it's theirs, so they see no gifts on it here either.
+    if (ownGiftHidden(db, otherList, viewerId, today)) return item;
     if (r.either && hosted) {
       // Each gift on it reveals on the day its giver picked, so the owner sees some and not others.
       const all = claimRows.filter((c) => c.item_id === r.id);
@@ -306,7 +319,8 @@ export function listView(db: DB, list: ListRow, viewerId: string, today: string)
   }
   if (gifts) {
     view.offList = claimRows
-      .filter((c) => c.item_id == null)
+      // A gift for two people is hidden from the other person it's for, who may be looking at this list.
+      .filter((c) => c.item_id == null && !ownGiftHidden(db, c.list_id === list.id ? c.also_list_id : c.list_id, viewerId, today))
       .map((c): OffListGift => {
         const claim = toClaim(c);
         // What a gift cost is for the people giving it. Nobody else gets it: not the owner (not even after
@@ -393,13 +407,16 @@ export function homeView(db: DB, userId: string, today: string, ymdOf: (d: Date)
   const shared = sharedRows.map((l) => {
     const keeper = isKeeper(db, l.owner_id, userId);
     const items = db
-      .prepare("SELECT id, qty, open_ended FROM items WHERE (list_id = ? OR also_list_id = ?) AND removed_at IS NULL AND draft = 0 AND (restricted = 0 OR ? OR id IN (SELECT item_id FROM item_audience WHERE user_id = ?))")
+      .prepare("SELECT id, qty, open_ended, list_id, also_list_id FROM items WHERE (list_id = ? OR also_list_id = ?) AND removed_at IS NULL AND draft = 0 AND (restricted = 0 OR ? OR id IN (SELECT item_id FROM item_audience WHERE user_id = ?))")
       .all(l.id, l.id, keeper ? 1 : 0, userId) as {
+      list_id: string;
+      also_list_id: string | null;
       id: string;
       qty: number;
       open_ended: number;
     }[];
-    const availableCount = items.filter((i) => i.open_ended || takenQty(db, i.id) < i.qty).length;
+    // An item that's also on this person's own list always counts, so the number can't tell them it was taken.
+    const availableCount = items.filter((i) => i.open_ended || takenQty(db, i.id) < i.qty || ownGiftHidden(db, i.list_id === l.id ? i.also_list_id : i.list_id, userId, today)).length;
     const { n: newComments } = db
       .prepare(
         `SELECT COUNT(*) AS n FROM comments c WHERE c.list_id = ? AND c.user_id != ?

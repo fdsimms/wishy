@@ -357,7 +357,7 @@ export function ListScreen({ id, share }: { id: string; share?: boolean }) {
               </p>
               {newComments > 0 && (
                 <div>
-                  <button className="btn small" onClick={() => document.getElementById("comments")?.scrollIntoView({ behavior: "smooth", block: "start" })}>
+                  <button className="btn small" onClick={() => document.getElementById("comments")?.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" })}>
                     Read {newComments === 1 ? "the new comment" : `the ${newComments} new comments`}
                   </button>
                 </div>

@@ -46,7 +46,7 @@ export function cleanLinks(v: unknown): Link[] {
   if (!Array.isArray(v) || v.length > 10) throw new HttpError(400, "Add up to 10 links.");
   return v
     .map((l) => (typeof l === "string" ? { url: l, label: "" } : (l as Partial<Link>)))
-    .filter((l) => typeof l.url === "string" && l.url.trim())
+    .filter((l) => l != null && typeof l.url === "string" && l.url.trim())
     .map((l) => {
       let url: URL;
       try {
@@ -1380,6 +1380,8 @@ export function acceptKept(db: DB, userId: string, personId: string, today: stri
       const room = (db.prepare("SELECT COALESCE(MAX(position) + 1, 0) AS n FROM items WHERE list_id = ?").get(t.id) as { n: number }).n;
       db.prepare("UPDATE items SET list_id = ?, position = position + ? WHERE list_id = ?").run(t.id, room, k.id);
       for (const table of ["claims", "ideas", "comments", "occasions", "item_news"]) db.prepare(`UPDATE ${table} SET list_id = ? WHERE list_id = ?`).run(t.id, k.id);
+      // A gift for two people whose second person was this list: deleting the list below would drop them from it.
+      db.prepare("UPDATE claims SET also_list_id = ? WHERE also_list_id = ?").run(t.id, k.id);
       db.prepare("INSERT OR IGNORE INTO list_viewers (list_id, user_id, added_at) SELECT ?, user_id, added_at FROM list_viewers WHERE list_id = ?").run(t.id, k.id);
       db.prepare("INSERT OR IGNORE INTO list_reads (list_id, user_id, seen_at) SELECT ?, user_id, seen_at FROM list_reads WHERE list_id = ?").run(t.id, k.id);
       db.prepare("INSERT OR IGNORE INTO buying_status (list_id, user_id, watching_since, done_at) SELECT ?, user_id, watching_since, done_at FROM buying_status WHERE list_id = ?").run(t.id, k.id);

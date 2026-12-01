@@ -63,7 +63,7 @@ export function dueReminders(db: DB, config: ReminderConfig, now: Date): Email[]
       const lists = db.prepare("SELECT id, title, reveal_on, created_at FROM lists WHERE owner_id = ? ORDER BY created_at DESC, rowid DESC").all(u.id) as { id: string; title: string; reveal_on: string | null; created_at: string }[];
       const current = lists.find((l) => listSeason(l.reveal_on, ymdOf(new Date(l.created_at))) === season);
       if (current) {
-        const items = (db.prepare("SELECT COUNT(*) AS n FROM items WHERE list_id = ? AND removed_at IS NULL AND draft = 0").get(current.id) as { n: number }).n;
+        const items = (db.prepare("SELECT COUNT(*) AS n FROM items WHERE (list_id = ? OR also_list_id = ?) AND removed_at IS NULL AND draft = 0").get(current.id, current.id) as { n: number }).n;
         const viewers = viewersOf(db, current.id).filter((v) => !v.kept);
         if (items === 0 && viewers.length > 0) {
           const names = viewers.map((v) => v.name || v.email.split("@")[0]);

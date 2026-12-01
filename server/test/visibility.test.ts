@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { family } from "./helpers.ts";
+import { family, setup } from "./helpers.ts";
 
 // The rule the whole app is built around: a list's owner never learns what's been bought for them
 // (or by whom, or what's been suggested) before the reveal date. These check the raw responses,
@@ -247,5 +247,51 @@ describe("a list with another occasion", () => {
     expect(item).not.toHaveProperty("claims");
     expect(JSON.stringify(item)).not.toMatch(/Mum|Dad|bought|getting|occasionPick/);
     expect(birthday).toBeTruthy();
+  });
+});
+
+// A gift for two people and an item on two lists each have a second owner, who usually sees the first one's list.
+describe("the second owner of a shared gift, looking at the other list", () => {
+  async function couple() {
+    const t = setup();
+    const mom = t.person("Mom");
+    const dad = t.person("Dad");
+    const kid = t.person("Kid");
+    const momList = (await mom.call("POST", "/api/lists", { title: "Christmas 2026", revealOn: "2026-12-26" })).json.id as string;
+    const dadList = (await dad.call("POST", "/api/lists", { title: "Christmas 2026", revealOn: "2026-12-26" })).json.id as string;
+    await mom.call("POST", `/api/lists/${momList}/invite`, { email: "kid@example.com" });
+    await dad.call("POST", `/api/lists/${dadList}/invite`, { email: "kid@example.com" });
+    await mom.call("POST", `/api/lists/${momList}/invite`, { email: "dad@example.com" });
+    return { ...t, mom, dad, kid, momList, dadList };
+  }
+
+  it("doesn't show a gift for two people to the other person it's for", async () => {
+    const t = await couple();
+    expect((await t.kid.call("POST", `/api/lists/${t.momList}/offlist`, { title: "Spa day", priceCents: 20000, alsoListId: t.dadList })).status).toBe(200);
+    const before = (await t.dad.call("GET", `/api/lists/${t.momList}`)).json;
+    expect(JSON.stringify(before)).not.toMatch(/Spa day|alsoFor/);
+    // Kid still sees it there.
+    expect((await t.kid.call("GET", `/api/lists/${t.momList}`)).json.offList).toHaveLength(1);
+    t.clock.now = new Date(2026, 11, 27, 12);
+    expect((await t.dad.call("GET", `/api/lists/${t.momList}`)).json.offList[0]).toMatchObject({ title: "Spa day" });
+  });
+
+  it("doesn't show who is getting an item that's on both partners' lists, or count it as taken", async () => {
+    const t = await couple();
+    expect((await t.mom.call("POST", "/api/partner", { personId: t.dad.id })).status).toBe(200);
+    expect((await t.dad.call("POST", "/api/partner/accept")).status).toBe(200);
+    const added = (await t.mom.call("POST", `/api/lists/${t.momList}/items`, { title: "Couch", sharedWithPartner: true })).json;
+    const couch = added.items.find((i: { title: string }) => i.title === "Couch").id as string;
+    const available = async () => (await t.dad.call("GET", "/api/home")).json.shared.find((l: { id: string }) => l.id === t.momList).availableCount;
+    expect(await available()).toBe(1);
+    expect((await t.kid.call("POST", `/api/items/${couch}/claim`)).status).toBe(200);
+    const seen = (await t.dad.call("GET", `/api/lists/${t.momList}`)).json;
+    expect(seen.items[0]).not.toHaveProperty("claims");
+    expect(JSON.stringify(seen.items)).not.toContain("Kid");
+    expect(await available()).toBe(1);
+    // Kid, who isn't getting the couch as a gift, sees the claim.
+    expect((await t.kid.call("GET", `/api/lists/${t.momList}`)).json.items[0].claims).toHaveLength(1);
+    t.clock.now = new Date(2026, 11, 27, 12);
+    expect((await t.dad.call("GET", `/api/lists/${t.momList}`)).json.items[0].claims).toHaveLength(1);
   });
 });

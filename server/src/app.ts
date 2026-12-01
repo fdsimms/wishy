@@ -218,6 +218,7 @@ export function createApp(db: DB, mailer: Mailer, config: Config) {
     if (email === owner.email.toLowerCase()) throw new HttpError(400, "That's your own email address. Type someone else's.");
     const name = act.text(b.name, "Their name", 40) || null;
     const user = auth.findUserByEmail(db, email) ?? auth.createUser(db, email, now(), { invitedBy: owner.id, suggestedName: name });
+    if (user.kept) throw new HttpError(400, "That address can't be invited.");
     act.addGroupMember(db, owner.id, group.id, user.id);
     const { token } = auth.issueLoginToken(db, user.id, now(), auth.INVITE_DAYS * 86400_000);
     try {

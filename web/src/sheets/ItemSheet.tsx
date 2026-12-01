@@ -9,6 +9,7 @@ import { PRIORITY_LABEL, PeoplePicker, PriceInput, Sheet, filledIn, dollars, par
 export function ItemSheet({ listId, listTitle, occasions, item, category: startCategory, people, partner, usedCategories, forName, onSaved, onClose }: { listId: string; listTitle: string; occasions: Occasion[]; item?: Item; category?: string; people: Person[]; partner?: Person; usedCategories: MaybeCategory[]; forName?: string; onSaved: (v: ListView) => void; onClose: () => void }) {
   const toast = useToast();
   const yourList = forName ? `${forName}'s list` : "your list";
+  const addLabel = forName ? `Add to ${yourList}` : "Add to my list";
   const [title, setTitle] = useState(item?.title ?? "");
   const [price, setPrice] = useState(dollars(item?.priceCents ?? null));
   const [category, setCategory] = useState<MaybeCategory>(item?.category ?? startCategory ?? "");
@@ -140,7 +141,7 @@ export function ItemSheet({ listId, listTitle, occasions, item, category: startC
       onClose={onClose}
       action={
         <button className="btn primary" onClick={save} disabled={saving}>
-          {saving ? "Saving…" : warn && warned ? "Save anyway" : draft ? "Save draft" : item?.draft ? "Add to my list" : item ? "Save" : "Add to my list"}
+          {saving ? "Saving…" : warn && warned ? "Save anyway" : draft ? "Save draft" : item?.draft ? addLabel : item ? "Save" : addLabel}
         </button>
       }
     >
@@ -187,7 +188,7 @@ export function ItemSheet({ listId, listTitle, occasions, item, category: startC
           ))}
           <option value={"__own__"}>Something else (type your own)</option>
         </select>
-        {typing && <input id="item-category-own" aria-label="Your own category" value={category} maxLength={CATEGORY_MAX} placeholder="For example: Records" onChange={(e) => setCategory(e.target.value)} autoFocus />}
+        {typing && <input id="item-category-own" aria-label="Your own category" value={category} maxLength={CATEGORY_MAX} placeholder="e.g. Records" onChange={(e) => setCategory(e.target.value)} autoFocus />}
         <span className="hint">Optional. It lets people show just one kind of thing, like all the books.</span>
       </div>
       <div className="field">
@@ -232,7 +233,7 @@ export function ItemSheet({ listId, listTitle, occasions, item, category: startC
       </div>
       <div className="field">
         <span className="fieldlabel">How much do you want it?</span>
-        <div className="seg">
+        <div className="seg" role="group" aria-label="How much do you want it?">
           {(["really", "like", "idea"] as const).map((p) => (
             <button key={p} className={priority === p ? "on" : ""} aria-pressed={priority === p} onClick={() => setPriority(p)}>
               {PRIORITY_LABEL[p]}
@@ -371,7 +372,7 @@ export function ItemSheet({ listId, listTitle, occasions, item, category: startC
             </div>
           ) : (
             <button className="btn ghost danger start" onClick={() => setRemoving(true)}>
-              Remove from my list
+              {forName ? `Remove from ${yourList}` : "Remove from my list"}
             </button>
           )}
         </div>

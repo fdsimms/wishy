@@ -29,7 +29,7 @@ export function ThankYous({ view, meId, run }: { view: ListView; meId: string; r
   return (
     <div className="section">
       <h2>Thank-you notes</h2>
-      <p className="hint">{done === gifts.length ? "You've thanked everyone. Only you see this." : `Tick each gift once you've said thank you. ${done} of ${gifts.length} done. Only you see this.`}</p>
+      <p className="hint">{done === gifts.length ? "You've thanked everyone. Only you see this." : `Check each gift once you've said thank you. ${done} of ${gifts.length} done. Only you see this.`}</p>
       <div className="group picker" role="group" aria-label="Thank-you notes">
         {sorted.map((g) => (
           <PickRow

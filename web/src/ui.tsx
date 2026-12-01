@@ -572,6 +572,10 @@ export function Sheet({ title, onClose, action, closeLabel = "Cancel", children 
     vv?.addEventListener("resize", fit);
     vv?.addEventListener("scroll", fit);
     const key = (e: KeyboardEvent) => {
+      // Every open sheet hears the key. Only the one on top answers, so closing a picture opened
+      // from a form doesn't close the form with it.
+      const sheets = document.querySelectorAll(".sheet");
+      if (sheets[sheets.length - 1] !== box.current) return;
       if (e.key === "Escape") return close.current();
       if (e.key !== "Tab" || !box.current) return;
       const items = [...box.current.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((el) => el.offsetParent !== null);
