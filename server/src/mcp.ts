@@ -1,0 +1,365 @@
+import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
+import { z } from "zod";
+import type { DB } from "./db.ts";
+import { tx } from "./db.ts";
+import { HttpError } from "./errors.ts";
+import * as act from "./actions.ts";
+import { aboutOf, aboutsFor, budgetsOf, canView, getList, homeView, peopleOf, savedIdeasOf, shoppingView } from "./views.ts";
+import { fetchPreview } from "./preview.ts";
+import { currentSeason } from "./seasons.ts";
+import { ABOUT_FIELDS, type ListView } from "../../shared/types.ts";
+
+/**
+ * Wishy as an MCP server, for Claude. Each request is one signed-in person (an OAuth access token,
+ * server/src/oauth.ts) and every tool calls the same functions the web app's routes do, as that person.
+ * So the rules hold here without being written again: what someone can't see in the app (their own
+ * gifts before the reveal date, an item kept from them, other people's private ideas) isn't in any
+ * result, and every change is checked in actions.ts.
+ *
+ * Left out on purpose: anything whose point is to email other people (invites, drawing names,
+ * deleting a list or the account). Changing or removing an item someone is getting still emails them,
+ * exactly as it does in the app, since otherwise they'd never hear.
+ */
+
+export interface McpDeps {
+  db: DB;
+  today: () => string;
+  ymdOf: (d: Date) => string;
+  /** A list as this person sees it, or a 404 when they can't. */
+  viewOf: (listId: string, userId: string) => ListView;
+  /** Emails whoever is getting an item that was just changed or removed, as the app's routes do. */
+  afterItemChange: (r: ReturnType<typeof act.updateItem>) => void;
+  afterItemRemoved: (r: ReturnType<typeof act.removeItem>) => void;
+}
+
+export const INSTRUCTIONS = `Wishy is a Christmas wishlist app for one family and their friends. You act as the signed-in person: you see and change exactly what they can in the app.
+
+- Start with get_home: their own lists, the lists shared with them (with ids), and what they're getting people.
+- The surprise rule: nobody sees who is getting what on their own list until its reveal date. The results already leave it out, so never guess or hint at it, and don't use other tools to work it out.
+- Prices in results are in cents (priceCents, paidCents). Tools that take a price take dollars (29.99).
+- Everything you change, other people see right away. Changing or removing an item someone has said they're getting emails them, so check with the person before you do that.
+- A "gift" is a claim: someone saying they're getting an item (or something not on the list). Its id is a claim id, from get_list (items[].claims, offList) or get_shopping (claimId).`;
+
+const ok = (text: string, data?: unknown): CallToolResult => ({ content: [{ type: "text", text: data === undefined ? text : `${text}\n${JSON.stringify(data)}` }] });
+const json = (data: unknown): CallToolResult => ({ content: [{ type: "text", text: JSON.stringify(data) }] });
+
+/** The app's errors are written for a person, so they go back to Claude as they are. */
+async function run(fn: () => CallToolResult | Promise<CallToolResult>): Promise<CallToolResult> {
+  try {
+    return await fn();
+  } catch (e) {
+    if (e instanceof HttpError) return { isError: true, content: [{ type: "text", text: e.message }] };
+    throw e;
+  }
+}
+
+const dollars = (v: number | null | undefined) => (v === undefined ? undefined : v === null ? null : Math.round(v * 100));
+
+const PRIORITY = z.enum(["really", "like", "idea"]).describe('How much they want it: "really" (really want), "like" (would like, the default) or "idea" (just an idea)');
+const PRICE = z.number().min(0).describe("Price in dollars, e.g. 29.99");
+
+export function mcpServer(deps: McpDeps, userId: string): McpServer {
+  const { db, today, ymdOf, viewOf } = deps;
+  const server = new McpServer({ name: "wishy", version: "1.0.0" }, { instructions: INSTRUCTIONS });
+  const read = { readOnlyHint: true, openWorldHint: false };
+  const write = { readOnlyHint: false, destructiveHint: false, openWorldHint: false };
+  const destructive = { readOnlyHint: false, destructiveHint: true, openWorldHint: false };
+
+  /** The list an item is on that this person can see (an item can be on two partners' lists). */
+  const itemList = (itemId: string) => {
+    const row = db.prepare("SELECT list_id, also_list_id FROM items WHERE id = ? AND removed_at IS NULL").get(itemId) as { list_id: string; also_list_id: string | null } | undefined;
+    const id = row && [row.list_id, row.also_list_id].find((l) => l && canView(db, getList(db, l)!, userId));
+    if (!id) throw new HttpError(404, "That item isn't on the list anymore.");
+    return id;
+  };
+
+  // ===== reading =====
+
+  server.registerTool(
+    "get_home",
+    { title: "Home", description: "Who you are, your own lists, the lists shared with you (with how much is still available), a count of your shopping, and any partner. Start here for list ids.", annotations: read },
+    () =>
+      run(() => {
+        act.ensureSeasonList(db, userId, today(), ymdOf);
+        const me = db.prepare("SELECT id, email, COALESCE(name, suggested_name, email) AS name FROM users WHERE id = ?").get(userId);
+        return json({ me, today: today(), ...homeView(db, userId, today(), ymdOf) });
+      }),
+  );
+
+  server.registerTool(
+    "get_list",
+    {
+      title: "Read a list",
+      description:
+        "One list as you see it in the app: its items (with ids, prices in cents, links, and who's getting each, where you may see that), gifts not on the list, ideas, comments between gifters, and the owner's sizes and likes. On your own list before its reveal date there is nothing about gifts.",
+      inputSchema: { list_id: z.string() },
+      annotations: read,
+    },
+    ({ list_id }) => run(() => json(viewOf(list_id, userId))),
+  );
+
+  server.registerTool(
+    "get_shopping",
+    {
+      title: "Your shopping",
+      description: "Every gift you're getting this Christmas (claimId, who it's for, status and stage, your share of the price), gifts you gave in earlier years, your budgets per person, and the ideas you're keeping just for yourself.",
+      annotations: read,
+    },
+    () =>
+      run(() => {
+        const season = currentSeason(today());
+        const all = shoppingView(db, userId, ymdOf);
+        return json({ gifts: all.filter((g) => g.season >= season), past: all.filter((g) => g.season < season), budgets: budgetsOf(db, userId), saved: savedIdeasOf(db, userId) });
+      }),
+  );
+
+  server.registerTool(
+    "list_people",
+    { title: "People", description: "Everyone you know on Wishy (ids for other tools), with their sizes, likes and what not to get, and your own.", annotations: read },
+    () =>
+      run(() => {
+        const about = aboutsFor(db, userId);
+        return json({ you: { id: userId, about: aboutOf(db, userId) }, people: peopleOf(db, userId).map((p) => ({ ...p, about: about[p.id] })) });
+      }),
+  );
+
+  server.registerTool(
+    "fill_in_from_link",
+    {
+      title: "Read a store link",
+      description: "The product's name, price (cents) and picture from a store page, like the app's \"Fill in\" button. Some stores, Amazon especially, refuse; then ask the person or use what you know.",
+      inputSchema: { url: z.string() },
+      annotations: { readOnlyHint: true, openWorldHint: true },
+    },
+    ({ url }) => run(async () => json(await fetchPreview(url))),
+  );
+
+  // ===== your own list =====
+
+  const ITEM = {
+    title: z.string().describe("What it is"),
+    notes: z.string().optional().describe("Size, color, where to buy it, anything else"),
+    price: PRICE.optional(),
+    priority: PRIORITY.optional(),
+    category: z.string().optional().describe('e.g. "Book", "Clothing", "Toy or game", or the person\'s own'),
+    qty: z.number().int().min(1).max(99).optional().describe("How many they want (default 1)"),
+    links: z.array(z.string()).max(5).optional().describe("Store links"),
+  };
+
+  server.registerTool(
+    "add_items",
+    {
+      title: "Add to a list",
+      description: "Adds items to a list you own or look after, at the top, in the order given (all or none). Set draft to keep one only for yourself while you decide.",
+      inputSchema: { list_id: z.string(), items: z.array(z.object({ ...ITEM, draft: z.boolean().optional().describe("Only you see it until you put it on the list") })).min(1).max(act.MAX_BULK) },
+      annotations: write,
+    },
+    ({ list_id, items }) =>
+      run(() => {
+        // Each new item goes on top, so they're added last first to end up in the order given.
+        const ids = tx(db, () =>
+          [...items].reverse().map((it, n) => {
+            const i = items.length - 1 - n;
+            try {
+              return act.addItem(db, userId, list_id, { ...it, price: undefined, priceCents: dollars(it.price), links: it.links?.map((url) => ({ url })) }, ymdOf);
+            } catch (e) {
+              if (e instanceof HttpError && items.length > 1) throw new HttpError(e.status, `Item ${i + 1}: ${e.message}`);
+              throw e;
+            }
+          }),
+        ).reverse();
+        return ok(`Added ${ids.length} item${ids.length === 1 ? "" : "s"}.`, { itemIds: ids });
+      }),
+  );
+
+  server.registerTool(
+    "update_item",
+    {
+      title: "Change an item",
+      description:
+        "Changes an item on a list you own or look after. Only the fields you pass change. price null clears it; links replaces them all. draft true takes it off the list for everyone but you. If someone is getting it, they're emailed that it changed (or came off the list), as in the app.",
+      inputSchema: {
+        item_id: z.string(),
+        title: z.string().optional(),
+        notes: z.string().optional(),
+        price: PRICE.nullable().optional(),
+        priority: PRIORITY.optional(),
+        category: z.string().nullable().optional().describe("null for none"),
+        qty: z.number().int().min(1).max(99).optional(),
+        links: z.array(z.string()).max(5).optional(),
+        draft: z.boolean().optional(),
+      },
+      annotations: write,
+    },
+    ({ item_id, price, links, ...patch }) =>
+      run(() => {
+        const item = viewOf(itemList(item_id), userId).items.find((i) => i.id === item_id);
+        if (!item) throw new HttpError(404, "That item isn't on the list anymore.");
+        const body = {
+          title: patch.title ?? item.title,
+          notes: patch.notes ?? item.notes,
+          priceCents: price === undefined ? item.priceCents : dollars(price),
+          priority: patch.priority ?? item.priority,
+          category: patch.category,
+          qty: patch.qty ?? item.qty,
+          openEnded: item.openEnded,
+          exact: item.exact,
+          links: links ? links.map((url) => ({ url })) : item.links,
+          image: item.image,
+          emoji: item.emoji,
+          draft: patch.draft,
+        };
+        deps.afterItemChange(act.updateItem(db, userId, item_id, body, ymdOf));
+        return ok("Saved.");
+      }),
+  );
+
+  server.registerTool(
+    "remove_item",
+    {
+      title: "Remove an item",
+      description: "Takes an item off a list you own or look after. Anyone getting it is emailed that it came off the list, and still sees it in their shopping.",
+      inputSchema: { item_id: z.string() },
+      annotations: destructive,
+    },
+    ({ item_id }) =>
+      run(() => {
+        deps.afterItemRemoved(act.removeItem(db, userId, item_id));
+        return ok("Removed.");
+      }),
+  );
+
+  const aboutKeys = Object.fromEntries(ABOUT_FIELDS.map((f) => [f.key, z.string().max(f.max).optional().describe(f.label)])) as Record<string, z.ZodOptional<z.ZodString>>;
+  server.registerTool(
+    "set_sizes_and_likes",
+    {
+      title: "Sizes and likes",
+      description: "Saves your sizes, what you like and what not to get (or those of someone whose list you look after). Only the fields you pass change; \"\" clears one. Everyone who can see your lists sees it.",
+      inputSchema: { person_id: z.string().optional().describe("Leave out for yourself"), ...aboutKeys },
+      annotations: write,
+    },
+    ({ person_id, ...fields }) =>
+      run(() => {
+        const id = person_id ?? userId;
+        act.setAbout(db, userId, id, { ...aboutOf(db, id), ...fields });
+        return ok("Saved.");
+      }),
+  );
+
+  // ===== gifts for other people =====
+
+  server.registerTool(
+    "get_gift",
+    {
+      title: "I'll get this",
+      description:
+        "Marks an item on someone else's list as one you're getting. For an item marked \"either day\", pass occasion: \"\" for the list's own day or an occasion id from get_list. Returns the gift's claim id.",
+      inputSchema: { item_id: z.string(), occasion: z.string().optional() },
+      annotations: write,
+    },
+    ({ item_id, occasion }) => run(() => ok("Marked as yours to get.", { claimId: act.claimItem(db, userId, item_id, { occasion }, today()) })),
+  );
+
+  server.registerTool(
+    "update_gift",
+    {
+      title: "Update a gift",
+      description:
+        'Updates a gift you\'re giving: status "getting" or "bought"; once bought, stage "ordered", "arrived" or "wrapped", what you paid in total (dollars) and a tracking number or link.',
+      inputSchema: {
+        claim_id: z.string(),
+        status: z.enum(["getting", "bought"]).optional(),
+        stage: z.enum(["ordered", "arrived", "wrapped"]).optional(),
+        paid: PRICE.nullable().optional(),
+        tracking: z.string().optional(),
+      },
+      annotations: write,
+    },
+    ({ claim_id, paid, ...rest }) =>
+      run(() => {
+        act.updateClaim(db, userId, claim_id, { ...rest, paidCents: dollars(paid) });
+        return ok("Saved.");
+      }),
+  );
+
+  server.registerTool(
+    "drop_gift",
+    {
+      title: "I'm not getting it",
+      description: "Takes you off a gift. If nobody else is splitting it, the item is available again.",
+      inputSchema: { claim_id: z.string() },
+      annotations: destructive,
+    },
+    ({ claim_id }) =>
+      run(() => {
+        act.leaveClaim(db, userId, claim_id);
+        return ok("Done. You're not getting it anymore.");
+      }),
+  );
+
+  server.registerTool(
+    "add_gift_not_on_list",
+    {
+      title: "A gift not on the list",
+      description: "Records a gift for someone that isn't on their list. The other people giving to them see it; they don't, until the reveal date.",
+      inputSchema: { list_id: z.string(), title: z.string(), price: PRICE.optional(), note: z.string().optional(), bought: z.boolean().optional().describe("true if already bought (the default), false if you're still getting it") },
+      annotations: write,
+    },
+    ({ list_id, title, price, note, bought }) => run(() => ok("Added.", { claimId: act.addOffList(db, userId, list_id, { title, note, priceCents: dollars(price) }, bought === false ? "getting" : "bought") })),
+  );
+
+  server.registerTool(
+    "suggest_idea",
+    {
+      title: "Suggest an idea",
+      description: "Shares a gift idea on someone's list with the other people giving to them. The list's owner never sees it before the reveal date.",
+      inputSchema: { list_id: z.string(), title: z.string(), url: z.string().optional() },
+      annotations: write,
+    },
+    ({ list_id, title, url }) => run(() => ok("Suggested.", { ideaId: act.addIdea(db, userId, list_id, { title, url }) })),
+  );
+
+  server.registerTool(
+    "save_idea_for_me",
+    {
+      title: "Save an idea just for me",
+      description: "Keeps a gift idea about someone that only you will ever see (on your shopping).",
+      inputSchema: { person_id: z.string(), title: z.string(), url: z.string().optional(), price: PRICE.optional(), note: z.string().optional() },
+      annotations: write,
+    },
+    ({ person_id, title, url, price, note }) => run(() => ok("Saved.", { savedId: act.addSaved(db, userId, { forId: person_id, title, url, note, priceCents: dollars(price) }) })),
+  );
+
+  server.registerTool(
+    "add_comment",
+    {
+      title: "Comment",
+      description: "Posts a comment on someone's list for the other people giving to them. The list's owner never sees comments.",
+      inputSchema: { list_id: z.string(), text: z.string() },
+      annotations: write,
+    },
+    ({ list_id, text }) =>
+      run(() => {
+        act.addComment(db, userId, list_id, { body: text });
+        return ok("Posted.");
+      }),
+  );
+
+  server.registerTool(
+    "set_buying",
+    {
+      title: "Done buying, new-item emails",
+      description: "Your own choices about a list someone else owns: done (you're done buying for them) and watching (email you when they add things). Nobody else sees either.",
+      inputSchema: { list_id: z.string(), done: z.boolean().optional(), watching: z.boolean().optional() },
+      annotations: write,
+    },
+    ({ list_id, done, watching }) =>
+      run(() => {
+        act.setBuying(db, userId, list_id, { done, watching });
+        return ok("Saved.");
+      }),
+  );
+
+  return server;
+}

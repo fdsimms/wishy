@@ -12,11 +12,15 @@ import { fetchPreview } from "./preview.ts";
 import { MAX_PICTURE_BYTES, addPicture, pictureFor } from "./pictures.ts";
 import { currentSeason } from "./seasons.ts";
 import { cancelDraw, drawsOf, runDraw } from "./draws.ts";
+import { OAuthError, checkAuthorize, connectionsOf, denyRedirect, disconnect, issueCode } from "./oauth.ts";
+import { mountConnect } from "./connect.ts";
 import type { Me, ShoppingView } from "../../shared/types.ts";
 
 export interface Config {
   /** Where the web app lives, e.g. https://frankiesimms.com/wishy/ (links in emails point here). */
   webUrl: string;
+  /** Where this API is, e.g. https://wishy-api.frankiesimms.com: OAuth and the MCP endpoint name themselves with it. */
+  apiUrl: string;
   /** Emails that can always sign in, which is how the first account gets made. Everyone else is invited. */
   adminEmails: Set<string>;
   /** The time zone a list's reveal date is in. */
@@ -42,6 +46,7 @@ export function createApp(db: DB, mailer: Mailer, config: Config) {
 
   app.onError((err, c) => {
     if (err instanceof HttpError) return c.json({ error: err.message }, err.status);
+    if (err instanceof OAuthError) return c.json({ error: err.message }, 400);
     console.error(err);
     return c.json({ error: "Something went wrong on the server. Try again in a minute." }, 500);
   });
@@ -428,19 +433,27 @@ export function createApp(db: DB, mailer: Mailer, config: Config) {
   const giftableListFor = (giver: string, receiver: string) => giftableList(db, giver, receiver);
   const ownerName = (listId: string) => person(db, getList(db, listId)!.owner_id).name;
 
-  app.patch("/api/items/:id", async (c) => {
-    const { item, claimers, dropped, listId } = act.updateItem(db, me(c).id, c.req.param("id"), await body(c), ymdOf);
+  // Whoever is getting an item hears that it changed, or came off the list for them. The MCP's item tools send these too.
+  const afterItemChange = ({ item, claimers, dropped }: ReturnType<typeof act.updateItem>) => {
     const gone = new Set(dropped.map((u) => u.id));
     for (const u of claimers) {
       sendQuietly(gone.has(u.id) ? itemChangedEmail(u.email, ownerName(item.list_id), item.title, true, linkTo("shopping")) : itemChangedEmail(u.email, ownerName(item.list_id), item.title, false, linkTo(`list/${[item.list_id, item.also_list_id].find((id) => id && canView(db, getList(db, id)!, u.id)) ?? item.list_id}`)));
     }
-    return c.json(viewOf(listId, me(c).id));
+  };
+  const afterItemRemoved = ({ item, claimers }: ReturnType<typeof act.removeItem>) => {
+    for (const u of claimers) sendQuietly(itemChangedEmail(u.email, ownerName(item.list_id), item.title, true, linkTo("shopping")));
+  };
+
+  app.patch("/api/items/:id", async (c) => {
+    const result = act.updateItem(db, me(c).id, c.req.param("id"), await body(c), ymdOf);
+    afterItemChange(result);
+    return c.json(viewOf(result.listId, me(c).id));
   });
 
   app.delete("/api/items/:id", (c) => {
-    const { item, claimers, listId } = act.removeItem(db, me(c).id, c.req.param("id"));
-    for (const u of claimers) sendQuietly(itemChangedEmail(u.email, ownerName(item.list_id), item.title, true, linkTo("shopping")));
-    return c.json(viewOf(listId, me(c).id));
+    const result = act.removeItem(db, me(c).id, c.req.param("id"));
+    afterItemRemoved(result);
+    return c.json(viewOf(result.listId, me(c).id));
   });
 
   // ===== gifts =====
@@ -542,6 +555,25 @@ export function createApp(db: DB, mailer: Mailer, config: Config) {
     act.takeIdea(db, me(c).id, c.req.param("id"));
     return c.json(viewOf(listId, me(c).id));
   });
+
+  // ===== Claude (MCP), Settings, Advanced =====
+  // The Connect page: which app is asking, then Allow or Cancel. Both answer with where to send the person next.
+  app.get("/api/oauth/request", (c) => {
+    const req = checkAuthorize(db, c.req.query());
+    return c.json({ clientName: req.clientName, host: new URL(req.redirectUri).host });
+  });
+  app.post("/api/oauth/answer", async (c) => {
+    const b = await body(c);
+    const req = checkAuthorize(db, b.query && typeof b.query === "object" ? (b.query as Record<string, unknown>) : {});
+    return c.json({ redirect: b.allow === true ? issueCode(db, me(c).id, req, now()) : denyRedirect(req) });
+  });
+  app.get("/api/connections", (c) => c.json(connectionsOf(db, me(c).id)));
+  app.delete("/api/connections/:id", (c) => {
+    disconnect(db, me(c).id, c.req.param("id"));
+    return c.json(connectionsOf(db, me(c).id));
+  });
+
+  mountConnect(app, db, { apiUrl: config.apiUrl, webUrl: config.webUrl, now, deps: { db, today, ymdOf, viewOf, afterItemChange, afterItemRemoved } });
 
   return app;
 }

@@ -51,6 +51,10 @@ const ICON_PATHS: Record<string, string[]> = {
   pencil: ["M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z", "m15 5 4 4"],
   clock: ["M12 6v6l4 2", "M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0z"],
   help: ["M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0z", "M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3", "M12 17h.01"],
+  settings: [
+    "M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z",
+    "M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0z",
+  ],
   users: ["M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2", "M13 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0z", "M22 21v-2a4 4 0 0 0-3-3.87", "M16 3.13a4 4 0 0 1 0 7.75"],
 };
 export type IconName = keyof typeof ICON_PATHS;
@@ -204,8 +208,9 @@ export const MeContext = createContext<Me>(null as unknown as Me);
 export const useMe = () => useContext(MeContext);
 
 /** What the account menu in the top bar can do. The app owns all of it, so it works from any screen. */
-export const AccountContext = createContext<{ rename: () => void; tour: () => void; reminders: (on: boolean) => void; signOut: () => void; remove: () => void; hideGifts: boolean; setHideGifts: (on: boolean) => void }>({
+export const AccountContext = createContext<{ rename: () => void; tour: () => void; reminders: (on: boolean) => void; signOut: () => void; remove: () => void; advanced: () => void; hideGifts: boolean; setHideGifts: (on: boolean) => void }>({
   rename: () => {},
+  advanced: () => {},
   tour: () => {},
   reminders: () => {},
   signOut: () => {},
@@ -431,7 +436,7 @@ export function TopBar({ back }: { back?: boolean }) {
 
 /**
  * Your picture and name in the top bar. Tapping it opens a small menu: who you're signed in as,
- * Change name, How Wishy works (the tour), light or dark mode, the Christmas look on or off, Sign out and, set apart at the bottom, Delete my account. Arrow keys move through it; Escape, Tab or a tap elsewhere closes it.
+ * Change name, How Wishy works (the tour), light or dark mode, the Christmas look on or off, Advanced (connecting Claude), Sign out and, set apart at the bottom, Delete my account. Arrow keys move through it; Escape, Tab or a tap elsewhere closes it.
  */
 function AccountMenu() {
   const me = useMe();
@@ -514,6 +519,9 @@ function AccountMenu() {
           )}
           <button role="menuitem" tabIndex={-1} onClick={() => choose(() => setChristmasLook(!christmas))}>
             <Icon name="star" size={18} /> {christmas ? "Turn off Christmas look" : "Turn on Christmas look"}
+          </button>
+          <button role="menuitem" tabIndex={-1} onClick={() => choose(account.advanced)}>
+            <Icon name="settings" size={18} /> Advanced
           </button>
           <button role="menuitem" tabIndex={-1} onClick={() => choose(account.signOut)}>
             <Icon name="log-out" size={18} /> Sign out

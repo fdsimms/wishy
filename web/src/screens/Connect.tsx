@@ -1,0 +1,77 @@
+import { useEffect, useState } from "react";
+import { api, errorText } from "../api.ts";
+import { go } from "../route.ts";
+import { Logo, useTitle } from "../ui.tsx";
+
+/**
+ * Where connecting Claude (Settings, Advanced) lands once Claude sends you here through the server's
+ * /oauth/authorize. You're signed in by now (the app shows the sign-in screen first). Allow or Cancel
+ * goes back to Claude, which hears the answer.
+ */
+export function Connect({ query }: { query: Record<string, string> }) {
+  useTitle("Connect Claude");
+  const [asking, setAsking] = useState<{ clientName: string; host: string } | null>(null);
+  const [error, setError] = useState("");
+  const [leaving, setLeaving] = useState(false);
+
+  // GitHub Pages can't send a header that stops other sites showing this page in a frame, where a
+  // hidden Allow button could be clicked by someone who never meant to. So it refuses to work in one.
+  const framed = window.top !== window.self;
+
+  useEffect(() => {
+    if (framed) {
+      setError("This page has to be opened on its own. Try connecting again from Claude.");
+      return;
+    }
+    api<{ clientName: string; host: string }>("GET", `/api/oauth/request?${new URLSearchParams(query)}`).then(setAsking, (e) => setError(errorText(e)));
+  }, [query, framed]);
+
+  const answer = async (allow: boolean) => {
+    setLeaving(true);
+    setError("");
+    try {
+      const { redirect } = await api<{ redirect: string }>("POST", "/api/oauth/answer", { query, allow });
+      location.href = redirect;
+    } catch (e) {
+      setError(errorText(e));
+      setLeaving(false);
+    }
+  };
+
+  return (
+    <div className="center stack">
+      <Logo size={36} />
+      {asking ? (
+        <>
+          <h1>Let {asking.clientName} use your Wishy?</h1>
+          <ul className="plainlist">
+            <li>It can see your lists, the lists shared with you and your shopping.</li>
+            <li>It can add to your list, change it, and mark gifts for you.</li>
+            <li>It still can't see what anyone is getting you before your reveal date.</li>
+          </ul>
+          <p className="hint">
+            You'll go back to {asking.host}. To disconnect it later, tap your name, then Advanced.
+          </p>
+          <div className="row">
+            <button className="btn primary" onClick={() => answer(true)} disabled={leaving}>
+              Allow
+            </button>
+            <button className="btn" onClick={() => answer(false)} disabled={leaving}>
+              Cancel
+            </button>
+          </div>
+        </>
+      ) : error ? (
+        <>
+          <p className="error">{error}</p>
+          <button className="btn start" onClick={() => go("")}>
+            Open Wishy
+          </button>
+        </>
+      ) : (
+        <p className="hint">One moment…</p>
+      )}
+      {asking && error && <p className="error">{error}</p>}
+    </div>
+  );
+}

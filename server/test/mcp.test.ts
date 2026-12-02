@@ -1,0 +1,170 @@
+import { describe, expect, it } from "vitest";
+import { API, CALLBACK, VERIFIER, WEB, connectClaude, family, mcpRequest, mcpTool, setup, token } from "./helpers.ts";
+
+describe("connecting Claude", () => {
+  it("says where to sign in when there's no token", async () => {
+    const t = setup();
+    const res = await t.app.request("/mcp", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+    expect(res.status).toBe(401);
+    expect(res.headers.get("WWW-Authenticate")).toContain(`${API}/.well-known/oauth-protected-resource/mcp`);
+    const meta = await (await t.app.request("/.well-known/oauth-protected-resource/mcp")).json();
+    expect(meta).toMatchObject({ resource: `${API}/mcp`, authorization_servers: [API] });
+    const server = await (await t.app.request("/.well-known/oauth-authorization-server")).json();
+    expect(server).toMatchObject({ issuer: API, registration_endpoint: `${API}/oauth/register`, code_challenge_methods_supported: ["S256"] });
+  });
+
+  it("sends the person to the web app's Connect page, and refuses an address the app didn't register", async () => {
+    const t = setup();
+    const frankie = t.person("Frankie");
+    const { query } = await connectClaude(t, frankie);
+    const ok = await t.app.request(`/oauth/authorize?${new URLSearchParams(query)}`);
+    expect(ok.status).toBe(302);
+    expect(ok.headers.get("Location")).toMatch(new RegExp(`^${WEB.replace(/[.]/g, "\\.")}#/connect\\?`));
+    const bad = await t.app.request(`/oauth/authorize?${new URLSearchParams({ ...query, redirect_uri: "https://evil.example.com/cb" })}`);
+    expect(bad.status).toBe(400);
+    expect(bad.headers.get("Location")).toBeNull();
+    const noPkce = await t.app.request(`/oauth/authorize?${new URLSearchParams({ ...query, code_challenge_method: "plain" })}`);
+    expect(new URL(noPkce.headers.get("Location")!).searchParams.get("error")).toBe("invalid_request");
+  });
+
+  it("shows the Connect page who's asking, and Cancel tells the app no", async () => {
+    const t = setup();
+    const frankie = t.person("Frankie");
+    const { query } = await connectClaude(t, frankie);
+    const asked = await frankie.call("GET", `/api/oauth/request?${new URLSearchParams(query)}`);
+    expect(asked.json).toEqual({ clientName: "Claude", host: "claude.ai" });
+    const no = await frankie.call("POST", "/api/oauth/answer", { query, allow: false });
+    const back = new URL(no.json.redirect);
+    expect(back.origin + back.pathname).toBe(CALLBACK);
+    expect(back.searchParams.get("error")).toBe("access_denied");
+    expect(back.searchParams.get("code")).toBeNull();
+  });
+
+  it("needs the right PKCE verifier, and a code works once", async () => {
+    const t = setup();
+    const frankie = t.person("Frankie");
+    const { query, clientId } = await connectClaude(t, frankie);
+    const code = new URL((await frankie.call("POST", "/api/oauth/answer", { query, allow: true })).json.redirect).searchParams.get("code")!;
+    const wrong = await token(t, { grant_type: "authorization_code", code, code_verifier: "x".repeat(50), client_id: clientId, redirect_uri: CALLBACK });
+    expect(wrong.json.error).toBe("invalid_grant");
+    // The wrong guess used it up.
+    const again = await token(t, { grant_type: "authorization_code", code, code_verifier: VERIFIER, client_id: clientId, redirect_uri: CALLBACK });
+    expect(again.json.error).toBe("invalid_grant");
+  });
+
+  it("refreshes once per refresh token, and stops working when disconnected in Settings", async () => {
+    const t = setup();
+    const frankie = t.person("Frankie");
+    const { tokens, clientId } = await connectClaude(t, frankie);
+    const fresh = await token(t, { grant_type: "refresh_token", refresh_token: tokens.refresh_token as string, client_id: clientId });
+    expect(fresh.status).toBe(200);
+    const reused = await token(t, { grant_type: "refresh_token", refresh_token: tokens.refresh_token as string, client_id: clientId });
+    expect(reused.json.error).toBe("invalid_grant");
+    expect((await mcpTool(t, fresh.json.access_token as string, "get_home")).error).toBe(false);
+
+    const { json: connections } = await frankie.call("GET", "/api/connections");
+    expect(connections).toHaveLength(1);
+    expect(connections[0].name).toBe("Claude");
+    await frankie.call("DELETE", `/api/connections/${connections[0].id}`);
+    expect((await mcpRequest(t, fresh.json.access_token as string, "tools/list")).status).toBe(401);
+  });
+
+  it("connecting the same app again replaces its old connection", async () => {
+    const t = setup();
+    const frankie = t.person("Frankie");
+    const { query, clientId, tokens } = await connectClaude(t, frankie);
+    const code = new URL((await frankie.call("POST", "/api/oauth/answer", { query, allow: true })).json.redirect).searchParams.get("code")!;
+    expect((await token(t, { grant_type: "authorization_code", code, code_verifier: VERIFIER, client_id: clientId, redirect_uri: CALLBACK })).status).toBe(200);
+    expect((await frankie.call("GET", "/api/connections")).json).toHaveLength(1);
+    expect((await mcpRequest(t, tokens.access_token as string, "tools/list")).status).toBe(401);
+  });
+
+  it("can't disconnect someone else's connection", async () => {
+    const t = setup();
+    const frankie = t.person("Frankie");
+    const mum = t.person("Mum");
+    const { tokens } = await connectClaude(t, frankie);
+    const { json: connections } = await frankie.call("GET", "/api/connections");
+    await mum.call("DELETE", `/api/connections/${connections[0].id}`);
+    expect((await mcpRequest(t, tokens.access_token as string, "tools/list")).status).toBe(200);
+  });
+
+  it("an access token stops working after an hour", async () => {
+    const t = setup();
+    const frankie = t.person("Frankie");
+    const { tokens } = await connectClaude(t, frankie);
+    t.clock.now = new Date(t.clock.now.getTime() + 61 * 60_000);
+    expect((await mcpRequest(t, tokens.access_token as string, "tools/list")).status).toBe(401);
+  });
+});
+
+describe("Wishy's tools", () => {
+  it("lists them", async () => {
+    const t = setup();
+    const { tokens } = await connectClaude(t, t.person("Frankie"));
+    const res = await mcpRequest(t, tokens.access_token as string, "tools/list");
+    const names = ((await res.json()) as { result: { tools: { name: string }[] } }).result.tools.map((x) => x.name);
+    expect(names).toEqual(expect.arrayContaining(["get_home", "get_list", "add_items", "update_item", "get_gift", "update_gift", "get_shopping"]));
+    // Nothing that emails people for its own sake.
+    expect(names.join(" ")).not.toMatch(/invite|draw|delete_list|account/);
+  });
+
+  it("adds items in the order given, and changes only what's passed", async () => {
+    const t = await family();
+    const claude = await connectClaude(t, t.frankie);
+    const added = await claude.tool("add_items", { list_id: t.listId, items: [{ title: "Wool socks", price: 30, links: ["https://example.com/socks"] }, { title: "Hat", draft: true }] });
+    expect(added.error).toBe(false);
+    const { json: view } = await t.frankie.call("GET", `/api/lists/${t.listId}`);
+    expect(view.items.map((i: { title: string }) => i.title)).toEqual(["Wool socks", "Hat", "AeroPress Go"]);
+    expect(view.items[1].draft).toBe(true);
+    const socks = view.items[0].id;
+    await claude.tool("update_item", { item_id: socks, title: "Wool socks (gray)" });
+    const after = (await t.frankie.call("GET", `/api/lists/${t.listId}`)).json.items[0];
+    expect(after).toMatchObject({ title: "Wool socks (gray)", priceCents: 3000, links: [{ url: "https://example.com/socks" }] });
+    // Mum never saw the draft.
+    const { json: mums } = await t.mum.call("GET", `/api/lists/${t.listId}`);
+    expect(JSON.stringify(mums)).not.toContain("Hat");
+  });
+
+  it("says why it refused, in the app's words", async () => {
+    const t = await family();
+    const claude = await connectClaude(t, t.stranger);
+    const res = await claude.tool("get_list", { list_id: t.listId });
+    expect(res.error).toBe(true);
+    expect(res.text).toBe("This list doesn't exist, or it hasn't been shared with you.");
+    const add = await claude.tool("add_items", { list_id: t.listId, items: [{ title: "Pony" }] });
+    expect(add.error).toBe(true);
+  });
+
+  it("gets a gift, marks it bought, and shows it on your shopping", async () => {
+    const t = await family();
+    const claude = await connectClaude(t, t.mum);
+    const got = await claude.tool("get_gift", { item_id: t.itemId });
+    const claimId = got.data.claimId;
+    await claude.tool("update_gift", { claim_id: claimId, status: "bought", stage: "arrived", paid: 42.17 });
+    const shopping = await claude.tool("get_shopping");
+    expect(shopping.data.gifts[0]).toMatchObject({ claimId, status: "bought", stage: "arrived", paidCents: 4217 });
+    await claude.tool("drop_gift", { claim_id: claimId });
+    expect((await claude.tool("get_shopping")).data.gifts).toHaveLength(0);
+  });
+
+  it("emails whoever is getting an item when the owner's Claude changes it", async () => {
+    const t = await family();
+    await t.mum.call("POST", `/api/items/${t.itemId}/claim`);
+    const claude = await connectClaude(t, t.frankie);
+    const before = t.mailer.sent.length;
+    await claude.tool("update_item", { item_id: t.itemId, notes: "The black one" });
+    expect(t.mailer.sent.slice(before).map((e) => e.to)).toEqual(["mum@example.com"]);
+    await claude.tool("remove_item", { item_id: t.itemId });
+    expect(t.mailer.sent.slice(before).map((e) => e.to)).toEqual(["mum@example.com", "mum@example.com"]);
+  });
+
+  it("changes only the sizes passed", async () => {
+    const t = await family();
+    const claude = await connectClaude(t, t.frankie);
+    await claude.tool("set_sizes_and_likes", { shirt: "M", avoid: "Mugs" });
+    await claude.tool("set_sizes_and_likes", { shoes: "9" });
+    const people = await (await connectClaude(t, t.mum)).tool("list_people");
+    expect(people.data.people.find((p: { name: string }) => p.name === "Frankie").about).toMatchObject({ shirt: "M", shoes: "9", avoid: "Mugs" });
+  });
+});

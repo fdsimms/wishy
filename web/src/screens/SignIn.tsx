@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { api, errorText } from "../api.ts";
-import { go } from "../route.ts";
+import { go, parse } from "../route.ts";
 import { Logo, SlowNote, filledIn, useSnow, useTitle } from "../ui.tsx";
 
 /** The green, snowy welcome at the top of the sign-in and name screens. */
@@ -68,7 +68,8 @@ export function SignIn({ token, listId, onSignedIn }: { token?: string; listId?:
     setError("");
     try {
       await api("POST", "/api/auth/verify", { email, code });
-      go("");
+      // Connecting Claude signs in on its own page, which carries on once you're in.
+      if (parse(location.hash).name !== "connect") go("");
       onSignedIn();
     } catch (err) {
       setError(errorText(err));
