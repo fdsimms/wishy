@@ -2,7 +2,6 @@ import { useState } from "react";
 import type { ListView } from "../../../shared/types.ts";
 import { api, errorText } from "../api.ts";
 import { parseLines } from "../bulk.ts";
-import { roastAdded, roastAddedMany } from "../roasts.ts";
 import { Sheet, money, useToast } from "../ui.tsx";
 
 const MAX = 50;
@@ -28,7 +27,7 @@ export function BulkSheet({ listId, onSaved, onClose }: { listId: string; onSave
       const items = drafts.map((d) => ({ title: d.title, priceCents: d.priceCents, links: d.url ? [{ url: d.url }] : [] }));
       const { view } = await api<{ added: number; view: ListView }>("POST", `/api/lists/${listId}/items/bulk`, { items });
       onSaved(view);
-      toast(drafts.length === 1 ? roastAdded() : roastAddedMany(drafts.length));
+      toast(`Added ${drafts.length} ${drafts.length === 1 ? "item" : "items"} to your list`);
       onClose();
     } catch (e) {
       setError(errorText(e));
