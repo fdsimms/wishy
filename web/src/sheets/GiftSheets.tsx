@@ -85,6 +85,7 @@ export function OffListSheet({ view, onSaved, onClose }: { view: ListView; onSav
 }
 
 export function IdeaSheet({ view, onSaved, onClose }: { view: ListView; onSaved: (v: ListView) => void; onClose: () => void }) {
+  const toast = useToast();
   const [title, setTitle] = useState("");
   const [url, setUrl] = useState("");
   const [error, setError] = useState("");
@@ -92,6 +93,7 @@ export function IdeaSheet({ view, onSaved, onClose }: { view: ListView; onSaved:
     if (!filledIn(title, "idea-title", "Type your idea first.", setError)) return;
     try {
       onSaved(await api<ListView>("POST", `/api/lists/${view.id}/ideas`, { title, url }));
+      toast("Idea saved");
       onClose();
     } catch (e) {
       setError(errorText(e));
