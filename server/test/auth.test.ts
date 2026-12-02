@@ -22,6 +22,17 @@ describe("signing in", () => {
     expect((await post(app, "/api/auth/verify", { token })).status).toBe(401);
   });
 
+  it("sends the link on to the Connect page when signing in to connect Claude, and nowhere else", async () => {
+    const { app, mailer } = setup();
+    await post(app, "/api/auth/start", { email: "admin@example.com", next: "connect?client_id=abc&state=x%20y" });
+    expect(mailer.sent.at(-1)!.text).toMatch(/#\/signin\/[\w-]+\/connect\?client_id=abc&state=x%20y/);
+    for (const next of ["list/abc", "connect?a=<b>", "https://evil.example.com"]) {
+      await post(app, "/api/auth/start", { email: "admin@example.com", next });
+      expect(mailer.sent.at(-1)!.text).not.toContain(next);
+      expect(mailer.sent.at(-1)!.text).toMatch(/#\/signin\/[\w-]+(\s|$)/);
+    }
+  });
+
   it("lets someone in by the code instead, with a few tries", async () => {
     const { app, mailer } = setup();
     await post(app, "/api/auth/start", { email: "admin@example.com" });

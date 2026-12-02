@@ -5,6 +5,8 @@ primary_region = "ewr"
 
 [env]
   WEB_URL = "https://frankiesimms.com/wishy/"
+  # Where this API is. OAuth and the MCP endpoint for Claude (Settings, Advanced) name themselves with it.
+  API_URL = "https://wishy-api.frankiesimms.com"
   APP_TZ = "America/New_York"
   DATABASE_PATH = "/data/wishy.db"
   PORT = "8080"

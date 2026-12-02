@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { openDb } from "../src/db.ts";
 import { createApp } from "../src/app.ts";
 import { LogMailer } from "../src/mail.ts";
@@ -5,6 +6,7 @@ import { createSession, createUser } from "../src/auth.ts";
 
 export const WEB = "https://frankiesimms.com/wishy/";
 export const ORIGIN = "https://frankiesimms.com";
+export const API = "https://wishy-api.frankiesimms.com";
 
 /** A fresh app over an in-memory database, with a clock the test can move. */
 export function setup(start = new Date(2026, 11, 1, 12)) {
@@ -13,6 +15,7 @@ export function setup(start = new Date(2026, 11, 1, 12)) {
   const clock = { now: start };
   const app = createApp(db, mailer, {
     webUrl: WEB,
+    apiUrl: API,
     adminEmails: new Set(["admin@example.com"]),
     tz: "America/New_York",
     secureCookies: true,
@@ -58,4 +61,59 @@ export async function family() {
   });
   const itemId = view.items[0].id as string;
   return { ...t, frankie, mum, dad, stranger, listId, itemId };
+}
+
+export const CALLBACK = "https://claude.ai/api/mcp/auth_callback";
+export const VERIFIER = "a-pkce-code-verifier-that-is-long-enough-to-pass-0123456789";
+
+/**
+ * Connects Claude to someone's account the way claude.ai does: registers, sends them to authorize, they
+ * tap Allow on the Connect page, and the code is traded for tokens. `tool` calls an MCP tool with them.
+ */
+export async function connectClaude(t: ReturnType<typeof setup>, who: ReturnType<ReturnType<typeof setup>["person"]>) {
+  const reg = await t.app.request("/oauth/register", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ client_name: "Claude", redirect_uris: [CALLBACK], token_endpoint_auth_method: "none" }),
+  });
+  const clientId = ((await reg.json()) as { client_id: string }).client_id;
+  const query = {
+    response_type: "code",
+    client_id: clientId,
+    redirect_uri: CALLBACK,
+    code_challenge: createHash("sha256").update(VERIFIER).digest("base64url"),
+    code_challenge_method: "S256",
+    state: "st8",
+  };
+  const answer = await who.call("POST", "/api/oauth/answer", { query, allow: true });
+  const code = new URL(answer.json.redirect).searchParams.get("code")!;
+  const tokens = await token(t, { grant_type: "authorization_code", code, code_verifier: VERIFIER, client_id: clientId, redirect_uri: CALLBACK });
+  const access = tokens.json.access_token as string;
+  return { clientId, query, tokens: tokens.json, tool: (name: string, args: Record<string, unknown> = {}) => mcpTool(t, access, name, args) };
+}
+
+export async function token(t: ReturnType<typeof setup>, form: Record<string, string>) {
+  const res = await t.app.request("/oauth/token", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams(form).toString() });
+  return { status: res.status, json: (await res.json()) as Record<string, unknown> };
+}
+
+export async function mcpRequest(t: ReturnType<typeof setup>, access: string, method: string, params: Record<string, unknown> = {}) {
+  return t.app.request("/mcp", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${access}`, "Content-Type": "application/json", Accept: "application/json, text/event-stream" },
+    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
+  });
+}
+
+/** A tool's answer: `text` as Claude reads it, `data` parsed when it's JSON, `error` when the tool refused. */
+export async function mcpTool(t: ReturnType<typeof setup>, access: string, name: string, args: Record<string, unknown> = {}) {
+  const res = await mcpRequest(t, access, "tools/call", { name, arguments: args });
+  const body = (await res.json()) as { result?: { isError?: boolean; content: { text: string }[] }; error?: unknown };
+  if (!body.result) throw new Error(`MCP error: ${JSON.stringify(body)}`);
+  const text = body.result.content.map((c) => c.text).join("\n");
+  let data: any;
+  try {
+    data = JSON.parse(text.slice(text.indexOf("{")));
+  } catch {}
+  return { text, data, error: !!body.result.isError, status: res.status };
 }

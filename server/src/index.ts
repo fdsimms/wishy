@@ -9,6 +9,7 @@ import { sendNewItemNotices } from "./watching.ts";
 import { LogMailer, ResendMailer, type Mailer } from "./mail.ts";
 import { dueReminders } from "./reminders.ts";
 import { sweepPictures } from "./pictures.ts";
+import { sweepOAuth } from "./oauth.ts";
 
 const env = process.env;
 const dbPath = env.DATABASE_PATH ?? "./data/wishy.db";
@@ -24,9 +25,11 @@ if (env.RESEND_API_KEY) {
 
 const webUrl = env.WEB_URL ?? "http://localhost:5173/wishy/";
 const tz = env.APP_TZ ?? "America/New_York";
+const port = Number(env.PORT ?? 8787);
 const db = openDb(dbPath);
 const app = createApp(db, mailer, {
   webUrl,
+  apiUrl: (env.API_URL ?? `http://localhost:${port}`).replace(/\/$/, ""),
   adminEmails: new Set((env.ADMIN_EMAILS ?? "").split(",").map((e) => e.trim().toLowerCase()).filter(Boolean)),
   tz,
   secureCookies: webUrl.startsWith("https:"),
@@ -52,6 +55,11 @@ const sweep = () => {
   } catch (e) {
     console.error("Couldn't clear unused pictures:", e);
   }
+  try {
+    sweepOAuth(db, new Date());
+  } catch (e) {
+    console.error("Couldn't clear expired Claude connections:", e);
+  }
   // Reminder emails, checked every hour like the lists.
   try {
     for (const email of dueReminders(db, { webUrl, tz }, new Date())) mailer.send(email).catch((e) => console.error(`Couldn't send "${email.subject}":`, e));
@@ -71,7 +79,6 @@ const notify = () => {
 };
 setInterval(notify, 5 * 60 * 1000).unref();
 
-const port = Number(env.PORT ?? 8787);
 const fetch: typeof app.fetch = (req, ...rest) => {
   // A suspended machine runs no timers, so catch up on any request.
   if (Date.now() - lastSweep > 60 * 60 * 1000) sweep();

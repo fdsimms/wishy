@@ -121,6 +121,15 @@ Christmas wishlists for family and friends, at [frankiesimms.com/wishy](https://
   is looking at your screen: on Your shopping and on other people's lists, including claims, gifts
   not on the list, ideas and comments. It is a choice for that device (kept in the browser, not on the
   server), stays on until you turn it off, and a bar at the top says so with a button to show them again.
+- Use Wishy from Claude (menu on your name, "Advanced"). It gives the address to add in Claude as a custom
+  connector (`https://wishy-api.frankiesimms.com/mcp`). Claude then sends you to a Wishy page that asks
+  "Let Claude use your Wishy?", after signing you in if you aren't. Once you allow it, Claude can read your
+  lists, the lists shared with you and your shopping, add to and change your list, and mark gifts, as you.
+  It sees exactly what you see, so it can't learn what anyone is getting you either. Nothing that emails
+  people for its own sake is offered (invites, drawing names, deleting a list or the account); changing or
+  removing an item someone is getting emails them, as it does in the app. "Advanced" lists what's connected,
+  with "Disconnect". (`server/src/mcp.ts` holds the tools, `server/src/oauth.ts` the sign-in,
+  `server/test/mcp.test.ts` the tests.)
 - Reveal dates start at midnight New York time (`APP_TZ` in `fly.toml`).
 
 Reminder emails go out in November and December: to someone whose shared list for this Christmas is
@@ -195,5 +204,5 @@ with `fly deploy --ha=false` by hand.
 **5.** Open [frankiesimms.com/wishy](https://frankiesimms.com/wishy/) and sign in with the address
 in `ADMIN_EMAILS`.
 
-Settings are in `fly.toml` (`[env]`): `WEB_URL`, `APP_TZ` (the time zone a reveal date starts in),
+Settings are in `fly.toml` (`[env]`): `WEB_URL`, `API_URL` (this server's own address, which the Claude connector names itself with), `APP_TZ` (the time zone a reveal date starts in),
 `MAIL_FROM`. Secrets: `ADMIN_EMAILS` (comma-separated), `RESEND_API_KEY`.

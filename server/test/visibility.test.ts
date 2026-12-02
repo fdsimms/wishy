@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { family, setup } from "./helpers.ts";
+import { connectClaude, family, setup } from "./helpers.ts";
 
 // The rule the whole app is built around: a list's owner never learns what's been bought for them
 // (or by whom, or what's been suggested) before the reveal date. These check the raw responses,
@@ -43,6 +43,27 @@ describe("what a list's owner sees", () => {
       const raw = JSON.stringify(r.json);
       for (const s of SECRETS) expect(raw).not.toContain(s);
     }
+  });
+
+  it("contains nothing about gifts in what the owner's Claude reads or is told (the MCP)", async () => {
+    const t = await giftEverything();
+    const claude = await connectClaude(t, t.frankie);
+    const answers = [
+      await claude.tool("get_home"),
+      await claude.tool("get_list", { list_id: t.listId }),
+      await claude.tool("get_shopping"),
+      await claude.tool("list_people"),
+      await claude.tool("update_item", { item_id: t.itemId, qty: 1 }),
+      await claude.tool("add_items", { list_id: t.listId, items: [{ title: "Socks" }] }),
+    ];
+    for (const a of answers) {
+      expect(a.error).toBe(false);
+      for (const s of SECRETS) expect(a.text).not.toContain(s);
+    }
+    // Trying a gifter's tools on their own list says only what the app says.
+    const own = await claude.tool("get_gift", { item_id: t.itemId });
+    expect(own.error).toBe(true);
+    for (const s of SECRETS) expect(own.text).not.toContain(s);
   });
 
   it("lets the owner want fewer of something already bought, without saying so", async () => {

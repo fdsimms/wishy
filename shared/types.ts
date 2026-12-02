@@ -353,3 +353,13 @@ export interface ShoppingView {
 export interface ApiError {
   error: string;
 }
+
+/** An app (Claude) someone let use their Wishy, from Settings, Advanced. */
+export interface Connection {
+  id: string;
+  /** The name the app gave itself when it registered. */
+  name: string;
+  /** ISO timestamps. lastUsedAt is null until it's used, and updated at most once an hour. */
+  connectedAt: string;
+  lastUsedAt: string | null;
+}
