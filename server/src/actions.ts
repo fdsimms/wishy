@@ -1,5 +1,6 @@
 import { type DB, newId, tx } from "./db.ts";
 import { HttpError } from "./errors.ts";
+import { withoutTracking } from "./tracking.ts";
 import { PICTURE_PATH } from "./pictures.ts";
 import { type ListRow, canEdit, canView, getList, giftableList, isKeeper, ANY_OCCASION, itemSeesGifts, itemVisibleTo, occasionsOf, ownGiftHidden, seesGifts, partnerOf, peopleOf, person, pickSeesGifts, takenQty } from "./views.ts";
 import { announceItem } from "./watching.ts";
@@ -43,7 +44,7 @@ function dateOrNull(v: unknown): string | null {
   return v;
 }
 
-/** Only http(s) links, labeled with the site ("amazon.com") unless the owner named it. */
+/** Only http(s) links, without their tracking (tracking.ts), labeled with the site ("amazon.com") unless the owner named it. */
 export function cleanLinks(v: unknown): Link[] {
   if (v == null) return [];
   if (!Array.isArray(v) || v.length > 10) throw new HttpError(400, "Add up to 10 links.");
@@ -52,16 +53,18 @@ export function cleanLinks(v: unknown): Link[] {
     .filter((l) => l != null && typeof l.url === "string" && l.url.trim())
     .map((l) => {
       let url: URL;
-      if (l.url!.length > 2000) throw new HttpError(400, "That link is too long. Use a shorter link to the same page.");
       try {
         url = new URL(l.url!.trim());
       } catch {
         throw new HttpError(400, `"${l.url}" isn't a link. It should start with https://`);
       }
       if (url.protocol !== "https:" && url.protocol !== "http:") throw new HttpError(400, `"${l.url}" isn't a web link. It should start with https://`);
+      // Measured once the tracking is out, so a long link from an ad still fits.
+      const clean = withoutTracking(url.toString());
+      if (clean.length > 2000) throw new HttpError(400, "That link is too long. Use a shorter link to the same page.");
       const host = url.hostname.replace(/^www\./, "");
       const label = text(l.label, "A link's name", 60) || host;
-      return { url: url.toString(), label };
+      return { url: clean, label };
     });
 }
 

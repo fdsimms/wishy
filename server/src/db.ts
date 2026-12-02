@@ -1,11 +1,13 @@
 import { DatabaseSync } from "node:sqlite";
 import { randomBytes } from "node:crypto";
+import { withoutTracking } from "./tracking.ts";
 
 export type DB = DatabaseSync;
 
 // Each entry runs once, in order; PRAGMA user_version records how many have run.
-// Never edit one that has shipped: add a new entry instead.
-const MIGRATIONS = [
+// Never edit one that has shipped: add a new entry instead. Most are SQL; one that has to work out new
+// values row by row is a function of the database instead.
+const MIGRATIONS: (string | ((db: DB) => void))[] = [
   `
   CREATE TABLE users (
     id TEXT PRIMARY KEY,
@@ -424,6 +426,20 @@ const MIGRATIONS = [
   );
   CREATE INDEX oauth_tokens_grant ON oauth_tokens(grant_id);
   `,
+  // Links saved before tracking was taken out on save (tracking.ts) lose it too: items' links, ideas and saved ideas.
+  (db: DB) => {
+    for (const row of db.prepare("SELECT id, links FROM items WHERE links != '[]'").all() as { id: string; links: string }[]) {
+      const links = (JSON.parse(row.links) as { url: string; label: string }[]).map((l) => ({ ...l, url: withoutTracking(l.url) }));
+      const json = JSON.stringify(links);
+      if (json !== row.links) db.prepare("UPDATE items SET links = ? WHERE id = ?").run(json, row.id);
+    }
+    for (const table of ["ideas", "saved_ideas"]) {
+      for (const row of db.prepare(`SELECT id, url FROM ${table} WHERE url != ''`).all() as { id: string; url: string }[]) {
+        const url = withoutTracking(row.url);
+        if (url !== row.url) db.prepare(`UPDATE ${table} SET url = ? WHERE id = ?`).run(url, row.id);
+      }
+    }
+  },
 ];
 
 export function openDb(path: string): DB {
@@ -432,7 +448,9 @@ export function openDb(path: string): DB {
   const { user_version } = db.prepare("PRAGMA user_version").get() as { user_version: number };
   for (let v = user_version; v < MIGRATIONS.length; v++) {
     tx(db, () => {
-      db.exec(MIGRATIONS[v]);
+      const m = MIGRATIONS[v];
+      if (typeof m === "string") db.exec(m);
+      else m(db);
       db.exec(`PRAGMA user_version = ${v + 1}`);
     });
   }
