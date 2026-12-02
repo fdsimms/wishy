@@ -96,7 +96,11 @@ export function createApp(db: DB, mailer: Mailer, config: Config) {
   // ===== signing in =====
 
   app.post("/api/auth/start", async (c) => {
-    const email = auth.normalizeEmail((await body(c)).email);
+    const b = await body(c);
+    const email = auth.normalizeEmail(b.email);
+    // Signing in on the way to connecting Claude: the link goes on to the Connect page with the same request.
+    // Only that page, so the email can't be made to send anyone anywhere else.
+    const next = typeof b.next === "string" && b.next.length <= 2000 && /^connect\?[\w.~%&=+-]*$/.test(b.next) ? `/${b.next}` : "";
     let user = auth.findUserByEmail(db, email);
     if (!user && config.adminEmails.has(email)) user = auth.createUser(db, email, now());
     // Someone whose list others look after never signs in.
@@ -107,7 +111,7 @@ export function createApp(db: DB, mailer: Mailer, config: Config) {
     if (user && issued) {
       const { token, code } = issued;
       try {
-        await mailer.send(signInEmail(email, linkTo(`signin/${token}`), code));
+        await mailer.send(signInEmail(email, linkTo(`signin/${token}${next}`), code));
       } catch (e) {
         console.error("Couldn't send a sign-in email:", e);
         throw new HttpError(502, "Couldn't send the email. Try again in a minute.");

@@ -91,7 +91,7 @@ export function App() {
 
   let screen;
   if (route.name === "stop-reminders") screen = <StopReminders token={route.token} />;
-  else if (route.name === "signin") screen = <SignIn token={route.token} listId={route.listId} onSignedIn={load} />;
+  else if (route.name === "signin") screen = <SignIn token={route.token} listId={route.listId} next={route.next} onSignedIn={load} />;
   else if (state.kind === "loading")
     // Before we know who you are: the page's shape, so nothing jumps, and a note if it takes a while.
     screen = (

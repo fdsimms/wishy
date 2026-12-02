@@ -19,9 +19,9 @@ function Hero({ title, line }: { title: string; line: string }) {
 
 /**
  * Email in, then a link or a 6-digit code back. With `token`, it's the link from an email:
- * it signs in straight away and goes to the shared list, if the link was an invite.
+ * it signs in straight away and goes to the shared list, if the link was an invite, or back to the Connect page if it was sent from there.
  */
-export function SignIn({ token, listId, onSignedIn }: { token?: string; listId?: string; onSignedIn: () => void }) {
+export function SignIn({ token, listId, next, onSignedIn }: { token?: string; listId?: string; next?: string; onSignedIn: () => void }) {
   const [step, setStep] = useState<"email" | "code" | "linking">(token ? "linking" : "email");
   const [email, setEmail] = useState("");
   const [code, setCode] = useState("");
@@ -36,19 +36,21 @@ export function SignIn({ token, listId, onSignedIn }: { token?: string; listId?:
     used.current = true;
     api("POST", "/api/auth/verify", { token })
       // Leaving the sign-in route makes App load the signed-in person.
-      .then(() => go(listId ? `list/${listId}` : ""))
+      .then(() => go(next ?? (listId ? `list/${listId}` : "")))
       .catch((e) => {
         setError(errorText(e));
         setStep("email");
       });
-  }, [token, listId]);
+  }, [token, listId, next]);
 
   const send = async (e: React.FormEvent) => {
     e.preventDefault();
     setBusy(true);
     setError("");
     try {
-      await api("POST", "/api/auth/start", { email });
+      // On the Connect page, the link in the email goes back to it.
+      const here = parse(location.hash).name === "connect" ? location.hash.replace(/^#\/?/, "") : undefined;
+      await api("POST", "/api/auth/start", { email, next: here });
       setStep("code");
     } catch (err) {
       setError(errorText(err));
@@ -68,8 +70,8 @@ export function SignIn({ token, listId, onSignedIn }: { token?: string; listId?:
     setError("");
     try {
       await api("POST", "/api/auth/verify", { email, code });
-      // Connecting Claude signs in on its own page, which carries on once you're in.
-      if (parse(location.hash).name !== "connect") go("");
+      // Stay on the page you were opening (a shared list, the Connect page); only a sign-in link's own page is left.
+      if (parse(location.hash).name === "signin") go("");
       onSignedIn();
     } catch (err) {
       setError(errorText(err));

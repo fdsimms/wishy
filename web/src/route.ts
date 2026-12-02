@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 
 // GitHub Pages can't send every path to index.html, so the app routes on the hash:
-// #/ (home), #/list/<id>[/share], #/shopping, #/signin/<token>[/<listId>]. "/share" opens the list
+// #/ (home), #/list/<id>[/share], #/shopping, #/signin/<token>[/<listId> or /connect?<request>]. "/share" opens the list
 // with its sharing sheet up, for Home's "Share your list". #/connect?<OAuth request> is where the
 // server's /oauth/authorize sends someone connecting Claude: they sign in if they have to, then Allow or Cancel. #/add?url=<link> isn't a page: sharedLink.ts
 // takes the link before the app starts, and your list opens with "Add something" filled in.
@@ -9,7 +9,7 @@ export type Route =
   | { name: "home" }
   | { name: "list"; id: string; share?: boolean }
   | { name: "shopping" }
-  | { name: "signin"; token: string; listId?: string }
+  | { name: "signin"; token: string; listId?: string; next?: string }
   | { name: "stop-reminders"; token: string }
   | { name: "connect"; query: Record<string, string> };
 
@@ -19,6 +19,8 @@ export function parse(hash: string): Route {
   if (name === "connect") return { name: "connect", query: Object.fromEntries(new URLSearchParams(search)) };
   if (name === "list" && a) return { name: "list", id: a, share: b === "share" };
   if (name === "shopping") return { name: "shopping" };
+  // A sign-in link sent from the Connect page goes back to it: #/signin/<token>/connect?<request>.
+  if (name === "signin" && a && b === "connect") return { name: "signin", token: a, next: `connect?${search}` };
   if (name === "signin" && a) return { name: "signin", token: a, listId: b || undefined };
   if (name === "stop-reminders" && a) return { name: "stop-reminders", token: a };
   return { name: "home" };
