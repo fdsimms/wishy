@@ -121,9 +121,10 @@ Christmas wishlists for family and friends, at [frankiesimms.com/wishy](https://
   is looking at your screen: on Your shopping and on other people's lists, including claims, gifts
   not on the list, ideas and comments. It is a choice for that device (kept in the browser, not on the
   server), stays on until you turn it off, and a bar at the top says so with a button to show them again.
-- Use Wishy from Claude (menu on your name, "Advanced"). It gives the address to add in Claude as a custom
-  connector (`https://wishy-api.frankiesimms.com/mcp`). Claude then sends you to a Wishy page that asks
-  "Let Claude use your Wishy?", after signing you in if you aren't. Once you allow it, Claude can read your
+- Use Wishy from an AI assistant like Claude or Gemini CLI (menu on your name, "Advanced"). It gives the
+  address to add as a connector (`https://wishy-api.frankiesimms.com/mcp`). The assistant then sends you to
+  a Wishy page that asks "Let Claude use your Wishy?" (with the assistant's own name), after signing you in
+  if you aren't. Once you allow it, the assistant can read your
   lists, the lists shared with you and your shopping, add to and change your list, and mark gifts, as you.
   It sees exactly what you see, so it can't learn what anyone is getting you either. Nothing that emails
   people for its own sake is offered (invites, drawing names, deleting a list or the account); changing or

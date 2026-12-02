@@ -4,12 +4,12 @@ import { go } from "../route.ts";
 import { Logo, useTitle } from "../ui.tsx";
 
 /**
- * Where connecting Claude (Settings, Advanced) lands once Claude sends you here through the server's
+ * Where connecting an assistant (Settings, Advanced) lands once it sends you here through the server's
  * /oauth/authorize. You're signed in by now (the app shows the sign-in screen first). Allow or Cancel
- * goes back to Claude, which hears the answer.
+ * goes back to the assistant, which hears the answer.
  */
 export function Connect({ query }: { query: Record<string, string> }) {
-  useTitle("Connect Claude");
+  useTitle("Connect an app");
   const [asking, setAsking] = useState<{ clientName: string; host: string } | null>(null);
   const [error, setError] = useState("");
   const [leaving, setLeaving] = useState(false);
@@ -20,7 +20,7 @@ export function Connect({ query }: { query: Record<string, string> }) {
 
   useEffect(() => {
     if (framed) {
-      setError("This page has to be opened on its own. Try connecting again from Claude.");
+      setError("This page has to be opened on its own. Start connecting again from your assistant.");
       return;
     }
     api<{ clientName: string; host: string }>("GET", `/api/oauth/request?${new URLSearchParams(query)}`).then(setAsking, (e) => setError(errorText(e)));
