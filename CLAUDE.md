@@ -55,7 +55,7 @@ Several branches change this app at once, and they keep colliding in the same fe
   tests; verify a UI change in a browser against `npm run dev:api`.
 - **Copy is plain and friendly, because older relatives use it.** Wishy replaces a family's email
   threads, and some of the family aren't comfortable with apps. Write the way you'd explain it to a
-  parent: say what happened and what to do. No jokes, idioms or metaphors ("up for grabs", "spoken
+  parent: say what happened and what to do. No jokes, idioms or metaphors, except the teasing toasts in `web/src/roasts.ts` (shown after adding, saving a draft or removing a wish, and always still saying what happened) ("up for grabs", "spoken
   for", "the sleigh is empty", "Shh!"); use the plain word ("available"). Buttons and labels say exactly
   what they do ("Mark as bought", "I'm not getting it"). A little warmth is fine ("Merry Christmas!").
   The festive visuals (confetti, snow, the wrapped-gift cards, the reveal-day boxes) aren't copy, and

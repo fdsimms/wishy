@@ -3,6 +3,7 @@ import { CATEGORIES, CATEGORY_MAX, categoryLabel, type Item, type LinkPreview, t
 import { api, errorText } from "../api.ts";
 import { categoriesInUse } from "../viewing.ts";
 import { PictureField } from "./PictureField.tsx";
+import { roastAdded, roastDraft, roastRemoved } from "../roasts.ts";
 import { PRIORITY_LABEL, PeoplePicker, PriceInput, Sheet, filledIn, dollars, parsePrice, useToast } from "../ui.tsx";
 
 /** Adds an item to the owner's list, or edits one. `forName`: whose list it is, when you look after it for them. */
@@ -114,7 +115,7 @@ export function ItemSheet({ listId, listTitle, occasions, item, link: startLink,
     };
     try {
       onSaved(await api<ListView>(item ? "PATCH" : "POST", item ? `/api/items/${item.id}` : `/api/lists/${listId}/items`, body));
-      toast(draft ? (item?.draft ? "Draft saved" : "Saved as a draft") : item?.draft ? `Added to ${yourList}` : item ? "Saved" : shareIt && partner ? `Added to ${yourList} and ${partner.name}'s` : `Added to ${yourList}`);
+      toast(draft ? roastDraft() : item?.draft ? roastAdded() : item ? "Saved" : roastAdded());
       onClose();
     } catch (e) {
       setError(errorText(e));
@@ -128,7 +129,7 @@ export function ItemSheet({ listId, listTitle, occasions, item, link: startLink,
     setSaving(true);
     try {
       onSaved(await api<ListView>("DELETE", `/api/items/${item.id}`));
-      toast("Removed");
+      toast(roastRemoved());
       onClose();
     } catch (e) {
       setError(errorText(e));
