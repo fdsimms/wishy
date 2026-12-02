@@ -547,7 +547,7 @@ export function ListScreen({ id, share }: { id: string; share?: boolean }) {
                 {gifter && (
                   <div className="actions">
                     {d.mine && (
-                      <button className="btn ghost small danger" onClick={() => run("DELETE", `/api/ideas/${d.id}`)}>
+                      <button className="btn ghost small danger" onClick={() => run("DELETE", `/api/ideas/${d.id}`, undefined, "Idea removed")}>
                         Remove
                       </button>
                     )}
@@ -823,7 +823,7 @@ function Comments({ comments, newIds, ownerName, listId, run }: { comments: Comm
     setError("");
     setSending(true);
     // Keep what they typed unless it was posted.
-    if (await run("POST", `/api/lists/${listId}/comments`, { body })) setBody("");
+    if (await run("POST", `/api/lists/${listId}/comments`, { body }, "Comment posted")) setBody("");
     setSending(false);
   };
   return (
@@ -842,7 +842,7 @@ function Comments({ comments, newIds, ownerName, listId, run }: { comments: Comm
                 </div>
               </div>
               {c.mine && (
-                <button className="btn ghost small danger" onClick={() => run("DELETE", `/api/comments/${c.id}`)}>
+                <button className="btn ghost small danger" onClick={() => run("DELETE", `/api/comments/${c.id}`, undefined, "Comment deleted")}>
                   Delete
                 </button>
               )}

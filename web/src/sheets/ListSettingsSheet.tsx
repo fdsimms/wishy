@@ -51,6 +51,7 @@ export function ListSettingsSheet({ view, onSaved, onClose }: { view: ListView; 
     }
     try {
       onSaved(await api<ListView>("PATCH", `/api/lists/${view.id}`, { title, revealOn: never ? null : revealOn, occasions }));
+      toast("Saved");
       onClose();
     } catch (e) {
       setError(errorText(e));

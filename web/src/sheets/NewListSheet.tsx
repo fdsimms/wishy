@@ -1,9 +1,10 @@
 import { useState } from "react";
 import { api, errorText } from "../api.ts";
 import { go } from "../route.ts";
-import { Sheet, defaultRevealOn, filledIn } from "../ui.tsx";
+import { Sheet, defaultRevealOn, filledIn, useToast } from "../ui.tsx";
 
 export function NewListSheet({ onClose }: { onClose: () => void }) {
+  const toast = useToast();
   const [title, setTitle] = useState(`Christmas ${defaultRevealOn().slice(0, 4)}`);
   const [revealOn, setRevealOn] = useState(defaultRevealOn());
   const [never, setNever] = useState(false);
@@ -13,6 +14,7 @@ export function NewListSheet({ onClose }: { onClose: () => void }) {
     if (!filledIn(title, "list-title", "Give the list a name first.", setError)) return;
     try {
       const { id } = await api<{ id: string }>("POST", "/api/lists", { title, revealOn: never ? null : revealOn });
+      toast(`Made ${title}`);
       go(`list/${id}`);
     } catch (e) {
       setError(errorText(e));
