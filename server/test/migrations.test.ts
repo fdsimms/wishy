@@ -58,7 +58,7 @@ describe("the migration that makes every item on a list with other occasions 'ei
     const old = new DatabaseSync(path);
     old.exec("DROP TABLE kept_invites");
     undoTwoLists(old);
-    old.exec(`PRAGMA user_version = ${user_version - 6}`);
+    old.exec(`PRAGMA user_version = ${user_version - 7}`);
     old.close();
     const again = openDb(path);
     const claims = (id: string) => again.prepare("SELECT occasion_pick FROM claims WHERE item_id = ?").get(id) as { occasion_pick: string };
