@@ -192,6 +192,31 @@ describe("Wishy's tools", () => {
     expect((await claude.tool("get_shopping")).data.saved).toHaveLength(1);
   });
 
+  it("records a gift for two people, split with another giver", async () => {
+    const t = setup();
+    const [mom, dad, kid, sis, other] = ["Mom", "Dad", "Kid", "Sis", "Other"].map((n) => t.person(n));
+    const momList = (await mom.call("POST", "/api/lists", { title: "Christmas 2026", revealOn: "2026-12-26" })).json.id as string;
+    const dadList = (await dad.call("POST", "/api/lists", { title: "Christmas 2026", revealOn: "2026-12-26" })).json.id as string;
+    for (const [owner, list] of [[mom, momList], [dad, dadList]] as const) {
+      for (const who of ["kid", "sis"]) await owner.call("POST", `/api/lists/${list}/invite`, { email: `${who}@example.com` });
+    }
+    const claude = await connectClaude(t, kid);
+    const made = await claude.tool("add_gift_not_on_list", { list_id: momList, also_list_id: dadList, with_user_ids: [sis.id], title: "Dinner", price: 80 });
+    expect(made.error).toBe(false);
+    const gift = (await claude.tool("get_shopping")).data.gifts[0];
+    expect(gift).toMatchObject({ for: { id: mom.id }, alsoFor: { id: dad.id }, with: [{ id: sis.id }], myShareCents: 4000 });
+    // Someone the lists aren't shared with can't be a giver.
+    const refused = await claude.tool("add_gift_not_on_list", { list_id: momList, with_user_ids: [other.id], title: "Candle" });
+    expect(refused.error).toBe(true);
+    expect(refused.text).toMatch(/shared with/);
+    // The same options on a saved idea.
+    const idea = (await claude.tool("save_idea_for_me", { person_id: mom.id, title: "Concert" })).data.savedId;
+    const got = await claude.tool("get_saved_idea", { idea_id: idea, also_list_id: dadList, with_user_ids: [sis.id] });
+    expect(got.error).toBe(false);
+    const concert = (await claude.tool("get_shopping")).data.gifts.find((g: { title: string }) => g.title === "Concert");
+    expect(concert).toMatchObject({ for: { id: mom.id }, alsoFor: { id: dad.id }, with: [{ id: sis.id }] });
+  });
+
   it("changes only the sizes passed", async () => {
     const t = await family();
     const claude = await connectClaude(t, t.frankie);
