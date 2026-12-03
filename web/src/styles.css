@@ -523,6 +523,25 @@ details.more .picker { margin-top: var(--s-3); }
   .wrap:has(.listpage) { max-width: 880px; }
   .items:not(.arranging), .boxes { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-3); }
 }
+/* Your shopping: the totals and filters in a rail beside the people, and each gift on one row (what
+   it is, where it is, and what you can do). Below this width it is the single column it always was,
+   so the totals' bars and the actions' wrapper do nothing there. */
+.total .bar { display: none; margin-top: var(--s-2); }
+.gift-actions { display: contents; }
+@media (min-width: 960px) {
+  .wrap:has(.shopgrid) { max-width: 1120px; }
+  .shopgrid { display: grid; grid-template-columns: 280px minmax(0, 1fr); gap: var(--s-6); align-items: start; }
+  .shoprail { position: sticky; top: var(--s-4); }
+  .shoprail .totals { grid-template-columns: 1fr; }
+  .shoprail .total + .total { padding: var(--s-4) 0 0; border-left: 0; border-top: 1px solid var(--line); }
+  .total .bar { display: block; }
+  .shoprail .viewbar { flex-direction: column; align-items: stretch; }
+  .shoprail .viewsel { flex: none; }
+  .budget > .gift { flex-direction: row; flex-wrap: wrap; align-items: center; gap: var(--s-3) var(--s-5); }
+  .budget > .gift .what { flex: 1 1 14rem; min-width: 0; }
+  .budget > .gift .steps-box { flex: 0 1 21rem; }
+  .gift-actions { display: flex; flex-wrap: wrap; gap: var(--s-2); }
+}
 
 /* ----- A small phone ----- */
 @media (max-width: 380px) {
