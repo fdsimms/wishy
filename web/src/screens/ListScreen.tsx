@@ -567,7 +567,7 @@ export function ListScreen({ id, share }: { id: string; share?: boolean }) {
 
       {gifter && (
         <div className="section no-print">
-          <h2>Not on the list</h2>
+          <h2>Not on the list (hidden from {ownerName})</h2>
           <div className="group">
             <RowButton icon="gift" title="Add a gift that's not on the list" sub="So nobody else buys the same thing." onClick={() => setSheet({ kind: "offlist" })} />
             <RowButton icon="lightbulb" title="Suggest an idea" sub={`Everyone but ${ownerName} will see it.`} onClick={() => setSheet({ kind: "idea" })} />
@@ -829,7 +829,7 @@ function Comments({ comments, newIds, ownerName, listId, run }: { comments: Comm
   };
   return (
     <div className="section" id="comments">
-      <h2>Comments</h2>
+      <h2>Comments (hidden from {ownerName})</h2>
       {comments.length > 0 && (
         <div className="card">
           {comments.map((c) => (
