@@ -1099,12 +1099,12 @@ export function removeSaved(db: DB, userId: string, id: string) {
  * same as adding a gift that wasn't on their list (so the others giving to them see it under "Also
  * bought", and they don't). The idea is then gone.
  */
-export function getSaved(db: DB, userId: string, id: string) {
+export function getSaved(db: DB, userId: string, id: string, body: Record<string, unknown> = {}) {
   const row = savedRow(db, userId, id);
   const listId = giftableList(db, userId, row.for_user_id);
   if (!listId) throw new HttpError(409, `${person(db, row.for_user_id).name} hasn't shared a list with you, so there's nowhere to put this gift. You can keep it as an idea.`);
   return tx(db, () => {
-    const claimId = addOffList(db, userId, listId, { title: row.title, priceCents: row.price_cents, note: row.note }, "getting");
+    const claimId = addOffList(db, userId, listId, { title: row.title, priceCents: row.price_cents, note: row.note, alsoListId: body.alsoListId, withUserIds: body.withUserIds }, "getting");
     db.prepare("DELETE FROM saved_ideas WHERE id = ? AND user_id = ?").run(id, userId);
     return claimId;
   });

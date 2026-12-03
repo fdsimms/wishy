@@ -57,6 +57,12 @@ async function run(fn: () => CallToolResult | Promise<CallToolResult>): Promise<
 const dollars = (v: number | null | undefined) => (v === undefined ? undefined : v === null ? null : Math.round(v * 100));
 
 const PRIORITY = z.enum(["really", "like", "idea"]).describe('How much they want it: "really" (really want), "like" (would like, the default) or "idea" (just an idea)');
+const JOINT =
+  "A gift for two people (a couple, say) takes also_list_id: the second person's list id, a list you can give from. A gift you're splitting with other givers takes with_user_ids: their person ids from list_people; each must be someone every list involved is shared with.";
+const jointInput = {
+  also_list_id: z.string().optional().describe("The second recipient's list, for a gift for two people"),
+  with_user_ids: z.array(z.string()).optional().describe("Other people giving this gift with you"),
+};
 const PRICE = z.number().min(0).describe("Price in dollars, e.g. 29.99");
 
 export function mcpServer(deps: McpDeps, userId: string): McpServer {
@@ -302,11 +308,12 @@ export function mcpServer(deps: McpDeps, userId: string): McpServer {
     "add_gift_not_on_list",
     {
       title: "A gift not on the list",
-      description: "Records a gift for someone that isn't on their list. The other people giving to them see it; they don't, until the reveal date.",
-      inputSchema: { list_id: z.string(), title: z.string(), price: PRICE.optional(), note: z.string().optional(), bought: z.boolean().optional().describe("true if already bought (the default), false if you're still getting it") },
+      description: `Records a gift for someone that isn't on their list. The other people giving to them see it; they don't, until the reveal date. ${JOINT}`,
+      inputSchema: { list_id: z.string(), title: z.string(), price: PRICE.optional(), note: z.string().optional(), bought: z.boolean().optional().describe("true if already bought (the default), false if you're still getting it"), ...jointInput },
       annotations: write,
     },
-    ({ list_id, title, price, note, bought }) => run(() => ok("Added.", { claimId: act.addOffList(db, userId, list_id, { title, note, priceCents: dollars(price) }, bought === false ? "getting" : "bought") })),
+    ({ list_id, title, price, note, bought, also_list_id, with_user_ids }) =>
+      run(() => ok("Added.", { claimId: act.addOffList(db, userId, list_id, { title, note, priceCents: dollars(price), alsoListId: also_list_id, withUserIds: with_user_ids }, bought === false ? "getting" : "bought") })),
   );
 
   server.registerTool(
@@ -329,6 +336,55 @@ export function mcpServer(deps: McpDeps, userId: string): McpServer {
       annotations: write,
     },
     ({ person_id, title, url, price, note }) => run(() => ok("Saved.", { savedId: act.addSaved(db, userId, { forId: person_id, title, url, note, priceCents: dollars(price) }) })),
+  );
+
+  server.registerTool(
+    "update_idea_for_me",
+    {
+      title: "Change a saved idea",
+      description: "Changes an idea you saved just for yourself (its id is in get_shopping, under saved). Only the fields you pass change. price and url null clear them; note \"\" clears the note.",
+      inputSchema: { idea_id: z.string(), title: z.string().optional(), url: z.string().nullable().optional(), price: PRICE.nullable().optional(), note: z.string().optional() },
+      annotations: write,
+    },
+    ({ idea_id, title, url, price, note }) =>
+      run(() => {
+        const idea = savedIdeasOf(db, userId).find((i) => i.id === idea_id);
+        if (!idea) throw new HttpError(404, "That idea isn't here.");
+        act.updateSaved(db, userId, idea_id, {
+          title: title ?? idea.title,
+          url: url === undefined ? idea.url : url,
+          priceCents: price === undefined ? idea.priceCents : dollars(price),
+          note: note ?? idea.note,
+        });
+        return ok("Saved.");
+      }),
+  );
+
+  server.registerTool(
+    "get_saved_idea",
+    {
+      title: "I'll get a saved idea",
+      description:
+        `Turns an idea you saved just for yourself into a gift you're getting, listed under \"Also bought\" on their newest list you can see (they don't see it before the reveal date). The idea is then gone. Refused if they haven't shared a list with you, since there's nowhere to put it. Returns the gift's claim id. ${JOINT}`,
+      inputSchema: { idea_id: z.string(), ...jointInput },
+      annotations: write,
+    },
+    ({ idea_id, also_list_id, with_user_ids }) => run(() => ok("Marked as yours to get.", { claimId: act.getSaved(db, userId, idea_id, { alsoListId: also_list_id, withUserIds: with_user_ids }) })),
+  );
+
+  server.registerTool(
+    "remove_idea_for_me",
+    {
+      title: "Delete a saved idea",
+      description: "Deletes an idea you saved just for yourself. Nobody else ever saw it, so no one is told.",
+      inputSchema: { idea_id: z.string() },
+      annotations: destructive,
+    },
+    ({ idea_id }) =>
+      run(() => {
+        act.removeSaved(db, userId, idea_id);
+        return ok("Deleted.");
+      }),
   );
 
   server.registerTool(

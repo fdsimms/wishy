@@ -159,6 +159,64 @@ describe("Wishy's tools", () => {
     expect(t.mailer.sent.slice(before).map((e) => e.to)).toEqual(["mum@example.com", "mum@example.com"]);
   });
 
+  it("changes and deletes a saved idea, only yours", async () => {
+    const t = await family();
+    const claude = await connectClaude(t, t.mum);
+    const saved = await claude.tool("save_idea_for_me", { person_id: t.frankie.id, title: "Dinner", price: 80, note: "From me" });
+    const id = saved.data.savedId;
+    await claude.tool("update_idea_for_me", { idea_id: id, note: "From me and Dad" });
+    expect((await claude.tool("get_shopping")).data.saved[0]).toMatchObject({ title: "Dinner", priceCents: 8000, note: "From me and Dad" });
+    await claude.tool("update_idea_for_me", { idea_id: id, price: null });
+    expect((await claude.tool("get_shopping")).data.saved[0].priceCents).toBeNull();
+    const other = await connectClaude(t, t.dad);
+    expect((await other.tool("update_idea_for_me", { idea_id: id, title: "Mine now" })).error).toBe(true);
+    expect((await other.tool("remove_idea_for_me", { idea_id: id })).error).toBe(true);
+    expect((await claude.tool("remove_idea_for_me", { idea_id: id })).error).toBe(false);
+    expect((await claude.tool("get_shopping")).data.saved).toEqual([]);
+  });
+
+  it("turns a saved idea into a gift you're getting, and says why when it can't", async () => {
+    const t = await family();
+    const claude = await connectClaude(t, t.mum);
+    const id = (await claude.tool("save_idea_for_me", { person_id: t.frankie.id, title: "Skillet", price: 35 })).data.savedId;
+    const got = await claude.tool("get_saved_idea", { idea_id: id });
+    expect(got.error).toBe(false);
+    const shopping = (await claude.tool("get_shopping")).data;
+    expect(shopping.saved).toEqual([]);
+    expect(shopping.gifts[0]).toMatchObject({ claimId: got.data.claimId, title: "Skillet", priceCents: 3500, status: "getting" });
+    // Dad has no list of his own, so there's nowhere to put a gift for him.
+    const stuck = (await claude.tool("save_idea_for_me", { person_id: t.dad.id, title: "Socks" })).data.savedId;
+    const refused = await claude.tool("get_saved_idea", { idea_id: stuck });
+    expect(refused.error).toBe(true);
+    expect(refused.text).toMatch(/hasn't shared a list with you/);
+    expect((await claude.tool("get_shopping")).data.saved).toHaveLength(1);
+  });
+
+  it("records a gift for two people, split with another giver", async () => {
+    const t = setup();
+    const [mom, dad, kid, sis, other] = ["Mom", "Dad", "Kid", "Sis", "Other"].map((n) => t.person(n));
+    const momList = (await mom.call("POST", "/api/lists", { title: "Christmas 2026", revealOn: "2026-12-26" })).json.id as string;
+    const dadList = (await dad.call("POST", "/api/lists", { title: "Christmas 2026", revealOn: "2026-12-26" })).json.id as string;
+    for (const [owner, list] of [[mom, momList], [dad, dadList]] as const) {
+      for (const who of ["kid", "sis"]) await owner.call("POST", `/api/lists/${list}/invite`, { email: `${who}@example.com` });
+    }
+    const claude = await connectClaude(t, kid);
+    const made = await claude.tool("add_gift_not_on_list", { list_id: momList, also_list_id: dadList, with_user_ids: [sis.id], title: "Dinner", price: 80 });
+    expect(made.error).toBe(false);
+    const gift = (await claude.tool("get_shopping")).data.gifts[0];
+    expect(gift).toMatchObject({ for: { id: mom.id }, alsoFor: { id: dad.id }, with: [{ id: sis.id }], myShareCents: 4000 });
+    // Someone the lists aren't shared with can't be a giver.
+    const refused = await claude.tool("add_gift_not_on_list", { list_id: momList, with_user_ids: [other.id], title: "Candle" });
+    expect(refused.error).toBe(true);
+    expect(refused.text).toMatch(/shared with/);
+    // The same options on a saved idea.
+    const idea = (await claude.tool("save_idea_for_me", { person_id: mom.id, title: "Concert" })).data.savedId;
+    const got = await claude.tool("get_saved_idea", { idea_id: idea, also_list_id: dadList, with_user_ids: [sis.id] });
+    expect(got.error).toBe(false);
+    const concert = (await claude.tool("get_shopping")).data.gifts.find((g: { title: string }) => g.title === "Concert");
+    expect(concert).toMatchObject({ for: { id: mom.id }, alsoFor: { id: dad.id }, with: [{ id: sis.id }] });
+  });
+
   it("changes only the sizes passed", async () => {
     const t = await family();
     const claude = await connectClaude(t, t.frankie);
