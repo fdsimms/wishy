@@ -1,4 +1,4 @@
-// How a person is referred to in emails ("Mom added 4 things to her list"). Everyone starts as "they" until
+// A person's pronouns, for the words Wishy writes about them ("Mom added 4 things to her list"). Everyone starts as "they" until
 // they, or the person who looks after their list, picks another. No dependencies: the server and the app both import this.
 
 export const PRONOUNS = ["they", "she", "he"] as const;

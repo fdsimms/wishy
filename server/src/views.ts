@@ -76,7 +76,7 @@ export function getList(db: DB, id: string): ListRow | undefined {
   return db.prepare("SELECT id, owner_id, title, reveal_on FROM lists WHERE id = ?").get(id) as ListRow | undefined;
 }
 
-/** How emails refer to a person (shared/pronouns.ts). */
+/** A person's pronouns, for the words Wishy writes about them (shared/pronouns.ts). */
 export function pronounsOf(db: DB, userId: string): Pronouns {
   const r = db.prepare("SELECT pronouns FROM users WHERE id = ?").get(userId) as { pronouns: string } | undefined;
   return asPronouns(r?.pronouns);

@@ -196,7 +196,7 @@ export interface ListView {
   occasions: Occasion[];
   /** The list's person's sizes and likes, for anyone getting them a gift. */
   about: About;
-  /** How emails refer to the list's person. Shown in their sizes and likes sheet. */
+  /** The list's person's pronouns. Shown in their sizes and likes sheet. */
   pronouns: Pronouns;
   /**
    * The owner sees everyone it's shared with; a gifter sees the other gifters. Someone who looks after the

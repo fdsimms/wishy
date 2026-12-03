@@ -94,7 +94,7 @@ export function AboutSheet({ personId, name, own, about, pronouns, onSaved, onCl
     >
       <p className="hint">Everyone who can see {own ? "your" : `${name}'s`} list sees this. Leave anything blank.</p>
       <div className="field">
-        <label htmlFor="about-pronouns">{own ? "How emails refer to you" : `How emails refer to ${name}`}</label>
+        <label htmlFor="about-pronouns">{own ? "Your pronouns" : `${name}'s pronouns`}</label>
         <select id="about-pronouns" value={pron} onChange={(e) => setPron(e.target.value as Pronouns)}>
           {PRONOUNS.map((p) => (
             <option key={p} value={p}>
@@ -102,7 +102,7 @@ export function AboutSheet({ personId, name, own, about, pronouns, onSaved, onCl
             </option>
           ))}
         </select>
-        <p className="hint">{own ? "Emails to others say \"added to her list\" or \"his list\" instead of \"their list\"." : `Emails say "her list", "his list" or "their list" about ${name}.`}</p>
+        <p className="hint">{own ? "Wishy uses these when it writes about you, like in emails." : `Wishy uses these when it writes about ${name}, like in emails.`}</p>
       </div>
       <h4 className="about-group">Sizes</h4>
       <div className="about-fields">{ABOUT_FIELDS.filter((f) => f.group === "sizes").map(field)}</div>
