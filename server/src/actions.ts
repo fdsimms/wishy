@@ -5,6 +5,7 @@ import { PICTURE_PATH } from "./pictures.ts";
 import { type ListRow, canEdit, canView, getList, giftableList, isKeeper, ANY_OCCASION, itemSeesGifts, itemVisibleTo, occasionsOf, ownGiftHidden, seesGifts, partnerOf, peopleOf, person, pickSeesGifts, takenQty } from "./views.ts";
 import { announceItem } from "./watching.ts";
 import { currentSeason, listSeason, revealOnForSeason, seasonRevealOn, seasonTitle, titleForSeason } from "./seasons.ts";
+import { asPronouns } from "../../shared/pronouns.ts";
 import { ABOUT_FIELDS, CATEGORIES, CATEGORY_MAX, type ClaimStatus, type Link, type MaybeCategory, type Priority, type Stage } from "../../shared/types.ts";
 
 // ===== input checks =====
@@ -1308,6 +1309,8 @@ export function setAbout(db: DB, userId: string, personId: string, body: Record<
   if (personId !== userId && !isKeeper(db, personId, userId)) throw new HttpError(403, "You can only change what it says about you.");
   const values = ABOUT_FIELDS.map((f) => text(body[f.key], f.label, f.max));
   db.prepare(`UPDATE users SET ${ABOUT_FIELDS.map((f) => `about_${f.key} = ?`).join(", ")} WHERE id = ?`).run(...values, personId);
+  // Left alone when the caller doesn't send it (the MCP's sizes and likes tool), so saving sizes never resets it.
+  if (body.pronouns !== undefined) db.prepare("UPDATE users SET pronouns = ? WHERE id = ?").run(asPronouns(body.pronouns), personId);
 }
 
 // ===== people whose lists others look after =====

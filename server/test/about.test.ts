@@ -15,6 +15,19 @@ describe("sizes and likes", () => {
     expect((await t.stranger.call("GET", "/api/shopping")).json.about).toEqual({});
   });
 
+  it("include how emails refer to a person, which saving sizes alone leaves as it was", async () => {
+    const t = await family();
+    const view = async () => (await t.mum.call("GET", `/api/lists/${t.listId}`)).json.pronouns;
+    expect(await view()).toBe("they");
+    await t.frankie.call("PUT", `/api/people/${t.frankie.id}/about`, { ...ABOUT, pronouns: "she" });
+    expect(await view()).toBe("she");
+    await t.frankie.call("PUT", `/api/people/${t.frankie.id}/about`, ABOUT);
+    expect(await view()).toBe("she");
+    // Anything else falls back to "they".
+    await t.frankie.call("PUT", `/api/people/${t.frankie.id}/about`, { pronouns: "xyz" });
+    expect(await view()).toBe("they");
+  });
+
   it("can't be changed by someone else", async () => {
     const t = await family();
     expect((await t.mum.call("PUT", `/api/people/${t.frankie.id}/about`, ABOUT)).status).toBe(403);

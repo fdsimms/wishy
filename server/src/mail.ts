@@ -1,4 +1,5 @@
 import { INVITE_DAYS, SIGN_IN_MINUTES } from "./auth.ts";
+import { PRONOUN_WORDS, type Pronouns } from "../../shared/pronouns.ts";
 
 export interface Email {
   to: string;
@@ -150,18 +151,19 @@ export function signInEmail(to: string, link: string, code: string): Email {
 // them, short, and with nothing that reads like an advert.
 
 /** `forName`: whose list it is, when the person sharing it looks after it for them (a child's list). */
-export function inviteEmail(to: string, fromName: string, listTitle: string, link: string, home: string, fromEmail?: string, forName?: string): Email {
+export function inviteEmail(to: string, fromName: string, listTitle: string, link: string, home: string, fromEmail?: string, forName?: string, pronouns: Pronouns = "they"): Email {
+  const w = PRONOUN_WORDS[pronouns];
   const whose = forName ? `${forName}'s` : `${fromName}'s`;
   return {
     ...compose(
       to,
       `${fromName} shared a wishlist with you`,
-      forName ? `${fromName} shared ${forName}'s wishlist with you` : `${fromName} shared their wishlist with you`,
+      forName ? `${fromName} shared ${forName}'s wishlist with you` : `${fromName} shared ${w.possessive} wishlist with you`,
       [
         {
           p: forName
             ? `${fromName} shared ${forName}'s list "${listTitle}" with you on Wishy, so you can see what ${forName} would like and say what you're getting.`
-            : `${fromName} shared their list "${listTitle}" with you on Wishy, so you can see what they'd like and say what you're getting.`,
+            : `${fromName} shared ${w.possessive} list "${listTitle}" with you on Wishy, so you can see what ${w.subject}'d like and say what you're getting.`,
         },
         { button: `See ${whose} list`, href: link },
         { p: forName ? `${forName} won't see what you mark as bought. You have a list there too, for what you'd like.` : `${fromName} won't see what you mark as bought. You have a list there too, for what you'd like.` },
@@ -194,14 +196,14 @@ export function takeoverEmail(to: string, fromName: string, link: string, home: 
   };
 }
 
-export function groupInviteEmail(to: string, fromName: string, groupName: string, autoShare: boolean, link: string, home: string, fromEmail?: string): Email {
+export function groupInviteEmail(to: string, fromName: string, groupName: string, autoShare: boolean, link: string, home: string, fromEmail?: string, pronouns: Pronouns = "they"): Email {
   return {
     ...compose(
       to,
       `${fromName} added you to "${groupName}" on Wishy`,
       `${fromName} added you to "${groupName}"`,
       [
-        { p: `${fromName} added you to their group "${groupName}" on Wishy, for sharing Christmas wishlists.` },
+        { p: `${fromName} added you to ${PRONOUN_WORDS[pronouns].possessive} group "${groupName}" on Wishy, for sharing Christmas wishlists.` },
         ...(autoShare ? [{ p: "Everyone in the group can see each other's lists. You'll see theirs right away. They'll see yours once you tap \"Join and share my lists\" on the home screen." }] : []),
         { button: "Open Wishy", href: link },
         { p: "When you mark something as bought on someone's list, only the other people buying for them can see it, never the person it's for." },
@@ -216,20 +218,22 @@ export function groupInviteEmail(to: string, fromName: string, groupName: string
   };
 }
 
-export function listDeletedEmail(to: string, ownerName: string, listTitle: string, gifts: string[], shopping: string): Email {
-  return compose(to, `${ownerName} deleted their list "${listTitle}"`, `${ownerName} deleted their list`, [
-    { p: `${ownerName} deleted their wishlist "${listTitle}" on Wishy, so it's gone from "Your shopping" too. Here's what you'd marked on it, in case you need it:` },
+export function listDeletedEmail(to: string, ownerName: string, listTitle: string, gifts: string[], shopping: string, pronouns: Pronouns = "they"): Email {
+  const their = PRONOUN_WORDS[pronouns].possessive;
+  return compose(to, `${ownerName} deleted ${their} list "${listTitle}"`, `${ownerName} deleted ${their} list`, [
+    { p: `${ownerName} deleted ${their} wishlist "${listTitle}" on Wishy, so it's gone from "Your shopping" too. Here's what you'd marked on it, in case you need it:` },
     { items: gifts },
     { button: "Open Your shopping", href: shopping },
   ]);
 }
 
 /** `kept`: the person's list was looked after by others, and one of them took it off Wishy. */
-export function accountDeletedEmail(to: string, ownerName: string, lists: { list: string; gifts: string[] }[], shopping: string, kept = false): Email {
+export function accountDeletedEmail(to: string, ownerName: string, lists: { list: string; gifts: string[] }[], shopping: string, kept = false, pronouns: Pronouns = "they"): Email {
+  const their = PRONOUN_WORDS[pronouns].possessive;
   const several = lists.length > 1;
   const gone = `${several ? "s are" : " is"} gone, and the gifts you'd marked on ${several ? "them" : "it"} are gone from "Your shopping". Here's what they were, in case you need them:`;
-  return compose(to, kept ? `${ownerName}'s wishlist was taken off Wishy` : `${ownerName} deleted their Wishy account`, kept ? `${ownerName}'s list is gone` : `${ownerName} deleted their account`, [
-    { p: kept ? `${ownerName}'s wishlist was taken off Wishy by the person who looked after it, so the list${gone}` : `${ownerName} deleted their Wishy account, so their wishlist${gone}` },
+  return compose(to, kept ? `${ownerName}'s wishlist was taken off Wishy` : `${ownerName} deleted ${their} Wishy account`, kept ? `${ownerName}'s list is gone` : `${ownerName} deleted ${their} account`, [
+    { p: kept ? `${ownerName}'s wishlist was taken off Wishy by the person who looked after it, so the list${gone}` : `${ownerName} deleted ${their} Wishy account, so ${their} wishlist${gone}` },
     { items: lists.flatMap((l) => l.gifts.map((g) => (several ? `${g} (on "${l.list}")` : g))) },
     { button: "Open Your shopping", href: shopping },
   ]);
@@ -286,29 +290,31 @@ export function notBoughtEmail(to: string, gifts: { title: string; for: string }
   ]);
 }
 
-export function itemChangedEmail(to: string, ownerName: string, itemTitle: string, removed: boolean, link: string): Email {
+export function itemChangedEmail(to: string, ownerName: string, itemTitle: string, removed: boolean, link: string, pronouns: Pronouns = "they"): Email {
+  const their = PRONOUN_WORDS[pronouns].possessive;
   return removed
-    ? compose(to, `${ownerName} took "${itemTitle}" off their list`, `${ownerName} took something off their list`, [
-        { p: `${ownerName} removed "${itemTitle}" from their wishlist. You'd marked it as a gift you're getting, so you may want to cancel or return it.` },
+    ? compose(to, `${ownerName} took "${itemTitle}" off ${their} list`, `${ownerName} took something off ${their} list`, [
+        { p: `${ownerName} removed "${itemTitle}" from ${their} wishlist. You'd marked it as a gift you're getting, so you may want to cancel or return it.` },
         { button: "Open Your shopping", href: link },
       ])
-    : compose(to, `${ownerName} changed "${itemTitle}" on their list`, `${ownerName} changed something on their list`, [
+    : compose(to, `${ownerName} changed "${itemTitle}" on ${their} list`, `${ownerName} changed something on ${their} list`, [
         { p: `${ownerName} edited "${itemTitle}", which you've marked as a gift you're getting. Check the size, color or link before you buy or wrap it.` },
         { button: `Open ${ownerName}'s list`, href: link },
       ]);
 }
 
 /** Tells someone watching a list what went on it. Never mentions who is getting what: only what the owner added. */
-export function newItemsEmail(to: string, ownerName: string, listTitle: string, titles: string[], link: string): Email {
+export function newItemsEmail(to: string, ownerName: string, listTitle: string, titles: string[], link: string, pronouns: Pronouns = "they"): Email {
+  const their = PRONOUN_WORDS[pronouns].possessive;
   const shown = titles.slice(0, 10);
   const more = titles.length - shown.length;
   const one = titles.length === 1;
   return compose(
     to,
-    one ? `${ownerName} added "${titles[0]}" to their list` : `${ownerName} added ${titles.length} things to their list`,
-    `${ownerName} added to their list`,
+    one ? `${ownerName} added "${titles[0]}" to ${their} list` : `${ownerName} added ${titles.length} things to ${their} list`,
+    `${ownerName} added to ${their} list`,
     [
-      { p: `${ownerName} added ${one ? "something" : `${titles.length} things`} to their list "${listTitle}" on Wishy:` },
+      { p: `${ownerName} added ${one ? "something" : `${titles.length} things`} to ${their} list "${listTitle}" on Wishy:` },
       { items: more > 0 ? [...shown, `and ${more} more`] : shown },
       { button: `Open ${ownerName}'s list`, href: link },
       { note: "You're getting this because you asked to hear about new things on this list. Open the list to stop these emails, or to say you're done buying." },

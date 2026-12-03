@@ -15,6 +15,17 @@ describe("emails", () => {
     expect(listDeletedEmail("a@example.com", "Frankie", "Xmas", ["Socks", "Scarf"], link).html).toContain("<li>Socks</li><li>Scarf</li>");
   });
 
+  it("refer to the list's person as they, she or he", () => {
+    const link = "https://frankiesimms.com/wishy/#/list/1";
+    expect(itemChangedEmail("a@example.com", "Mom", "Socks", true, link).subject).toBe('Mom took "Socks" off their list');
+    expect(itemChangedEmail("a@example.com", "Mom", "Socks", true, link, "she").subject).toBe('Mom took "Socks" off her list');
+    expect(itemChangedEmail("a@example.com", "Dad", "Socks", false, link, "he").subject).toBe('Dad changed "Socks" on his list');
+    expect(listDeletedEmail("a@example.com", "Mom", "Xmas", [], link, "she").text).toContain("Mom deleted her wishlist");
+    const invite = inviteEmail("a@example.com", "Dad", "Xmas", link, "https://x/", undefined, undefined, "he");
+    expect(invite.text).toContain("Dad shared his list");
+    expect(invite.text).toContain("what he'd like");
+  });
+
   it("never put what people typed into the HTML as HTML", () => {
     const mail = itemChangedEmail("mum@example.com", '<img src=x onerror="alert(1)">', 'Socks & "things"', false, "https://frankiesimms.com/wishy/#/list/1");
     expect(mail.html).not.toContain("<img");

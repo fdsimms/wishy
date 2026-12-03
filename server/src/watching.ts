@@ -1,6 +1,6 @@
 import type { DB } from "./db.ts";
 import { type Mailer, newItemsEmail } from "./mail.ts";
-import { getList, canView, itemVisibleTo, person } from "./views.ts";
+import { getList, canView, itemVisibleTo, person, pronounsOf } from "./views.ts";
 
 // Two private things a gifter can say about a list: "email me when new things go on it" and "I'm done
 // buying for them". Only that person ever sees either (the owner never does, and neither do the other
@@ -43,7 +43,7 @@ export async function sendNewItemNotices(db: DB, mailer: Mailer, opts: { now: Da
       for (const w of watchers) {
         if (w.user_id === list.owner_id || !canView(db, list, w.user_id)) continue;
         const titles = news.filter((n) => n.listed_at >= w.watching_since && itemVisibleTo(db, n.item_id, w.user_id, list.owner_id)).map((n) => n.title);
-        if (titles.length) emails.push(newItemsEmail(w.email, person(db, list.owner_id).name, list.title, titles, `${opts.webUrl}#/list/${list_id}`));
+        if (titles.length) emails.push(newItemsEmail(w.email, person(db, list.owner_id).name, list.title, titles, `${opts.webUrl}#/list/${list_id}`, pronounsOf(db, list.owner_id)));
       }
     }
     db.prepare("DELETE FROM item_news WHERE list_id = ?").run(list_id);

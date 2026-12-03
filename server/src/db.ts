@@ -445,6 +445,10 @@ const MIGRATIONS: (string | ((db: DB) => void))[] = [
   ALTER TABLE ideas ADD COLUMN price_cents INTEGER;
   ALTER TABLE ideas ADD COLUMN note TEXT NOT NULL DEFAULT '';
   `,
+  // How emails refer to a person: 'they', 'she' or 'he'. See shared/pronouns.ts.
+  `
+  ALTER TABLE users ADD COLUMN pronouns TEXT NOT NULL DEFAULT 'they';
+  `,
 ];
 
 export function openDb(path: string): DB {
