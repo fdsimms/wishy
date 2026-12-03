@@ -567,9 +567,9 @@ export function ListScreen({ id, share }: { id: string; share?: boolean }) {
 
       {gifter && (
         <div className="section no-print">
-          <h2>Not on the list</h2>
+          <h2>Not on the list (hidden from {ownerName})</h2>
           <div className="group">
-            <RowButton icon="gift" title="Add a gift that's not on the list" sub={`So nobody else buys the same thing. ${ownerName} won't see it.`} onClick={() => setSheet({ kind: "offlist" })} />
+            <RowButton icon="gift" title="Add a gift that's not on the list" sub="So nobody else buys the same thing." onClick={() => setSheet({ kind: "offlist" })} />
             <RowButton icon="lightbulb" title="Suggest an idea" sub={`Everyone but ${ownerName} will see it.`} onClick={() => setSheet({ kind: "idea" })} />
             <RowButton icon="lock" title="Save an idea just for me" sub={'Only you will see it. It shows on this page and in "Your shopping".'} onClick={() => setSheet({ kind: "saved" })} />
           </div>
@@ -829,7 +829,7 @@ function Comments({ comments, newIds, ownerName, listId, run }: { comments: Comm
   };
   return (
     <div className="section" id="comments">
-      <h2>Comments</h2>
+      <h2>Comments (hidden from {ownerName})</h2>
       {comments.length > 0 && (
         <div className="card">
           {comments.map((c) => (
@@ -853,7 +853,7 @@ function Comments({ comments, newIds, ownerName, listId, run }: { comments: Comm
       )}
       <form className="field" onSubmit={post}>
         <label htmlFor="comment-body">Add a comment</label>
-        <span className="hint">Plan with the others here, like who's splitting a gift. {ownerName} won't see comments.</span>
+        {comments.length === 0 && <span className="hint">Plan with the others here, like who's splitting a gift.</span>}
         {error && <p className="error">{error}</p>}
         <textarea id="comment-body" value={body} onChange={(e) => setBody(e.target.value)} placeholder={`Everyone but ${ownerName} will see this`} />
         <button className="btn primary start" disabled={sending}>
