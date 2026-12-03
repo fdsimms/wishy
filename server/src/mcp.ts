@@ -332,6 +332,43 @@ export function mcpServer(deps: McpDeps, userId: string): McpServer {
   );
 
   server.registerTool(
+    "update_idea_for_me",
+    {
+      title: "Change a saved idea",
+      description: "Changes an idea you saved just for yourself (its id is in get_shopping, under saved). Only the fields you pass change. price and url null clear them; note \"\" clears the note.",
+      inputSchema: { idea_id: z.string(), title: z.string().optional(), url: z.string().nullable().optional(), price: PRICE.nullable().optional(), note: z.string().optional() },
+      annotations: write,
+    },
+    ({ idea_id, title, url, price, note }) =>
+      run(() => {
+        const idea = savedIdeasOf(db, userId).find((i) => i.id === idea_id);
+        if (!idea) throw new HttpError(404, "That idea isn't here.");
+        act.updateSaved(db, userId, idea_id, {
+          title: title ?? idea.title,
+          url: url === undefined ? idea.url : url,
+          priceCents: price === undefined ? idea.priceCents : dollars(price),
+          note: note ?? idea.note,
+        });
+        return ok("Saved.");
+      }),
+  );
+
+  server.registerTool(
+    "remove_idea_for_me",
+    {
+      title: "Delete a saved idea",
+      description: "Deletes an idea you saved just for yourself. Nobody else ever saw it, so no one is told.",
+      inputSchema: { idea_id: z.string() },
+      annotations: destructive,
+    },
+    ({ idea_id }) =>
+      run(() => {
+        act.removeSaved(db, userId, idea_id);
+        return ok("Deleted.");
+      }),
+  );
+
+  server.registerTool(
     "add_comment",
     {
       title: "Comment",

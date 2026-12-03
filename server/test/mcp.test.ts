@@ -159,6 +159,22 @@ describe("Wishy's tools", () => {
     expect(t.mailer.sent.slice(before).map((e) => e.to)).toEqual(["mum@example.com", "mum@example.com"]);
   });
 
+  it("changes and deletes a saved idea, only yours", async () => {
+    const t = await family();
+    const claude = await connectClaude(t, t.mum);
+    const saved = await claude.tool("save_idea_for_me", { person_id: t.frankie.id, title: "Dinner", price: 80, note: "From me" });
+    const id = saved.data.savedId;
+    await claude.tool("update_idea_for_me", { idea_id: id, note: "From me and Dad" });
+    expect((await claude.tool("get_shopping")).data.saved[0]).toMatchObject({ title: "Dinner", priceCents: 8000, note: "From me and Dad" });
+    await claude.tool("update_idea_for_me", { idea_id: id, price: null });
+    expect((await claude.tool("get_shopping")).data.saved[0].priceCents).toBeNull();
+    const other = await connectClaude(t, t.dad);
+    expect((await other.tool("update_idea_for_me", { idea_id: id, title: "Mine now" })).error).toBe(true);
+    expect((await other.tool("remove_idea_for_me", { idea_id: id })).error).toBe(true);
+    expect((await claude.tool("remove_idea_for_me", { idea_id: id })).error).toBe(false);
+    expect((await claude.tool("get_shopping")).data.saved).toEqual([]);
+  });
+
   it("changes only the sizes passed", async () => {
     const t = await family();
     const claude = await connectClaude(t, t.frankie);
