@@ -175,6 +175,23 @@ describe("Wishy's tools", () => {
     expect((await claude.tool("get_shopping")).data.saved).toEqual([]);
   });
 
+  it("turns a saved idea into a gift you're getting, and says why when it can't", async () => {
+    const t = await family();
+    const claude = await connectClaude(t, t.mum);
+    const id = (await claude.tool("save_idea_for_me", { person_id: t.frankie.id, title: "Skillet", price: 35 })).data.savedId;
+    const got = await claude.tool("get_saved_idea", { idea_id: id });
+    expect(got.error).toBe(false);
+    const shopping = (await claude.tool("get_shopping")).data;
+    expect(shopping.saved).toEqual([]);
+    expect(shopping.gifts[0]).toMatchObject({ claimId: got.data.claimId, title: "Skillet", priceCents: 3500, status: "getting" });
+    // Dad has no list of his own, so there's nowhere to put a gift for him.
+    const stuck = (await claude.tool("save_idea_for_me", { person_id: t.dad.id, title: "Socks" })).data.savedId;
+    const refused = await claude.tool("get_saved_idea", { idea_id: stuck });
+    expect(refused.error).toBe(true);
+    expect(refused.text).toMatch(/hasn't shared a list with you/);
+    expect((await claude.tool("get_shopping")).data.saved).toHaveLength(1);
+  });
+
   it("changes only the sizes passed", async () => {
     const t = await family();
     const claude = await connectClaude(t, t.frankie);

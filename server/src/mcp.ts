@@ -354,6 +354,18 @@ export function mcpServer(deps: McpDeps, userId: string): McpServer {
   );
 
   server.registerTool(
+    "get_saved_idea",
+    {
+      title: "I'll get a saved idea",
+      description:
+        "Turns an idea you saved just for yourself into a gift you're getting, listed under \"Also bought\" on their newest list you can see (they don't see it before the reveal date). The idea is then gone. Refused if they haven't shared a list with you, since there's nowhere to put it. Returns the gift's claim id.",
+      inputSchema: { idea_id: z.string() },
+      annotations: write,
+    },
+    ({ idea_id }) => run(() => ok("Marked as yours to get.", { claimId: act.getSaved(db, userId, idea_id) })),
+  );
+
+  server.registerTool(
     "remove_idea_for_me",
     {
       title: "Delete a saved idea",
