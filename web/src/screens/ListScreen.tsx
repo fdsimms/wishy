@@ -542,6 +542,7 @@ export function ListScreen({ id, share }: { id: string; share?: boolean }) {
                       d.title
                     )}
                   </div>
+                  {(d.priceCents != null || d.note) && <div className="by">{[d.priceCents != null ? money(d.priceCents) : "", d.note].filter(Boolean).join(" · ")}</div>}
                   <div className="by">Suggested by {d.mine ? "you" : d.suggestedBy.name}</div>
                 </div>
                 {gifter && (

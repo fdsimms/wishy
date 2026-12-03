@@ -795,11 +795,13 @@ export function addIdea(db: DB, userId: string, listId: string, body: Record<str
   giftingList(db, listId, userId);
   const [link] = cleanLinks(body.url ? [body.url] : []);
   const id = newId();
-  db.prepare("INSERT INTO ideas (id, list_id, title, url, suggested_by, created_at) VALUES (?, ?, ?, ?, ?, ?)").run(
+  db.prepare("INSERT INTO ideas (id, list_id, title, url, price_cents, note, suggested_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)").run(
     id,
     listId,
     text(body.title, "The idea", 120, true),
     link?.url ?? "",
+    cents(body.priceCents),
+    text(body.note, "The note", 300),
     userId,
     now(),
   );
@@ -807,8 +809,8 @@ export function addIdea(db: DB, userId: string, listId: string, body: Record<str
 }
 
 function ideaRow(db: DB, ideaId: string) {
-  const d = db.prepare("SELECT id, list_id, title, url, suggested_by FROM ideas WHERE id = ?").get(ideaId) as
-    | { id: string; list_id: string; title: string; url: string; suggested_by: string }
+  const d = db.prepare("SELECT id, list_id, title, url, price_cents, note, suggested_by FROM ideas WHERE id = ?").get(ideaId) as
+    | { id: string; list_id: string; title: string; url: string; price_cents: number | null; note: string; suggested_by: string }
     | undefined;
   if (!d) throw new HttpError(404, "That idea isn't there anymore. Someone may have just taken it.");
   return d;
@@ -825,7 +827,7 @@ export function removeIdea(db: DB, userId: string, ideaId: string) {
 export function takeIdea(db: DB, userId: string, ideaId: string) {
   return tx(db, () => {
     const d = ideaRow(db, ideaId);
-    const id = addOffList(db, userId, d.list_id, { title: d.title }, "getting");
+    const id = addOffList(db, userId, d.list_id, { title: d.title, priceCents: d.price_cents, note: d.note }, "getting");
     db.prepare("DELETE FROM ideas WHERE id = ?").run(ideaId);
     return id;
   });

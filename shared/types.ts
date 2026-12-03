@@ -132,6 +132,8 @@ export interface Idea {
   id: string;
   title: string;
   url: string;
+  priceCents: number | null;
+  note: string;
   suggestedBy: Person;
   mine: boolean;
 }

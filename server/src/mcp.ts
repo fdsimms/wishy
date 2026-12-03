@@ -321,10 +321,10 @@ export function mcpServer(deps: McpDeps, userId: string): McpServer {
     {
       title: "Suggest an idea",
       description: "Shares a gift idea on someone's list with the other people giving to them. The list's owner never sees it before the reveal date.",
-      inputSchema: { list_id: z.string(), title: z.string(), url: z.string().optional() },
+      inputSchema: { list_id: z.string(), title: z.string(), url: z.string().optional(), price: z.number().optional(), note: z.string().optional() },
       annotations: write,
     },
-    ({ list_id, title, url }) => run(() => ok("Suggested.", { ideaId: act.addIdea(db, userId, list_id, { title, url }) })),
+    ({ list_id, title, url, price, note }) => run(() => ok("Suggested.", { ideaId: act.addIdea(db, userId, list_id, { title, url, priceCents: dollars(price), note }) })),
   );
 
   server.registerTool(

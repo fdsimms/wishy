@@ -330,13 +330,15 @@ export function listView(db: DB, list: ListRow, viewerId: string, today: string)
         const alsoFor = c.also_list_id ? (c.also_list_id === list.id ? hostOwnerOf(db, c.id) : getList(db, c.also_list_id)?.owner_id) : undefined;
         return { id: c.id, title: c.title ?? "", priceCents: claim.mine ? c.price_cents : null, ...(claim.mine ? { paidCents: c.paid_cents } : {}), note: c.note, givers: claim.givers, status: c.status, mine: claim.mine, ...(alsoFor ? { alsoFor: person(db, alsoFor) } : {}), ...(isOwner ? { thanked: !!c.thanked_at } : {}) };
       });
-    const ideaRows = db.prepare("SELECT id, title, url, suggested_by FROM ideas WHERE list_id = ? ORDER BY created_at, rowid").all(list.id) as {
+    const ideaRows = db.prepare("SELECT id, title, url, price_cents, note, suggested_by FROM ideas WHERE list_id = ? ORDER BY created_at, rowid").all(list.id) as {
       id: string;
       title: string;
       url: string;
+      price_cents: number | null;
+      note: string;
       suggested_by: string;
     }[];
-    view.ideas = ideaRows.map((d): Idea => ({ id: d.id, title: d.title, url: d.url, suggestedBy: person(db, d.suggested_by), mine: d.suggested_by === viewerId }));
+    view.ideas = ideaRows.map((d): Idea => ({ id: d.id, title: d.title, url: d.url, priceCents: d.price_cents, note: d.note, suggestedBy: person(db, d.suggested_by), mine: d.suggested_by === viewerId }));
   }
   // What this viewer keeps for themselves about the owner. Never the owner's own view: the query is the viewer's ideas about the owner.
   if (!isOwner) view.saved = savedIdeasOf(db, viewerId, list.owner_id);

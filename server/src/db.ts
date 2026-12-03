@@ -440,6 +440,11 @@ const MIGRATIONS: (string | ((db: DB) => void))[] = [
       }
     }
   },
+  // An idea can carry a price and a note, which "I'll get this" passes on to the gift it becomes.
+  `
+  ALTER TABLE ideas ADD COLUMN price_cents INTEGER;
+  ALTER TABLE ideas ADD COLUMN note TEXT NOT NULL DEFAULT '';
+  `,
 ];
 
 export function openDb(path: string): DB {
