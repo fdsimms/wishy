@@ -132,6 +132,14 @@ describe("gifts not on the list and ideas", () => {
     expect(after.ideas).toEqual([]);
     expect(after.offList[0]).toMatchObject({ title: "Bike lights", status: "getting", mine: true });
   });
+
+  it("keeps an idea's price and note, and passes them to the gift it becomes", async () => {
+    const t = await family();
+    const { json } = await t.dad.call("POST", `/api/lists/${t.listId}/ideas`, { title: "Bike lights", priceCents: 2500, note: "The USB ones" });
+    expect(json.ideas[0]).toMatchObject({ priceCents: 2500, note: "The USB ones" });
+    const { json: after } = await t.mum.call("POST", `/api/ideas/${json.ideas[0].id}/take`);
+    expect(after.offList[0]).toMatchObject({ title: "Bike lights", priceCents: 2500, note: "The USB ones" });
+  });
 });
 
 describe("items", () => {

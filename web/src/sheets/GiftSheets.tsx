@@ -88,11 +88,15 @@ export function IdeaSheet({ view, onSaved, onClose }: { view: ListView; onSaved:
   const toast = useToast();
   const [title, setTitle] = useState("");
   const [url, setUrl] = useState("");
+  const [price, setPrice] = useState("");
+  const [note, setNote] = useState("");
   const [error, setError] = useState("");
   const save = async () => {
     if (!filledIn(title, "idea-title", "Type your idea first.", setError)) return;
+    const priceCents = parsePrice(price);
+    if (priceCents === undefined) return setError("That doesn't look like a price. Try 30 or 29.99.");
     try {
-      onSaved(await api<ListView>("POST", `/api/lists/${view.id}/ideas`, { title, url }));
+      onSaved(await api<ListView>("POST", `/api/lists/${view.id}/ideas`, { title, url, priceCents, note }));
       toast("Idea saved");
       onClose();
     } catch (e) {
@@ -119,6 +123,14 @@ export function IdeaSheet({ view, onSaved, onClose }: { view: ListView; onSaved:
       <div className="field">
         <label htmlFor="idea-url">Link</label>
         <input id="idea-url" value={url} onChange={(e) => setUrl(e.target.value)} inputMode="url" placeholder="Optional" />
+      </div>
+      <div className="field">
+        <label htmlFor="idea-price">Price</label>
+        <PriceInput id="idea-price" value={price} onChange={setPrice} placeholder="Optional" />
+      </div>
+      <div className="field">
+        <label htmlFor="idea-note">Notes</label>
+        <textarea id="idea-note" value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. Size medium, or the blue one" />
       </div>
       {error && <p className="error">{error}</p>}
     </Sheet>
