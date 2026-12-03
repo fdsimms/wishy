@@ -393,7 +393,7 @@ function Countdown({ shopping }: { shopping: boolean }) {
   const days = daysUntilChristmas();
   const [big, line, sub] =
     days > 0
-      ? [String(days), `${days === 1 ? "day" : "days"} until Christmas`, shopping ? "Time to get shopping." : "Time to make your list."]
+      ? [String(days), `${days === 1 ? "day" : "days"} until Christmas`, shopping ? null : "Time to make your list."]
       : days === 0
         ? [<Icon key="i" name="gift" size={44} />, "Merry Christmas!", "Enjoy the day."]
         : [<Icon key="i" name="gift" size={44} />, "Hope you had a good Christmas.", "Open your list to see who got you what."];
