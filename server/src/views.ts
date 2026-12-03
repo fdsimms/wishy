@@ -1,5 +1,6 @@
 import type { DB } from "./db.ts";
 import { currentSeason, listSeason } from "./seasons.ts";
+import { asPronouns, type Pronouns } from "../../shared/pronouns.ts";
 import { ABOUT_FIELDS, type About, type Partner, type BuyingStatus, type Budget, type Claim, type Comment, type Group, type HomeView, type Idea, type Item, type Link, type ListView, type OffListGift, type Occasion, type Person, type Priority, type SavedIdea, type ShoppingGift, type Stage, type ClaimStatus, type MaybeCategory } from "../../shared/types.ts";
 
 export interface ListRow {
@@ -73,6 +74,12 @@ export function occasionsOf(db: DB, listId: string): Occasion[] {
 
 export function getList(db: DB, id: string): ListRow | undefined {
   return db.prepare("SELECT id, owner_id, title, reveal_on FROM lists WHERE id = ?").get(id) as ListRow | undefined;
+}
+
+/** A person's pronouns, for the words Wishy writes about them (shared/pronouns.ts). */
+export function pronounsOf(db: DB, userId: string): Pronouns {
+  const r = db.prepare("SELECT pronouns FROM users WHERE id = ?").get(userId) as { pronouns: string } | undefined;
+  return asPronouns(r?.pronouns);
 }
 
 /** A person's sizes and likes. */
@@ -292,6 +299,7 @@ export function listView(db: DB, list: ListRow, viewerId: string, today: string)
     ownerGroups: isOwner ? [] : sharedGroupNames(db, viewerId, list.owner_id),
     items,
     about: aboutOf(db, list.owner_id),
+    pronouns: pronounsOf(db, list.owner_id),
   };
   if (edits) {
     const pair = partnerOf(db, list.owner_id);

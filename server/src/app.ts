@@ -7,7 +7,7 @@ import { HttpError } from "./errors.ts";
 import { type Mailer, drawEmail, accountDeletedEmail, groupInviteEmail, inviteEmail, itemChangedEmail, listDeletedEmail, signInEmail, takeoverEmail } from "./mail.ts";
 import * as auth from "./auth.ts";
 import * as act from "./actions.ts";
-import { aboutsFor, giftableList, getList, canView, budgetsOf, groupsOf, homeView, listView, partnerOf, peopleOf, person, savedIdeasOf, shoppingView, todayIn } from "./views.ts";
+import { aboutsFor, giftableList, getList, canView, budgetsOf, groupsOf, homeView, listView, partnerOf, peopleOf, person, pronounsOf, savedIdeasOf, shoppingView, todayIn } from "./views.ts";
 import { fetchPreview } from "./preview.ts";
 import { MAX_PICTURE_BYTES, addPicture, pictureFor } from "./pictures.ts";
 import { currentSeason } from "./seasons.ts";
@@ -198,8 +198,9 @@ export function createApp(db: DB, mailer: Mailer, config: Config) {
     if ((await body(c)).confirm !== true) throw new HttpError(400, "Confirm that you want to delete your account.");
     const u = me(c);
     const name = u.name || u.email.split("@")[0];
+    const pronouns = pronounsOf(db, u.id);
     const told = act.deleteAccount(db, u.id);
-    for (const [email, lists] of told) sendQuietly(accountDeletedEmail(email, name, lists, linkTo("shopping")));
+    for (const [email, lists] of told) sendQuietly(accountDeletedEmail(email, name, lists, linkTo("shopping"), false, pronouns));
     deleteCookie(c, COOKIE, { path: "/", secure: config.secureCookies });
     // Says nothing about whether anyone had marked gifts on their lists.
     return c.json({ ok: true });
@@ -244,7 +245,7 @@ export function createApp(db: DB, mailer: Mailer, config: Config) {
     act.addGroupMember(db, owner.id, group.id, user.id);
     const { token } = auth.issueLoginToken(db, user.id, now(), auth.INVITE_DAYS * 86400_000, me(c).id);
     try {
-      await mailer.send(groupInviteEmail(email, owner.name || owner.email, group.name, !!group.auto_share, linkTo(`signin/${token}`), config.webUrl, owner.email));
+      await mailer.send(groupInviteEmail(email, owner.name || owner.email, group.name, !!group.auto_share, linkTo(`signin/${token}`), config.webUrl, owner.email, pronounsOf(db, owner.id)));
     } catch (e) {
       console.error("Couldn't send a group invite:", e);
       throw new HttpError(502, `${email} is in the group, but the email didn't send. Ask them to sign in at ${config.webUrl} with that address.`);
@@ -336,7 +337,7 @@ export function createApp(db: DB, mailer: Mailer, config: Config) {
     const { list, giftsByEmail } = act.deleteList(db, me(c).id, c.req.param("id"));
     // The list's person, who may not be the one deleting it (someone who looks after it).
     const name = person(db, list.owner_id).name;
-    for (const [email, gifts] of giftsByEmail) sendQuietly(listDeletedEmail(email, name, list.title, gifts, linkTo("shopping")));
+    for (const [email, gifts] of giftsByEmail) sendQuietly(listDeletedEmail(email, name, list.title, gifts, linkTo("shopping"), pronounsOf(db, list.owner_id)));
     // Says nothing about whether anyone had marked gifts: the owner mustn't learn that.
     return c.json({ ok: true });
   });
@@ -358,7 +359,7 @@ export function createApp(db: DB, mailer: Mailer, config: Config) {
     const { token } = auth.issueLoginToken(db, user.id, now(), auth.INVITE_DAYS * 86400_000, me(c).id);
     try {
       const forName = list.owner_id === owner.id ? undefined : person(db, list.owner_id).name;
-      await mailer.send(inviteEmail(email, owner.name || owner.email, list.title, linkTo(`signin/${token}/${list.id}`), config.webUrl, owner.email, forName));
+      await mailer.send(inviteEmail(email, owner.name || owner.email, list.title, linkTo(`signin/${token}/${list.id}`), config.webUrl, owner.email, forName, pronounsOf(db, owner.id)));
     } catch (e) {
       console.error("Couldn't send an invite:", e);
       throw new HttpError(502, `Your list is shared with ${email}, but the email didn't send. Ask them to sign in at ${config.webUrl} with that address.`);
@@ -436,16 +437,17 @@ export function createApp(db: DB, mailer: Mailer, config: Config) {
   /** The name of the person whose list it is, for emails about it. */
   const giftableListFor = (giver: string, receiver: string) => giftableList(db, giver, receiver);
   const ownerName = (listId: string) => person(db, getList(db, listId)!.owner_id).name;
+  const ownerPronouns = (listId: string) => pronounsOf(db, getList(db, listId)!.owner_id);
 
   // Whoever is getting an item hears that it changed, or came off the list for them. The MCP's item tools send these too.
   const afterItemChange = ({ item, claimers, dropped }: ReturnType<typeof act.updateItem>) => {
     const gone = new Set(dropped.map((u) => u.id));
     for (const u of claimers) {
-      sendQuietly(gone.has(u.id) ? itemChangedEmail(u.email, ownerName(item.list_id), item.title, true, linkTo("shopping")) : itemChangedEmail(u.email, ownerName(item.list_id), item.title, false, linkTo(`list/${[item.list_id, item.also_list_id].find((id) => id && canView(db, getList(db, id)!, u.id)) ?? item.list_id}`)));
+      sendQuietly(gone.has(u.id) ? itemChangedEmail(u.email, ownerName(item.list_id), item.title, true, linkTo("shopping"), ownerPronouns(item.list_id)) : itemChangedEmail(u.email, ownerName(item.list_id), item.title, false, linkTo(`list/${[item.list_id, item.also_list_id].find((id) => id && canView(db, getList(db, id)!, u.id)) ?? item.list_id}`), ownerPronouns(item.list_id)));
     }
   };
   const afterItemRemoved = ({ item, claimers }: ReturnType<typeof act.removeItem>) => {
-    for (const u of claimers) sendQuietly(itemChangedEmail(u.email, ownerName(item.list_id), item.title, true, linkTo("shopping")));
+    for (const u of claimers) sendQuietly(itemChangedEmail(u.email, ownerName(item.list_id), item.title, true, linkTo("shopping"), ownerPronouns(item.list_id)));
   };
 
   app.patch("/api/items/:id", async (c) => {

@@ -45,8 +45,8 @@ describe("taking the tracking out of a link", () => {
     const path = `${process.env.TMPDIR ?? "/tmp"}/wishy-tracking-${process.pid}.db`;
     t.db.exec(`VACUUM INTO '${path}'`);
     const old = new DatabaseSync(path);
-    old.exec("ALTER TABLE ideas DROP COLUMN price_cents; ALTER TABLE ideas DROP COLUMN note;");
-    old.exec(`PRAGMA user_version = ${user_version - 2}`);
+    old.exec("ALTER TABLE users DROP COLUMN pronouns; ALTER TABLE ideas DROP COLUMN price_cents; ALTER TABLE ideas DROP COLUMN note;");
+    old.exec(`PRAGMA user_version = ${user_version - 3}`);
     old.close();
     const again = openDb(path);
     const row = again.prepare("SELECT links FROM items WHERE id = ?").get(t.itemId) as { links: string };

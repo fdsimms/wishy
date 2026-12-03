@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { PRONOUNS, PRONOUN_LABELS, type Pronouns } from "../../../shared/pronouns.ts";
 import { ABOUT_FIELDS, type About, type AboutKey } from "../../../shared/types.ts";
 import { api, errorText } from "../api.ts";
 import { Sheet, useToast } from "../ui.tsx";
@@ -55,9 +56,10 @@ export function AboutCard({ about, name, own, editable, onEdit }: { about: About
   );
 }
 
-export function AboutSheet({ personId, name, own, about, onSaved, onClose }: { personId: string; name: string; own: boolean; about: About; onSaved: () => void; onClose: () => void }) {
+export function AboutSheet({ personId, name, own, about, pronouns, onSaved, onClose }: { personId: string; name: string; own: boolean; about: About; pronouns: Pronouns; onSaved: () => void; onClose: () => void }) {
   const toast = useToast();
   const [value, setValue] = useState<About>(about);
+  const [pron, setPron] = useState<Pronouns>(pronouns);
   const [error, setError] = useState("");
   const set = (key: AboutKey) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setValue({ ...value, [key]: e.target.value });
   const field = (f: (typeof ABOUT_FIELDS)[number]) => (
@@ -72,7 +74,7 @@ export function AboutSheet({ personId, name, own, about, onSaved, onClose }: { p
   );
   const save = async () => {
     try {
-      await api("PUT", `/api/people/${personId}/about`, value);
+      await api("PUT", `/api/people/${personId}/about`, { ...value, pronouns: pron });
       toast("Saved");
       onSaved();
       onClose();
@@ -91,6 +93,17 @@ export function AboutSheet({ personId, name, own, about, onSaved, onClose }: { p
       }
     >
       <p className="hint">Everyone who can see {own ? "your" : `${name}'s`} list sees this. Leave anything blank.</p>
+      <div className="field">
+        <label htmlFor="about-pronouns">{own ? "Your pronouns" : `${name}'s pronouns`}</label>
+        <select id="about-pronouns" value={pron} onChange={(e) => setPron(e.target.value as Pronouns)}>
+          {PRONOUNS.map((p) => (
+            <option key={p} value={p}>
+              {PRONOUN_LABELS[p]}
+            </option>
+          ))}
+        </select>
+        <p className="hint">{own ? "Wishy uses these when it writes about you, like in emails." : `Wishy uses these when it writes about ${name}, like in emails.`}</p>
+      </div>
       <h4 className="about-group">Sizes</h4>
       <div className="about-fields">{ABOUT_FIELDS.filter((f) => f.group === "sizes").map(field)}</div>
       <h4 className="about-group">Likes</h4>

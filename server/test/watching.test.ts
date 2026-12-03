@@ -36,6 +36,20 @@ describe("saying you're done buying", () => {
 });
 
 describe("emails about new things on a list", () => {
+  it("uses the pronouns the list's owner picked", async () => {
+    const t = await family();
+    await t.frankie.call("PUT", `/api/people/${t.frankie.id}/about`, { pronouns: "he" });
+    later(t, 1);
+    await sweep(t);
+    await buying(t, "mum", { watching: true });
+    later(t, 1);
+    await t.frankie.call("POST", `/api/lists/${t.listId}/items`, { title: "Mug", priority: "like" });
+    t.mailer.sent.length = 0;
+    later(t, QUIET_MINUTES + 1);
+    await sweep(t);
+    expect(t.mailer.sent[0].subject).toBe('Frankie added "Mug" to his list');
+  });
+
   it("go to a watcher once, after the list has been quiet, and never to someone who isn't watching", async () => {
     const t = await family();
     later(t, 1);
