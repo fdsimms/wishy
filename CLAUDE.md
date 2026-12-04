@@ -27,6 +27,10 @@ Several branches change this app at once, and they keep colliding in the same fe
   already merged merges into that branch, and its work never reaches `main`. The pre-push hook
   (`.githooks/`, set up by `npm install`) refuses a push to a branch whose PR already merged; put the
   commits in a new PR instead.
+- **Turn on auto-merge once the PR is open** (`gh api -X PUT repos/fdsimms/wishy/pulls/{n}/ccr/auto_merge
+  -f merge_method=merge`) so it merges once CI is green, unless the owner has an open question or
+  asked to see it first. Turn it off before asking one later. If GitHub refuses, say so; never
+  merge by hand.
 - **Adding a column to `items`** means editing every statement that lists its columns: the INSERTs and
   UPDATE in `server/src/actions.ts` (`addItem`, `addItems`, `updateItem`, `carryOver`), the SELECTs and
   `ItemRow` in `server/src/views.ts`, plus `shared/types.ts`. Search for `INSERT INTO items` and
