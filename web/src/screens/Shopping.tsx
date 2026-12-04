@@ -8,6 +8,7 @@ import { Avatar, GiftProgress, Icon, Nothing, PriceInput, SlowNote, TopBar, useT
 import { categoryOptions, inCategory } from "../viewing.ts";
 import { AboutLines, saysAnything } from "../sheets/AboutSheet.tsx";
 import { PastGifts } from "../sheets/PastGifts.tsx";
+import { leftFor, shopCardId, ShoppingPeople } from "../ShoppingPeople.tsx";
 
 /** Everything this person is getting, for everyone, grouped by who it's for, with their budgets. */
 export function Shopping() {
@@ -112,6 +113,7 @@ export function Shopping() {
   const people = everyonePicked
     .filter((p) => !narrowing || gifts.some((g) => isFor(g, p.id) && showGift(g)))
     .sort((a, b) => (peopleOrder === "name" ? a.name.localeCompare(b.name, undefined, { sensitivity: "base" }) : peopleOrder === "left" ? leftToBuy(b.id) - leftToBuy(a.id) : 0));
+  const nav = people.map((p) => ({ person: p, note: leftFor(gifts.filter((g) => isFor(g, p.id))) }));
   const unbudgeted = everyone.filter((p) => budgetFor(p.id) == null);
   // Everything at once, for the top of the page: what you're spending (your share of each), what you
   // planned to (the budgets you've set), and how many gifts are bought and wrapped.
@@ -196,8 +198,10 @@ export function Shopping() {
               )}
             </div>
           )}
+          <ShoppingPeople people={nav} layout="rail" />
         </div>
         <div className="stack shopmain">
+          <ShoppingPeople people={nav} layout="strip" />
           {narrowing && people.length === 0 && (
             <div className="card">
               <Nothing icon="bag">No gifts match. Choose "All gifts" and "All categories" to see them all.</Nothing>
@@ -221,7 +225,7 @@ export function Shopping() {
             const canFold = allWrapped && ideas.length === 0 && !narrowing;
             const folded = canFold && !unfolded.has(p.id);
             return (
-              <div key={p.id} className="card budget">
+              <div key={p.id} id={shopCardId(p.id)} className="card budget">
                 <div className="row">
                   <Avatar person={p} size={30} />
                   <h3 className="spacer">
