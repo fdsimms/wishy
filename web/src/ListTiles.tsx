@@ -12,9 +12,9 @@ export function ListTiles({ lists, showTitle, extra }: { lists: HomeView["shared
   return (
     <div className="tiles">
       {lists.map((l) => (
-        <a key={l.id} className="tile" href={`#/list/${l.id}`}>
+        <a key={l.id} className={`tile${l.itemCount === 0 ? " empty" : ""}${l.newComments > 0 ? " new" : ""}`} href={`#/list/${l.id}`}>
           <span className="tilehead">
-            <Avatar person={l.owner} size={36} />
+            <Avatar person={l.owner} size={40} />
             <h3>{l.owner.name}</h3>
           </span>
           <ListAvailability list={l} title={showTitle} />
