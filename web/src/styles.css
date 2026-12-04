@@ -226,7 +226,7 @@ button, input, select, textarea { overflow-wrap: normal; }
 .callout { display: flex; flex-direction: column; gap: var(--s-3); border-color: var(--pine); }
 
 /* ----- Buttons: primary, secondary (.btn). .ghost is kept as a name but looks like secondary: no link-styled text buttons. ----- */
-.btn { display: inline-flex; align-items: center; justify-content: center; gap: var(--s-2); min-height: 44px; padding: 0 var(--s-4); border-radius: var(--r-sm); border: 1px solid var(--line-strong); background: var(--surface); color: var(--ink); font-size: var(--fs-sm); font-weight: 600; line-height: 1.2; text-align: center; }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: var(--s-2); min-height: 44px; padding: 0 var(--s-4); border-radius: var(--r-sm); border: 1px solid var(--line-strong); background: var(--surface); color: var(--ink); font-size: var(--fs-sm); font-weight: 600; line-height: 1.2; text-align: center; text-decoration: none; }
 .btn:hover { background: var(--surface-2); }
 .btn.primary { background: var(--pine); border-color: var(--pine); color: var(--pine-ink); }
 .btn.primary:hover { background: var(--pine-hover); border-color: var(--pine-hover); }
@@ -261,7 +261,7 @@ button, input, select, textarea { overflow-wrap: normal; }
 .countdown { position: relative; overflow: hidden; display: flex; align-items: center; gap: var(--s-4); min-height: 104px; padding: var(--s-4) var(--s-5); border-radius: var(--r); background: var(--hero); color: #fff; }
 .countdown-star { position: absolute; top: var(--s-3); right: var(--s-3); color: var(--gold); }
 .countdown canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
-.countdown .num { position: relative; display: grid; place-items: center; min-width: 56px; font-family: var(--font-display); font-weight: 800; font-size: var(--fs-2xl); line-height: 1; letter-spacing: -0.03em; }
+.countdown .num { position: relative; flex: none; display: grid; place-items: center; min-width: 56px; font-family: var(--font-display); font-weight: 800; font-size: var(--fs-2xl); line-height: 1; letter-spacing: -0.03em; }
 .countdown .txt { position: relative; font-size: var(--fs-sm); color: #dcebe2; }
 .countdown .txt b { display: block; color: #fff; font-size: var(--fs-md); font-weight: 600; }
 .listprogress { display: flex; flex-direction: column; gap: var(--s-1); margin-top: var(--s-3); }

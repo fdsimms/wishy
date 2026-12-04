@@ -126,7 +126,7 @@ export function App() {
     screen = (
       <MeContext.Provider value={state.me}>
         <AccountContext.Provider value={account}>
-          {route.name === "connect" ? <Connect query={route.query} /> : route.name === "list" ? <ListScreen key={route.id} id={route.id} share={route.share} /> : route.name === "shopping" ? <Shopping /> : <Home />}
+          {route.name === "connect" ? <Connect query={route.query} /> : route.name === "list" ? <ListScreen key={route.id} id={route.id} opens={route.open} /> : route.name === "shopping" ? <Shopping /> : <Home />}
           {touring && <TourSheet onClose={closeTour} />}
           {installing && <InstallSheet onClose={() => setInstalling(false)} />}
           {advanced && <AdvancedSheet onClose={() => setAdvanced(false)} />}

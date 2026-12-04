@@ -374,12 +374,12 @@ function MenuPractice() {
         <Swap at={open ? 1 : 0}>
           <span />
           <div className="menu" role="menu" aria-label="Your account">
-            <span role="menuitem" aria-disabled="true" className="off">
-              <Icon name="pencil" size={18} /> Change name
-            </span>
             <button type="button" role="menuitem" className={found ? "here" : ""} onClick={() => setFound(true)}>
               <Icon name="help" size={18} /> How Wishy works
             </button>
+            <span role="menuitem" aria-disabled="true" className="off">
+              <Icon name="pencil" size={18} /> Change name
+            </span>
             <span role="menuitem" aria-disabled="true" className="off">
               <Icon name="log-out" size={18} /> Sign out
             </span>
@@ -413,8 +413,7 @@ const STEPS: Step[] = [
     title: "Make your list",
     text: (
       <p>
-        Your list for this Christmas is on the home screen. Open it and tap <b>"Add something"</b>. You can add a price and a link to the store
-        too.
+        Tap <b>"Add something"</b>, on the home screen or on your list. You can add a price and a link to the store too.
       </p>
     ),
     pic: <AddPractice />,
@@ -423,7 +422,7 @@ const STEPS: Step[] = [
     title: "Share it with your family",
     text: (
       <p>
-        On your list, tap <b>"Share"</b>. Check the people who should see it, or type a new person's email address.
+        On your list, tap <b>"Share my list"</b>. Check the people who should see it, or type a new person's email address.
       </p>
     ),
     pic: <SharePractice />,
@@ -448,7 +447,8 @@ const STEPS: Step[] = [
     title: "Keep track of your shopping",
     text: (
       <p>
-        <b>"Your shopping"</b>, on the home screen, shows every gift you're getting. As you go, tap where each one is.
+        <b>"Your shopping"</b>, on the home screen, shows every gift you're getting. As each one is ordered, arrives or is wrapped, tap that
+        step, so you can see what's left to do.
       </p>
     ),
     pic: <ShoppingPractice />,

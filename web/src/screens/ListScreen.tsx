@@ -7,6 +7,7 @@ import { ITEM_SORT_LABEL, categoryOptions, groupByCategory, inCategory, inOccasi
 import { BuyingCard } from "../BuyingCard.tsx";
 import { SavedIdeasCard } from "../SavedIdeasCard.tsx";
 import { PrintSheet } from "../PrintSheet.tsx";
+import { availableText } from "../ListAvailability.tsx";
 import { CategoryGroups } from "../CategoryGroups.tsx";
 import { ItemSheet } from "../sheets/ItemSheet.tsx";
 import { hasSharedLink, takeSharedLink } from "../sharedLink.ts";
@@ -31,7 +32,7 @@ function PrintButton() {
   );
 }
 
-export function ListScreen({ id, share }: { id: string; share?: boolean }) {
+export function ListScreen({ id, opens }: { id: string; opens?: "share" | "add" }) {
   const me = useMe();
   const toast = useToast();
   // A list you've opened before shows as you left it while the newest copy loads.
@@ -76,14 +77,15 @@ export function ListScreen({ id, share }: { id: string; share?: boolean }) {
   };
   useEffect(load, [id]);
 
-  // Opened from Home's "Share your list": put the sharing sheet up once the list is here, and take
-  // "/share" off the address so going back or reloading doesn't put it up again.
-  const asked = useRef(share);
+  // Opened from Home's "Share my list" or "Add something": put that sheet up once the list is here, and
+  // take "/share" or "/add" off the address so going back or reloading doesn't put it up again.
+  const asked = useRef(opens);
   useEffect(() => {
     if (!asked.current || !view) return;
-    asked.current = false;
+    const kind = asked.current === "add" ? "item" : "share";
+    asked.current = undefined;
     history.replaceState(null, "", `#/list/${id}`);
-    if (view.isOwner || view.keeper) setSheet({ kind: "share" });
+    if (view.isOwner || view.keeper) setSheet({ kind });
   }, [view]);
 
   // A link sent from another app (sharedLink.ts) starts a new item on your own list.
@@ -337,10 +339,10 @@ export function ListScreen({ id, share }: { id: string; share?: boolean }) {
           {listed.length > 0 && (
             <div className="listprogress">
               {/* The bar is what the words say: how much is still available. */}
-              <div className="bar" role="img" aria-label={`${available} of ${listed.length} still available`}>
+              <div className="bar" role="img" aria-label={availableText(available, listed.length)}>
                 <i style={{ width: `${(available / listed.length) * 100}%` }} />
               </div>
-              <p className="hint">{available === 0 ? "Someone is getting every gift." : `${available} of ${listed.length} still available`}</p>
+              <p className="hint">{available === 0 ? "Someone is getting every gift." : availableText(available, listed.length)}</p>
             </div>
           )}
         </>
