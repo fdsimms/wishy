@@ -6,6 +6,7 @@ import { Avatar, Bow, GiftProgress, Icon, Nothing, PriorityBadge, Thumb, SlowNot
 import { ITEM_SORT_LABEL, categoryOptions, groupByCategory, inCategory, inOccasion, occasionOptions, sortItems, type ItemSort } from "../viewing.ts";
 import { BuyingCard } from "../BuyingCard.tsx";
 import { SavedIdeasCard } from "../SavedIdeasCard.tsx";
+import { PrintSheet } from "../PrintSheet.tsx";
 import { CategoryGroups } from "../CategoryGroups.tsx";
 import { ItemSheet } from "../sheets/ItemSheet.tsx";
 import { hasSharedLink, takeSharedLink } from "../sharedLink.ts";
@@ -21,7 +22,7 @@ import { ChangeDayButton, TakeButton, dayLabel, type Day } from "../sheets/DaySh
 
 type SheetState = { kind: "item"; item?: Item; category?: string; link?: string } | { kind: "bulk" } | { kind: "share" } | { kind: "offlist" } | { kind: "editOffList"; gift: OffListGift } | { kind: "idea" } | { kind: "saved" } | { kind: "settings" } | { kind: "about" } | null;
 
-/** Opens the browser's print dialog. The print styles in styles.css hide the buttons and show the list as plain text. */
+/** Opens the browser's print dialog. What prints is PrintSheet, a page of its own; the rest of the screen is hidden. */
 function PrintButton() {
   return (
     <button className="btn small" onClick={() => window.print()}>
@@ -300,6 +301,7 @@ export function ListScreen({ id, share }: { id: string; share?: boolean }) {
 
   return (
     <div className="listpage">
+      <PrintSheet view={view} status={gifter ? (it) => <ClaimTags item={it} meId={me.id} owner={false} days={days} /> : undefined} />
       <TopBar back />
       {owner ? (
         <div className="pagehead">
