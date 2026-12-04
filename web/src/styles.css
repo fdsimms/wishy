@@ -301,11 +301,16 @@ button, input, select, textarea { overflow-wrap: normal; }
 .item .head { display: flex; gap: var(--s-3); align-items: baseline; justify-content: space-between; }
 .item .head h3 { flex: 1; min-width: 0; }
 .price { font-variant-numeric: tabular-nums; font-weight: 600; white-space: nowrap; }
+/* On a list, the wishes they really want lead: a larger name and an inverted pill. Every other available wish asks
+   for its "I'll get this" in outline, so the page isn't a column of identical green buttons. */
+.item .head h3 { font-size: var(--fs-lg); }
+.items .item:not(:has(.prio-pill.really)) .actions .btn.primary { background: transparent; border-color: var(--pine); color: var(--pine); }
+.items .item:not(:has(.prio-pill.really)) .actions .btn.primary:hover { background: var(--surface-2); }
 /* Above an item's name: how much they want it, and whether more than one person can get it. */
 .eyebrow { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-1) var(--s-3); font-size: var(--fs-xs); font-weight: 600; letter-spacing: 0.01em; color: var(--muted); }
 /* How much they want it and what kind of thing it is: small outlined pills, flat with a hairline border. */
 .pill { display: inline-flex; align-items: center; gap: var(--s-1); padding: 0 var(--s-2); border: 1px solid var(--line); border-radius: 999px; background: var(--surface-2); line-height: 20px; }
-.prio-pill.really { color: var(--ink); }
+.prio-pill.really { background: var(--ink); border-color: var(--ink); color: var(--bg); }
 .notes { color: var(--muted); font-size: var(--fs-sm); }
 /* Each link is 44px tall to tap; the negative margins give that height back to the text around it. */
 .links { display: flex; flex-wrap: wrap; gap: 0 var(--s-4); min-width: 0; margin: calc(-1 * var(--s-2)) 0 calc(-1 * var(--s-3)); }
@@ -387,6 +392,11 @@ button, input, select, textarea { overflow-wrap: normal; }
 .total { display: flex; flex-direction: column; gap: var(--s-1); min-width: 0; }
 .total + .total { padding-left: var(--s-4); border-left: 1px solid var(--line); }
 .price.big { font-size: var(--fs-lg); }
+/* Your shopping: the totals are the page's summary, so they're the one filled card in the rail and the numbers are big. */
+.totals.card { border-color: var(--pine); background: color-mix(in srgb, var(--pine) 12%, var(--surface)); }
+.totals .price.big { font-family: var(--font-display); font-size: var(--fs-xl); font-weight: 800; letter-spacing: -0.02em; line-height: 1.1; }
+.budget .gift .what > div:first-child { font-weight: 600; }
+.budget > .row h3 { font-size: var(--fs-lg); }
 .gift { display: flex; flex-direction: column; gap: var(--s-3); padding: var(--s-3) 0; border-top: 1px solid var(--line); }
 .ideas .gift { flex-direction: row; flex-wrap: wrap; align-items: center; }
 .ideas .gift .what { flex: 1; min-width: 10rem; }
