@@ -246,13 +246,6 @@ export function Shopping() {
                 )}
                 {allWrapped && <span className="allwrapped">Everything for {p.name} is wrapped.</span>}
                 {budget != null && total > budget && <span className="removed">{money(total - budget)} over your budget</span>}
-                {editing === p.id ? (
-                  <BudgetForm initial={dollars(budget)} onSave={(v) => saveBudget(p.id, v)} onCancel={() => setEditing(null)} />
-                ) : (
-                  <button className="btn ghost small start" onClick={() => setEditing(p.id)}>
-                    {budget == null ? "Set a budget" : "Change budget"}
-                  </button>
-                )}
                 {all.length === 0 && ideas.length === 0 && <Nothing icon="gift">Nothing for {p.name} yet.</Nothing>}
                 {theirs.map((g) => (
                   <div key={g.claimId} className="gift">
@@ -346,9 +339,19 @@ export function Shopping() {
                     ))}
                   </div>
                 )}
-                <button className="btn ghost small" onClick={() => setSheet({ person: p })}>
-                  Add an idea for {p.name}
-                </button>
+                {/* What you can do for this person as a whole, together at the bottom of their card. */}
+                {editing === p.id ? (
+                  <BudgetForm initial={dollars(budget)} onSave={(v) => saveBudget(p.id, v)} onCancel={() => setEditing(null)} />
+                ) : (
+                  <div className="actions person-actions">
+                    <button className="btn ghost small" onClick={() => setSheet({ person: p })}>
+                      Add an idea for {p.name}
+                    </button>
+                    <button className="btn ghost small" onClick={() => setEditing(p.id)}>
+                      {budget == null ? "Set a budget" : "Change budget"}
+                    </button>
+                  </div>
+                )}
               </div>
             );
           })}

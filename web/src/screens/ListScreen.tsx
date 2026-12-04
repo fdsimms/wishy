@@ -242,7 +242,8 @@ export function ListScreen({ id, share }: { id: string; share?: boolean }) {
   const available = listed.filter((i) => !isTaken(i)).length;
   const newComments = view.comments?.filter((c) => newIds.has(c.id)).length ?? 0;
 
-  const card = ({ it, i }: { it: Item; i: number }) => {
+  // Inside a category's group the category goes without saying, so its pill is left off there.
+  const card = ({ it, i }: { it: Item; i: number }, inCategoryGroup = false) => {
     const isDraft = !!it.draft;
     const mine = !!it.claims?.some((c) => c.mine);
     const editable = editor && !arranging;
@@ -258,7 +259,7 @@ export function ListScreen({ id, share }: { id: string; share?: boolean }) {
       >
         {/* A gift you're getting is wrapped, with a bow (styles.css, "Wrapped gifts"). */}
         {mine && <Bow />}
-        <ItemBody item={it} showPriority={mixedPriorities && !isDraft} secret={gifter} occasion={view.occasions.length ? (it.occasion === "any" ? "" : (view.occasions.find((o) => o.id === it.occasion)?.name ?? view.title)) : ""} onOpen={editable ? () => setSheet({ kind: "item", item: it }) : undefined} />
+        <ItemBody item={it} showPriority={mixedPriorities && !isDraft} showCategory={!inCategoryGroup} secret={gifter} occasion={view.occasions.length ? (it.occasion === "any" ? "" : (view.occasions.find((o) => o.id === it.occasion)?.name ?? view.title)) : ""} onOpen={editable ? () => setSheet({ kind: "item", item: it }) : undefined} />
         {it.claims && !isDraft && <ClaimTags item={it} meId={me.id} owner={owner} days={days} />}
         {isDraft ? (
           <div className="actions">
@@ -476,7 +477,7 @@ export function ListScreen({ id, share }: { id: string; share?: boolean }) {
           </div>
         )}
 
-        {!revealing && open.length > 0 && (grouped && categories.length > 0 && !arranging ? <CategoryGroups groups={groupByCategory(open)} card={card} onAdd={editor ? (key) => setSheet({ kind: "item", category: key }) : undefined} /> : <div className={`items${arranging ? " arranging" : ""}`}>{open.map(card)}</div>)}
+        {!revealing && open.length > 0 && (grouped && categories.length > 0 && !arranging ? <CategoryGroups groups={groupByCategory(open)} card={(row) => card(row, true)} onAdd={editor ? (key) => setSheet({ kind: "item", category: key }) : undefined} /> : <div className={`items${arranging ? " arranging" : ""}`}>{open.map((row) => card(row))}</div>)}
       </div>
 
       {owner && !arranging && <ThankYous view={view} meId={me.id} run={run} />}
@@ -498,7 +499,7 @@ export function ListScreen({ id, share }: { id: string; share?: boolean }) {
       {!revealing && done.length > 0 && (
         <div className="section">
           <h2>Someone is already getting these</h2>
-          <div className="items">{done.map(card)}</div>
+          <div className="items">{done.map((row) => card(row))}</div>
         </div>
       )}
 
@@ -642,8 +643,11 @@ const isTaken = (it: Item) => !it.openEnded && taken(it) >= it.qty;
  * What's on an item's card. For the owner the whole card opens it to edit: the title is the button,
  * stretched over the card (styles.css, ".tappable"), so links inside still work on their own.
  */
-function ItemBody({ item: it, showPriority, secret, occasion, onOpen }: { item: Item; showPriority: boolean; secret?: boolean; occasion: string; onOpen?: () => void }) {
-  const eyebrow = showPriority || it.openEnded || it.exact || !!it.category || !!occasion;
+function ItemBody({ item: it, showPriority, showCategory, secret, occasion, onOpen }: { item: Item; showPriority: boolean; showCategory: boolean; secret?: boolean; occasion: string; onOpen?: () => void }) {
+  // "Would like" is the usual amount, so only the other two are called out.
+  const priority = showPriority && it.priority !== "like";
+  const category = showCategory && !!it.category;
+  const eyebrow = priority || it.openEnded || it.exact || category || !!occasion;
   // On someone else's list, what the item is can be hidden (account menu, "Hide gift details").
   const hide = secret ? "gift-private" : undefined;
   return (
@@ -652,9 +656,9 @@ function ItemBody({ item: it, showPriority, secret, occasion, onOpen }: { item: 
       <div className="itext">
         {eyebrow && (
           <span className="eyebrow">
-            {showPriority && <PriorityBadge priority={it.priority} />}
+            {priority && <PriorityBadge priority={it.priority} />}
             {occasion && <span className="pill">For {occasion}</span>}
-            {it.category && <span className={hide ? `pill ${hide}` : "pill"}>{categoryLabel(it.category)}</span>}
+            {category && <span className={hide ? `pill ${hide}` : "pill"}>{categoryLabel(it.category)}</span>}
             {it.openEnded && <span className="pill">More than one person can get this</span>}
             {it.exact && <span className="pill">Exact one only</span>}
           </span>
