@@ -72,12 +72,12 @@ export function Home() {
               <h3>
                 {plural(home.shopping.gifts, "gift", "gifts")} for {plural(home.shopping.people, "person", "people")}
               </h3>
-              {/* The words and the bar say the same thing: how much is bought. */}
+              {/* The words and the bar say the same thing: how much you've got (bought, or started making). */}
               <span className="sub">
-                {home.shopping.notBought ? `${home.shopping.gifts - home.shopping.notBought} of ${home.shopping.gifts} bought` : "Everything's bought."}
+                {home.shopping.notBought ? `Got ${home.shopping.gifts - home.shopping.notBought} of ${home.shopping.gifts}` : "You've got everything."}
               </span>
               {home.shopping.saved > 0 && <span className="sub">{plural(home.shopping.saved, "idea", "ideas")} to buy</span>}
-              <div className="bar" role="img" aria-label={`${home.shopping.gifts - home.shopping.notBought} of ${home.shopping.gifts} bought`}>
+              <div className="bar" role="img" aria-label={`Got ${home.shopping.gifts - home.shopping.notBought} of ${home.shopping.gifts}`}>
                 <i style={{ width: `${((home.shopping.gifts - home.shopping.notBought) / home.shopping.gifts) * 100}%` }} />
               </div>
             </>

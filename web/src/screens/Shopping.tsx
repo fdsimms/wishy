@@ -142,12 +142,12 @@ export function Shopping() {
                 )}
               </div>
               <div className="total">
-                <span className="hint">Bought</span>
+                <span className="hint">Got</span>
                 <span className="price big">
                   {bought} of {gifts.length}
                 </span>
                 <span className="hint">{wrapped ? `${wrapped} wrapped` : "None wrapped yet"}</span>
-                <div className="bar" role="img" aria-label={`${bought} of ${gifts.length} gifts bought`}>
+                <div className="bar" role="img" aria-label={`Got ${bought} of ${gifts.length} gifts`}>
                   <i style={{ width: `${(bought / gifts.length) * 100}%` }} />
                 </div>
               </div>
@@ -163,7 +163,7 @@ export function Shopping() {
                   onChange={(v) => setStage(v as typeof stage)}
                   options={[
                     { value: "all", label: "All gifts" },
-                    { value: "notbought", label: gifts.some((g) => g.how === "made") ? "Not bought or started yet" : "Not bought yet" },
+                    { value: "notbought", label: "Still to get" },
                     { value: "notwrapped", label: "Not wrapped yet" },
                     { value: "wrapped", label: "Wrapped" },
                   ]}

@@ -756,10 +756,10 @@ function ClaimTags({ item: it, meId, owner, days }: { item: Item; meId: string; 
       );
     }
     if (c.givers.length > 1)
-      return <span key={c.id} className="status other gift-private">{`${joinNames(c.givers)} ${c.status === "bought" ? `bought ${what} together` : `are splitting ${what}`}${day}`}</span>;
+      return <span key={c.id} className="status other gift-private">{`${joinNames(c.givers)} ${c.status === "bought" ? `got ${what} together` : `are splitting ${what}`}${day}`}</span>;
     return (
       <span key={c.id} className="status other gift-private">
-        {(c.status === "bought" ? `${c.givers[0]?.name} bought ${what}` : `${c.givers[0]?.name} is getting ${what}`) + day}
+        {(c.status === "bought" ? `${c.givers[0]?.name} got ${what}` : `${c.givers[0]?.name} is getting ${what}`) + day}
       </span>
     );
   };

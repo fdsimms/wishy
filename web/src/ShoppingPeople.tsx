@@ -12,7 +12,7 @@ export function leftFor(gifts: ShoppingGift[]) {
   const notBought = gifts.filter((g) => g.status === "getting").length;
   const notWrapped = gifts.filter((g) => !(g.status === "bought" && g.stage === "wrapped")).length;
   if (gifts.length === 0) return "No gifts yet";
-  if (notBought > 0) return `${notBought} not bought yet`;
+  if (notBought > 0) return `${notBought} still to get`;
   if (notWrapped > 0) return `${notWrapped} not wrapped yet`;
   return "All wrapped";
 }
