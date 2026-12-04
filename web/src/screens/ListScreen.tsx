@@ -516,11 +516,22 @@ export function ListScreen({ id, share }: { id: string; share?: boolean }) {
               <div key={o.id} className="offlist">
                 <div className={gifter ? "what gift-private" : "what"}>
                   <div>{o.title}</div>
-                  <div className="by">
-                    {o.status === "getting" ? `${joinNames(o.givers, me.id)} ${o.givers.length > 1 || o.mine ? "are" : "is"} getting this` : `From ${joinNames(o.givers, me.id)}`}
+                  <div className="fact">
+                    <Icon name="gift" size={16} />
+                    <span>{o.status === "getting" ? `${joinNames(o.givers, me.id)} ${o.givers.length > 1 || o.mine ? "are" : "is"} getting this` : `From ${joinNames(o.givers, me.id)}`}</span>
                   </div>
-                  {o.alsoFor && <div className="by">Also for {o.alsoFor.name}</div>}
-                  {o.note && <div className="by">{o.note}</div>}
+                  {o.alsoFor && (
+                    <div className="fact">
+                      <Icon name="users" size={16} />
+                      <span>Also for {o.alsoFor.name}</span>
+                    </div>
+                  )}
+                  {o.note && (
+                    <div className="fact">
+                      <Icon name="message" size={16} />
+                      <span>{o.note}</span>
+                    </div>
+                  )}
                 </div>
                 {o.mine && <span className="price">{money(o.priceCents)}</span>}
                 {o.mine && gifter && (
