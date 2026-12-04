@@ -170,7 +170,7 @@ export function ItemSheet({ listId, listTitle, occasions, item, link: startLink,
         </div>
       )}
       <div className="field">
-        <label htmlFor="item-category">What kind of thing is it?</label>
+        <label htmlFor="item-category">What kind of thing is it? (optional)</label>
         <select
           id="item-category"
           value={typing ? "__own__" : category}
@@ -194,11 +194,11 @@ export function ItemSheet({ listId, listTitle, occasions, item, link: startLink,
           <option value={"__own__"}>Something else (type your own)</option>
         </select>
         {typing && <input id="item-category-own" aria-label="Your own category" value={category} maxLength={CATEGORY_MAX} placeholder="e.g. Records" onChange={(e) => setCategory(e.target.value)} autoFocus />}
-        <span className="hint">Optional. It lets people show just one kind of thing, like all the books.</span>
+        <span className="hint">It lets people show just one kind of thing, like all the books.</span>
       </div>
       <div className="field">
-        <label htmlFor="item-link-0">Where to buy it</label>
-        <span className="hint">Optional. Paste a link, then tap "Fill in" to copy the name, price and picture from the store's page.</span>
+        <label htmlFor="item-link-0">Where to buy it (optional)</label>
+        <span className="hint">Paste a link, then tap "Fill in" to copy the name, price and picture from the store's page.</span>
         {links.map((l, i) => (
           <div className="row" key={i}>
             <input
@@ -233,8 +233,8 @@ export function ItemSheet({ listId, listTitle, occasions, item, link: startLink,
       </div>
       <PictureField image={image} onChange={setImage} />
       <div className="field">
-        <label htmlFor="item-price">Price</label>
-        <PriceInput id="item-price" value={price} onChange={setPrice} placeholder="Optional, e.g. 30.00" />
+        <label htmlFor="item-price">Price (optional)</label>
+        <PriceInput id="item-price" value={price} onChange={setPrice} placeholder="e.g. 30.00" />
       </div>
       <div className="field">
         <span className="fieldlabel">How much do you want it?</span>
