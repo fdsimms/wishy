@@ -1,0 +1,4 @@
+#!/bin/sh
+# Refuses a push to a branch whose pull request already merged (see refuse-merged-branch.sh).
+. "$(dirname "$0")/refuse-merged-branch.sh"
+refuse_merged_branch main || exit 1

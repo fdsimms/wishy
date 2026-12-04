@@ -20,8 +20,13 @@ Several branches change this app at once, and they keep colliding in the same fe
   (`git fetch origin main && git merge origin/main`), then run `npm run verify`. Small, short-lived
   branches conflict far less than big ones; ship a feature as soon as it works.
 - **Migrations**: every branch adds its migration at the end of `MIGRATIONS` in `server/src/db.ts`,
-  so two branches always conflict there. When it happens, keep main's migration first and yours after
-  it, as separate entries. Never merge them into one or reorder.
+  and its hash at the end of `SHIPPED` in `server/test/migrations.test.ts`, so two branches always
+  conflict in both. When it happens, keep main's entries first and yours after them, as separate
+  entries. Never merge them into one or reorder.
+- **Open every PR against `main`, never against another PR's branch**: a PR based on a branch that has
+  already merged merges into that branch, and its work never reaches `main`. The pre-push hook
+  (`.githooks/`, set up by `npm install`) refuses a push to a branch whose PR already merged; put the
+  commits in a new PR instead.
 - **Adding a column to `items`** means editing every statement that lists its columns: the INSERTs and
   UPDATE in `server/src/actions.ts` (`addItem`, `addItems`, `updateItem`, `carryOver`), the SELECTs and
   `ItemRow` in `server/src/views.ts`, plus `shared/types.ts`. Search for `INSERT INTO items` and
@@ -43,6 +48,9 @@ Several branches change this app at once, and they keep colliding in the same fe
   (`updateItem` accepts a lower quantity rather than refusing for that reason), and emails must
   never tell an owner about their own gifts. Comments between gifters are stricter still: the owner
   never gets them, even after the reveal date (`listView`, `server/test/comments.test.ts`).
+  When a feature gives an item or gift a second owner or recipient, that person is an owner too: add
+  cases for them on every view they reach as a gifter (the other person's list, Home's counts, Your
+  shopping, emails), not only their own list (`ownGiftHidden`).
 - **"Fill in" fetches whatever a person pastes**, so `server/src/preview.ts` refuses private
   addresses inside the connection's own DNS lookup (Fly's internal network is one). Any new
   server-side fetch of a user-supplied address goes through `fetchPreview`'s guard.
@@ -50,7 +58,8 @@ Several branches change this app at once, and they keep colliding in the same fe
   web app. The app hides buttons; the server decides.
 - **Node runs the server's TypeScript directly** (type stripping): imports use `.ts` extensions,
   type-only imports use `import type`, and no enums, namespaces or constructor parameter properties.
-- **Migrations** (`server/src/db.ts`) are append-only once deployed.
+- **Migrations** (`server/src/db.ts`) are append-only once deployed: `server/test/migrations.test.ts`
+  fails when a shipped one is edited, moved or has a new one put before it.
 - Tests run the real app over an in-memory database (`server/test/helpers.ts`). The web app has no
   tests; verify a UI change in a browser against `npm run dev:api`.
 - **Copy is plain and friendly, because older relatives use it.** Wishy replaces a family's email

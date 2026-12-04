@@ -1,7 +1,81 @@
 import { describe, expect, it } from "vitest";
 import { rmSync } from "node:fs";
+import { createHash } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
-import { openDb } from "../src/db.ts";
+import { MIGRATIONS, openDb } from "../src/db.ts";
+
+/**
+ * One short hash per entry of MIGRATIONS: of its SQL, or for a function, of the schema it leaves
+ * behind (a function's own source text changes with the build tool, so it can't be hashed).
+ */
+function fingerprints(): string[] {
+  const db = new DatabaseSync(":memory:");
+  db.exec("PRAGMA foreign_keys = ON");
+  const out = MIGRATIONS.map((m) => {
+    let text: string;
+    if (typeof m === "string") {
+      text = "sql:" + m.replace(/\s+/g, " ").trim();
+    } else {
+      m(db);
+      const rows = db.prepare("SELECT type, name, sql FROM sqlite_master ORDER BY type, name").all();
+      text = "fn:" + JSON.stringify(rows);
+    }
+    if (typeof m === "string") db.exec(m);
+    return createHash("sha256").update(text).digest("hex").slice(0, 12);
+  });
+  db.close();
+  return out;
+}
+
+// Every migration that has shipped, in order. A deployed database only remembers how many it has
+// run, so a shipped entry that changes or moves is skipped or run twice there. When you add a
+// migration at the end of MIGRATIONS, append the hash this test prints for it, at the end.
+const SHIPPED = [
+  "1bef2f321307", // 0
+  "efca9e9ca3b6", // 1
+  "a8f2b5e3ddbc", // 2
+  "4c1505a8235b", // 3
+  "c354578be1c2", // 4
+  "dbe0e25ee114", // 5
+  "c09492506ecf", // 6
+  "008416af8c9a", // 7
+  "6c8df15cdd6c", // 8
+  "f6e0182b4ec1", // 9
+  "deb58b46bca0", // 10
+  "72bed60077f3", // 11
+  "92fa17b95bd6", // 12
+  "40f844cc3848", // 13
+  "1b5deebcce88", // 14
+  "06b15305affe", // 15
+  "96cd61b36453", // 16
+  "d0ccd79fc090", // 17
+  "9975a40e4ad9", // 18
+  "e5b27704c915", // 19
+  "04db425a93ab", // 20
+  "0f16ba567a64", // 21
+  "3e87ebec5592", // 22
+  "9e9b1bb9328e", // 23
+  "049af21d3b60", // 24
+  "110c54a93af5", // 25
+  "55aaa2bed8a3", // 26
+  "d7ce86bfa142", // 27
+  "2e777cae2183", // 28
+  "8bd3731364c9", // 29
+  "d0899f4cbfee", // 30
+  "d7facfee2243", // 31
+];
+
+describe("MIGRATIONS", () => {
+  it("still starts with every shipped migration, unchanged and in order", () => {
+    const now = fingerprints();
+    expect(now.length, "A shipped migration was removed from MIGRATIONS. They are never removed.").toBeGreaterThanOrEqual(SHIPPED.length);
+    SHIPPED.forEach((hash, i) => {
+      expect(now[i], `MIGRATIONS[${i}] is not the migration that shipped there: it was edited, or a new one was put before it. Put the original back and add any change as a new entry at the end.`).toBe(hash);
+    });
+    const added = now.slice(SHIPPED.length);
+    expect(added, `MIGRATIONS has ${added.length} new entr${added.length === 1 ? "y" : "ies"} at the end (index ${SHIPPED.length} on). Check that's where it belongs, then append to SHIPPED in server/test/migrations.test.ts: ${added.map((h) => `"${h}",`).join(" ")}`).toEqual([]);
+  });
+});
 
 /** Undoes the migration for gifts on two lists and partners, so a test can run it again. */
 function undoTwoLists(db: { exec: (sql: string) => void }) {
