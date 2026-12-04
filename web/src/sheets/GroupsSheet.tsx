@@ -44,7 +44,7 @@ export function GroupsSheet({ onClose, openId = null }: { onClose: () => void; o
       }
     >
       <p className="hint">
-        A group is a set of people, like Family. Turn on automatic sharing and everyone in it sees everyone else's lists, including new ones. Nobody sees what's been bought on their own list.
+        A group is a set of people. Turn on automatic sharing and everyone in it sees everyone else's lists, including new ones. Nobody sees what's been bought on their own list.
       </p>
       {groups?.map((g) =>
         editing === g.id ? (
