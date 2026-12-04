@@ -438,7 +438,7 @@ const STEPS: Step[] = [
     title: "Pick a gift for someone",
     text: (
       <p>
-        Lists other people share with you are on the home screen. Open one and tap <b>"I'll get this"</b> under a gift.
+        Lists other people share with you are on the home screen. Open one and tap <b>"I'll get this"</b> under a wish.
       </p>
     ),
     pic: <ClaimPractice />,

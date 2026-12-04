@@ -272,7 +272,7 @@ export function emptyListEmail(to: string, listTitle: string, sharedWith: string
 
 export function weeklyNewEmail(to: string, lists: { owner: string; items: string[] }[], link: string, stop: string): Email {
   const one = lists.length === 1;
-  return compose(to, one ? `New on ${lists[0].owner}'s list` : `New things on ${lists.length} lists`, one ? `New on ${lists[0].owner}'s list` : "New on lists shared with you", [
+  return compose(to, one ? `New on ${lists[0].owner}'s list` : `New wishes on ${lists.length} lists`, one ? `New on ${lists[0].owner}'s list` : "New on lists shared with you", [
     ...lists.flatMap((l) => [{ p: `${l.owner} added:` }, { items: l.items }]),
     { button: "Open Wishy", href: link },
     stopNote(stop),
@@ -315,13 +315,13 @@ export function newItemsEmail(to: string, ownerName: string, listTitle: string, 
   const one = titles.length === 1;
   return compose(
     to,
-    one ? `${ownerName} added "${titles[0]}" to ${their} list` : `${ownerName} added ${titles.length} things to ${their} list`,
+    one ? `${ownerName} added "${titles[0]}" to ${their} list` : `${ownerName} added ${titles.length} wishes to ${their} list`,
     `${ownerName} added to ${their} list`,
     [
-      { p: `${ownerName} added ${one ? "something" : `${titles.length} things`} to ${their} list "${listTitle}" on Wishy:` },
+      { p: `${ownerName} added ${one ? "a wish" : `${titles.length} wishes`} to ${their} list "${listTitle}" on Wishy:` },
       { items: more > 0 ? [...shown, `and ${more} more`] : shown },
       { button: `Open ${ownerName}'s list`, href: link },
-      { note: "You're getting this because you asked to hear about new things on this list. Open the list to stop these emails, or to say you're done buying." },
+      { note: "You're getting this because you asked to hear about new wishes on this list. Open the list to stop these emails, or to say you're done buying." },
     ],
   );
 }

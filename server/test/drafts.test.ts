@@ -33,7 +33,7 @@ describe("drafts", () => {
     const t = await withDraft();
     const res = await t.mum.call("POST", `/api/items/${t.draftId}/claim`);
     expect(res.status).toBe(404);
-    expect(res.json.error).toBe("That item isn't on the list anymore.");
+    expect(res.json.error).toBe("That wish isn't on the list anymore.");
     const gone = await t.mum.call("POST", `/api/items/nothing-here/claim`);
     expect(res.json.error).toBe(gone.json.error);
   });

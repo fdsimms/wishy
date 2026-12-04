@@ -121,7 +121,7 @@ export function Home() {
           <h2>Lists shared with you</h2>
           {sharedTitle && <p className="hint">{sharedTitle}</p>}
           {shopping.gifts === 0 && shopping.saved === 0 && shared.length > 0 && (
-            <p className="hint">Open a list and tap "I'll get this" on a gift you plan to buy. Then nobody else buys it.</p>
+            <p className="hint">Open a list and tap "I'll get this" on a wish you plan to buy. Then nobody else buys it.</p>
           )}
         </div>
       </div>
@@ -143,7 +143,7 @@ export function Home() {
             onChange={(v) => setListShow(v as typeof listShow)}
             options={[
               { value: "all", label: "All lists" },
-              { value: "available", label: "Gifts still available" },
+              { value: "available", label: "Wishes still available" },
               { value: "comments", label: "New comments" },
               { value: "buying", label: "Not done buying" },
             ]}

@@ -39,7 +39,7 @@ export const INSTRUCTIONS = `Wishy is a Christmas wishlist app for one family an
 - The surprise rule: nobody sees who is getting what on their own list until its reveal date. The results already leave it out, so never guess or hint at it, and don't use other tools to work it out.
 - Prices in results are in cents (priceCents, paidCents). Tools that take a price take dollars (29.99).
 - Everything you change, other people see right away. Changing or removing an item someone has said they're getting emails them, so check with the person before you do that.
-- A "gift" is a claim: someone saying they're getting an item (or something not on the list). Its id is a claim id, from get_list (items[].claims, offList) or get_shopping (claimId).`;
+- A "wish" is something on a list (the tools call it an item). A "gift" is a claim: someone saying they're getting a wish (or something not on the list). Its id is a claim id, from get_list (items[].claims, offList) or get_shopping (claimId).`;
 
 const ok = (text: string, data?: unknown): CallToolResult => ({ content: [{ type: "text", text: data === undefined ? text : `${text}\n${JSON.stringify(data)}` }] });
 const json = (data: unknown): CallToolResult => ({ content: [{ type: "text", text: JSON.stringify(data) }] });
@@ -76,7 +76,7 @@ export function mcpServer(deps: McpDeps, userId: string): McpServer {
   const itemList = (itemId: string) => {
     const row = db.prepare("SELECT list_id, also_list_id FROM items WHERE id = ? AND removed_at IS NULL").get(itemId) as { list_id: string; also_list_id: string | null } | undefined;
     const id = row && [row.list_id, row.also_list_id].find((l) => l && canView(db, getList(db, l)!, userId));
-    if (!id) throw new HttpError(404, "That item isn't on the list anymore.");
+    if (!id) throw new HttpError(404, "That wish isn't on the list anymore.");
     return id;
   };
 
@@ -182,7 +182,7 @@ export function mcpServer(deps: McpDeps, userId: string): McpServer {
   server.registerTool(
     "update_item",
     {
-      title: "Change an item",
+      title: "Change a wish",
       description:
         "Changes an item on a list you own or look after. Only the fields you pass change. price null clears it; links replaces them all. draft true takes it off the list for everyone but you. If someone is getting it, they're emailed that it changed (or came off the list), as in the app.",
       inputSchema: {
@@ -201,7 +201,7 @@ export function mcpServer(deps: McpDeps, userId: string): McpServer {
     ({ item_id, price, links, ...patch }) =>
       run(() => {
         const item = viewOf(itemList(item_id), userId).items.find((i) => i.id === item_id);
-        if (!item) throw new HttpError(404, "That item isn't on the list anymore.");
+        if (!item) throw new HttpError(404, "That wish isn't on the list anymore.");
         const body = {
           title: patch.title ?? item.title,
           notes: patch.notes ?? item.notes,
@@ -224,7 +224,7 @@ export function mcpServer(deps: McpDeps, userId: string): McpServer {
   server.registerTool(
     "remove_item",
     {
-      title: "Remove an item",
+      title: "Remove a wish",
       description: "Takes an item off a list you own or look after. Anyone getting it is emailed that it came off the list, and still sees it in their shopping.",
       inputSchema: { item_id: z.string() },
       annotations: destructive,
@@ -406,7 +406,7 @@ export function mcpServer(deps: McpDeps, userId: string): McpServer {
   server.registerTool(
     "set_buying",
     {
-      title: "Done buying, new-item emails",
+      title: "Done buying, new-wish emails",
       description: "Your own choices about a list someone else owns: done (you're done buying for them) and watching (email you when they add things). Nobody else sees either.",
       inputSchema: { list_id: z.string(), done: z.boolean().optional(), watching: z.boolean().optional() },
       annotations: write,

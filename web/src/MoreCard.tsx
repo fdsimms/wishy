@@ -33,7 +33,7 @@ export function MoreCard({ onAddKept, onGroups, onInstall, onChanged }: { onAddK
       <div className="group">
         <Row icon="users" title="Make a group" sub="Everyone in it sees each other's lists." onClick={onGroups} />
         <Row icon="gift" title="Make a list for someone else" sub="Like a young child or a grandparent who won't use Wishy." onClick={onAddKept} />
-        <Row icon="users" title="Share items with a partner" sub="Put an item on both your lists." onClick={() => setPicking(true)} />
+        <Row icon="users" title="Share wishes with a partner" sub="Put a wish on both your lists." onClick={() => setPicking(true)} />
       </div>
       {canInstall() && (
         <div className="group">

@@ -125,7 +125,7 @@ interface ItemRow {
 
 function itemRow(db: DB, itemId: string): ItemRow {
   const item = db.prepare("SELECT id, list_id, also_list_id, was_also_list_id, title, qty, open_ended, either, removed_at FROM items WHERE id = ?").get(itemId) as ItemRow | undefined;
-  if (!item || item.removed_at) throw new HttpError(404, "That item isn't on the list anymore.");
+  if (!item || item.removed_at) throw new HttpError(404, "That wish isn't on the list anymore.");
   return item;
 }
 
@@ -176,7 +176,7 @@ export function updateList(db: DB, userId: string, listId: string, body: Record<
   const reveal = body.revealOn !== undefined ? dateOrNull(body.revealOn) : list.reveal_on;
   const occasions = occasionsFrom(db, listId, body);
   if (occasions?.length && db.prepare("SELECT 1 FROM items WHERE (list_id = ? OR also_list_id = ?) AND also_list_id IS NOT NULL AND removed_at IS NULL").get(listId, listId)) {
-    throw new HttpError(400, "Some items on this list are also on a partner's list. Other occasions can't be added while they are. Take them off the other list first.");
+    throw new HttpError(400, "Some wishes on this list are also on a partner's list. Other occasions can't be added while they are. Take them off the other list first.");
   }
   tx(db, () => {
     db.prepare("UPDATE lists SET title = ?, reveal_on = ? WHERE id = ?").run(title, reveal, listId);
@@ -275,7 +275,7 @@ export const MAX_BULK = 50;
 
 function itemFields(body: Record<string, unknown>) {
   return {
-    title: text(body.title, "The item's name", 120, true),
+    title: text(body.title, "The wish's name", 120, true),
     notes: text(body.notes, "Notes", 1000),
     priceCents: cents(body.priceCents),
     priority: oneOf<Priority>(body.priority ?? "like", ["really", "like", "idea"], "How much you want it"),
@@ -295,7 +295,7 @@ function itemFields(body: Record<string, unknown>) {
  */
 function exact(body: Record<string, unknown>): 0 | 1 | undefined {
   if (body.openEnded) {
-    if (body.exact) throw new HttpError(400, "An item can't be both an exact one and something more than one person can get. Pick one.");
+    if (body.exact) throw new HttpError(400, "A wish can't be both an exact one and something more than one person can get. Pick one.");
     return 0;
   }
   if (body.exact === undefined) return undefined;
@@ -394,8 +394,8 @@ export function addItem(db: DB, userId: string, listId: string, body: Record<str
 /** Adds several items at once, in the order given, at the top of the list. All or none. */
 export function addItems(db: DB, userId: string, listId: string, items: unknown) {
   ownedList(db, listId, userId);
-  if (!Array.isArray(items) || !items.length) throw new HttpError(400, "Add at least one item.");
-  if (items.length > MAX_BULK) throw new HttpError(400, `Add up to ${MAX_BULK} items at a time.`);
+  if (!Array.isArray(items) || !items.length) throw new HttpError(400, "Add at least one wish.");
+  if (items.length > MAX_BULK) throw new HttpError(400, `Add up to ${MAX_BULK} wishes at a time.`);
   const audiences: ({ restricted: 0 | 1; users: string[] } | undefined)[] = [];
   const occasionIds: (string | null)[] = [];
   const fields = items.map((b, i) => {
@@ -446,7 +446,7 @@ export function updateItem(db: DB, userId: string, itemId: string, body: Record<
   const draft = draftFrom(own);
   const sharing = hosted && body.sharedWithPartner !== undefined ? body.sharedWithPartner === true : !!item.also_list_id;
   if (sharing && (draft === 1 || audience?.restricted === 1 || (occasion != null && occasion !== ""))) {
-    throw new HttpError(400, "An item that's also on a partner's list can't be a draft, be kept for only some people, or be for another occasion. Take it off their list first.");
+    throw new HttpError(400, "A wish that's also on a partner's list can't be a draft, be kept for only some people, or be for another occasion. Take it off their list first.");
   }
   tx(db, () => {
     // Only an item that's on the other list comes off it: one still waiting for the partner's new list keeps waiting.
@@ -508,7 +508,7 @@ function editorList(db: DB, item: ItemRow, userId: string): { list: ListRow; hos
 /** Puts an item on the partner's list for the same Christmas, in a place of its own at the top of it. */
 function shareWithPartner(db: DB, list: ListRow, itemId: string, ymdOf: YmdOf) {
   const pair = partnerOf(db, list.owner_id);
-  if (pair?.state !== "linked") throw new HttpError(400, "Link up with a partner first, on the home screen. Then you can put items on both your lists.");
+  if (pair?.state !== "linked") throw new HttpError(400, "Link up with a partner first, on the home screen. Then you can put wishes on both your lists.");
   const created = (db.prepare("SELECT created_at FROM lists WHERE id = ?").get(list.id) as { created_at: string }).created_at;
   const season = listSeason(list.reveal_on, ymdOf(new Date(created)));
   const theirs = (db.prepare("SELECT id, owner_id, title, reveal_on, created_at FROM lists WHERE owner_id = ? ORDER BY created_at DESC, rowid DESC").all(pair.person.id) as unknown as (ListRow & { created_at: string })[]).find(
@@ -517,7 +517,7 @@ function shareWithPartner(db: DB, list: ListRow, itemId: string, ymdOf: YmdOf) {
   if (!theirs) throw new HttpError(400, `${pair.person.name} doesn't have a list for this Christmas yet. Ask them to open Wishy, then try again.`);
   const item = db.prepare("SELECT draft, restricted, either, occasion_id FROM items WHERE id = ?").get(itemId) as { draft: number; restricted: number; either: number; occasion_id: string | null };
   if (item.draft || item.restricted || item.either || item.occasion_id) {
-    throw new HttpError(400, "An item that's a draft, kept for only some people, or for another occasion can't go on a partner's list.");
+    throw new HttpError(400, "A wish that's a draft, kept for only some people, or for another occasion can't go on a partner's list.");
   }
   if (occasionsOf(db, list.id).length || occasionsOf(db, theirs.id).length) {
     throw new HttpError(400, "Items can't go on a partner's list when either list has other occasions, like a birthday.");
@@ -614,7 +614,7 @@ export function claimItem(db: DB, userId: string, itemId: string, body: Record<s
     const item = itemRow(db, itemId);
     const list = giftingListOf(db, [item.list_id, item.also_list_id], userId);
     // An item kept from you is, to you, exactly an item that isn't there: no different error, nothing about who has it.
-    if (!itemVisibleTo(db, itemId, userId, list.owner_id)) throw new HttpError(404, "That item isn't on the list anymore.");
+    if (!itemVisibleTo(db, itemId, userId, list.owner_id)) throw new HttpError(404, "That wish isn't on the list anymore.");
     // It was on their own list too. Refused before the check below, which would tell them it's been taken.
     if (ownGiftHidden(db, item.was_also_list_id, userId, today)) throw new HttpError(403, "This was on your list too, so you can't mark it as a gift until your own list shows you what you were given.");
     if (!item.open_ended && takenQty(db, itemId) >= item.qty) {
