@@ -63,6 +63,7 @@ const SHIPPED = [
   "8bd3731364c9", // 29
   "d0899f4cbfee", // 30
   "d7facfee2243", // 31
+  "f0e425750360", // 32
 ];
 
 describe("MIGRATIONS", () => {
@@ -84,6 +85,7 @@ function undoTwoLists(db: { exec: (sql: string) => void }) {
   // Later migrations added to these tables, so they're undone first.
   db.exec("ALTER TABLE group_members DROP COLUMN accepted; ALTER TABLE items DROP COLUMN was_also_list_id; ALTER TABLE login_tokens DROP COLUMN invited_by;");
   db.exec("ALTER TABLE users DROP COLUMN pronouns;");
+  db.exec("ALTER TABLE claims DROP COLUMN how;");
   db.exec("ALTER TABLE ideas DROP COLUMN price_cents; ALTER TABLE ideas DROP COLUMN note;");
   db.exec("DROP INDEX items_also_list; DROP INDEX claims_also_list; DROP TABLE partners;");
   db.exec("ALTER TABLE items DROP COLUMN wants_partner;");
@@ -134,7 +136,7 @@ describe("the migration that makes every item on a list with other occasions 'ei
     const old = new DatabaseSync(path);
     old.exec("DROP TABLE kept_invites");
     undoTwoLists(old);
-    old.exec(`PRAGMA user_version = ${user_version - 9}`);
+    old.exec(`PRAGMA user_version = ${user_version - 10}`);
     old.close();
     const again = openDb(path);
     const claims = (id: string) => again.prepare("SELECT occasion_pick FROM claims WHERE item_id = ?").get(id) as { occasion_pick: string };

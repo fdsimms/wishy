@@ -144,7 +144,12 @@ describe("Wishy's tools", () => {
     await claude.tool("update_gift", { claim_id: claimId, status: "bought", stage: "arrived", paid: 42.17 });
     const shopping = await claude.tool("get_shopping");
     expect(shopping.data.gifts[0]).toMatchObject({ claimId, status: "bought", stage: "arrived", paidCents: 4217 });
+    await claude.tool("update_gift", { claim_id: claimId, how: "made" });
+    expect((await claude.tool("get_shopping")).data.gifts[0]).toMatchObject({ how: "made", stage: "made" });
+    const made = await claude.tool("add_gift_not_on_list", { list_id: t.listId, title: "Knitted scarf", how: "made" });
+    expect((await claude.tool("get_shopping")).data.gifts.find((g: { claimId: string }) => g.claimId === made.data.claimId)).toMatchObject({ how: "made", stage: "making" });
     await claude.tool("drop_gift", { claim_id: claimId });
+    await claude.tool("drop_gift", { claim_id: made.data.claimId });
     expect((await claude.tool("get_shopping")).data.gifts).toHaveLength(0);
   });
 

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
-import type { HomeView, ListView, OffListGift } from "../../../shared/types.ts";
+import type { HomeView, How, ListView, OffListGift } from "../../../shared/types.ts";
 import { api, errorText } from "../api.ts";
-import { Icon, PeoplePicker, PriceInput, Sheet, dollars, filledIn, money, parsePrice, trackingUrl, useToast } from "../ui.tsx";
+import { HOW_OPTIONS, Icon, PeoplePicker, PriceInput, Sheet, dollars, filledIn, money, parsePrice, trackingUrl, useToast } from "../ui.tsx";
 
 /** A gift that isn't on the list, so the other gifters don't buy the same thing. */
 export function OffListSheet({ view, onSaved, onClose }: { view: ListView; onSaved: (v: ListView) => void; onClose: () => void }) {
@@ -9,6 +9,7 @@ export function OffListSheet({ view, onSaved, onClose }: { view: ListView; onSav
   const [title, setTitle] = useState("");
   const [price, setPrice] = useState("");
   const [note, setNote] = useState("");
+  const [how, setHow] = useState<How>("online");
   const [withIds, setWithIds] = useState<string[]>([]);
   // A gift can be for two people, like Mom and Dad. The other one is picked from the lists you can see for the same Christmas.
   const [lists, setLists] = useState<HomeView["shared"]>([]);
@@ -26,7 +27,7 @@ export function OffListSheet({ view, onSaved, onClose }: { view: ListView; onSav
     const priceCents = parsePrice(price);
     if (priceCents === undefined) return setError("That doesn't look like a price. Try 30 or 29.99.");
     try {
-      onSaved(await api<ListView>("POST", `/api/lists/${view.id}/offlist`, { title, priceCents, note, withUserIds: withIds.filter((id) => id !== also?.owner.id), ...(also ? { alsoListId: also.id } : {}) }));
+      onSaved(await api<ListView>("POST", `/api/lists/${view.id}/offlist`, { title, priceCents, note, how, withUserIds: withIds.filter((id) => id !== also?.owner.id), ...(also ? { alsoListId: also.id } : {}) }));
       toast("Added. Everyone else can see it now.");
       onClose();
     } catch (e) {
@@ -54,6 +55,17 @@ export function OffListSheet({ view, onSaved, onClose }: { view: ListView; onSav
       <div className="field">
         <label htmlFor="off-price">Price (optional)</label>
         <PriceInput id="off-price" value={price} onChange={setPrice} placeholder="e.g. 30.00" />
+      </div>
+      <div className="field">
+        <label htmlFor="off-how">How are you getting it?</label>
+        <select id="off-how" value={how} onChange={(e) => setHow(e.target.value as How)}>
+          {HOW_OPTIONS.map((o) => (
+            <option key={o.value} value={o.value}>
+              {o.label}
+            </option>
+          ))}
+        </select>
+        <span className="hint">Only you{withIds.length ? " and the people splitting it with you" : ""} can see this.</span>
       </div>
       <div className="field">
         <label htmlFor="off-note">Note for the others</label>

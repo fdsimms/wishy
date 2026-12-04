@@ -4,7 +4,32 @@ import type { Pronouns } from "./pronouns.ts";
 
 export type Priority = "really" | "like" | "idea";
 export type ClaimStatus = "getting" | "bought";
-export type Stage = "ordered" | "arrived" | "wrapped";
+/**
+ * Where a bought gift is. Each way of getting a gift (`How`) has its own steps, in order, in `STAGES`:
+ * "arrived" is a gift ordered online that came, "bought" one bought in a store, "making" and "made"
+ * one the giver is making themselves.
+ */
+export type Stage = "ordered" | "arrived" | "bought" | "making" | "made" | "wrapped";
+/** How the giver is getting a gift: ordering it online, buying it in a store, or making it themselves. */
+export type How = "online" | "store" | "made";
+export const HOWS: How[] = ["online", "store", "made"];
+/** The steps a bought gift goes through, for each way of getting it. Every way ends at "wrapped". */
+export const STAGES: Record<How, Stage[]> = {
+  online: ["ordered", "arrived", "wrapped"],
+  store: ["bought", "wrapped"],
+  made: ["making", "made", "wrapped"],
+};
+/**
+ * The step a gift moves to when the giver changes how they're getting it: wrapped stays wrapped, a gift
+ * on its way or being made goes to the new way's first step, and one already in hand to the step
+ * before wrapped.
+ */
+export function stageFor(how: How, stage: Stage): Stage {
+  const steps = STAGES[how];
+  if (steps.includes(stage)) return stage;
+  if (stage === "ordered" || stage === "making") return steps[0];
+  return stage === "wrapped" ? "wrapped" : steps[steps.length - 2];
+}
 
 /** What kind of thing an item is, so a list can be filtered ("just the books"). The label is what people read. */
 export const CATEGORIES = [
@@ -60,6 +85,8 @@ export interface Claim {
   status: ClaimStatus;
   /** Where a bought gift is. Only on your own gifts; null on everyone else's. */
   stage: Stage | null;
+  /** How you're getting it. Only on your own gifts; null on everyone else's. */
+  how: How | null;
   /** What you paid in total, if you said. Only on your own gifts; null on everyone else's. */
   paidCents: number | null;
   /** A tracking number or link. Only on your own gifts; empty on everyone else's. */
@@ -279,6 +306,7 @@ export interface ShoppingGift {
   with: Person[];
   status: ClaimStatus;
   stage: Stage | null;
+  how: How;
   /** A tracking number or link, or empty. */
   tracking: string;
   offList: boolean;

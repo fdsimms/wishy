@@ -1,7 +1,7 @@
 import type { DB } from "./db.ts";
 import { currentSeason, listSeason } from "./seasons.ts";
 import { asPronouns, type Pronouns } from "../../shared/pronouns.ts";
-import { ABOUT_FIELDS, type About, type Partner, type BuyingStatus, type Budget, type Claim, type Comment, type Group, type HomeView, type Idea, type Item, type Link, type ListView, type OffListGift, type Occasion, type Person, type Priority, type SavedIdea, type ShoppingGift, type Stage, type ClaimStatus, type MaybeCategory } from "../../shared/types.ts";
+import { ABOUT_FIELDS, type About, type Partner, type BuyingStatus, type Budget, type Claim, type Comment, type Group, type HomeView, type Idea, type Item, type Link, type ListView, type OffListGift, type Occasion, type Person, type Priority, type SavedIdea, type ShoppingGift, type Stage, type How, type ClaimStatus, type MaybeCategory } from "../../shared/types.ts";
 
 export interface ListRow {
   id: string;
@@ -161,6 +161,7 @@ interface ClaimRow {
   qty: number;
   status: ClaimStatus;
   stage: Stage | null;
+  how: How;
   tracking: string;
   thanked_at: string | null;
   occasion_pick: string | null;
@@ -214,7 +215,7 @@ export function listView(db: DB, list: ListRow, viewerId: string, today: string)
   // That includes gifts for two people and items on two lists, whose gifts are kept with the list they began on.
   const claimRows = db
     .prepare(
-      `SELECT id, item_id, list_id, also_list_id, title, price_cents, paid_cents, note, qty, status, stage, tracking, thanked_at, occasion_pick FROM claims
+      `SELECT id, item_id, list_id, also_list_id, title, price_cents, paid_cents, note, qty, status, stage, how, tracking, thanked_at, occasion_pick FROM claims
        WHERE list_id = ? OR also_list_id = ? OR item_id IN (SELECT id FROM items WHERE also_list_id = ?) ORDER BY created_at, rowid`,
     )
     .all(list.id, list.id, list.id) as unknown as ClaimRow[];
@@ -223,7 +224,7 @@ export function listView(db: DB, list: ListRow, viewerId: string, today: string)
   const toClaim = (c: ClaimRow): Claim => {
     const givers = giversOf(db, c.id);
     const mine = givers.some((g) => g.id === viewerId);
-    // Where a gift is (ordered, arrived, wrapped) is the giver's own business.
+    // Where a gift is (ordered, arrived, wrapped), and how it's being got, is the giver's own business.
     // What was paid is the same: only the people giving it see it, not the others on the list.
     // So is the tracking number.
     // Whether it's been thanked for is the owner's own note. This only runs for a claim they can see.
@@ -233,6 +234,7 @@ export function listView(db: DB, list: ListRow, viewerId: string, today: string)
       qty: c.qty,
       status: c.status,
       stage: mine ? c.stage : null,
+      how: mine ? c.how : null,
       paidCents: mine ? c.paid_cents : null,
       tracking: mine ? c.tracking : "",
       mine,
@@ -470,7 +472,7 @@ export function homeView(db: DB, userId: string, today: string, ymdOf: (d: Date)
 export function shoppingView(db: DB, userId: string, ymdOf: (d: Date) => string): ShoppingGift[] {
   const rows = db
     .prepare(
-      `SELECT c.id, c.list_id, c.item_id, c.qty, c.status, c.stage, c.tracking, c.note,
+      `SELECT c.id, c.list_id, c.item_id, c.qty, c.status, c.stage, c.how, c.tracking, c.note,
          COALESCE(i.title, c.title) AS title, COALESCE(i.category, '') AS category, COALESCE(o.name, '') AS occasion,
          CASE WHEN c.item_id IS NULL THEN c.price_cents ELSE i.price_cents * c.qty END AS price_cents, c.paid_cents,
          i.removed_at, i.restricted, i.draft, l.owner_id, al.id AS also_id, al.owner_id AS also_owner_id, al.reveal_on AS also_reveal_on, al.created_at AS also_created_at, l.reveal_on AS list_reveal_on, l.created_at AS list_created_at,
@@ -491,6 +493,7 @@ export function shoppingView(db: DB, userId: string, ymdOf: (d: Date) => string)
     item_id: string | null;
     status: ClaimStatus;
     stage: Stage | null;
+    how: How;
     tracking: string;
     title: string;
     category: MaybeCategory;
@@ -534,6 +537,7 @@ export function shoppingView(db: DB, userId: string, ymdOf: (d: Date) => string)
       with: givers.filter((g) => g.id !== userId),
       status: r.status,
       stage: r.stage,
+      how: r.how,
       tracking: r.tracking,
       offList: r.item_id == null,
       // An item the owner has since kept from you looks, to you, just like one they took off their list.

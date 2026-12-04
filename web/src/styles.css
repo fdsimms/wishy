@@ -373,12 +373,15 @@ button, input, select, textarea { overflow-wrap: normal; }
 .gift { display: flex; flex-direction: column; gap: var(--s-3); padding: var(--s-3) 0; border-top: 1px solid var(--line); }
 .ideas .gift { flex-direction: row; flex-wrap: wrap; align-items: center; }
 .ideas .gift .what { flex: 1; min-width: 10rem; }
-/* Where a gift you're getting is: four equal steps in a row, or two by two where that won't fit
-   (a narrow phone, a wrapped card, bigger text), so it never runs off the screen. Words wrap whole.
-   Steps already passed get a tint, the current one is filled. The 1px gaps are the lines between. */
-.steps-box { container-type: inline-size; }
+/* Where a gift you're getting is: its steps (three or four, by how it's being got) equal in a row,
+   and four two by two where that won't fit (a narrow phone, a wrapped card, bigger text), so it
+   never runs off the screen. Words wrap whole. Steps already passed get a tint, the current one is
+   filled. The 1px gaps are the lines between. How it's being got is picked above them. */
+.steps-box { container-type: inline-size; display: flex; flex-direction: column; gap: var(--s-2); }
+.steps-box .viewsel { flex: none; }
 .steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1px; background: var(--line-strong); border: 1px solid var(--line-strong); border-radius: var(--r-sm); overflow: hidden; }
-@container (max-width: 18.5rem) { .steps { grid-template-columns: 1fr 1fr; } }
+.steps.n3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@container (max-width: 18.5rem) { .steps.n4 { grid-template-columns: 1fr 1fr; } }
 .steps button { min-width: 0; min-height: 44px; padding: var(--s-1); border: 0; background: var(--surface); color: var(--muted); font-size: var(--fs-xs); font-weight: 600; line-height: 1.2; overflow-wrap: normal; }
 .steps button:hover { background: var(--surface-2); }
 .steps button.done { background: var(--surface-2); color: var(--ink); }
@@ -673,6 +676,7 @@ details.more .picker { margin-top: var(--s-3); }
   .item.wrapped { padding-right: var(--s-4); }
   /* Where a gift is: just the step it's at, as words. */
   .steps { display: block; border: 0; background: none; }
+  .steps-box .viewsel { display: none; }
   .steps button:not(.on) { display: none; }
   .steps button.on { min-height: 0; padding: 0; background: none; color: #000; font-size: 11pt; text-align: left; }
   .what a { color: #000; }

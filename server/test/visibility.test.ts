@@ -146,6 +146,19 @@ describe("what everyone else sees", () => {
     expect(await stages(grandma)).toEqual([null]);
   });
 
+  it("shows how a gift is being got only to the people giving it", async () => {
+    const t = await giftEverything();
+    const { json } = await t.mum.call("GET", `/api/lists/${t.listId}`);
+    await t.mum.call("PATCH", `/api/claims/${json.items[0].claims[0].id}`, { how: "made" });
+    const hows = async (who: typeof t.mum) => (await who.call("GET", `/api/lists/${t.listId}`)).json.items[0].claims.map((c: { how: string | null }) => c.how);
+    expect(await hows(t.mum)).toEqual(["made"]);
+    expect(await hows(t.dad)).toEqual(["made"]);
+    const grandma = t.person("Grandma");
+    await t.frankie.call("POST", `/api/lists/${t.listId}/invite`, { email: "grandma@example.com" });
+    expect(await hows(grandma)).toEqual([null]);
+    expect(JSON.stringify((await t.frankie.call("GET", `/api/lists/${t.listId}`)).json)).not.toContain("made");
+  });
+
   it("shows a gift's tracking number only to the people giving it", async () => {
     const t = await giftEverything();
     const numbers = async (who: typeof t.mum) => (await who.call("GET", `/api/lists/${t.listId}`)).json.items[0].claims.map((c: { tracking: string }) => c.tracking);

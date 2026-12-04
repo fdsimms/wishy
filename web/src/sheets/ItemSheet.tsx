@@ -355,7 +355,7 @@ export function ItemSheet({ listId, listTitle, occasions, item, link: startLink,
       {changed && !claims && <p className="hint">If anyone has already chosen this, they'll get an email about your change.</p>}
       {warn && warned && (
         <div className="inline-confirm" role="alert">
-          {bought ? "Someone has already bought this." : "Someone is already getting this."} If you change it, they'll get an email about it.
+          {bought ? "Someone already got this." : "Someone is already getting this."} If you change it, they'll get an email about it.
         </div>
       )}
       {error && <p className="error">{error}</p>}

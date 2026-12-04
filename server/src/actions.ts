@@ -6,7 +6,7 @@ import { type ListRow, canEdit, canView, getList, giftableList, isKeeper, ANY_OC
 import { announceItem } from "./watching.ts";
 import { currentSeason, listSeason, revealOnForSeason, seasonRevealOn, seasonTitle, titleForSeason } from "./seasons.ts";
 import { asPronouns } from "../../shared/pronouns.ts";
-import { ABOUT_FIELDS, CATEGORIES, CATEGORY_MAX, type ClaimStatus, type Link, type MaybeCategory, type Priority, type Stage } from "../../shared/types.ts";
+import { ABOUT_FIELDS, CATEGORIES, CATEGORY_MAX, type ClaimStatus, type How, type Link, type MaybeCategory, type Priority, type Stage, HOWS, STAGES, stageFor } from "../../shared/types.ts";
 
 // ===== input checks =====
 
@@ -697,12 +697,18 @@ export function updateClaim(db: DB, userId: string, claimId: string, body: Recor
   const c = claimRow(db, claimId);
   if (!isGiver(db, claimId, userId)) throw new HttpError(403, "This isn't one of your gifts.");
   const status = body.status !== undefined ? oneOf<ClaimStatus>(body.status, ["getting", "bought"], "Status") : c.status;
-  let stage: Stage | null = body.stage !== undefined && body.stage !== null ? oneOf<Stage>(body.stage, ["ordered", "arrived", "wrapped"], "Stage") : null;
-  if (status === "bought" && !stage) {
-    const current = db.prepare("SELECT stage FROM claims WHERE id = ?").get(claimId) as { stage: Stage | null };
-    stage = body.stage === undefined ? current.stage ?? "ordered" : "ordered";
+  const current = db.prepare("SELECT stage, how FROM claims WHERE id = ?").get(claimId) as { stage: Stage | null; how: How };
+  const how = body.how !== undefined ? oneOf<How>(body.how, HOWS, "How you're getting it") : current.how;
+  // Each way of getting a gift has its own steps (STAGES). A step that isn't one of them is refused;
+  // changing the way moves a gift to the matching step of the new one (stageFor).
+  let stage: Stage | null = null;
+  if (status === "bought") {
+    if (body.stage !== undefined && body.stage !== null) {
+      stage = oneOf<Stage>(body.stage, STAGES[how], "Stage");
+    } else {
+      stage = body.stage === undefined && current.stage ? stageFor(how, current.stage) : STAGES[how][0];
+    }
   }
-  if (status === "getting") stage = null;
   // What was paid is the total for the whole gift, however many are splitting it. It only means
   // something once the gift is bought, so moving it back to "getting" clears it.
   let paid: number | null = (db.prepare("SELECT paid_cents FROM claims WHERE id = ?").get(claimId) as { paid_cents: number | null }).paid_cents;
@@ -711,14 +717,16 @@ export function updateClaim(db: DB, userId: string, claimId: string, body: Recor
     if (paid != null && status === "getting") throw new HttpError(400, "Mark it as bought before saying what you paid.");
   }
   if (status === "getting") paid = null;
-  // A tracking number only means something once the gift is ordered, so moving it back clears it.
+  // A tracking number only means something once a gift is ordered online, so moving it back, or
+  // changing how it's being got, clears it.
   let tracking = (db.prepare("SELECT tracking FROM claims WHERE id = ?").get(claimId) as { tracking: string }).tracking;
   if (body.tracking !== undefined) {
     tracking = cleanTracking(body.tracking);
+    if (tracking && how !== "online") throw new HttpError(400, "Only a gift ordered online has a tracking number.");
     if (tracking && status === "getting") throw new HttpError(400, "Mark it as bought before adding a tracking number.");
   }
-  if (status === "getting") tracking = "";
-  db.prepare("UPDATE claims SET status = ?, stage = ?, paid_cents = ?, tracking = ? WHERE id = ?").run(status, stage, paid, tracking, claimId);
+  if (status === "getting" || how !== "online") tracking = "";
+  db.prepare("UPDATE claims SET status = ?, stage = ?, how = ?, paid_cents = ?, tracking = ? WHERE id = ?").run(status, stage, how, paid, tracking, claimId);
   // A gift that isn't on the list has no item to take these from, so the givers can change them here.
   if (body.title !== undefined || body.note !== undefined || body.priceCents !== undefined) {
     if (c.item_id) throw new HttpError(400, "The name, note and price of a gift on the list come from the list itself.");
@@ -766,6 +774,7 @@ export function addOffList(db: DB, userId: string, listId: string, body: Record<
   const also = alsoId ? giftingList(db, alsoId, userId) : null;
   if (also?.owner_id === list.owner_id) throw new HttpError(400, "Pick someone else for the second person.");
   const title = text(body.title, "What you got", 120, true);
+  const how = body.how !== undefined ? oneOf<How>(body.how, HOWS, "How you're getting it") : "online";
   const others = Array.isArray(body.withUserIds) ? [...new Set(body.withUserIds.map(String))].filter((id) => id !== userId) : [];
   for (const id of others) {
     const owners = [list.owner_id, ...(also ? [also.owner_id] : [])];
@@ -776,7 +785,7 @@ export function addOffList(db: DB, userId: string, listId: string, body: Record<
   }
   return tx(db, () => {
     const id = newId();
-    db.prepare("INSERT INTO claims (id, list_id, also_list_id, title, price_cents, note, qty, status, stage, created_at) VALUES (?, ?, ?, ?, ?, ?, 1, ?, ?, ?)").run(
+    db.prepare("INSERT INTO claims (id, list_id, also_list_id, title, price_cents, note, qty, status, stage, how, created_at) VALUES (?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?)").run(
       id,
       listId,
       also?.id ?? null,
@@ -784,7 +793,8 @@ export function addOffList(db: DB, userId: string, listId: string, body: Record<
       cents(body.priceCents),
       text(body.note, "The note", 300),
       status,
-      status === "bought" ? "ordered" : null,
+      status === "bought" ? STAGES[how][0] : null,
+      how,
       now(),
     );
     for (const u of [userId, ...others]) db.prepare("INSERT INTO claim_givers (claim_id, user_id) VALUES (?, ?)").run(id, u);

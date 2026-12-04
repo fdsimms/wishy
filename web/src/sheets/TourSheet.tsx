@@ -320,7 +320,8 @@ function ClaimPractice() {
   );
 }
 
-const WHERE: Record<GiftStep, ReactNode> = {
+// The tour's gift is ordered online, so these are that way's steps.
+const WHERE: Partial<Record<GiftStep, ReactNode>> = {
   none: <>Moved back to not bought.</>,
   ordered: <>Marked as ordered. When it comes, tap "Arrived".</>,
   arrived: <>Marked as arrived. Once it's wrapped, tap "Wrapped".</>,
@@ -343,6 +344,7 @@ function ShoppingPractice() {
             title="Big cookbook"
             status={step === "none" ? "getting" : "bought"}
             stage={step === "none" ? null : step}
+            how="online"
             onPick={(to, el) => {
               // Confetti the first time it's bought, as on the real list.
               if (step === "none") confettiFrom(el);
