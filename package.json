@@ -11,7 +11,8 @@
     "build:web": "vite build",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "verify": "tsc --noEmit && vitest run && vite build && git status --short"
+    "verify": "tsc --noEmit && vitest run && vite build && git status --short",
+    "prepare": "git config core.hooksPath .githooks || true"
   },
   "dependencies": {
     "@hono/node-server": "^1.13.7",
