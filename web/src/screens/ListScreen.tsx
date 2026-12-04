@@ -7,6 +7,7 @@ import { ITEM_SORT_LABEL, categoryOptions, groupByCategory, inCategory, inOccasi
 import { BuyingCard } from "../BuyingCard.tsx";
 import { SavedIdeasCard } from "../SavedIdeasCard.tsx";
 import { PrintSheet } from "../PrintSheet.tsx";
+import { availableText } from "../ListAvailability.tsx";
 import { CategoryGroups } from "../CategoryGroups.tsx";
 import { ItemSheet } from "../sheets/ItemSheet.tsx";
 import { hasSharedLink, takeSharedLink } from "../sharedLink.ts";
@@ -337,10 +338,10 @@ export function ListScreen({ id, share }: { id: string; share?: boolean }) {
           {listed.length > 0 && (
             <div className="listprogress">
               {/* The bar is what the words say: how much is still available. */}
-              <div className="bar" role="img" aria-label={`${available} of ${listed.length} still available`}>
+              <div className="bar" role="img" aria-label={availableText(available, listed.length)}>
                 <i style={{ width: `${(available / listed.length) * 100}%` }} />
               </div>
-              <p className="hint">{available === 0 ? "Someone is getting every gift." : `${available} of ${listed.length} still available`}</p>
+              <p className="hint">{available === 0 ? "Someone is getting every gift." : availableText(available, listed.length)}</p>
             </div>
           )}
         </>

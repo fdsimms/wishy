@@ -210,6 +210,10 @@ export function Shopping() {
           {people.length === 0 && saved.length === 0 && !narrowing && (
             <div className="card">
               <Nothing icon="bag">You haven't picked any gifts yet. Open someone's list and tap "I'll get this" to pick one.</Nothing>
+              {/* The way to do what it says, one tap away rather than a trip back. */}
+              <a className="btn primary full no-print" href="#/">
+                See lists shared with you
+              </a>
             </div>
           )}
           {people.map((p) => {
@@ -385,6 +389,7 @@ export function Shopping() {
           {unbudgeted.filter((p) => !everyonePicked.some((q) => q.id === p.id)).length > 0 && (
             <div className="card budget no-print">
               <h3>Plan for someone else</h3>
+              <p className="hint">Save an idea or set a budget for someone you haven't picked a gift for yet.</p>
               <div className="field">
                 <label htmlFor="budget-person">Who for?</label>
                 <select
