@@ -6,8 +6,9 @@ export type DB = DatabaseSync;
 
 // Each entry runs once, in order; PRAGMA user_version records how many have run.
 // Never edit one that has shipped: add a new entry instead. Most are SQL; one that has to work out new
-// values row by row is a function of the database instead.
-const MIGRATIONS: (string | ((db: DB) => void))[] = [
+// values row by row is a function of the database instead. server/test/migrations.test.ts pins every
+// shipped entry, so editing, moving or inserting before one fails the build.
+export const MIGRATIONS: (string | ((db: DB) => void))[] = [
   `
   CREATE TABLE users (
     id TEXT PRIMARY KEY,
