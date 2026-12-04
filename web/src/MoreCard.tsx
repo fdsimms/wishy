@@ -1,0 +1,46 @@
+import { useState } from "react";
+import { Icon, type IconName } from "./ui.tsx";
+import { PickPartnerSheet } from "./sheets/PartnerSheet.tsx";
+import { canInstall } from "./install.ts";
+
+function Row({ icon, title, sub, onClick }: { icon: IconName; title: string; sub?: string; onClick: () => void }) {
+  return (
+    <button className="listcard" onClick={onClick}>
+      <span className="iconchip small" aria-hidden="true">
+        <Icon name={icon} size={16} />
+      </span>
+      <span className="meta">
+        <span className="rowtitle">{title}</span>
+        {sub && <span className="sub">{sub}</span>}
+      </span>
+      <Icon name="chevron-right" className="chev" size={18} />
+    </button>
+  );
+}
+
+/**
+ * For someone who isn't using lists they look after, a partner or groups (yet): the three of them as
+ * one short list of what they can do, instead of three sections that each explain themselves. Once
+ * they use one, Home shows that feature's own section as before.
+ */
+export function MoreCard({ onAddKept, onGroups, onInstall, onChanged }: { onAddKept: () => void; onGroups: () => void; onInstall: () => void; onChanged: () => void }) {
+  const [picking, setPicking] = useState(false);
+  return (
+    <div className="section">
+      <div className="sechead">
+        <h2>More you can do</h2>
+      </div>
+      <div className="group">
+        <Row icon="users" title="Make a group" sub="Everyone in it sees each other's lists." onClick={onGroups} />
+        <Row icon="gift" title="Make a list for someone else" sub="Like a young child or a grandparent who won't use Wishy." onClick={onAddKept} />
+        <Row icon="users" title="Share items with a partner" sub="Put an item on both your lists." onClick={() => setPicking(true)} />
+      </div>
+      {canInstall() && (
+        <div className="group">
+          <Row icon="phone" title="Add to home screen" onClick={onInstall} />
+        </div>
+      )}
+      {picking && <PickPartnerSheet onDone={onChanged} onClose={() => setPicking(false)} />}
+    </div>
+  );
+}

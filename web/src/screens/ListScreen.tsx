@@ -305,16 +305,19 @@ export function ListScreen({ id, share }: { id: string; share?: boolean }) {
       <PrintSheet view={view} status={gifter ? (it) => <ClaimTags item={it} meId={me.id} owner={false} days={days} /> : undefined} />
       <TopBar back />
       {owner ? (
-        <div className="pagehead">
-          <div className="spacer">
+        <div className="pagehead col">
+          <div>
             <h1>Your wishlist</h1>
             <p className="hint">{view.title}</p>
             <p className="hint">{listed.length === 1 ? "1 wish" : `${listed.length} wishes`}</p>
           </div>
-          <PrintButton />
-          <button className="btn small" onClick={() => setSheet({ kind: "settings" })}>
-            Edit list
-          </button>
+          {/* Under the title, not beside it: beside it, the title wrapped to two lines on a phone. */}
+          <div className="row">
+            <PrintButton />
+            <button className="btn small" onClick={() => setSheet({ kind: "settings" })}>
+              Edit list
+            </button>
+          </div>
         </div>
       ) : (
         <>
@@ -348,7 +351,12 @@ export function ListScreen({ id, share }: { id: string; share?: boolean }) {
           <div className="banner owner">
             <Icon name={view.seesGifts ? "gift" : "eye-off"} className="em" size={20} />
             <div className="banner-text">
-              <p>
+              {!view.people.length && (
+                <p>
+                  <b>Nobody can see this list yet.</b> Share it so your family knows what to get you.
+                </p>
+              )}
+              <p className={view.people.length ? undefined : "hint"}>
                 {view.seesGifts ? (
                   <>
                     <b>You can now see who got you what.</b>{waiting}
@@ -359,12 +367,11 @@ export function ListScreen({ id, share }: { id: string; share?: boolean }) {
                   </>
                 )}
               </p>
-              <p className="hint">
-                {view.people.length ? `Shared with ${joinNames(view.people)}` : "Not shared with anyone yet"}
-              </p>
+              {view.people.length > 0 && <p className="hint">Shared with {joinNames(view.people)}</p>}
               <div>
-                <button className="btn small" onClick={() => setSheet({ kind: "share" })}>
-                  {view.people.length ? "Change who sees it" : "Share"}
+                {/* Once there is something on the list, sharing is the next step, so it is the main button. */}
+                <button className={`btn small${!view.people.length && listed.length > 0 ? " primary" : ""}`} onClick={() => setSheet({ kind: "share" })}>
+                  {view.people.length ? "Change who sees it" : "Share my list"}
                 </button>
               </div>
             </div>
@@ -393,8 +400,6 @@ export function ListScreen({ id, share }: { id: string; share?: boolean }) {
         )}
 
         {view.keeper && <KeeperBanner name={ownerName} onShare={() => setSheet({ kind: "share" })} onSettings={() => setSheet({ kind: "settings" })} />}
-
-        {gifter && !view.keeper && view.buying && <BuyingCard buying={view.buying} ownerName={ownerName} onChange={(change) => run("PUT", `/api/lists/${view.id}/buying`, change)} />}
 
         {/* Gifters see the person's sizes and likes first; whoever keeps the list fills them in under it. */}
         {!editor && <AboutCard about={view.about} name={ownerName} own={false} editable={false} onEdit={() => {}} />}
@@ -603,6 +608,14 @@ export function ListScreen({ id, share }: { id: string; share?: boolean }) {
             <RowButton icon="lightbulb" title="Suggest an idea" sub={`Everyone but ${ownerName} will see it.`} onClick={() => setSheet({ kind: "idea" })} />
             <RowButton icon="lock" title="Save an idea just for me" sub={'Only you will see it. It shows on this page and in "Your shopping".'} onClick={() => setSheet({ kind: "saved" })} />
           </div>
+        </div>
+      )}
+
+      {/* Below the gifts, not above them: it's a choice you make once, and the gifts are what you came for. */}
+      {gifter && !view.keeper && view.buying && (
+        <div className="section no-print">
+          <h2>Buying for {ownerName}</h2>
+          <BuyingCard buying={view.buying} ownerName={ownerName} onChange={(change) => run("PUT", `/api/lists/${view.id}/buying`, change)} />
         </div>
       )}
 

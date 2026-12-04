@@ -9,7 +9,7 @@ import { Avatar, Icon, PeoplePicker, Sheet, useToast } from "../ui.tsx";
 type Answer = { partner: Partner | null };
 
 /** Asks someone you share lists with to be your partner. */
-function PickPartnerSheet({ onDone, onClose }: { onDone: () => void; onClose: () => void }) {
+export function PickPartnerSheet({ onDone, onClose }: { onDone: () => void; onClose: () => void }) {
   const toast = useToast();
   const [people, setPeople] = useState<Person[] | null>(null);
   const [chosen, setChosen] = useState<string | null>(null);

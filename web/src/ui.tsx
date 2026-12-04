@@ -215,10 +215,11 @@ export const MeContext = createContext<Me>(null as unknown as Me);
 export const useMe = () => useContext(MeContext);
 
 /** What the account menu in the top bar can do. The app owns all of it, so it works from any screen. */
-export const AccountContext = createContext<{ rename: () => void; tour: () => void; install: () => void; reminders: (on: boolean) => void; signOut: () => void; remove: () => void; advanced: () => void; hideGifts: boolean; setHideGifts: (on: boolean) => void }>({
+export const AccountContext = createContext<{ rename: () => void; tour: () => void; dismissTour: () => void; install: () => void; reminders: (on: boolean) => void; signOut: () => void; remove: () => void; advanced: () => void; hideGifts: boolean; setHideGifts: (on: boolean) => void }>({
   rename: () => {},
   advanced: () => {},
   tour: () => {},
+  dismissTour: () => {},
   install: () => {},
   reminders: () => {},
   signOut: () => {},
@@ -505,15 +506,7 @@ function AccountMenu() {
             <br />
             <b>{me.email}</b>
           </p>
-          <button role="menuitem" tabIndex={-1} onClick={() => choose(account.rename)}>
-            <Icon name="pencil" size={18} /> Change name
-          </button>
-          <button role="menuitem" tabIndex={-1} onClick={() => choose(() => account.setHideGifts(!account.hideGifts))}>
-            <Icon name={account.hideGifts ? "eye" : "eye-off"} size={18} /> {account.hideGifts ? "Show gift details" : "Hide gift details"}
-          </button>
-          <button role="menuitem" tabIndex={-1} onClick={() => choose(() => account.reminders(!me.reminders))}>
-            <Icon name="message" size={18} /> {me.reminders ? "Stop reminder emails" : "Send me reminder emails"}
-          </button>
+          {/* Help first, then what you can change, grouped so ten rows read as four. */}
           <button role="menuitem" tabIndex={-1} onClick={() => choose(account.tour)}>
             <Icon name="help" size={18} /> How Wishy works
           </button>
@@ -522,6 +515,17 @@ function AccountMenu() {
               <Icon name="phone" size={18} /> Add to home screen
             </button>
           )}
+          <hr className="menu-sep" />
+          <button role="menuitem" tabIndex={-1} onClick={() => choose(account.rename)}>
+            <Icon name="pencil" size={18} /> Change name
+          </button>
+          <button role="menuitem" tabIndex={-1} onClick={() => choose(() => account.reminders(!me.reminders))}>
+            <Icon name="message" size={18} /> {me.reminders ? "Stop reminder emails" : "Send me reminder emails"}
+          </button>
+          <button role="menuitem" tabIndex={-1} onClick={() => choose(() => account.setHideGifts(!account.hideGifts))}>
+            <Icon name={account.hideGifts ? "eye" : "eye-off"} size={18} /> {account.hideGifts ? "Show gift details" : "Hide gift details"}
+          </button>
+          <hr className="menu-sep" />
           <button role="menuitem" tabIndex={-1} onClick={() => choose(() => setTheme(theme.dark ? "light" : "dark"))}>
             <Icon name={theme.dark ? "sun" : "moon"} size={18} /> {theme.dark ? "Switch to light mode" : "Switch to dark mode"}
           </button>
@@ -536,6 +540,7 @@ function AccountMenu() {
           <button role="menuitem" tabIndex={-1} onClick={() => choose(account.advanced)}>
             <Icon name="settings" size={18} /> Advanced
           </button>
+          <hr className="menu-sep" />
           <button role="menuitem" tabIndex={-1} onClick={() => choose(account.signOut)}>
             <Icon name="log-out" size={18} /> Sign out
           </button>

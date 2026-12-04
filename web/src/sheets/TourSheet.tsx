@@ -2,8 +2,8 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "rea
 import { Avatar, GiftProgress, Icon, Logo, PeoplePicker, PriorityBadge, Sheet, confettiFrom, joinNames, useMe, type GiftStep } from "../ui.tsx";
 
 /**
- * How Wishy works, a step at a time. It opens by itself the first time someone gets in (App.tsx) and
- * again whenever they ask (the menu on their name, or the button at the bottom of Home).
+ * How Wishy works, a step at a time. Home offers it (TourCard) until someone has seen it or said
+ * "Not now", and it opens again whenever they ask (the menu on their name, or the button at the top of Home).
  *
  * Written for people who don't use many apps: one idea per step, the buttons named exactly as the
  * app names them, Back as well as Next, and the step it's on in words beside them. The words come
@@ -457,7 +457,7 @@ const STEPS: Step[] = [
     title: "You're ready",
     text: (
       <p>
-        To see this tour again, tap your name at the top of the screen. It's also at the bottom of the home screen.
+        To see this tour again, tap your name at the top of the screen. It's also the "How Wishy works" button at the top of the home screen.
       </p>
     ),
     pic: <MenuPractice />,

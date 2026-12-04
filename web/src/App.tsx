@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Me } from "../../shared/types.ts";
 import { api, ApiError, errorText } from "./api.ts";
 import { useRoute } from "./route.ts";
@@ -53,11 +53,23 @@ export function App() {
     }
   }, []);
 
+  // Seen from now on, here at once and on the server for next time (and other devices). If saving
+  // fails, the worst that happens is that Home offers the tour again next time.
+  const stateNow = useRef(state);
+  stateNow.current = state;
+  const markTourSeen = useCallback(() => {
+    const s = stateNow.current;
+    if (s.kind !== "in" || s.me.tourSeen) return;
+    setState({ kind: "in", me: { ...s.me, tourSeen: true } });
+    api("POST", "/api/me/tour").catch(() => {});
+  }, []);
+
   // The account menu (your name in the top bar) works the same on every screen.
   const account = useMemo(
     () => ({
       rename: () => setNaming(true),
       tour: () => setTouring(true),
+      dismissTour: markTourSeen,
       install: () => setInstalling(true),
       reminders: async (on: boolean) => {
         await api("PUT", "/api/me/reminders", { on }).catch(() => {});
@@ -72,7 +84,7 @@ export function App() {
         setState({ kind: "out" });
       },
     }),
-    [hideGifts, setHideGifts, load],
+    [hideGifts, setHideGifts, load, markTourSeen],
   );
 
   useEffect(() => {
@@ -80,16 +92,11 @@ export function App() {
     if (route.name !== "signin" && route.name !== "stop-reminders") load();
   }, [load, route.name === "signin" || route.name === "stop-reminders"]);
 
-  // The tour opens by itself for someone who hasn't closed it yet, once they've picked a name.
-  // Not over the Connect page, which is on its way back to Claude.
-  const firstTour = state.kind === "in" && state.me.named && !state.me.tourSeen && route.name !== "connect";
+  // Closing the tour counts as having seen it. Home offers it (TourCard) until then, rather than
+  // opening it over a screen they haven't seen yet.
   const closeTour = () => {
     setTouring(false);
-    if (state.kind !== "in" || state.me.tourSeen) return;
-    // Seen from now on, here at once and on the server for next time (and other devices). If saving
-    // fails, the worst that happens is that it opens again next time.
-    setState({ kind: "in", me: { ...state.me, tourSeen: true } });
-    api("POST", "/api/me/tour").catch(() => {});
+    markTourSeen();
   };
 
   let screen;
@@ -120,7 +127,7 @@ export function App() {
       <MeContext.Provider value={state.me}>
         <AccountContext.Provider value={account}>
           {route.name === "connect" ? <Connect query={route.query} /> : route.name === "list" ? <ListScreen key={route.id} id={route.id} share={route.share} /> : route.name === "shopping" ? <Shopping /> : <Home />}
-          {(touring || firstTour) && <TourSheet onClose={closeTour} />}
+          {touring && <TourSheet onClose={closeTour} />}
           {installing && <InstallSheet onClose={() => setInstalling(false)} />}
           {advanced && <AdvancedSheet onClose={() => setAdvanced(false)} />}
           {naming && <NameSheet onSaved={load} onClose={() => setNaming(false)} />}
