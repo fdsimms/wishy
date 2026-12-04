@@ -601,7 +601,22 @@ export function Sheet({ title, onClose, action, closeLabel = "Cancel", children 
       }
     };
     window.addEventListener("keydown", key);
+    // A refused save puts its message at the end of the form, which a long sheet has scrolled out of
+    // sight, so the sheet just stays open with nothing said. Bring a message that appears into view.
+    const body = box.current?.querySelector(".sheet-body");
+    const seen = body
+      ? new MutationObserver((changes) => {
+          for (const c of changes) {
+            for (const n of c.addedNodes) {
+              const el = n instanceof HTMLElement ? (n.matches(".error") ? n : n.querySelector(".error")) : null;
+              if (el) return el.scrollIntoView({ block: "nearest" });
+            }
+          }
+        })
+      : null;
+    if (body) seen?.observe(body, { childList: true, subtree: true });
     return () => {
+      seen?.disconnect();
       window.removeEventListener("keydown", key);
       vv?.removeEventListener("resize", fit);
       vv?.removeEventListener("scroll", fit);
