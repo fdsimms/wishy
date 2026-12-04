@@ -63,7 +63,7 @@ export function Home() {
       <div className="sechead">
         <h2>Your shopping</h2>
       </div>
-      <div className="group">
+      <div className="group featured">
       <a className="listcard" href="#/shopping">
         <span className="iconchip" aria-hidden="true">
           <Icon name="bag" size={22} />

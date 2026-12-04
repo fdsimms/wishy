@@ -80,9 +80,9 @@
 }
 
 @media (prefers-color-scheme: dark) {
-  :root[data-season="christmas"]:not([data-theme="light"]) { --bg: #0d1c14; --surface: #13261b; --surface-2: #1b3326; --line: #2a4a38; --line-strong: #46705a; --hero: #14402d; --hero-deep: #0f3324; --gold: #e3b650; --stripe-b: #d9d2c3; --stripe-w: 6px; }
+  :root[data-season="christmas"]:not([data-theme="light"]) { --bg: #0d1c14; --surface: #13261b; --surface-2: #1b3326; --line: #37604a; --line-strong: #5a8a72; --hero: #14402d; --hero-deep: #0f3324; --gold: #e3b650; --stripe-b: #d9d2c3; --stripe-w: 6px; }
 }
-:root[data-season="christmas"][data-theme="dark"] { --bg: #0d1c14; --surface: #13261b; --surface-2: #1b3326; --line: #2a4a38; --line-strong: #46705a; --hero: #14402d; --hero-deep: #0f3324; --gold: #e3b650; --stripe-b: #d9d2c3; --stripe-w: 6px; }
+:root[data-season="christmas"][data-theme="dark"] { --bg: #0d1c14; --surface: #13261b; --surface-2: #1b3326; --line: #37604a; --line-strong: #5a8a72; --hero: #14402d; --hero-deep: #0f3324; --gold: #e3b650; --stripe-b: #d9d2c3; --stripe-w: 6px; }
 
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: var(--fs-md); font-weight: 400; line-height: 1.5; -webkit-font-smoothing: antialiased; }
@@ -116,7 +116,7 @@ button, input, select, textarea { overflow-wrap: normal; }
 :root[data-season="christmas"] .topbar .who { color: #dcebe2; }
 :root[data-season="christmas"] .topbar .who:hover, :root[data-season="christmas"] .topbar .who[aria-expanded="true"] { background: rgba(255, 255, 255, 0.14); color: #fff; }
 :root[data-season="christmas"] :is(.hero, .countdown) { outline: 1px solid var(--gold); outline-offset: -1px; }
-:root[data-season="christmas"] :is(.hero, .countdown, .topbar)::after {
+:root[data-season="christmas"] :is(.hero, .topbar)::after {
   content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 10px; pointer-events: none;
   background:
     radial-gradient(circle at 6px 5px, var(--ribbon) 0 3px, transparent 3.5px) 0 0 / 36px 10px,
@@ -202,6 +202,21 @@ button, input, select, textarea { overflow-wrap: normal; }
 .tile .bar { margin-top: var(--s-1); }
 .tile .badge { margin: var(--s-2) 0 0; }
 .tile .badge + .badge { margin-top: var(--s-1); }
+/* Tiles say what state a list is in. A list with nothing on it is the quietest thing on the page
+   (nothing to do there yet), and one with new comments has a green edge. */
+.tilehead h3 { font-size: var(--fs-lg); }
+.tile.empty { background: transparent; border-style: dashed; }
+.tile.empty :is(h3, .sub) { color: var(--muted); }
+.tile.empty .avatar { opacity: 0.6; }
+.tile.new { border-color: var(--pine); }
+.sharedgroup + .sharedgroup { margin-top: var(--s-5); }
+.sharedgroup .grouplabel::after { content: ""; flex: 1; height: 1px; margin-left: var(--s-2); background: var(--line); }
+/* Your shopping is what December is for, so its card is the one filled surface on Home. */
+.group.featured { border-color: var(--pine); background: color-mix(in srgb, var(--pine) 12%, var(--surface)); }
+.group.featured .listcard:hover { background: color-mix(in srgb, var(--pine) 20%, var(--surface)); }
+.group.featured .iconchip { background: var(--pine); color: var(--pine-ink); }
+.group.featured h3 { font-size: var(--fs-lg); }
+.home-main .viewsel { flex: 0 1 14rem; }
 .grouplabel { display: flex; align-items: center; gap: var(--s-1); margin: 0 0 var(--s-2); font-size: var(--fs-sm); font-weight: 600; color: var(--muted); }
 /* A category's name sits right on its card of items; the card's own border separates the groups. */
 .catgroup + .catgroup { margin-top: var(--s-4); }
@@ -262,7 +277,7 @@ button, input, select, textarea { overflow-wrap: normal; }
 .countdown-star { position: absolute; top: var(--s-3); right: var(--s-3); color: var(--gold); }
 .countdown canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .countdown .num { position: relative; flex: none; display: grid; place-items: center; min-width: 56px; font-family: var(--font-display); font-weight: 800; font-size: var(--fs-2xl); line-height: 1; letter-spacing: -0.03em; }
-.countdown .txt { position: relative; font-size: var(--fs-sm); color: #dcebe2; }
+.countdown .txt { position: relative; text-shadow: 0 0 8px var(--hero-deep, var(--hero)), 0 0 2px var(--hero-deep, var(--hero)); font-size: var(--fs-sm); color: #dcebe2; }
 .countdown .txt b { display: block; color: #fff; font-size: var(--fs-md); font-weight: 600; }
 .listprogress { display: flex; flex-direction: column; gap: var(--s-1); margin-top: var(--s-3); }
 
@@ -584,7 +599,7 @@ details.more .picker { margin-top: var(--s-3); }
 /* Home: lists on the left, the countdown and groups beside them. */
 @media (min-width: 960px) {
   .wrap:has(.home) { max-width: 960px; }
-  .home-grid { display: grid; grid-template-columns: minmax(0, 1fr) 296px; grid-template-rows: auto 1fr; grid-template-areas: "main count" "main aside"; gap: var(--s-6) var(--s-7); align-items: start; }
+  .home-grid { display: grid; grid-template-columns: minmax(0, 1fr) 328px; grid-template-rows: auto 1fr; grid-template-areas: "main count" "main aside"; gap: var(--s-6) var(--s-7); align-items: start; }
   .home-main { grid-area: main; }
   .home-count { grid-area: count; }
   .home-aside { grid-area: aside; display: flex; flex-direction: column; gap: var(--s-6); }
