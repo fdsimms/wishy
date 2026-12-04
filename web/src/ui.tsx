@@ -571,14 +571,17 @@ export function Sheet({ title, onClose, action, closeLabel = "Cancel", children 
   const box = useRef<HTMLDivElement>(null);
   const close = useRef(onClose);
   close.current = onClose;
+  // Read while rendering: a field inside with autoFocus takes focus as it mounts, before any effect
+  // here runs, so by then document.activeElement is that field rather than what opened the sheet.
+  const [opener] = useState(() => document.activeElement as HTMLElement | null);
 
   useEffect(() => {
-    const opener = document.activeElement as HTMLElement | null;
     const scrollbar = window.innerWidth - document.documentElement.clientWidth;
     const before = { overflow: document.body.style.overflow, paddingRight: document.body.style.paddingRight };
     document.body.style.overflow = "hidden";
     if (scrollbar > 0) document.body.style.paddingRight = `${scrollbar}px`;
-    box.current?.focus();
+    // Leave focus on a field that asked for it (autoFocus); otherwise the sheet itself takes it.
+    if (!box.current?.contains(document.activeElement)) box.current?.focus();
     // iOS doesn't shrink the page for the keyboard: it pans it, so a tall sheet ended up with two
     // scrollers (the page and the sheet's body). Fitting the backdrop to the visible area keeps the
     // sheet above the keyboard, and its body is the only thing left to scroll.
