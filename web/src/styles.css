@@ -355,7 +355,9 @@ button, input, select, textarea { overflow-wrap: normal; }
 .offlist .what { flex: 1 1 10rem; min-width: 0; }
 /* Several buttons don't fit beside a title on a phone, so they wrap under it instead of squeezing it. */
 .offlist > .actions { margin-left: auto; }
-.offlist .by { color: var(--muted); font-size: var(--fs-sm); }
+/* Facts about a gift: body-size ink with a small icon, one per line, so they read as content and not fine print. */
+.offlist .fact { display: flex; align-items: flex-start; gap: var(--s-2); margin-top: var(--s-1); color: var(--ink); font-size: var(--fs-sm); }
+.offlist .fact .icon { flex: none; margin-top: 0.15em; color: var(--muted); }
 .comment-body { white-space: pre-wrap; }
 .budget { display: flex; flex-direction: column; gap: var(--s-3); }
 .person-actions { padding-top: var(--s-3); border-top: 1px solid var(--line); }
