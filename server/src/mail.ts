@@ -279,12 +279,16 @@ export function weeklyNewEmail(to: string, lists: { owner: string; items: string
   ]);
 }
 
-export function notBoughtEmail(to: string, gifts: { title: string; for: string }[], days: number, link: string, stop: string): Email {
+export function notBoughtEmail(to: string, gifts: { title: string; for: string; made?: boolean }[], days: number, link: string, stop: string): Email {
   const n = gifts.length;
-  return compose(to, `${n} ${n === 1 ? "gift" : "gifts"} you haven't bought yet`, `${days} ${days === 1 ? "day" : "days"} until Christmas`, [
-    { p: `You said you're getting ${n === 1 ? "this gift" : "these gifts"}, but ${n === 1 ? "it isn't" : "they aren't"} marked as bought yet:` },
+  // A gift the giver is making is started, not bought.
+  const made = gifts.filter((g) => g.made).length;
+  const done = made === 0 ? "bought" : made === n ? "started" : "bought or started";
+  const it = n === 1 ? "it" : "them";
+  return compose(to, `${n} ${n === 1 ? "gift" : "gifts"} you haven't ${done} yet`, `${days} ${days === 1 ? "day" : "days"} until Christmas`, [
+    { p: `You said you're getting ${n === 1 ? "this gift" : "these gifts"}, but ${n === 1 ? "it isn't" : "they aren't"} marked as ${done} yet:` },
     { items: gifts.map((g) => `${g.title}, for ${g.for}`) },
-    { p: `If you've bought ${n === 1 ? "it" : "them"} already, mark ${n === 1 ? "it" : "them"} as bought in "Your shopping" so you can keep track.` },
+    { p: `If you've ${done} ${it} already, mark ${it} as ${done} in "Your shopping" so you can keep track.` },
     { button: "Open Your shopping", href: link },
     stopNote(stop),
   ]);

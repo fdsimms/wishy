@@ -53,6 +53,16 @@ describe("reminder emails", () => {
     expect(due(t, "2026-12-16").filter((m) => m.subject.includes("haven't bought"))).toEqual([]);
   });
 
+  it("say started rather than bought for a gift the giver is making", async () => {
+    const t = await family();
+    const { json } = await t.mum.call("POST", `/api/items/${t.itemId}/claim`);
+    await t.mum.call("PATCH", `/api/claims/${json.items[0].claims[0].id}`, { how: "made" });
+    due(t, "2026-12-01");
+    const [made] = due(t, "2026-12-15").filter((m) => m.to === "mum@example.com");
+    expect(made.subject).toBe("1 gift you haven't started yet");
+    expect(made.text).toContain("it isn't marked as started yet");
+  });
+
   it("never tell an owner anything about their own gifts", async () => {
     const t = await family();
     await t.mum.call("POST", `/api/items/${t.itemId}/claim`);

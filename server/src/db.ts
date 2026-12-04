@@ -450,6 +450,10 @@ export const MIGRATIONS: (string | ((db: DB) => void))[] = [
   `
   ALTER TABLE users ADD COLUMN pronouns TEXT NOT NULL DEFAULT 'they';
   `,
+  // How the givers are getting a gift: 'online', 'store' or 'made' (shared/types.ts, How). Each has its own steps.
+  `
+  ALTER TABLE claims ADD COLUMN how TEXT NOT NULL DEFAULT 'online';
+  `,
 ];
 
 export function openDb(path: string): DB {

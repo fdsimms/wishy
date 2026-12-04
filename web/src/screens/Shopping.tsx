@@ -161,7 +161,7 @@ export function Shopping() {
                   onChange={(v) => setStage(v as typeof stage)}
                   options={[
                     { value: "all", label: "All gifts" },
-                    { value: "notbought", label: "Not bought yet" },
+                    { value: "notbought", label: gifts.some((g) => g.how === "made") ? "Not bought or started yet" : "Not bought yet" },
                     { value: "notwrapped", label: "Not wrapped yet" },
                     { value: "wrapped", label: "Wrapped" },
                   ]}
@@ -288,12 +288,14 @@ export function Shopping() {
                         title={g.title}
                         status={g.status}
                         stage={g.stage}
+                        how={g.how}
+                        onHow={(how) => change("PATCH", `/api/claims/${g.claimId}`, { how }, "Saved.")}
                         onPick={(step, el) => {
                           const r = el.getBoundingClientRect();
                           // Wrapping the last gift for someone gets a little celebration, and so does buying one.
                           const lastOne = step === "wrapped" && all.every((x) => x.claimId === g.claimId || wrappedGift(x));
                           const bought = g.status === "getting" && step !== "none";
-                          const done = lastOne ? `Everything for ${p.name} is wrapped.` : bought ? "Marked as bought." : step === "none" ? "Moved back to not bought." : undefined;
+                          const done = lastOne ? `Everything for ${p.name} is wrapped.` : bought ? (g.how === "made" ? "Marked as started." : "Marked as bought.") : step === "none" ? (g.how === "made" ? "Moved back to not started." : "Moved back to not bought.") : undefined;
                           change("PATCH", `/api/claims/${g.claimId}`, stepBody(step), done).then((ok) => {
                             if (ok && lastOne) confetti(innerWidth / 2, innerHeight / 3);
                             else if (ok && bought) confetti(r.left + r.width / 2, r.top + r.height / 2);
@@ -301,7 +303,7 @@ export function Shopping() {
                         }}
                       />
                       <div className="gift-actions">
-                        {g.status === "bought" && (g.stage === "ordered" || g.tracking) && (
+                        {g.status === "bought" && g.how === "online" && (g.stage === "ordered" || g.tracking) && (
                           <TrackingButton title={g.title} tracking={g.tracking} splitting={g.with.length > 0} save={(tracking) => change("PATCH", `/api/claims/${g.claimId}`, { tracking }, "Saved.")} />
                         )}
                         {g.status === "bought" && (

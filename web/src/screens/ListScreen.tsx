@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { categoryLabel, type Claim, type Comment, type Item, type ListView, type OffListGift } from "../../../shared/types.ts";
 import { ApiError, api, errorText, useLastAnswer } from "../api.ts";
 import { ListSkeleton } from "../skeletons.tsx";
-import { Avatar, Bow, Icon, Nothing, PriorityBadge, Thumb, SlowNote, TopBar, confetti, useTitle, filledIn, joinNames, longDate, money, STEP_LABEL, stepOf, useMe, useToast, ViewSelect, type IconName } from "../ui.tsx";
+import { Avatar, Bow, Icon, Nothing, PriorityBadge, Thumb, SlowNote, TopBar, confetti, useTitle, filledIn, joinNames, longDate, money, stepLabel, stepOf, useMe, useToast, ViewSelect, type IconName } from "../ui.tsx";
 import { ITEM_SORT_LABEL, categoryOptions, groupByCategory, inCategory, inOccasion, occasionOptions, sortItems, type ItemSort } from "../viewing.ts";
 import { BuyingCard } from "../BuyingCard.tsx";
 import { SavedIdeasCard } from "../SavedIdeasCard.tsx";
@@ -378,7 +378,7 @@ export function ListScreen({ id, share }: { id: string; share?: boolean }) {
               </p>
               {listed.some((it) => it.claims?.some((c) => c.mine)) && (
                 <p className="hint">
-                  To mark a gift as ordered, arrived or wrapped, go to <a href="#/shopping">Your shopping</a>.
+                  To mark a gift as bought, made or wrapped, go to <a href="#/shopping">Your shopping</a>.
                 </p>
               )}
               {newComments > 0 && (
@@ -747,11 +747,11 @@ function ClaimTags({ item: it, meId, owner, days }: { item: Item; meId: string; 
     const day = it.occasion === "any" && dayLabel(days, c.occasionPick) ? ` for ${dayLabel(days, c.occasionPick)}` : "";
     if (c.mine) {
       const others = c.givers.filter((g) => g.id !== meId);
-      const text = others.length ? `You're splitting ${what} with ${joinNames(others)}` : c.status === "bought" ? `You bought ${what}` : `You're getting ${what}`;
+      const text = others.length ? `You're splitting ${what} with ${joinNames(others)}` : c.status === "bought" ? (c.how === "made" ? (c.stage === "making" ? `You're making ${what}` : `You made ${what}`) : `You bought ${what}`) : `You're getting ${what}`;
       return (
         <span key={c.id} className="tags">
           <span className="status mine gift-private">{text + day}</span>
-          {c.status === "bought" && <span className="hint">{STEP_LABEL[stepOf(c.status, c.stage)]}</span>}
+          {c.status === "bought" && c.how && c.stage !== "making" && <span className="hint">{stepLabel(c.how, stepOf(c.status, c.stage, c.how))}</span>}
         </span>
       );
     }

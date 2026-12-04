@@ -109,7 +109,7 @@ export function mcpServer(deps: McpDeps, userId: string): McpServer {
     "get_shopping",
     {
       title: "Your shopping",
-      description: "Every gift you're getting this Christmas (claimId, who it's for, status and stage, your share of the price), gifts you gave in earlier years, your budgets per person, and the ideas you're keeping just for yourself.",
+      description: "Every gift you're getting this Christmas (claimId, who it's for, status, how you're getting it and its stage, your share of the price), gifts you gave in earlier years, your budgets per person, and the ideas you're keeping just for yourself.",
       annotations: read,
     },
     () =>
@@ -272,11 +272,12 @@ export function mcpServer(deps: McpDeps, userId: string): McpServer {
     {
       title: "Update a gift",
       description:
-        'Updates a gift you\'re giving: status "getting" or "bought"; once bought, stage "ordered", "arrived" or "wrapped", what you paid in total (dollars) and a tracking number or link.',
+        'Updates a gift you\'re giving: status "getting" or "bought"; how you\'re getting it ("online", "store" or "made", for something you\'re making yourself); once bought, its stage, what you paid in total (dollars) and, for a gift ordered online, a tracking number or link. Each way has its own stages: online "ordered", "arrived", "wrapped"; store "bought", "wrapped"; made "making", "made", "wrapped". Changing how moves the gift to the matching stage of the new way, and drops its tracking number unless it\'s online.',
       inputSchema: {
         claim_id: z.string(),
         status: z.enum(["getting", "bought"]).optional(),
-        stage: z.enum(["ordered", "arrived", "wrapped"]).optional(),
+        how: z.enum(["online", "store", "made"]).optional(),
+        stage: z.enum(["ordered", "arrived", "bought", "making", "made", "wrapped"]).optional(),
         paid: PRICE.nullable().optional(),
         tracking: z.string().optional(),
       },
@@ -309,11 +310,11 @@ export function mcpServer(deps: McpDeps, userId: string): McpServer {
     {
       title: "A gift not on the list",
       description: `Records a gift for someone that isn't on their list. The other people giving to them see it; they don't, until the reveal date. ${JOINT}`,
-      inputSchema: { list_id: z.string(), title: z.string(), price: PRICE.optional(), note: z.string().optional(), bought: z.boolean().optional().describe("true if already bought (the default), false if you're still getting it"), ...jointInput },
+      inputSchema: { list_id: z.string(), title: z.string(), price: PRICE.optional(), note: z.string().optional(), bought: z.boolean().optional().describe("true if already bought or started (the default), false if you're still getting it"), how: z.enum(["online", "store", "made"]).optional().describe('How you\'re getting it: "online" (the default), "store", or "made" for something you\'re making yourself'), ...jointInput },
       annotations: write,
     },
-    ({ list_id, title, price, note, bought, also_list_id, with_user_ids }) =>
-      run(() => ok("Added.", { claimId: act.addOffList(db, userId, list_id, { title, note, priceCents: dollars(price), alsoListId: also_list_id, withUserIds: with_user_ids }, bought === false ? "getting" : "bought") })),
+    ({ list_id, title, price, note, bought, how, also_list_id, with_user_ids }) =>
+      run(() => ok("Added.", { claimId: act.addOffList(db, userId, list_id, { title, note, priceCents: dollars(price), how, alsoListId: also_list_id, withUserIds: with_user_ids }, bought === false ? "getting" : "bought") })),
   );
 
   server.registerTool(

@@ -104,7 +104,7 @@ export function dueReminders(db: DB, config: ReminderConfig, now: Date): Email[]
       const gifts = shoppingView(db, u.id, ymdOf).filter((g) => g.season === season && g.status === "getting" && !g.removed);
       if (gifts.length) {
         const days = Math.round((Date.UTC(season, 11, 25) - Date.parse(`${today}T00:00:00Z`)) / DAY);
-        out.push(notBoughtEmail(u.email, gifts.map((g) => ({ title: g.title, for: g.for.name })), days, link("shopping"), stop()));
+        out.push(notBoughtEmail(u.email, gifts.map((g) => ({ title: g.title, for: g.for.name, made: g.how === "made" })), days, link("shopping"), stop()));
         record(u.id, notBoughtKind);
       }
     }

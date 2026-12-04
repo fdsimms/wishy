@@ -92,6 +92,48 @@ describe("your shopping", () => {
     expect(gift.with.map((p: { name: string }) => p.name)).toEqual(["Mum"]);
   });
 
+  it("gives each way of getting a gift its own steps, and moves a gift to the matching step when the way changes", async () => {
+    const t = await family();
+    const { json } = await t.mum.call("POST", `/api/items/${t.itemId}/claim`);
+    const claimId = json.items[0].claims[0].id;
+    const gift = async () => (await t.mum.call("GET", "/api/shopping")).json.gifts[0];
+    expect(await gift()).toMatchObject({ how: "online", status: "getting", stage: null });
+    await t.mum.call("PATCH", `/api/claims/${claimId}`, { status: "bought", tracking: "1Z999AA10123456784" });
+    expect(await gift()).toMatchObject({ how: "online", stage: "ordered", tracking: "1Z999AA10123456784" });
+    // Making it instead: it's being made, and a tracking number no longer means anything.
+    await t.mum.call("PATCH", `/api/claims/${claimId}`, { how: "made" });
+    expect(await gift()).toMatchObject({ how: "made", stage: "making", tracking: "" });
+    expect((await t.mum.call("PATCH", `/api/claims/${claimId}`, { stage: "arrived" })).status).toBe(400);
+    expect((await t.mum.call("PATCH", `/api/claims/${claimId}`, { tracking: "1Z999AA10123456784" })).status).toBe(400);
+    await t.mum.call("PATCH", `/api/claims/${claimId}`, { stage: "made" });
+    // A gift in hand stays in hand: made, then bought in a store, then arrived.
+    await t.mum.call("PATCH", `/api/claims/${claimId}`, { how: "store" });
+    expect(await gift()).toMatchObject({ how: "store", stage: "bought" });
+    await t.mum.call("PATCH", `/api/claims/${claimId}`, { how: "online" });
+    expect(await gift()).toMatchObject({ how: "online", stage: "arrived" });
+    await t.mum.call("PATCH", `/api/claims/${claimId}`, { how: "store", stage: "wrapped" });
+    expect(await gift()).toMatchObject({ how: "store", stage: "wrapped" });
+    await t.mum.call("PATCH", `/api/claims/${claimId}`, { how: "made" });
+    expect(await gift()).toMatchObject({ how: "made", stage: "wrapped" });
+    // Back to not started keeps the way.
+    await t.mum.call("PATCH", `/api/claims/${claimId}`, { status: "getting" });
+    expect(await gift()).toMatchObject({ how: "made", status: "getting", stage: null });
+    expect((await t.mum.call("PATCH", `/api/claims/${claimId}`, { how: "carrier pigeon" })).status).toBe(400);
+  });
+
+  it("starts a gift not on the list at the first step of the way it's being got", async () => {
+    const t = await family();
+    await t.mum.call("POST", `/api/lists/${t.listId}/offlist`, { title: "Knitted scarf", how: "made" });
+    await t.mum.call("POST", `/api/lists/${t.listId}/offlist`, { title: "Candle", how: "store" });
+    await t.mum.call("POST", `/api/lists/${t.listId}/offlist`, { title: "Board game" });
+    const gifts = (await t.mum.call("GET", "/api/shopping")).json.gifts;
+    expect(gifts.map((g: { title: string; how: string; stage: string }) => [g.title, g.how, g.stage])).toEqual([
+      ["Knitted scarf", "made", "making"],
+      ["Candle", "store", "bought"],
+      ["Board game", "online", "ordered"],
+    ]);
+  });
+
   it("keeps an item the owner removed, marked as removed, and emails whoever was getting it", async () => {
     const t = await family();
     await t.mum.call("POST", `/api/items/${t.itemId}/claim`);

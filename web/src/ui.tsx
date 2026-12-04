@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
-import type { ClaimStatus, Me, Person, Priority, Stage } from "../../shared/types.ts";
+import { STAGES, type ClaimStatus, type How, type Me, type Person, type Priority, type Stage } from "../../shared/types.ts";
 import { BASE, isBusy, subscribeBusy } from "./api.ts";
 import { canInstall } from "./install.ts";
 import { setChristmasLook, setTheme, useChristmasLook, useTheme } from "./season.ts";
@@ -697,17 +697,19 @@ export function PickRow({ lead, name, note, checked, disabled, onChange }: { lea
   );
 }
 
-/** Where a gift you're getting is: not bought yet, then ordered, arrived and wrapped. */
+/** Where a gift you're getting is: not bought (or not started) yet, then the steps of the way you're getting it (STAGES). */
 export type GiftStep = "none" | Stage;
-const STEPS: [GiftStep, string][] = [
-  ["none", "Not bought"],
-  ["ordered", "Ordered"],
-  ["arrived", "Arrived"],
-  ["wrapped", "Wrapped"],
+const STEP_LABELS: Record<Stage, string> = { ordered: "Ordered", arrived: "Arrived", bought: "Bought", making: "Making it", made: "Made", wrapped: "Wrapped" };
+/** What a step is called, for a gift's status shown on its own without the tracker. */
+export const stepLabel = (how: How, step: GiftStep) => (step === "none" ? (how === "made" ? "Not started" : "Not bought") : STEP_LABELS[step]);
+const stepsOf = (how: How): GiftStep[] => ["none", ...STAGES[how]];
+export const stepOf = (status: ClaimStatus, stage: Stage | null, how: How): GiftStep => (status === "getting" ? "none" : stage ?? STAGES[how][0]);
+/** The ways of getting a gift, as the "How you're getting it" drop-down on a gift says them. */
+export const HOW_OPTIONS: { value: How; label: string }[] = [
+  { value: "online", label: "Online" },
+  { value: "store", label: "In a store" },
+  { value: "made", label: "Making it" },
 ];
-/** What each step is called, for a gift's status shown on its own without the tracker. */
-export const STEP_LABEL = Object.fromEntries(STEPS) as Record<GiftStep, string>;
-export const stepOf = (status: ClaimStatus, stage: Stage | null): GiftStep => (status === "getting" ? "none" : stage ?? "ordered");
 /**
  * Where to follow a package. A pasted link is used as it is. A bare number goes to the carrier it
  * looks like it belongs to (UPS, USPS, FedEx), or to a web search, which shows the carrier's own
@@ -727,17 +729,20 @@ export const stepBody = (step: GiftStep) => (step === "none" ? { status: "gettin
 
 /**
  * One control for where a gift is, in place of separate "Mark as bought" and "Not bought yet"
- * buttons. Four equal parts that wrap their words rather than run off a narrow screen.
+ * buttons. Equal parts, one per step of the way it's being got, that wrap their words rather than
+ * run off a narrow screen.
  */
-export function GiftProgress({ status, stage, onPick, title }: { status: ClaimStatus; stage: Stage | null; onPick: (step: GiftStep, from: Element) => void; title: string }) {
-  const now = stepOf(status, stage);
-  const at = STEPS.findIndex(([s]) => s === now);
+export function GiftProgress({ status, stage, how, onPick, onHow, title }: { status: ClaimStatus; stage: Stage | null; how: How; onPick: (step: GiftStep, from: Element) => void; onHow?: (how: How) => void; title: string }) {
+  const steps = stepsOf(how);
+  const now = stepOf(status, stage, how);
+  const at = steps.indexOf(now);
   return (
     <div className="steps-box">
-      <div className="steps" role="group" aria-label={`Where ${title} is`}>
-        {STEPS.map(([s, label], i) => (
+      {onHow && <ViewSelect label="How you're getting it" value={how} onChange={(v) => onHow(v as How)} options={HOW_OPTIONS} />}
+      <div className={`steps n${steps.length}`} role="group" aria-label={`Where ${title} is`}>
+        {steps.map((s, i) => (
           <button key={s} type="button" className={`${s === now ? "on" : ""}${i < at ? " done" : ""}`} aria-pressed={s === now} onClick={(e) => s !== now && onPick(s, e.currentTarget)}>
-            {label}
+            {stepLabel(how, s)}
           </button>
         ))}
       </div>
