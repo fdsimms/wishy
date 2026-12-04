@@ -305,9 +305,8 @@ export function ListScreen({ id, share }: { id: string; share?: boolean }) {
         <div className="pagehead">
           <div className="spacer">
             <h1>Your wishlist</h1>
-            <p className="hint">
-              {view.title} · {listed.length === 1 ? "1 wish" : `${listed.length} wishes`}
-            </p>
+            <p className="hint">{view.title}</p>
+            <p className="hint">{listed.length === 1 ? "1 wish" : `${listed.length} wishes`}</p>
           </div>
           <PrintButton />
           <button className="btn small" onClick={() => setSheet({ kind: "settings" })}>
@@ -511,8 +510,8 @@ export function ListScreen({ id, share }: { id: string; share?: boolean }) {
                   <div>{o.title}</div>
                   <div className="by">
                     {o.status === "getting" ? `${joinNames(o.givers, me.id)} ${o.givers.length > 1 || o.mine ? "are" : "is"} getting this` : `From ${joinNames(o.givers, me.id)}`}
-                    {o.alsoFor ? ` · also for ${o.alsoFor.name}` : ""}
                   </div>
+                  {o.alsoFor && <div className="by">Also for {o.alsoFor.name}</div>}
                   {o.note && <div className="by">{o.note}</div>}
                 </div>
                 {o.mine && <span className="price">{money(o.priceCents)}</span>}
@@ -553,7 +552,8 @@ export function ListScreen({ id, share }: { id: string; share?: boolean }) {
                       d.title
                     )}
                   </div>
-                  {(d.priceCents != null || d.note) && <div className="by">{[d.priceCents != null ? money(d.priceCents) : "", d.note].filter(Boolean).join(" · ")}</div>}
+                  {d.priceCents != null && <div className="by">{money(d.priceCents)}</div>}
+                  {d.note && <div className="by">{d.note}</div>}
                   <div className="by">Suggested by {d.mine ? "you" : d.suggestedBy.name}</div>
                 </div>
                 {gifter && (
@@ -729,7 +729,7 @@ function ClaimTags({ item: it, meId, owner, days }: { item: Item; meId: string; 
       return <span key={c.id} className="status mine gift-private">{text + day}</span>;
     }
     if (c.givers.length > 1)
-      return <span key={c.id} className="status other gift-private">{`${joinNames(c.givers)} are splitting ${what}${day}${c.status === "bought" ? " · bought" : ""}`}</span>;
+      return <span key={c.id} className="status other gift-private">{`${joinNames(c.givers)} ${c.status === "bought" ? `bought ${what} together` : `are splitting ${what}`}${day}`}</span>;
     return (
       <span key={c.id} className="status other gift-private">
         {(c.status === "bought" ? `${c.givers[0]?.name} bought ${what}` : `${c.givers[0]?.name} is getting ${what}`) + day}

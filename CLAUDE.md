@@ -73,6 +73,11 @@ Several branches change this app at once, and they keep colliding in the same fe
 - **American English** in everything a person reads, including examples and placeholders: "Mom",
   not "Mum"; "days until Christmas", not "sleeps". No em dashes. Same for commit messages and PR
   descriptions. People's own names for each other (a user who calls themselves "Mum") are theirs.
+- **One fact per line; never join facts with a dot ("Christmas 2026 · 7 of 7 still available").** Joined
+  on one line they wrap mid-phrase on a phone. Give each fact its own line (name, what it is, the count),
+  or a badge, and render each optional part only when it exists instead of `.join(" · ")`. If that feels
+  like too many lines, drop a fact. `ListAvailability` (`web/src/ListAvailability.tsx`) is the shape for a
+  list's card. A byline that can't wrap (a comment's "You · Dec 3, 10:00 AM") is the exception.
 - **Looks like one designer made it.** Flat surfaces with hairline borders, no shadows except on
   things that float (sheets, messages). Each color has one job: green is something you can do or
   something still available; red is what's yours (your gifts, wrapped) and warnings or deleting;

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import type { HomeView, ListView, Person } from "../../../shared/types.ts";
 import { api, errorText } from "../api.ts";
 import { go } from "../route.ts";
+import { ListAvailability } from "../ListAvailability.tsx";
 import { Avatar, Icon, PeoplePicker, Sheet, filledIn, useMe, useToast } from "../ui.tsx";
 
 // Lists kept for someone who doesn't use Wishy themselves, like a young child or a grandparent. The people
@@ -83,14 +84,7 @@ export function KeptLists({ lists, onAdd }: { lists: HomeView["shared"]; onAdd: 
               <Avatar person={l.owner} size={46} />
               <span className="meta">
                 <h3>{l.owner.name}</h3>
-                <span className="sub">
-                  {l.title} · {l.itemCount === 0 ? "nothing on it yet" : l.availableCount === 0 ? "someone is getting every gift" : `${l.availableCount} of ${l.itemCount} still available`}
-                </span>
-                {l.itemCount > 0 && (
-                  <div className="bar" role="img" aria-label={`${l.availableCount} of ${l.itemCount} still available`}>
-                    <i style={{ width: `${(l.availableCount / l.itemCount) * 100}%` }} />
-                  </div>
-                )}
+                <ListAvailability list={l} />
               </span>
               <Icon name="chevron-right" className="chev" size={18} />
             </a>

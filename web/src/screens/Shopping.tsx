@@ -266,11 +266,11 @@ export function Shopping() {
                           : g.myShareCents != null
                             ? `Your share ${money(g.myShareCents)}`
                             : "No price"}
-                        {g.with.length > 0 && ` · with ${joinNames(g.with)}`}
-                        {g.alsoFor && ` · also for ${g.for.id === p.id ? g.alsoFor.name : g.for.name}, split between both budgets`}
-                        {g.offList && " · not on the list"}
-                        {g.occasion && ` · for ${g.occasion}`}
                       </div>
+                      {g.with.length > 0 && <div className="hint">With {joinNames(g.with)}</div>}
+                      {g.alsoFor && <div className="hint">Also for {g.for.id === p.id ? g.alsoFor.name : g.for.name}, split between both budgets</div>}
+                      {g.offList && <div className="hint">Not on the list</div>}
+                      {g.occasion && <div className="hint">For {g.occasion}</div>}
                       {g.removed && <div className="removed">{g.for.name} took this off their list</div>}
                     </div>
                     <GiftProgress
@@ -318,7 +318,8 @@ export function Shopping() {
                               s.title
                             )}
                           </div>
-                          <div className="hint">{[s.priceCents != null ? money(s.priceCents) : "", s.note].filter(Boolean).join(" · ") || "No price"}</div>
+                          <div className="hint">{s.priceCents != null ? money(s.priceCents) : "No price"}</div>
+                          {s.note && <div className="hint">{s.note}</div>}
                         </div>
                         <div className="actions">
                           {s.listId && (
