@@ -590,10 +590,26 @@ details.more .picker { margin-top: var(--s-3); }
    hidden and a gift's buttons in a row under it. */
 .total .bar { display: none; margin-top: var(--s-2); }
 .gift-actions { display: flex; flex-wrap: wrap; gap: var(--s-2); }
+/* The people on it (ShoppingPeople): a row of names stuck to the top of a phone's window, scrolling
+   sideways, or a list in the rail on a wide one. The person whose card you're on has a green edge. */
+.shopstrip { position: sticky; top: 0; z-index: 5; display: flex; gap: var(--s-2); margin: 0 calc(-1 * var(--s-4)); padding: calc(var(--s-2) + env(safe-area-inset-top, 0px)) var(--s-4) var(--s-2); overflow-x: auto; scrollbar-width: none; background: var(--bg); border-bottom: 1px solid var(--line); }
+.shopstrip::-webkit-scrollbar { display: none; }
+.personchip { flex: none; padding-left: var(--s-2); white-space: nowrap; }
+.personchip[aria-current] { border-color: var(--pine); background: var(--surface-2); font-weight: 600; }
+.shoppeople { display: none; }
+.personjump { gap: var(--s-3); padding: var(--s-2) var(--s-3); border-left: 3px solid transparent; }
+.personjump .meta { gap: 0; }
+.personjump[aria-current] { background: var(--surface-2); border-left-color: var(--pine); }
+.shopmain > .budget { scroll-margin-top: calc(44px + 2 * var(--s-2) + var(--s-3) + env(safe-area-inset-top, 0px)); }
 @media (min-width: 960px) {
   .wrap:has(.shopgrid) { max-width: 1120px; }
   .shopgrid { display: grid; grid-template-columns: 280px minmax(0, 1fr); gap: var(--s-6); align-items: start; }
-  .shoprail { position: sticky; top: var(--s-4); }
+  /* As tall as the window at most: the people list scrolls inside it when there are many. */
+  .shoprail { position: sticky; top: var(--s-4); max-height: calc(100dvh - 2 * var(--s-4)); }
+  .shoprail > * { flex: none; }
+  .shoprail > .shoppeople { display: block; flex: 0 1 auto; min-height: 0; overflow-y: auto; }
+  .shopstrip { display: none; }
+  .shopmain > .budget { scroll-margin-top: var(--s-4); }
   .shoprail .totals { grid-template-columns: 1fr; }
   .shoprail .total + .total { padding: var(--s-4) 0 0; border-left: 0; border-top: 1px solid var(--line); }
   .total .bar { display: block; }
