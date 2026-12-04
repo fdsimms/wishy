@@ -234,8 +234,8 @@ export function Home() {
       <div className="card callout">
         <h3>Start your list</h3>
         <p className="hint">Add the things you'd like for {current.title}. Then share it, so your family knows what to get you.</p>
-        <button className="btn primary start" onClick={() => go(`list/${current.id}`)}>
-          Add to my list
+        <button className="btn primary start" onClick={() => go(`list/${current.id}/add`)}>
+          Add something
         </button>
       </div>
     ) : current.viewerCount === 0 ? (

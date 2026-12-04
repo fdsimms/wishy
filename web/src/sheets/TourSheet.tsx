@@ -413,8 +413,7 @@ const STEPS: Step[] = [
     title: "Make your list",
     text: (
       <p>
-        On the home screen, tap <b>"Add to my list"</b> to open your list. Then tap <b>"Add something"</b>. You can add a price and a link to the
-        store too.
+        Tap <b>"Add something"</b>, on the home screen or on your list. You can add a price and a link to the store too.
       </p>
     ),
     pic: <AddPractice />,

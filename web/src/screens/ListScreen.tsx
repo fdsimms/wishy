@@ -32,7 +32,7 @@ function PrintButton() {
   );
 }
 
-export function ListScreen({ id, share }: { id: string; share?: boolean }) {
+export function ListScreen({ id, opens }: { id: string; opens?: "share" | "add" }) {
   const me = useMe();
   const toast = useToast();
   // A list you've opened before shows as you left it while the newest copy loads.
@@ -77,14 +77,15 @@ export function ListScreen({ id, share }: { id: string; share?: boolean }) {
   };
   useEffect(load, [id]);
 
-  // Opened from Home's "Share your list": put the sharing sheet up once the list is here, and take
-  // "/share" off the address so going back or reloading doesn't put it up again.
-  const asked = useRef(share);
+  // Opened from Home's "Share my list" or "Add something": put that sheet up once the list is here, and
+  // take "/share" or "/add" off the address so going back or reloading doesn't put it up again.
+  const asked = useRef(opens);
   useEffect(() => {
     if (!asked.current || !view) return;
-    asked.current = false;
+    const kind = asked.current === "add" ? "item" : "share";
+    asked.current = undefined;
     history.replaceState(null, "", `#/list/${id}`);
-    if (view.isOwner || view.keeper) setSheet({ kind: "share" });
+    if (view.isOwner || view.keeper) setSheet({ kind });
   }, [view]);
 
   // A link sent from another app (sharedLink.ts) starts a new item on your own list.
