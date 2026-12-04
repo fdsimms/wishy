@@ -141,7 +141,8 @@ button, input, select, textarea { overflow-wrap: normal; }
 .menu [role="menuitem"] .icon { color: var(--muted); }
 .menu [role="menuitem"]:hover, .menu [role="menuitem"]:focus-visible { background: var(--surface-2); outline: none; }
 /* Deleting your account: last, apart from the rest, in the color for deleting. */
-.menu [role="menuitem"].danger { margin-top: var(--s-1); border-top: 1px solid var(--line); color: var(--berry); }
+.menu-sep { margin: var(--s-1) 0; border: 0; border-top: 1px solid var(--line); }
+.menu [role="menuitem"].danger { color: var(--berry); }
 .menu [role="menuitem"].danger .icon { color: var(--berry); }
 .back { display: inline-flex; align-items: center; gap: var(--s-1); min-height: 44px; margin: calc(-1 * var(--s-3)) 0 0 calc(-1 * var(--s-1)); font-size: var(--fs-sm); font-weight: 600; text-decoration: none; }
 .avatar { flex: none; width: var(--s, 2.5rem); height: var(--s, 2.5rem); border-radius: 50%; display: grid; place-items: center; background: var(--c); color: #fff; font-weight: 600; font-size: calc(var(--s, 2.5rem) * 0.42); line-height: 1; }
@@ -165,6 +166,7 @@ button, input, select, textarea { overflow-wrap: normal; }
 .center { min-height: 60vh; display: flex; flex-direction: column; justify-content: center; gap: var(--s-4); }
 .removed { color: var(--berry); font-size: var(--fs-sm); font-weight: 600; }
 .pagehead { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--s-4); }
+.pagehead.col { flex-direction: column; align-items: stretch; gap: var(--s-3); }
 .pagehead .hint, .lede { margin-top: var(--s-1); }
 .page-body { gap: var(--s-4); margin-top: var(--s-5); }
 .start { align-self: flex-start; }
@@ -394,7 +396,8 @@ button, input, select, textarea { overflow-wrap: normal; }
 .owner-actions .row .btn { flex: 1; }
 
 /* ----- Home ----- */
-.greeting { margin: var(--s-2) 0 var(--s-4); }
+.greetrow { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-3); margin: var(--s-2) 0 var(--s-4); }
+.greeting { margin: 0; }
 .home-grid { display: flex; flex-direction: column; gap: var(--s-6); }
 .home-main { display: flex; flex-direction: column; gap: var(--s-6); }
 .home-main .section, .home-aside .section { margin-top: 0; }
@@ -585,7 +588,7 @@ details.more .picker { margin-top: var(--s-3); }
   .home-main { grid-area: main; }
   .home-count { grid-area: count; }
   .home-aside { grid-area: aside; display: flex; flex-direction: column; gap: var(--s-6); }
-  .greeting { margin-bottom: var(--s-5); }
+  .greetrow { margin-bottom: var(--s-5); }
 }
 /* A list: a readable width, and two columns of reveal-day boxes. */
 @media (min-width: 920px) {

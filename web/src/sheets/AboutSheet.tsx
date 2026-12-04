@@ -2,7 +2,7 @@ import { useState } from "react";
 import { PRONOUNS, PRONOUN_LABELS, type Pronouns } from "../../../shared/pronouns.ts";
 import { ABOUT_FIELDS, type About, type AboutKey } from "../../../shared/types.ts";
 import { api, errorText } from "../api.ts";
-import { Sheet, useToast } from "../ui.tsx";
+import { Icon, Sheet, useToast } from "../ui.tsx";
 
 // A person's sizes and what they like and don't, so whoever is getting them a gift can pick one that fits.
 // Everyone who sees one of their lists sees it. It holds nothing about gifts. The fields are ABOUT_FIELDS.
@@ -30,28 +30,33 @@ export function AboutLines({ about }: { about: About }) {
 export function AboutCard({ about, name, own, editable, onEdit }: { about: About; name: string; own: boolean; editable: boolean; onEdit: () => void }) {
   const said = saysAnything(about);
   if (!said && !editable) return null;
+  // Nothing said yet, and it's optional: one row, not a card the size of the list itself.
+  if (!said)
+    return (
+      <div className="group">
+        <button className="listcard" onClick={onEdit}>
+          <span className="iconchip small" aria-hidden="true">
+            <Icon name="pencil" size={16} />
+          </span>
+          <span className="meta">
+            <span className="rowtitle">{own ? "Add your sizes and likes" : `Add ${name}'s sizes and likes`}</span>
+            <span className="sub">{own ? "So people can pick gifts that fit. Everyone you share your list with sees this." : "So people can pick gifts that fit."}</span>
+          </span>
+          <Icon name="chevron-right" className="chev" size={18} />
+        </button>
+      </div>
+    );
   return (
     <div className="card stack">
       <div className="row">
         <h3 className="spacer">{own ? "Your sizes and likes" : `${name}'s sizes and likes`}</h3>
-        {editable && said && (
+        {editable && (
           <button className="btn ghost small" onClick={onEdit}>
             Change
           </button>
         )}
       </div>
-      {said ? (
-        <AboutLines about={about} />
-      ) : (
-        <>
-          <p className="hint">
-            {own ? "Add your sizes and what you like, so people can pick gifts that fit. Everyone you share your list with sees this." : `Add ${name}'s sizes and what they like, so people can pick gifts that fit.`}
-          </p>
-          <button className="btn small start" onClick={onEdit}>
-            Add sizes and likes
-          </button>
-        </>
-      )}
+      <AboutLines about={about} />
     </div>
   );
 }

@@ -15,6 +15,8 @@ import { KeptLists, NewKeptSheet, OfferedLists } from "../sheets/KeptSheets.tsx"
 import { DrawCards } from "../sheets/DrawSheets.tsx";
 import { hasSharedLink } from "../sharedLink.ts";
 import { PartnerBlock, PartnerRequest } from "../sheets/PartnerSheet.tsx";
+import { MoreCard } from "../MoreCard.tsx";
+import { TourCard } from "../TourCard.tsx";
 
 export function Home() {
   useTitle("");
@@ -89,7 +91,7 @@ export function Home() {
           ) : (
             <>
               <h3>No gifts yet</h3>
-              <span className="sub">Open someone's list and tap "I'll get this" to pick a gift.</span>
+              <span className="sub">Gifts you pick show up here.</span>
             </>
           )}
         </span>
@@ -111,12 +113,16 @@ export function Home() {
   // instead of every tile repeating it.
   const sharedTitle = commonTitle(shared);
 
+  const shopping = home?.shopping ?? { gifts: 0, saved: 0 };
   const sharedBlock = home && (
     <div className="section">
       <div className="sechead">
         <div>
           <h2>Lists shared with you</h2>
           {sharedTitle && <p className="hint">{sharedTitle}</p>}
+          {shopping.gifts === 0 && shopping.saved === 0 && shared.length > 0 && (
+            <p className="hint">Open a list and tap "I'll get this" on a gift you plan to buy. Then nobody else buys it.</p>
+          )}
         </div>
       </div>
       {shared.length >= 4 && (
@@ -182,7 +188,11 @@ export function Home() {
     </div>
   );
 
-  const mineBlock = home && (
+  // Someone new (or who hasn't started yet) is told what to do first: put things on their list, then
+  // share it. It's the newest of their lists, the one for this Christmas.
+  const current = home?.mine[0];
+  // While the callout below says "Start your list", a card for that same empty list would say it twice.
+  const mineBlock = home && !(current?.itemCount === 0 && home.mine.length === 1) && (
     <div className="section">
       <div className="sechead">
         <h2>Your lists</h2>
@@ -218,9 +228,6 @@ export function Home() {
     </div>
   );
 
-  // Someone new (or who hasn't started yet) is told what to do first: put things on their list, then
-  // share it. It's the newest of their lists, the one for this Christmas.
-  const current = home?.mine[0];
   const nudge =
     current &&
     (current.itemCount === 0 ? (
@@ -241,7 +248,11 @@ export function Home() {
       </div>
     ) : null);
 
-  const keptBlock = home && <KeptLists lists={kept} onAdd={() => setAddingKept(true)} />;
+  // Lists you look after, a partner and groups are for some families. Until someone uses one, they
+  // are three rows in one place rather than three sections.
+  const quiet = !!home && !kept.length && !home.partner && !groups.length;
+  const shoppingEmpty = shopping.gifts === 0 && shopping.saved === 0;
+  const keptBlock = home && !quiet && <KeptLists lists={kept} onAdd={() => setAddingKept(true)} />;
 
   const groupsBlock = home && (
     <div className="section">
@@ -270,18 +281,8 @@ export function Home() {
           </p>
         )}
       </div>
-      <div className="group">
-        {/* The tour, for anyone who wants to see it again and hasn't found it under their name. */}
-        <button className="listcard" onClick={account.tour}>
-          <span className="iconchip small" aria-hidden="true">
-            <Icon name="help" size={16} />
-          </span>
-          <span className="meta">
-            <span className="rowtitle">How Wishy works</span>
-          </span>
-          <Icon name="chevron-right" className="chev" size={18} />
-        </button>
-        {canInstall() && (
+      {canInstall() && (
+        <div className="group">
           <button className="listcard" onClick={account.install}>
             <span className="iconchip small" aria-hidden="true">
               <Icon name="phone" size={16} />
@@ -291,15 +292,23 @@ export function Home() {
             </span>
             <Icon name="chevron-right" className="chev" size={18} />
           </button>
-        )}
-      </div>
+        </div>
+      )}
     </div>
   );
 
   return (
     <div className="home">
       <TopBar />
-      <h1 className="greeting">Hi {me.name}!</h1>
+      <div className="greetrow">
+        <h1 className="greeting">Hi {me.name}!</h1>
+        {/* Until they've seen the tour, the "New to Wishy?" card below offers it. */}
+        {me.tourSeen && (
+          <button className="btn ghost small" onClick={account.tour}>
+            <Icon name="help" size={16} /> How Wishy works
+          </button>
+        )}
+      </div>
       <div className="home-grid">
         <div className="home-count">
           <Countdown shopping={!!home?.shared.length} />
@@ -319,6 +328,7 @@ export function Home() {
               <SlowNote onRetry={load} />
             </>
           )}
+          {home && !me.tourSeen && <TourCard />}
           {nudge}
           {home && <OfferedLists offers={home.offers} onChanged={load} />}
           {home && <GroupInvites groups={groups} onChanged={(gs) => { setGroups(gs); load(); }} />}
@@ -326,8 +336,10 @@ export function Home() {
           <DrawCards draws={draws ?? []} />
           {home && (sharedFirst ? (
             <>
-              {!wide && shoppingBlock}
+              {/* With nothing picked yet, the lists to pick from come first. */}
+              {!wide && !shoppingEmpty && shoppingBlock}
               {sharedBlock}
+              {!wide && shoppingEmpty && shoppingBlock}
               {mineBlock}
               {keptBlock}
             </>
@@ -342,8 +354,14 @@ export function Home() {
         {home && (
           <div className="home-aside">
             {wide && sharedFirst && shoppingBlock}
-            <PartnerBlock partner={home.partner} onChanged={load} />
-            {groupsBlock}
+            {quiet ? (
+              <MoreCard onAddKept={() => setAddingKept(true)} onGroups={() => setManaging(true)} onInstall={account.install} onChanged={load} />
+            ) : (
+              <>
+                <PartnerBlock partner={home.partner} onChanged={load} />
+                {groupsBlock}
+              </>
+            )}
           </div>
         )}
       </div>

@@ -111,12 +111,12 @@ Christmas wishlists for family and friends, at [frankiesimms.com/wishy](https://
 - Delete your account from the menu on your name. Your lists go (with the same email to anyone who'd
   marked gifts on them), you come off everyone else's lists and groups, gifts only you were getting
   become available again, and ones you were splitting stay with the others.
-- A short tour, "How Wishy works", opens the first time someone signs in (and once for everyone who
-  signed up before it existed). Seven steps, written for people who don't use many apps: make your
+- A short tour, "How Wishy works", is offered on the home screen ("New to Wishy?", with "Take the tour" and
+  "Not now") until someone has seen it or turned it down. It doesn't open over the app by itself. Seven steps, written for people who don't use many apps: make your
   list, share it, gifts stay a surprise, pick a gift, Your shopping. Each step after the first has a
   practice to try: its buttons work like the real ones ("Add something", the people to share with,
   "I'll get this", Ordered and Arrived), but nothing in it is saved or sent. It opens again from the
-  menu on your name, or the button at the bottom of the home screen.
+  menu on your name, or the button at the top of the home screen.
 - "Add to home screen" (menu on your name, and the home screen) is a second tour of the same kind, for
   putting Wishy on a phone's home screen. It has iPhone and Android steps (picked from the phone,
   and changeable on the first step), each a picture of that screen to practice on: Share, "Add to Home
