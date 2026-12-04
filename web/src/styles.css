@@ -360,7 +360,11 @@ button, input, select, textarea { overflow-wrap: normal; }
 .offlist .fact .icon { flex: none; margin-top: 0.15em; color: var(--muted); }
 .comment-body { white-space: pre-wrap; }
 .budget { display: flex; flex-direction: column; gap: var(--s-3); }
-.person-actions { padding-top: var(--s-3); border-top: 1px solid var(--line); }
+/* The parts of a person's card a hairline divides (each gift, the ideas, what you can do for them)
+   get the same space on both sides of it, so a row of buttons never sits right under the line. */
+.budget > .gift, .budget > .ideas, .person-actions { margin-top: var(--s-3); padding-top: var(--s-5); }
+.budget > .gift { padding-bottom: 0; }
+.person-actions { border-top: 1px solid var(--line); }
 /* The top of Your shopping: everything at once, side by side. */
 .totals { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-4); }
 .total { display: flex; flex-direction: column; gap: var(--s-1); min-width: 0; }
