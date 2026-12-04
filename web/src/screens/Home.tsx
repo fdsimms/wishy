@@ -2,13 +2,14 @@ import { useContext, useEffect, useRef, useState, useSyncExternalStore } from "r
 import { GroupInvites } from "../sheets/GroupInvites.tsx";
 import type { Draw, Group, HomeView } from "../../../shared/types.ts";
 import { api, errorText, useLastAnswer } from "../api.ts";
-import { AccountContext, Avatar, Icon, Nothing, SlowNote, TopBar, ViewSelect, useMe, useSnow, useTitle } from "../ui.tsx";
+import { AccountContext, Icon, Nothing, SlowNote, TopBar, ViewSelect, useMe, useSnow, useTitle } from "../ui.tsx";
 import { useChristmasLook } from "../season.ts";
 import { go } from "../route.ts";
 import { HomeListsSkeleton } from "../skeletons.tsx";
 import { NewListSheet } from "../sheets/NewListSheet.tsx";
 import { GroupsSheet } from "../sheets/GroupsSheet.tsx";
-import { ListAvailability } from "../ListAvailability.tsx";
+import { commonTitle } from "../ListAvailability.tsx";
+import { ListTiles } from "../ListTiles.tsx";
 import { KeptLists, NewKeptSheet, OfferedLists } from "../sheets/KeptSheets.tsx";
 import { DrawCards } from "../sheets/DrawSheets.tsx";
 import { hasSharedLink } from "../sharedLink.ts";
@@ -105,10 +106,17 @@ export function Home() {
     .filter((l) => listShow === "all" || (listShow === "available" ? l.availableCount > 0 : listShow === "buying" ? !l.done : l.newComments > 0))
     .sort((a, b) => (listSort === "name" ? a.owner.name.localeCompare(b.owner.name, undefined, { sensitivity: "base" }) : listSort === "available" ? b.availableCount - a.availableCount : 0));
 
+  // When every list here is for the same Christmas (the usual case), the section says its name once
+  // instead of every tile repeating it.
+  const sharedTitle = commonTitle(shared);
+
   const sharedBlock = home && (
     <div className="section">
       <div className="sechead">
-        <h2>Lists shared with you</h2>
+        <div>
+          <h2>Lists shared with you</h2>
+          {sharedTitle && <p className="hint">{sharedTitle}</p>}
+        </div>
       </div>
       {shared.length >= 4 && (
         <div className="viewbar">
@@ -145,28 +153,24 @@ export function Home() {
             <h3 className="grouplabel">
               <Icon name="users" size={15} /> {name ?? "Shared with you directly"}
             </h3>
-            <div className="group">
-              {lists.map((l) => (
-                <a key={l.id} className="listcard" href={`#/list/${l.id}`}>
-                  <Avatar person={l.owner} size={46} />
-                  <span className="meta">
-                    <h3>{l.owner.name}</h3>
-                    <ListAvailability list={l} />
-                    {l.done && (
-                      <span className="badge done">
-                        <Icon name="check" size={13} /> Done buying
-                      </span>
-                    )}
-                    {l.newComments > 0 && (
-                      <span className="badge">
-                        <Icon name="message" size={13} /> {l.newComments} new {l.newComments === 1 ? "comment" : "comments"}
-                      </span>
-                    )}
-                  </span>
-                  <Icon name="chevron-right" className="chev" size={18} />
-                </a>
-              ))}
-            </div>
+            <ListTiles
+              lists={lists}
+              showTitle={!sharedTitle}
+              extra={(l) => (
+                <>
+                  {l.done && (
+                    <span className="badge done">
+                      <Icon name="check" size={13} /> Done buying
+                    </span>
+                  )}
+                  {l.newComments > 0 && (
+                    <span className="badge">
+                      <Icon name="message" size={13} /> {l.newComments} new {l.newComments === 1 ? "comment" : "comments"}
+                    </span>
+                  )}
+                </>
+              )}
+            />
           </div>
         ))
       ) : (

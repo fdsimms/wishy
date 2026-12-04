@@ -1,12 +1,13 @@
 // What a shared list's card says about it: the list's name, then how much is still available, then the bar.
 // Each is its own line, so a long name or a longer count never wraps in the middle of a sentence.
-// Home and the lists kept for someone else show the same thing, so they share this.
+// Home and the lists kept for someone else show the same thing, so they share this. The name is left
+// out (`title={false}`) where every list on the page has the same one and the page says it once.
 
-export function ListAvailability({ list }: { list: { title: string; itemCount: number; availableCount: number } }) {
-  const { title, itemCount, availableCount } = list;
+export function ListAvailability({ list, title = true }: { list: { title: string; itemCount: number; availableCount: number }; title?: boolean }) {
+  const { itemCount, availableCount } = list;
   return (
     <>
-      <span className="sub">{title}</span>
+      {title && <span className="sub">{list.title}</span>}
       <span className="sub">
         {itemCount === 0 ? "Nothing on it yet" : availableCount === 0 ? "Someone is getting every gift" : `${availableCount} of ${itemCount} still available`}
       </span>
@@ -18,4 +19,10 @@ export function ListAvailability({ list }: { list: { title: string; itemCount: n
       )}
     </>
   );
+}
+
+/** The one name every list here shares, or null when they differ (then each tile says its own). */
+export function commonTitle(lists: { title: string }[]): string | null {
+  const titles = new Set(lists.map((l) => l.title));
+  return titles.size === 1 ? [...titles][0] : null;
 }

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { categoryLabel, type Claim, type Comment, type Item, type ListView, type OffListGift } from "../../../shared/types.ts";
 import { ApiError, api, errorText, useLastAnswer } from "../api.ts";
 import { ListSkeleton } from "../skeletons.tsx";
-import { Avatar, Bow, GiftProgress, Icon, Nothing, PriorityBadge, Thumb, SlowNote, TopBar, confetti, useTitle, filledIn, joinNames, longDate, money, stepBody, useMe, useToast, ViewSelect, type IconName } from "../ui.tsx";
+import { Avatar, Bow, Icon, Nothing, PriorityBadge, Thumb, SlowNote, TopBar, confetti, useTitle, filledIn, joinNames, longDate, money, STEP_LABEL, stepOf, useMe, useToast, ViewSelect, type IconName } from "../ui.tsx";
 import { ITEM_SORT_LABEL, categoryOptions, groupByCategory, inCategory, inOccasion, occasionOptions, sortItems, type ItemSort } from "../viewing.ts";
 import { BuyingCard } from "../BuyingCard.tsx";
 import { SavedIdeasCard } from "../SavedIdeasCard.tsx";
@@ -12,7 +12,7 @@ import { ItemSheet } from "../sheets/ItemSheet.tsx";
 import { hasSharedLink, takeSharedLink } from "../sharedLink.ts";
 import { BulkSheet } from "../sheets/BulkSheet.tsx";
 import { ShareSheet } from "../sheets/ShareSheet.tsx";
-import { EditOffListSheet, OffListSheet, IdeaSheet, PaidButton, TrackingButton } from "../sheets/GiftSheets.tsx";
+import { EditOffListSheet, OffListSheet, IdeaSheet } from "../sheets/GiftSheets.tsx";
 import { ListSettingsSheet } from "../sheets/ListSettingsSheet.tsx";
 import { SavedIdeaSheet } from "../sheets/SavedIdeaSheet.tsx";
 import { KeeperBanner } from "../sheets/KeptSheets.tsx";
@@ -242,7 +242,8 @@ export function ListScreen({ id, share }: { id: string; share?: boolean }) {
   const available = listed.filter((i) => !isTaken(i)).length;
   const newComments = view.comments?.filter((c) => newIds.has(c.id)).length ?? 0;
 
-  const card = ({ it, i }: { it: Item; i: number }) => {
+  // Inside a category's group the category goes without saying, so its pill is left off there.
+  const card = ({ it, i }: { it: Item; i: number }, inCategoryGroup = false) => {
     const isDraft = !!it.draft;
     const mine = !!it.claims?.some((c) => c.mine);
     const editable = editor && !arranging;
@@ -258,7 +259,7 @@ export function ListScreen({ id, share }: { id: string; share?: boolean }) {
       >
         {/* A gift you're getting is wrapped, with a bow (styles.css, "Wrapped gifts"). */}
         {mine && <Bow />}
-        <ItemBody item={it} showPriority={mixedPriorities && !isDraft} secret={gifter} occasion={view.occasions.length ? (it.occasion === "any" ? "" : (view.occasions.find((o) => o.id === it.occasion)?.name ?? view.title)) : ""} onOpen={editable ? () => setSheet({ kind: "item", item: it }) : undefined} />
+        <ItemBody item={it} showPriority={mixedPriorities && !isDraft} showCategory={!inCategoryGroup} secret={gifter} occasion={view.occasions.length ? (it.occasion === "any" ? "" : (view.occasions.find((o) => o.id === it.occasion)?.name ?? view.title)) : ""} onOpen={editable ? () => setSheet({ kind: "item", item: it }) : undefined} />
         {it.claims && !isDraft && <ClaimTags item={it} meId={me.id} owner={owner} days={days} />}
         {isDraft ? (
           <div className="actions">
@@ -375,6 +376,11 @@ export function ListScreen({ id, share }: { id: string; share?: boolean }) {
               <p>
                 <b>{ownerName} can't see</b> what's been bought, gifts that aren't on the list, ideas or comments.
               </p>
+              {listed.some((it) => it.claims?.some((c) => c.mine)) && (
+                <p className="hint">
+                  To mark a gift as ordered, arrived or wrapped, go to <a href="#/shopping">Your shopping</a>.
+                </p>
+              )}
               {newComments > 0 && (
                 <div>
                   <button className="btn small" onClick={() => document.getElementById("comments")?.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" })}>
@@ -476,7 +482,7 @@ export function ListScreen({ id, share }: { id: string; share?: boolean }) {
           </div>
         )}
 
-        {!revealing && open.length > 0 && (grouped && categories.length > 0 && !arranging ? <CategoryGroups groups={groupByCategory(open)} card={card} onAdd={editor ? (key) => setSheet({ kind: "item", category: key }) : undefined} /> : <div className={`items${arranging ? " arranging" : ""}`}>{open.map(card)}</div>)}
+        {!revealing && open.length > 0 && (grouped && categories.length > 0 && !arranging ? <CategoryGroups groups={groupByCategory(open)} card={(row) => card(row, true)} onAdd={editor ? (key) => setSheet({ kind: "item", category: key }) : undefined} /> : <div className={`items${arranging ? " arranging" : ""}`}>{open.map((row) => card(row))}</div>)}
       </div>
 
       {owner && !arranging && <ThankYous view={view} meId={me.id} run={run} />}
@@ -498,7 +504,7 @@ export function ListScreen({ id, share }: { id: string; share?: boolean }) {
       {!revealing && done.length > 0 && (
         <div className="section">
           <h2>Someone is already getting these</h2>
-          <div className="items">{done.map(card)}</div>
+          <div className="items">{done.map((row) => card(row))}</div>
         </div>
       )}
 
@@ -642,8 +648,11 @@ const isTaken = (it: Item) => !it.openEnded && taken(it) >= it.qty;
  * What's on an item's card. For the owner the whole card opens it to edit: the title is the button,
  * stretched over the card (styles.css, ".tappable"), so links inside still work on their own.
  */
-function ItemBody({ item: it, showPriority, secret, occasion, onOpen }: { item: Item; showPriority: boolean; secret?: boolean; occasion: string; onOpen?: () => void }) {
-  const eyebrow = showPriority || it.openEnded || it.exact || !!it.category || !!occasion;
+function ItemBody({ item: it, showPriority, showCategory, secret, occasion, onOpen }: { item: Item; showPriority: boolean; showCategory: boolean; secret?: boolean; occasion: string; onOpen?: () => void }) {
+  // "Would like" is the usual amount, so only the other two are called out.
+  const priority = showPriority && it.priority !== "like";
+  const category = showCategory && !!it.category;
+  const eyebrow = priority || it.openEnded || it.exact || category || !!occasion;
   // On someone else's list, what the item is can be hidden (account menu, "Hide gift details").
   const hide = secret ? "gift-private" : undefined;
   return (
@@ -652,9 +661,9 @@ function ItemBody({ item: it, showPriority, secret, occasion, onOpen }: { item: 
       <div className="itext">
         {eyebrow && (
           <span className="eyebrow">
-            {showPriority && <PriorityBadge priority={it.priority} />}
+            {priority && <PriorityBadge priority={it.priority} />}
             {occasion && <span className="pill">For {occasion}</span>}
-            {it.category && <span className={hide ? `pill ${hide}` : "pill"}>{categoryLabel(it.category)}</span>}
+            {category && <span className={hide ? `pill ${hide}` : "pill"}>{categoryLabel(it.category)}</span>}
             {it.openEnded && <span className="pill">More than one person can get this</span>}
             {it.exact && <span className="pill">Exact one only</span>}
           </span>
@@ -728,7 +737,12 @@ function ClaimTags({ item: it, meId, owner, days }: { item: Item; meId: string; 
     if (c.mine) {
       const others = c.givers.filter((g) => g.id !== meId);
       const text = others.length ? `You're splitting ${what} with ${joinNames(others)}` : c.status === "bought" ? `You bought ${what}` : `You're getting ${what}`;
-      return <span key={c.id} className="status mine gift-private">{text + day}</span>;
+      return (
+        <span key={c.id} className="tags">
+          <span className="status mine gift-private">{text + day}</span>
+          {c.status === "bought" && <span className="hint">{STEP_LABEL[stepOf(c.status, c.stage)]}</span>}
+        </span>
+      );
     }
     if (c.givers.length > 1)
       return <span key={c.id} className="status other gift-private">{`${joinNames(c.givers)} ${c.status === "bought" ? `bought ${what} together` : `are splitting ${what}`}${day}`}</span>;
@@ -762,20 +776,10 @@ function GifterActions({ item: it, run, ownerName, days }: { item: Item; run: (m
     change().then((ok) => ok && confetti(r.left + r.width / 2, r.top + r.height / 2));
   };
   const gettingMessage = () => `You're getting this. ${ownerName} can't see it.`;
+  // Where a gift you're getting is (bought, wrapped and so on) shows in its status line; moving it
+  // along, what you paid and tracking are on Your shopping (the banner at the top says so), so the list
+  // stays about what to get.
   if (mine) {
-    const progress = (
-      <GiftProgress
-        key="p"
-        title={it.title}
-        status={mine.status}
-        stage={mine.stage}
-        onPick={(step, el) => {
-          const change = () => run("PATCH", `/api/claims/${mine.id}`, stepBody(step), step === "none" ? "Moved back to not bought." : mine.status === "getting" ? "Marked as bought." : undefined);
-          if (mine.status === "getting") celebrate(el, change);
-          else change();
-        }}
-      />
-    );
     if (!full && !it.openEnded && it.qty > 1)
       buttons.push(
         <button key="more" className="btn small" onClick={(e) => celebrate(e.currentTarget, () => run("POST", `/api/items/${it.id}/claim`, undefined, gettingMessage()))}>
@@ -789,16 +793,7 @@ function GifterActions({ item: it, run, ownerName, days }: { item: Item; run: (m
         {mine.givers.length > 1 ? "Stop splitting it" : "I'm not getting it"}
       </button>,
     );
-    if (mine.status === "bought" && (mine.stage === "ordered" || mine.tracking))
-      buttons.push(<TrackingButton key="track" title={it.title} tracking={mine.tracking} splitting={mine.givers.length > 1} save={(tracking) => run("PATCH", `/api/claims/${mine.id}`, { tracking }, "Saved.")} />);
-    if (mine.status === "bought")
-      buttons.push(<PaidButton key="paid" title={it.title} paidCents={mine.paidCents} splitting={mine.givers.length > 1} save={(paidCents) => run("PATCH", `/api/claims/${mine.id}`, { paidCents }, "Saved.")} />);
-    return (
-      <div className="stack">
-        {progress}
-        <div className="actions">{buttons}</div>
-      </div>
-    );
+    return <div className="actions">{buttons}</div>;
   }
   const takeLabel = it.openEnded && it.claims?.length ? "I'll get one too" : it.qty > 1 && !it.openEnded ? "I'll get one" : "I'll get this";
   if (!full && it.occasion === "any")

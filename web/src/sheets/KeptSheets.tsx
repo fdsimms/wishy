@@ -2,8 +2,8 @@ import { useEffect, useState } from "react";
 import type { HomeView, ListView, Person } from "../../../shared/types.ts";
 import { api, errorText } from "../api.ts";
 import { go } from "../route.ts";
-import { ListAvailability } from "../ListAvailability.tsx";
-import { Avatar, Icon, PeoplePicker, Sheet, filledIn, useMe, useToast } from "../ui.tsx";
+import { ListTiles } from "../ListTiles.tsx";
+import { Icon, PeoplePicker, Sheet, filledIn, useMe, useToast } from "../ui.tsx";
 
 // Lists kept for someone who doesn't use Wishy themselves, like a young child or a grandparent. The people
 // who look after the list add to it and share it, and see what's been bought, like everyone else.
@@ -78,18 +78,7 @@ export function KeptLists({ lists, onAdd }: { lists: HomeView["shared"]; onAdd: 
         </button>
       </div>
       {lists.length ? (
-        <div className="group">
-          {lists.map((l) => (
-            <a key={l.id} className="listcard" href={`#/list/${l.id}`}>
-              <Avatar person={l.owner} size={46} />
-              <span className="meta">
-                <h3>{l.owner.name}</h3>
-                <ListAvailability list={l} />
-              </span>
-              <Icon name="chevron-right" className="chev" size={18} />
-            </a>
-          ))}
-        </div>
+        <ListTiles lists={lists} showTitle />
       ) : (
         <p className="hint">Make a list for someone who won't use Wishy themselves, like a young child or a grandparent.</p>
       )}

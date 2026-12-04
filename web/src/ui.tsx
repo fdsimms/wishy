@@ -693,6 +693,8 @@ const STEPS: [GiftStep, string][] = [
   ["arrived", "Arrived"],
   ["wrapped", "Wrapped"],
 ];
+/** What each step is called, for a gift's status shown on its own without the tracker. */
+export const STEP_LABEL = Object.fromEntries(STEPS) as Record<GiftStep, string>;
 export const stepOf = (status: ClaimStatus, stage: Stage | null): GiftStep => (status === "getting" ? "none" : stage ?? "ordered");
 /**
  * Where to follow a package. A pasted link is used as it is. A bare number goes to the carrier it
