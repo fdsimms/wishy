@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import type { ClaimStatus, Me, Person, Priority, Stage } from "../../shared/types.ts";
 import { BASE, isBusy, subscribeBusy } from "./api.ts";
+import { canInstall } from "./install.ts";
 import { setChristmasLook, setTheme, useChristmasLook, useTheme } from "./season.ts";
 
 export const PRIORITY_LABEL: Record<Priority, string> = { really: "Really want", like: "Would like", idea: "Just an idea" };
@@ -56,6 +57,11 @@ const ICON_PATHS: Record<string, string[]> = {
     "M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z",
     "M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0z",
   ],
+  share: ["M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8", "m16 6-4-4-4 4", "M12 2v13"],
+  "more-vertical": ["M12 5h.01", "M12 12h.01", "M12 19h.01"],
+  "plus-square": ["M3 5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z", "M8 12h8", "M12 8v8"],
+  copy: ["M20 9h-9a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2v-9a2 2 0 0 0-2-2z", "M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"],
+  bookmark: ["m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"],
   users: ["M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2", "M13 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0z", "M22 21v-2a4 4 0 0 0-3-3.87", "M16 3.13a4 4 0 0 1 0 7.75"],
 };
 export type IconName = keyof typeof ICON_PATHS;
@@ -209,10 +215,11 @@ export const MeContext = createContext<Me>(null as unknown as Me);
 export const useMe = () => useContext(MeContext);
 
 /** What the account menu in the top bar can do. The app owns all of it, so it works from any screen. */
-export const AccountContext = createContext<{ rename: () => void; tour: () => void; reminders: (on: boolean) => void; signOut: () => void; remove: () => void; advanced: () => void; hideGifts: boolean; setHideGifts: (on: boolean) => void }>({
+export const AccountContext = createContext<{ rename: () => void; tour: () => void; install: () => void; reminders: (on: boolean) => void; signOut: () => void; remove: () => void; advanced: () => void; hideGifts: boolean; setHideGifts: (on: boolean) => void }>({
   rename: () => {},
   advanced: () => {},
   tour: () => {},
+  install: () => {},
   reminders: () => {},
   signOut: () => {},
   remove: () => {},
@@ -510,6 +517,11 @@ function AccountMenu() {
           <button role="menuitem" tabIndex={-1} onClick={() => choose(account.tour)}>
             <Icon name="help" size={18} /> How Wishy works
           </button>
+          {canInstall() && (
+            <button role="menuitem" tabIndex={-1} onClick={() => choose(account.install)}>
+              <Icon name="phone" size={18} /> Add to home screen
+            </button>
+          )}
           <button role="menuitem" tabIndex={-1} onClick={() => choose(() => setTheme(theme.dark ? "light" : "dark"))}>
             <Icon name={theme.dark ? "sun" : "moon"} size={18} /> {theme.dark ? "Switch to light mode" : "Switch to dark mode"}
           </button>

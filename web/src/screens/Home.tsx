@@ -6,6 +6,7 @@ import { AccountContext, Icon, Nothing, SlowNote, TopBar, ViewSelect, useMe, use
 import { useChristmasLook } from "../season.ts";
 import { go } from "../route.ts";
 import { HomeListsSkeleton } from "../skeletons.tsx";
+import { canInstall } from "../install.ts";
 import { NewListSheet } from "../sheets/NewListSheet.tsx";
 import { GroupsSheet } from "../sheets/GroupsSheet.tsx";
 import { commonTitle } from "../ListAvailability.tsx";
@@ -280,6 +281,17 @@ export function Home() {
           </span>
           <Icon name="chevron-right" className="chev" size={18} />
         </button>
+        {canInstall() && (
+          <button className="listcard" onClick={account.install}>
+            <span className="iconchip small" aria-hidden="true">
+              <Icon name="phone" size={16} />
+            </span>
+            <span className="meta">
+              <span className="rowtitle">Add to home screen</span>
+            </span>
+            <Icon name="chevron-right" className="chev" size={18} />
+          </button>
+        )}
       </div>
     </div>
   );

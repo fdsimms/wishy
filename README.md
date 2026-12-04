@@ -117,6 +117,11 @@ Christmas wishlists for family and friends, at [frankiesimms.com/wishy](https://
   practice to try: its buttons work like the real ones ("Add something", the people to share with,
   "I'll get this", Ordered and Arrived), but nothing in it is saved or sent. It opens again from the
   menu on your name, or the button at the bottom of the home screen.
+- "Add to home screen" (menu on your name, and the home screen) is a second tour of the same kind, for
+  putting Wishy on a phone's home screen. It has iPhone and Android steps (picked from the phone,
+  and changeable on the first step), each a picture of that screen to practice on: Share, "Add to Home
+  Screen", "Add", then the new icon. It only shows on a phone or tablet that doesn't already have
+  Wishy on its home screen, and nothing in it installs anything.
 - "Hide gift details" (menu on your name) blurs what a gift is and who is getting it, in case someone
   is looking at your screen: on Your shopping and on other people's lists, including claims, gifts
   not on the list, ideas and comments. It is a choice for that device (kept in the browser, not on the
