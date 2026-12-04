@@ -21,6 +21,15 @@ import { ChangeDayButton, TakeButton, dayLabel, type Day } from "../sheets/DaySh
 
 type SheetState = { kind: "item"; item?: Item; category?: string; link?: string } | { kind: "bulk" } | { kind: "share" } | { kind: "offlist" } | { kind: "editOffList"; gift: OffListGift } | { kind: "idea" } | { kind: "saved" } | { kind: "settings" } | { kind: "about" } | null;
 
+/** Opens the browser's print dialog. The print styles in styles.css hide the buttons and show the list as plain text. */
+function PrintButton() {
+  return (
+    <button className="btn small" onClick={() => window.print()}>
+      <Icon name="printer" size={16} /> Print
+    </button>
+  );
+}
+
 export function ListScreen({ id, share }: { id: string; share?: boolean }) {
   const me = useMe();
   const toast = useToast();
@@ -300,6 +309,7 @@ export function ListScreen({ id, share }: { id: string; share?: boolean }) {
               {view.title} · {listed.length === 1 ? "1 wish" : `${listed.length} wishes`}
             </p>
           </div>
+          <PrintButton />
           <button className="btn small" onClick={() => setSheet({ kind: "settings" })}>
             Edit list
           </button>
@@ -317,6 +327,7 @@ export function ListScreen({ id, share }: { id: string; share?: boolean }) {
                 </p>
               )}
             </div>
+            <PrintButton />
           </div>
           {listed.length > 0 && (
             <div className="listprogress">
