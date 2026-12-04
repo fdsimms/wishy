@@ -8,6 +8,7 @@ import { go } from "../route.ts";
 import { HomeListsSkeleton } from "../skeletons.tsx";
 import { NewListSheet } from "../sheets/NewListSheet.tsx";
 import { GroupsSheet } from "../sheets/GroupsSheet.tsx";
+import { ListAvailability } from "../ListAvailability.tsx";
 import { KeptLists, NewKeptSheet, OfferedLists } from "../sheets/KeptSheets.tsx";
 import { DrawCards } from "../sheets/DrawSheets.tsx";
 import { hasSharedLink } from "../sharedLink.ts";
@@ -72,8 +73,8 @@ export function Home() {
               {/* The words and the bar say the same thing: how much is bought. */}
               <span className="sub">
                 {home.shopping.notBought ? `${home.shopping.gifts - home.shopping.notBought} of ${home.shopping.gifts} bought` : "Everything's bought."}
-                {home.shopping.saved > 0 && ` · ${plural(home.shopping.saved, "idea", "ideas")} to buy`}
               </span>
+              {home.shopping.saved > 0 && <span className="sub">{plural(home.shopping.saved, "idea", "ideas")} to buy</span>}
               <div className="bar" role="img" aria-label={`${home.shopping.gifts - home.shopping.notBought} of ${home.shopping.gifts} bought`}>
                 <i style={{ width: `${((home.shopping.gifts - home.shopping.notBought) / home.shopping.gifts) * 100}%` }} />
               </div>
@@ -150,15 +151,7 @@ export function Home() {
                   <Avatar person={l.owner} size={46} />
                   <span className="meta">
                     <h3>{l.owner.name}</h3>
-                    <span className="sub">
-                      {l.title} · {l.itemCount === 0 ? "nothing on it yet" : l.availableCount === 0 ? "someone is getting every gift" : `${l.availableCount} of ${l.itemCount} still available`}
-                    </span>
-                    {l.itemCount > 0 && (
-                      // The bar is what the words say: how much is still available.
-                      <div className="bar" role="img" aria-label={`${l.availableCount} of ${l.itemCount} still available`}>
-                        <i style={{ width: `${(l.availableCount / l.itemCount) * 100}%` }} />
-                      </div>
-                    )}
+                    <ListAvailability list={l} />
                     {l.done && (
                       <span className="badge done">
                         <Icon name="check" size={13} /> Done buying
@@ -201,10 +194,9 @@ export function Home() {
             </span>
             <span className="meta">
               <h3>{l.title}</h3>
-              <span className="sub">
-                {l.itemCount ? plural(l.itemCount, "wish", "wishes") : "nothing on it yet"}
-                {l.draftCount > 0 && ` · ${plural(l.draftCount, "draft", "drafts")}`} · {l.viewerCount ? `shared with ${plural(l.viewerCount, "person", "people")}` : "not shared yet"}
-              </span>
+              <span className="sub">{l.itemCount ? plural(l.itemCount, "wish", "wishes") : "Nothing on it yet"}</span>
+              {l.draftCount > 0 && <span className="sub">{plural(l.draftCount, "draft", "drafts")}</span>}
+              <span className="sub">{l.viewerCount ? `Shared with ${plural(l.viewerCount, "person", "people")}` : "Not shared yet"}</span>
             </span>
             <Icon name="chevron-right" className="chev" size={18} />
           </a>

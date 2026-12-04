@@ -38,7 +38,8 @@ export function SavedIdeasCard({ ideas, owner, onChanged }: { ideas: SavedIdea[]
           <div key={s.id} className="offlist">
             <div className="what gift-private">
               <div>{s.url ? <a href={s.url} target="_blank" rel="noopener noreferrer">{s.title}</a> : s.title}</div>
-              <div className="by">{[s.priceCents != null ? money(s.priceCents) : "", s.note].filter(Boolean).join(" · ") || "No price"}</div>
+              <div className="by">{s.priceCents != null ? money(s.priceCents) : "No price"}</div>
+              {s.note && <div className="by">{s.note}</div>}
             </div>
             <div className="actions">
               {s.listId && (

@@ -24,8 +24,8 @@ export function PastGifts({ past }: { past: ShoppingGift[] }) {
                     <div>{g.title}</div>
                     <div className="hint">
                       Christmas {g.season}
-                      {g.with.length > 0 && ` · with ${joinNames(g.with)}`}
                     </div>
+                    {g.with.length > 0 && <div className="hint">With {joinNames(g.with)}</div>}
                   </div>
                 </div>
               ))}
