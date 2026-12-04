@@ -413,6 +413,11 @@ button, input, select, textarea { overflow-wrap: normal; }
 .steps button:hover { background: var(--surface-2); }
 .steps button.done { background: var(--surface-2); color: var(--ink); }
 .steps button.on { background: var(--pine); color: var(--pine-ink); }
+/* "Not bought" and "Not started" are where every gift begins, so they're outlined, not green. Green means it has moved. */
+.steps button.on:first-child { background: var(--surface-2); color: var(--ink); box-shadow: inset 0 0 0 2px var(--line-strong); }
+/* The "How you're getting it" choice sits on one line with its label, since it rarely changes. */
+.budget .steps-box .viewsel { flex-direction: row; align-items: center; justify-content: space-between; gap: var(--s-3); }
+.budget .steps-box .viewsel select { width: auto; min-width: 8rem; }
 
 /* ----- A list's page ----- */
 .listhead { display: flex; align-items: center; gap: var(--s-4); }
@@ -650,9 +655,11 @@ details.more .picker { margin-top: var(--s-3); }
   .total .bar { display: block; }
   .shoprail .viewbar { flex-direction: column; align-items: stretch; }
   .shoprail .viewsel { flex: none; }
-  .budget > .gift { flex-direction: row; flex-wrap: wrap; align-items: center; gap: var(--s-3) var(--s-5); }
-  .budget > .gift .what { flex: 1 1 14rem; min-width: 0; }
-  .budget > .gift .steps-box { flex: 0 1 21rem; }
+  /* The gift's name and its buttons share the left column, and the steps take the right one at full height. */
+  .budget > .gift { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 21rem); align-items: start; gap: var(--s-3) var(--s-5); }
+  .budget > .gift .what { grid-column: 1; grid-row: 1; min-width: 0; }
+  .budget > .gift .gift-actions { grid-column: 1; grid-row: 2; }
+  .budget > .gift .steps-box { grid-column: 2; grid-row: 1 / span 2; }
 }
 
 /* ----- A small phone ----- */
