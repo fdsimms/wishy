@@ -458,6 +458,38 @@ button, input, select, textarea { overflow-wrap: normal; }
 /* Back beside Next, Next the bigger of the two; Next alone on the first step. */
 .tour-foot { display: grid; grid-template-columns: 1fr 2fr; gap: var(--s-3); }
 .tour-foot > :only-child { grid-column: 1 / -1; }
+/* ----- Add to home screen (InstallSheet) ----- */
+/* Flat pictures of a phone's screens, drawn from the app's own colors. The one thing to tap in a
+   picture has a green ring; a list's rows have none, so tapping the wrong one is possible. */
+.inst-screen { display: flex; flex-direction: column; gap: var(--s-3); min-height: 9rem; padding: var(--s-3); background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); }
+.inst-page { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--s-2); color: var(--pine); font-family: var(--font-display); font-size: var(--fs-lg); font-weight: 800; }
+.inst-page .logo { --bg: var(--surface); }
+.inst-bar { display: flex; align-items: center; justify-content: space-around; padding-top: var(--s-2); border-top: 1px solid var(--line); color: var(--muted); }
+.inst-address { display: flex; align-items: center; gap: var(--s-2); padding-left: var(--s-3); background: var(--surface-2); border-radius: 22px; color: var(--muted); font-size: var(--fs-sm); }
+.inst-address span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.inst-tool { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; border: 0; border-radius: 50%; background: transparent; color: inherit; }
+.inst-tool.here { color: var(--pine); box-shadow: 0 0 0 2px var(--pine); }
+.inst-list { display: flex; flex-direction: column; overflow: hidden; background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--r-sm); }
+.inst-row { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); min-height: 44px; padding: 0 var(--s-4); border: 0; border-top: 1px solid var(--line); background: transparent; color: var(--ink); font-size: var(--fs-sm); font-weight: 600; text-align: left; }
+.inst-row:first-child { border-top: 0; }
+.inst-row .icon { flex: none; color: var(--muted); }
+.inst-dialog-bar { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: var(--s-2); font-size: var(--fs-sm); }
+.inst-dialog { display: flex; flex-direction: column; gap: var(--s-3); }
+.inst-buttons { display: flex; justify-content: flex-end; gap: var(--s-5); }
+.inst-dialog-bar .inst-text { justify-self: end; }
+.inst-text, .inst-dialog .off, .inst-dialog-bar .off { display: inline-flex; align-items: center; min-height: 44px; padding: 0 var(--s-1); border: 0; background: transparent; font-size: var(--fs-sm); font-weight: 600; }
+.inst-text { color: var(--pine); }
+.inst-text.here { box-shadow: 0 0 0 2px var(--pine); border-radius: var(--r-sm); padding: 0 var(--s-3); }
+.inst-dialog .off, .inst-dialog-bar .off { color: var(--muted); font-weight: 400; }
+.inst-preview { display: flex; align-items: center; gap: var(--s-3); padding: var(--s-3); background: var(--surface-2); border-radius: var(--r-sm); }
+.inst-preview > div { display: flex; flex-direction: column; min-width: 0; }
+.inst-icon { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 52px; height: 52px; border-radius: 12px; background: var(--hero); color: #fff; }
+.inst-icon .logo { --bg: var(--hero); color: #fff; }
+.inst-icon.off { background: var(--surface-2); border: 1px solid var(--line); color: var(--muted); }
+.inst-apps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s-3); }
+.inst-app { display: flex; flex-direction: column; align-items: center; gap: var(--s-1); min-width: 0; padding: 0; border: 0; background: transparent; color: var(--muted); font-size: var(--fs-xs); }
+.inst-app.here { color: var(--ink); font-weight: 600; }
+.inst-app.here .inst-icon { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--pine); }
 /* Words only a screen reader reads. */
 .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 

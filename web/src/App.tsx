@@ -13,6 +13,7 @@ import { Connect } from "./screens/Connect.tsx";
 import { NameSheet } from "./sheets/NameSheet.tsx";
 import { DeleteAccountSheet } from "./sheets/DeleteAccountSheet.tsx";
 import { AdvancedSheet } from "./sheets/AdvancedSheet.tsx";
+import { InstallSheet } from "./sheets/InstallSheet.tsx";
 import { TourSheet } from "./sheets/TourSheet.tsx";
 
 type State = { kind: "loading" } | { kind: "out" } | { kind: "in"; me: Me } | { kind: "error"; message: string };
@@ -23,6 +24,7 @@ export function App() {
   const [naming, setNaming] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [touring, setTouring] = useState(false);
+  const [installing, setInstalling] = useState(false);
   const [advanced, setAdvanced] = useState(false);
   // "Hide gift details" is a choice for this device, so it's kept here and not on the server.
   const [hideGifts, setHideGiftsState] = useState(() => {
@@ -56,6 +58,7 @@ export function App() {
     () => ({
       rename: () => setNaming(true),
       tour: () => setTouring(true),
+      install: () => setInstalling(true),
       reminders: async (on: boolean) => {
         await api("PUT", "/api/me/reminders", { on }).catch(() => {});
         await load();
@@ -118,6 +121,7 @@ export function App() {
         <AccountContext.Provider value={account}>
           {route.name === "connect" ? <Connect query={route.query} /> : route.name === "list" ? <ListScreen key={route.id} id={route.id} share={route.share} /> : route.name === "shopping" ? <Shopping /> : <Home />}
           {(touring || firstTour) && <TourSheet onClose={closeTour} />}
+          {installing && <InstallSheet onClose={() => setInstalling(false)} />}
           {advanced && <AdvancedSheet onClose={() => setAdvanced(false)} />}
           {naming && <NameSheet onSaved={load} onClose={() => setNaming(false)} />}
           {deleting && (

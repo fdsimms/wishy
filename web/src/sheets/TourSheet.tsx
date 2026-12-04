@@ -21,8 +21,14 @@ import { Avatar, GiftProgress, Icon, Logo, PeoplePicker, PriorityBadge, Sheet, c
  * picture is as tall as its tallest state from the start.
  */
 export function TourSheet({ onClose }: { onClose: () => void }) {
+  return <StepsSheet title="How Wishy works" steps={STEPS} onClose={onClose} />;
+}
+
+export type Step = { title: string; text: ReactNode; pic: ReactNode };
+
+/** The tour's sheet, for any list of steps: InstallSheet is the other one. */
+export function StepsSheet({ title, steps, onClose }: { title: string; steps: Step[]; onClose: () => void }) {
   const [at, setAt] = useState(0);
-  const steps = STEPS;
   const last = at === steps.length - 1;
   const box = useRef<HTMLDivElement>(null);
   const next = useRef<HTMLButtonElement>(null);
@@ -53,7 +59,7 @@ export function TourSheet({ onClose }: { onClose: () => void }) {
 
   return (
     <Sheet
-      title="How Wishy works"
+      title={title}
       onClose={onClose}
       closeLabel="Close"
       action={
@@ -103,7 +109,7 @@ export function TourSheet({ onClose }: { onClose: () => void }) {
 }
 
 /** A picture of part of the app that's only a picture: hidden from screen readers, and nothing in it can be tapped or reached with Tab. */
-function Picture({ children }: { children: ReactNode }) {
+export function Picture({ children }: { children: ReactNode }) {
   return (
     <div className="tour-pic" aria-hidden="true" ref={(el) => el?.setAttribute("inert", "")}>
       {children}
@@ -115,7 +121,7 @@ function Picture({ children }: { children: ReactNode }) {
  * A picture to try things in. `ask` is what to try; once `tried`, `said` takes its place and says
  * what that did. A screen reader reads the line out when it changes.
  */
-function Practice({ ask, said, tried, children }: { ask: ReactNode; said: ReactNode; tried: boolean; children: ReactNode }) {
+export function Practice({ ask, said, tried, children }: { ask: ReactNode; said: ReactNode; tried: boolean; children: ReactNode }) {
   return (
     <div className="tour-pic live" role="group" aria-label="Practice. Nothing here is saved.">
       <div aria-hidden="true">
@@ -145,7 +151,7 @@ function Practice({ ask, said, tried, children }: { ask: ReactNode; said: ReactN
  * as tall as the tallest of them, so changing state doesn't move what's below it. When it changes,
  * the new state is scrolled into view, since on a short phone it can be below the bottom of the sheet.
  */
-function Swap({ at, children }: { at: number; children: ReactNode[] }) {
+export function Swap({ at, children }: { at: number; children: ReactNode[] }) {
   const box = useRef<HTMLDivElement>(null);
   const first = useRef(true);
   useEffect(() => {
@@ -382,7 +388,7 @@ function MenuPractice() {
   );
 }
 
-const STEPS: { title: string; text: ReactNode; pic: ReactNode }[] = [
+const STEPS: Step[] = [
   {
     title: "Welcome to Wishy",
     text: (
