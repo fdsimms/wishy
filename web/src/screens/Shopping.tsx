@@ -25,6 +25,8 @@ export function Shopping() {
   // Which gifts to show, and in what order the people come. Totals and bars above always count everything.
   const [stage, setStage] = useState<"all" | "notbought" | "notwrapped" | "wrapped">("all");
   const [category, setCategory] = useState("");
+  // People whose card is folded (everything wrapped) that were opened anyway.
+  const [unfolded, setUnfolded] = useState<Set<string>>(new Set());
   const [peopleOrder, setPeopleOrder] = useState<"picked" | "name" | "left">("picked");
   const busy = useRef(false);
 
@@ -213,6 +215,11 @@ export function Shopping() {
             const total = all.reduce((n, g) => n + shareOn(g, p.id), 0);
             const budget = budgetFor(p.id);
             const allWrapped = all.length > 0 && all.every(wrappedGift);
+            // Someone whose gifts are all wrapped, with no ideas left to buy, is done: their card folds to
+            // its first lines so the people still to shop for stand out. Not while narrowing down, which
+            // asked to see particular gifts.
+            const canFold = allWrapped && ideas.length === 0 && !narrowing;
+            const folded = canFold && !unfolded.has(p.id);
             return (
               <div key={p.id} className="card budget">
                 <div className="row">
@@ -238,119 +245,132 @@ export function Shopping() {
                     <i style={{ width: `${Math.min(100, (total / budget) * 100)}%` }} />
                   </div>
                 )}
-                {saysAnything(data.about?.[p.id]) && (
-                  <details className="more">
-                    <summary>{p.name}'s sizes and likes</summary>
-                    <AboutLines about={data.about[p.id]} />
-                  </details>
+                {allWrapped && (
+                  <div className="row wrapok">
+                    <span className="allwrapped spacer">Everything for {p.name} is wrapped.</span>
+                    {canFold && (
+                      <button className="btn ghost small" aria-expanded={!folded} onClick={() => setUnfolded((was) => toggled(was, p.id))}>
+                        {folded ? "Show gifts" : "Hide gifts"}
+                      </button>
+                    )}
+                  </div>
                 )}
-                {allWrapped && <span className="allwrapped">Everything for {p.name} is wrapped.</span>}
-                {budget != null && total > budget && <span className="removed">{money(total - budget)} over your budget</span>}
-                {all.length === 0 && ideas.length === 0 && <Nothing icon="gift">Nothing for {p.name} yet.</Nothing>}
-                {theirs.map((g) => (
-                  <div key={g.claimId} className="gift">
-                    <div className="what gift-private">
-                      <div>{g.title}</div>
-                      <div className="hint">
-                        {g.paidCents != null
-                          ? g.with.length > 0
-                            ? `Paid ${money(g.paidCents)}, your share ${money(g.myShareCents)}`
-                            : `Paid ${money(g.paidCents)}`
-                          : g.myShareCents != null
-                            ? `Your share ${money(g.myShareCents)}`
-                            : "No price"}
+                {!folded && (
+                  <>
+                  {saysAnything(data.about?.[p.id]) && (
+                    <details className="more">
+                      <summary>{p.name}'s sizes and likes</summary>
+                      <AboutLines about={data.about[p.id]} />
+                    </details>
+                  )}
+                  {budget != null && total > budget && <span className="removed">{money(total - budget)} over your budget</span>}
+                  {all.length === 0 && ideas.length === 0 && <Nothing icon="gift">Nothing for {p.name} yet.</Nothing>}
+                  {theirs.map((g) => (
+                    <div key={g.claimId} className="gift">
+                      <div className="what gift-private">
+                        <div>{g.title}</div>
+                        <div className="hint">
+                          {g.paidCents != null
+                            ? g.with.length > 0
+                              ? `Paid ${money(g.paidCents)}, your share ${money(g.myShareCents)}`
+                              : `Paid ${money(g.paidCents)}`
+                            : g.myShareCents != null
+                              ? `Your share ${money(g.myShareCents)}`
+                              : "No price"}
+                        </div>
+                        {g.with.length > 0 && <div className="hint">With {joinNames(g.with)}</div>}
+                        {g.alsoFor && <div className="hint">Also for {g.for.id === p.id ? g.alsoFor.name : g.for.name}, split between both budgets</div>}
+                        {g.offList && <div className="hint">Not on the list</div>}
+                        {g.occasion && <div className="hint">For {g.occasion}</div>}
+                        {g.removed && <div className="removed">{g.for.name} took this off their list</div>}
                       </div>
-                      {g.with.length > 0 && <div className="hint">With {joinNames(g.with)}</div>}
-                      {g.alsoFor && <div className="hint">Also for {g.for.id === p.id ? g.alsoFor.name : g.for.name}, split between both budgets</div>}
-                      {g.offList && <div className="hint">Not on the list</div>}
-                      {g.occasion && <div className="hint">For {g.occasion}</div>}
-                      {g.removed && <div className="removed">{g.for.name} took this off their list</div>}
+                      <GiftProgress
+                        title={g.title}
+                        status={g.status}
+                        stage={g.stage}
+                        onPick={(step, el) => {
+                          const r = el.getBoundingClientRect();
+                          // Wrapping the last gift for someone gets a little celebration, and so does buying one.
+                          const lastOne = step === "wrapped" && all.every((x) => x.claimId === g.claimId || wrappedGift(x));
+                          const bought = g.status === "getting" && step !== "none";
+                          const done = lastOne ? `Everything for ${p.name} is wrapped.` : bought ? "Marked as bought." : step === "none" ? "Moved back to not bought." : undefined;
+                          change("PATCH", `/api/claims/${g.claimId}`, stepBody(step), done).then((ok) => {
+                            if (ok && lastOne) confetti(innerWidth / 2, innerHeight / 3);
+                            else if (ok && bought) confetti(r.left + r.width / 2, r.top + r.height / 2);
+                          });
+                        }}
+                      />
+                      <div className="gift-actions">
+                        {g.status === "bought" && (g.stage === "ordered" || g.tracking) && (
+                          <TrackingButton title={g.title} tracking={g.tracking} splitting={g.with.length > 0} save={(tracking) => change("PATCH", `/api/claims/${g.claimId}`, { tracking }, "Saved.")} />
+                        )}
+                        {g.status === "bought" && (
+                          <PaidButton title={g.title} paidCents={g.paidCents} splitting={g.with.length > 0} save={(paidCents) => change("PATCH", `/api/claims/${g.claimId}`, { paidCents }, "Saved.")} />
+                        )}
+                        <button className="btn ghost small start" onClick={() => change("POST", `/api/claims/${g.claimId}/leave`, undefined, "It's available again.")}>
+                          {g.with.length ? "Stop splitting it" : "I'm not getting it"}
+                        </button>
+                      </div>
                     </div>
-                    <GiftProgress
-                      title={g.title}
-                      status={g.status}
-                      stage={g.stage}
-                      onPick={(step, el) => {
-                        const r = el.getBoundingClientRect();
-                        // Wrapping the last gift for someone gets a little celebration, and so does buying one.
-                        const lastOne = step === "wrapped" && all.every((x) => x.claimId === g.claimId || wrappedGift(x));
-                        const bought = g.status === "getting" && step !== "none";
-                        const done = lastOne ? `Everything for ${p.name} is wrapped.` : bought ? "Marked as bought." : step === "none" ? "Moved back to not bought." : undefined;
-                        change("PATCH", `/api/claims/${g.claimId}`, stepBody(step), done).then((ok) => {
-                          if (ok && lastOne) confetti(innerWidth / 2, innerHeight / 3);
-                          else if (ok && bought) confetti(r.left + r.width / 2, r.top + r.height / 2);
-                        });
-                      }}
-                    />
-                    <div className="gift-actions">
-                      {g.status === "bought" && (g.stage === "ordered" || g.tracking) && (
-                        <TrackingButton title={g.title} tracking={g.tracking} splitting={g.with.length > 0} save={(tracking) => change("PATCH", `/api/claims/${g.claimId}`, { tracking }, "Saved.")} />
-                      )}
-                      {g.status === "bought" && (
-                        <PaidButton title={g.title} paidCents={g.paidCents} splitting={g.with.length > 0} save={(paidCents) => change("PATCH", `/api/claims/${g.claimId}`, { paidCents }, "Saved.")} />
-                      )}
-                      <button className="btn ghost small start" onClick={() => change("POST", `/api/claims/${g.claimId}/leave`, undefined, "It's available again.")}>
-                        {g.with.length ? "Stop splitting it" : "I'm not getting it"}
+                  ))}
+                  {ideas.length > 0 && (
+                    <div className="ideas">
+                      <h3>Ideas to buy</h3>
+                      <p className="hint">Only you see these.</p>
+                      {ideas.map((s) => (
+                        <div key={s.id} className="gift">
+                          <div className="what gift-private">
+                            <div>
+                              {s.url ? (
+                                <a href={s.url} target="_blank" rel="noopener noreferrer">
+                                  {s.title} <Icon name="arrow-up-right" size={14} />
+                                </a>
+                              ) : (
+                                s.title
+                              )}
+                            </div>
+                            <div className="hint">{s.priceCents != null ? money(s.priceCents) : "No price"}</div>
+                            {s.note && <div className="hint">{s.note}</div>}
+                          </div>
+                          <div className="actions">
+                            {s.listId && (
+                              <button
+                                className="btn small primary"
+                                onClick={(e) => {
+                                  const r = e.currentTarget.getBoundingClientRect();
+                                  change("POST", `/api/saved/${s.id}/get`, undefined, `Moved to your gifts. Others giving to ${p.name} can see it under Other gifts.`).then(
+                                    (ok) => ok && confetti(r.left + r.width / 2, r.top + r.height / 2),
+                                  );
+                                }}
+                              >
+                                I'll get this
+                              </button>
+                            )}
+                            <button className="btn ghost small" onClick={() => setSheet({ person: p, idea: s })}>
+                              Edit
+                            </button>
+                            <button className="btn ghost small danger" onClick={() => change("DELETE", `/api/saved/${s.id}`, undefined, "Removed")}>
+                              Remove
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                  {/* What you can do for this person as a whole, together at the bottom of their card. */}
+                  {editing === p.id ? (
+                    <BudgetForm initial={dollars(budget)} onSave={(v) => saveBudget(p.id, v)} onCancel={() => setEditing(null)} />
+                  ) : (
+                    <div className="actions person-actions">
+                      <button className="btn ghost small" onClick={() => setSheet({ person: p })}>
+                        Add an idea for {p.name}
+                      </button>
+                      <button className="btn ghost small" onClick={() => setEditing(p.id)}>
+                        {budget == null ? "Set a budget" : "Change budget"}
                       </button>
                     </div>
-                  </div>
-                ))}
-                {ideas.length > 0 && (
-                  <div className="ideas">
-                    <h3>Ideas to buy</h3>
-                    <p className="hint">Only you see these.</p>
-                    {ideas.map((s) => (
-                      <div key={s.id} className="gift">
-                        <div className="what gift-private">
-                          <div>
-                            {s.url ? (
-                              <a href={s.url} target="_blank" rel="noopener noreferrer">
-                                {s.title} <Icon name="arrow-up-right" size={14} />
-                              </a>
-                            ) : (
-                              s.title
-                            )}
-                          </div>
-                          <div className="hint">{s.priceCents != null ? money(s.priceCents) : "No price"}</div>
-                          {s.note && <div className="hint">{s.note}</div>}
-                        </div>
-                        <div className="actions">
-                          {s.listId && (
-                            <button
-                              className="btn small primary"
-                              onClick={(e) => {
-                                const r = e.currentTarget.getBoundingClientRect();
-                                change("POST", `/api/saved/${s.id}/get`, undefined, `Moved to your gifts. Others giving to ${p.name} can see it under Other gifts.`).then(
-                                  (ok) => ok && confetti(r.left + r.width / 2, r.top + r.height / 2),
-                                );
-                              }}
-                            >
-                              I'll get this
-                            </button>
-                          )}
-                          <button className="btn ghost small" onClick={() => setSheet({ person: p, idea: s })}>
-                            Edit
-                          </button>
-                          <button className="btn ghost small danger" onClick={() => change("DELETE", `/api/saved/${s.id}`, undefined, "Removed")}>
-                            Remove
-                          </button>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
-                {/* What you can do for this person as a whole, together at the bottom of their card. */}
-                {editing === p.id ? (
-                  <BudgetForm initial={dollars(budget)} onSave={(v) => saveBudget(p.id, v)} onCancel={() => setEditing(null)} />
-                ) : (
-                  <div className="actions person-actions">
-                    <button className="btn ghost small" onClick={() => setSheet({ person: p })}>
-                      Add an idea for {p.name}
-                    </button>
-                    <button className="btn ghost small" onClick={() => setEditing(p.id)}>
-                      {budget == null ? "Set a budget" : "Change budget"}
-                    </button>
-                  </div>
+                  )}
+                  </>
                 )}
               </div>
             );
@@ -424,4 +444,11 @@ function BudgetForm({ initial, onSave, onCancel }: { initial: string; onSave: (v
       </button>
     </form>
   );
+}
+
+/** The set with this id added, or taken out if it was there. */
+function toggled(set: Set<string>, id: string) {
+  const next = new Set(set);
+  if (!next.delete(id)) next.add(id);
+  return next;
 }
