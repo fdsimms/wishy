@@ -52,8 +52,8 @@ export function OffListSheet({ view, onSaved, onClose }: { view: ListView; onSav
         <input id="off-title" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. Cascadia board game" />
       </div>
       <div className="field">
-        <label htmlFor="off-price">Price</label>
-        <PriceInput id="off-price" value={price} onChange={setPrice} placeholder="Optional" />
+        <label htmlFor="off-price">Price (optional)</label>
+        <PriceInput id="off-price" value={price} onChange={setPrice} placeholder="e.g. 30.00" />
       </div>
       <div className="field">
         <label htmlFor="off-note">Note for the others</label>
@@ -121,12 +121,12 @@ export function IdeaSheet({ view, onSaved, onClose }: { view: ListView; onSaved:
         <input id="idea-title" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. Bike lights" />
       </div>
       <div className="field">
-        <label htmlFor="idea-url">Link</label>
-        <input id="idea-url" value={url} onChange={(e) => setUrl(e.target.value)} inputMode="url" placeholder="Optional" />
+        <label htmlFor="idea-url">Link (optional)</label>
+        <input id="idea-url" value={url} onChange={(e) => setUrl(e.target.value)} inputMode="url" placeholder="https://" />
       </div>
       <div className="field">
-        <label htmlFor="idea-price">Price</label>
-        <PriceInput id="idea-price" value={price} onChange={setPrice} placeholder="Optional" />
+        <label htmlFor="idea-price">Price (optional)</label>
+        <PriceInput id="idea-price" value={price} onChange={setPrice} placeholder="e.g. 30.00" />
       </div>
       <div className="field">
         <label htmlFor="idea-note">Notes</label>
@@ -277,8 +277,8 @@ export function EditOffListSheet({ gift, onSaved, onClose }: { gift: OffListGift
         <input id="edit-off-title" value={title} onChange={(e) => setTitle(e.target.value)} />
       </div>
       <div className="field">
-        <label htmlFor="edit-off-price">Price</label>
-        <PriceInput id="edit-off-price" value={price} onChange={setPrice} placeholder="Optional" />
+        <label htmlFor="edit-off-price">Price (optional)</label>
+        <PriceInput id="edit-off-price" value={price} onChange={setPrice} placeholder="e.g. 30.00" />
         <span className="hint">Everyone but the list's owner sees this.</span>
       </div>
       {bought && (

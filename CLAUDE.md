@@ -66,7 +66,8 @@ Several branches change this app at once, and they keep colliding in the same fe
   threads, and some of the family aren't comfortable with apps. Write the way you'd explain it to a
   parent: say what happened and what to do. No jokes, idioms or metaphors ("up for grabs", "spoken
   for", "the sleigh is empty", "Shh!"); use the plain word ("available"). Buttons and labels say exactly
-  what they do ("Mark as bought", "I'm not getting it"). A little warmth is fine ("Merry Christmas!").
+  what they do ("Mark as bought", "I'm not getting it"). A field marked optional says "(optional)" in
+  its label; its placeholder or hint holds only an example ("e.g. 30.00") or what it's for. A little warmth is fine ("Merry Christmas!").
   The festive visuals (confetti, snow, the wrapped-gift cards, the reveal-day boxes) aren't copy, and
   they stop for anyone with reduced motion turned on.
 - **American English** in everything a person reads, including examples and placeholders: "Mom",

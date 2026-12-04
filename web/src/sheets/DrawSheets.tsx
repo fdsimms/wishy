@@ -109,8 +109,8 @@ export function DrawForm({ group }: { group: Group }) {
         <input id={`draw-budget-${group.id}`} value={budget} onChange={(e) => setBudget(e.target.value)} placeholder="e.g. About $50" />
       </div>
       <div className="field">
-        <span className="fieldlabel">Who shouldn't draw each other?</span>
-        <span className="hint">Optional, e.g. a couple who'll buy for each other anyway.</span>
+        <span className="fieldlabel">Who shouldn't draw each other? (optional)</span>
+        <span className="hint">e.g. A couple who'll buy for each other anyway.</span>
         {rules.map(([x, y], i) => (
           <div key={`${x.id}/${y.id}`} className="row">
             <span className="spacer">

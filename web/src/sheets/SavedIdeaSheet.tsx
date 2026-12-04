@@ -49,12 +49,12 @@ export function SavedIdeaSheet({ person, idea, onSaved, onClose }: { person: Per
         <input id="saved-title" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. Cast iron skillet" />
       </div>
       <div className="field">
-        <label htmlFor="saved-url">Link</label>
-        <input id="saved-url" inputMode="url" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="Optional" />
+        <label htmlFor="saved-url">Link (optional)</label>
+        <input id="saved-url" inputMode="url" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://" />
       </div>
       <div className="field">
-        <label htmlFor="saved-price">Price</label>
-        <PriceInput id="saved-price" value={price} onChange={setPrice} placeholder="Optional, e.g. 30.00" />
+        <label htmlFor="saved-price">Price (optional)</label>
+        <PriceInput id="saved-price" value={price} onChange={setPrice} placeholder="e.g. 30.00" />
       </div>
       <div className="field">
         <label htmlFor="saved-note">Note to yourself</label>
