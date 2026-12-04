@@ -269,7 +269,7 @@ export function Home() {
         ))}
         {!groups.length && (
           <p className="hint" style={{ padding: "var(--s-4)", margin: 0 }}>
-            Make a group, like Family, and everyone in it sees each other's lists.
+            Make a group, and everyone in it sees each other's lists.
           </p>
         )}
       </div>
