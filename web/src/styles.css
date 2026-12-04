@@ -559,8 +559,40 @@ details.more .picker { margin-top: var(--s-3); }
   .countdown .num { font-size: 2.75rem; min-width: 48px; }
 }
 
-/* ----- On paper: the list, who's getting what (for a gifter), where each of your gifts is, the web
-   addresses written out, and none of the buttons ----- */
+/* ----- On paper: PrintSheet, a page of its own. It is hidden on screen; printing hides everything else
+   on the list's page and shows it, in black on white with no buttons, pictures or colors. ----- */
+.print-sheet { display: none; }
+@media print {
+  @page { margin: 18mm 16mm; }
+  body { background: #fff; color: #000; font-size: 11pt; }
+  .stripe, .scrim, .toast, canvas, .confetti { display: none !important; }
+  .listpage > :not(.print-sheet) { display: none !important; }
+  .listpage { display: block; padding: 0; }
+  .print-sheet { display: block; font-family: var(--font-body, inherit); line-height: 1.4; }
+  .print-sheet h1 { margin: 0 0 4pt; font-size: 22pt; }
+  .print-sheet h2 { margin: 18pt 0 6pt; padding-bottom: 3pt; border-bottom: 1px solid #000; font-size: 12pt; break-after: avoid; }
+  .print-sheet .ps-sub { color: #444; font-size: 10pt; }
+  .print-sheet ul { margin: 0; padding: 0; list-style: none; }
+  .print-sheet .ps-item { display: flex; gap: 10pt; padding: 7pt 0; border-bottom: 1px solid #ccc; break-inside: avoid; }
+  .print-sheet .ps-box { flex: none; width: 11pt; height: 11pt; margin-top: 2pt; border: 1px solid #000; }
+  .print-sheet .ps-main { flex: 1; min-width: 0; }
+  .print-sheet .ps-head { display: flex; justify-content: space-between; gap: 12pt; }
+  .print-sheet .ps-price { flex: none; }
+  .print-sheet .ps-line { font-size: 10pt; color: #333; overflow-wrap: anywhere; }
+  .print-sheet .ps-link { font-size: 9pt; color: #000; }
+  .print-sheet .ps-status { color: #000; }
+  .print-sheet .ps-status .tags { display: block; }
+  .print-sheet .ps-status .status { display: inline; padding: 0; border: 0; background: none; color: #000; font-size: 10pt; font-weight: 600; }
+  .print-sheet .ps-status .hint { color: #333; font-size: 10pt; }
+  .print-sheet .gift-private { filter: none !important; }
+  .print-sheet .ps-about { break-inside: avoid; }
+  .print-sheet dl { margin: 0; }
+  .print-sheet dl > div { display: flex; gap: 8pt; font-size: 10pt; }
+  .print-sheet dt { flex: none; width: 110pt; font-weight: 600; }
+  .print-sheet dd { margin: 0; }
+}
+
+/* The other pages that print (Your shopping) are their own screens, printed as they are minus the buttons. */
 @media print {
   body { background: #fff; color: #000; font-size: 11pt; }
   .stripe, .topbar, .back, .btn, .actions, .owner-actions, .banner, .scrim, .toast, canvas, .bar, .nothing-icon, details, .bow, .confetti, form, .chev, .listcard, .no-print { display: none !important; }
