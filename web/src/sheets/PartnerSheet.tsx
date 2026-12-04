@@ -30,7 +30,7 @@ export function PickPartnerSheet({ onDone, onClose }: { onDone: () => void; onCl
   };
   return (
     <Sheet
-      title="Share items with a partner"
+      title="Share wishes with a partner"
       onClose={onClose}
       action={
         <button className="btn primary" onClick={ask}>
@@ -39,7 +39,7 @@ export function PickPartnerSheet({ onDone, onClose }: { onDone: () => void; onCl
       }
     >
       <p className="hint">
-        Pick someone you share lists with, like your husband or wife. Once they say yes, either of you can put an item on both your lists, so it only gets bought once.
+        Pick someone you share lists with, like your husband or wife. Once they say yes, either of you can put a wish on both your lists, so it only gets bought once.
         Neither of you sees who is getting what before the day your own list shows you what you were given.
       </p>
       {people && people.length === 0 && <p className="hint">You don't share lists with anyone yet. Share your list with them first, then come back.</p>}
@@ -70,7 +70,7 @@ export function PartnerRequest({ partner, onChanged }: { partner?: Partner; onCh
     try {
       if (accept) await api<Answer>("POST", "/api/partner/accept");
       else await api<Answer>("DELETE", "/api/partner");
-      toast(accept ? `You and ${name} can share items now` : `You said no to ${name}. Nothing is shared.`);
+      toast(accept ? `You and ${name} can share wishes now` : `You said no to ${name}. Nothing is shared.`);
       onChanged();
     } catch (e) {
       setError(errorText(e));
@@ -78,9 +78,9 @@ export function PartnerRequest({ partner, onChanged }: { partner?: Partner; onCh
   };
   return (
     <div className="card callout">
-      <h3>{name} wants to share items with you</h3>
+      <h3>{name} wants to share wishes with you</h3>
       <p className="hint">
-        If you say yes, either of you can put an item on both your lists, so it only gets bought once. Neither of you sees who is getting what before the day your own list shows you what you were given.
+        If you say yes, either of you can put a wish on both your lists, so it only gets bought once. Neither of you sees who is getting what before the day your own list shows you what you were given.
       </p>
       <div className="actions">
         <button className="btn primary" onClick={() => answer(true)}>
@@ -128,8 +128,8 @@ export function PartnerBlock({ partner, onChanged }: { partner?: HomeView["partn
               <Icon name="users" size={16} />
             </span>
             <span className="meta">
-              <span className="rowtitle">Share items with a partner</span>
-              <span className="sub">Put an item on both your lists</span>
+              <span className="rowtitle">Share wishes with a partner</span>
+              <span className="sub">Put a wish on both your lists</span>
             </span>
             <Icon name="chevron-right" className="chev" size={18} />
           </button>
@@ -141,7 +141,7 @@ export function PartnerBlock({ partner, onChanged }: { partner?: HomeView["partn
               <span className="rowtitle">{partner.person.name}</span>
               <span className="sub">
                 {partner.state === "linked"
-                  ? `When you add or edit an item, choose "Also put this on ${partner.person.name}'s list".`
+                  ? `When you add or edit a wish, choose "Also put this on ${partner.person.name}'s list".`
                   : `Waiting for ${partner.person.name} to say yes.`}
               </span>
             </span>
@@ -155,7 +155,7 @@ export function PartnerBlock({ partner, onChanged }: { partner?: HomeView["partn
       </div>
       {removing && (
         <div className="inline-confirm">
-          Remove {partner?.person.name} as your partner? Items on both your lists go back to the list they began on. Anyone who is getting them keeps their gift.
+          Remove {partner?.person.name} as your partner? Wishes on both your lists go back to the list they began on. Anyone who is getting them keeps their gift.
           <div className="actions">
             <button className="btn small danger" onClick={end}>
               Remove

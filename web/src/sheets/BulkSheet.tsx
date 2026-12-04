@@ -16,7 +16,7 @@ export function BulkSheet({ listId, onSaved, onClose }: { listId: string; onSave
 
   const save = async () => {
     if (!drafts.length) {
-      setError("Type or paste at least one thing first, with one item on each line.");
+      setError("Type or paste at least one thing first, with one wish on each line.");
       document.getElementById("bulk-text")?.focus();
       return;
     }
@@ -27,7 +27,7 @@ export function BulkSheet({ listId, onSaved, onClose }: { listId: string; onSave
       const items = drafts.map((d) => ({ title: d.title, priceCents: d.priceCents, links: d.url ? [{ url: d.url }] : [] }));
       const { view } = await api<{ added: number; view: ListView }>("POST", `/api/lists/${listId}/items/bulk`, { items });
       onSaved(view);
-      toast(`Added ${drafts.length} ${drafts.length === 1 ? "item" : "items"} to your list`);
+      toast(`Added ${drafts.length} ${drafts.length === 1 ? "wish" : "wishes"} to your list`);
       onClose();
     } catch (e) {
       setError(errorText(e));
@@ -42,7 +42,7 @@ export function BulkSheet({ listId, onSaved, onClose }: { listId: string; onSave
       onClose={onClose}
       action={
         <button className="btn primary" onClick={save} disabled={saving}>
-          {drafts.length > 1 ? `Add ${drafts.length} items` : "Add to my list"}
+          {drafts.length > 1 ? `Add ${drafts.length} wishes` : "Add to my list"}
         </button>
       }
     >
@@ -55,11 +55,11 @@ export function BulkSheet({ listId, onSaved, onClose }: { listId: string; onSave
           onChange={(e) => setText(e.target.value)}
           placeholder={"Wool hiking socks $30\nCascadia board game $29.99\nhttps://www.rei.com/product/aeropress-go"}
         />
-        <span className="hint">Put a price at the end of a line with a $. A pasted link becomes that item's link. You can fix names, quantities and notes afterward.</span>
+        <span className="hint">Put a price at the end of a line with a $. A pasted link becomes that wish's link. You can fix names, quantities and notes afterward.</span>
       </div>
       {drafts.length > 0 && (
         <div className="card">
-          <b>{drafts.length === 1 ? "1 item" : `${drafts.length} items`}</b>
+          <b>{drafts.length === 1 ? "1 wish" : `${drafts.length} wishes`}</b>
           <ul className="bulk-preview">
             {drafts.map((d, i) => (
               <li key={i}>

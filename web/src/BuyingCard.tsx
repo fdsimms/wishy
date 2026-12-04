@@ -18,13 +18,13 @@ export function BuyingCard({ buying, ownerName, onChange }: { buying: BuyingStat
         <PickRow
           lead={chip("check")}
           name={`I'm done buying for ${ownerName}`}
-          note={buying.done ? "This list is marked done for you. Turn this off to get emails about new things again." : "Marks this list done on your home screen."}
+          note={buying.done ? "This list is marked done for you. Turn this off to get emails about new wishes again." : "Marks this list done on your home screen."}
           checked={buying.done}
           onChange={(on) => onChange({ done: on })}
         />
         <PickRow
           lead={chip("bell")}
-          name="Email me about new things"
+          name="Email me about new wishes"
           note={buying.watching && buying.done ? `On, but paused while you're done buying for ${ownerName}.` : `Get an email when ${ownerName} adds to this list.`}
           checked={buying.watching}
           onChange={(on) => onChange({ watching: on })}

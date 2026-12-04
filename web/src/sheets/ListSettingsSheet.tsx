@@ -34,7 +34,7 @@ export function ListSettingsSheet({ view, onSaved, onClose }: { view: ListView; 
       toast(
         r.existing
           ? "You already have next year's list. Here it is."
-          : `Started next year's list with ${r.copied} ${r.copied === 1 ? "item" : "items"}` + (r.left ? `. Left off ${r.left} you were given.` : "."),
+          : `Started next year's list with ${r.copied} ${r.copied === 1 ? "wish" : "wishes"}` + (r.left ? `. Left off ${r.left} you were given.` : "."),
       );
       onClose();
       go(`list/${r.id}`);
@@ -76,7 +76,7 @@ export function ListSettingsSheet({ view, onSaved, onClose }: { view: ListView; 
       {!view.keeper && <RevealField revealOn={revealOn} never={never} onDate={setRevealOn} onNever={setNever} />}
       <div className="field settings-group">
         <span className="fieldlabel">Other occasions</span>
-        <span className="hint">For gifts on this list that are for something else, like your birthday. Each one has its own date.</span>
+        <span className="hint">For wishes on this list that are for something else, like your birthday. Each one has its own date.</span>
         {occasions.map((o, i) => (
           <div className="occasion-edit" key={o.id ?? `new-${i}`}>
             <div className="occasion-fields">

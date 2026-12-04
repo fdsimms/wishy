@@ -342,7 +342,7 @@ export function ListScreen({ id, opens }: { id: string; opens?: "share" | "add" 
               <div className="bar" role="img" aria-label={availableText(available, listed.length)}>
                 <i style={{ width: `${(available / listed.length) * 100}%` }} />
               </div>
-              <p className="hint">{available === 0 ? "Someone is getting every gift." : availableText(available, listed.length)}</p>
+              <p className="hint">{available === 0 ? "Someone is getting every wish." : availableText(available, listed.length)}</p>
             </div>
           )}
         </>

@@ -142,7 +142,7 @@ export function ItemSheet({ listId, listTitle, occasions, item, link: startLink,
 
   return (
     <Sheet
-      title={item ? "Edit item" : "Add something"}
+      title={item ? "Edit wish" : "Add something"}
       onClose={onClose}
       action={
         <button className="btn primary" onClick={save} disabled={saving}>
@@ -252,7 +252,7 @@ export function ItemSheet({ listId, listTitle, occasions, item, link: startLink,
       </div>
       {item?.shared && !hosted && (
         <p className="hint">
-          This item is also on {item.shared.with.name}'s list, so a change here shows on both. {item.shared.with.name} decides who else can see it.
+          This wish is also on {item.shared.with.name}'s list, so a change here shows on both. {item.shared.with.name} decides who else can see it.
         </p>
       )}
       {canShareHere && partner && (
@@ -264,7 +264,7 @@ export function ItemSheet({ listId, listTitle, occasions, item, link: startLink,
             {shareIt
               ? `It's on both lists. Once someone is getting it, both lists show that, and neither of you sees who until the day your own list shows you what you were given.`
               : draft || only
-                ? "Not available for a draft or an item kept for only some people."
+                ? "Not available for a draft or a wish kept for only some people."
                 : `So it only gets bought once. ${partner.name} can change it too.`}
           </span>
         </div>

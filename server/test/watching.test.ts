@@ -68,7 +68,7 @@ describe("emails about new things on a list", () => {
     expect(t.mailer.sent).toHaveLength(1);
     const mail = t.mailer.sent[0];
     expect(mail.to).toBe("mum@example.com");
-    expect(mail.subject).toBe("Frankie added 2 things to their list");
+    expect(mail.subject).toBe("Frankie added 2 wishes to their list");
     expect(mail.text).toContain("Wool socks");
     expect(mail.text).toContain("Mug");
     expect(mail.text).not.toContain("AeroPress");
