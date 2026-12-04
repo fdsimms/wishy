@@ -597,6 +597,8 @@ details.more .picker { margin-top: var(--s-3); }
 .occasion-edit input:focus { outline: none; border-color: var(--pine); box-shadow: 0 0 0 3px color-mix(in srgb, var(--pine) 22%, transparent); }
 .onlyfor { display: inline-flex; align-items: center; gap: var(--s-1); font-size: var(--fs-xs); font-weight: 600; color: var(--muted); }
 details.more > :not(summary) { margin-top: var(--s-2); }
+/* An item's quantity and visibility: always shown, since some people never found them collapsed. */
+.settings-block { display: flex; flex-direction: column; gap: var(--s-2); }
 
 /* ----- Loading ----- */
 /* A note under a loading screen, only when it's slow. */

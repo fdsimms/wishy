@@ -294,8 +294,8 @@ export function ItemSheet({ listId, listTitle, occasions, item, link: startLink,
         </label>
         <span className="hint">Use the notes and link to say which one (the model, color or size). People will see "Please don't swap it for something similar."</span>
       </div>
-      <details className="more" open={qty !== "1" || openEnded}>
-        <summary>More than one of it?</summary>
+      <div className="settings-block">
+        <span className="fieldlabel">More than one of it?</span>
         <div className="field">
           <label htmlFor="item-qty">How many?</label>
           <input
@@ -314,10 +314,10 @@ export function ItemSheet({ listId, listTitle, occasions, item, link: startLink,
             if (e.target.checked) setExact(false);
           }} /> More than one person can get this (e.g. "any book by this author")
         </label>
-      </details>
+      </div>
       {hosted && people.length > 0 && (
-        <details className="more" open={only}>
-          <summary>Who can see this?</summary>
+        <div className="settings-block">
+          <span className="fieldlabel">Who can see this?</span>
           <div className="seg" role="group" aria-label="Who can see this">
             <button
               type="button"
@@ -350,7 +350,7 @@ export function ItemSheet({ listId, listTitle, occasions, item, link: startLink,
           ) : (
             <span className="hint">Everyone this list is shared with sees it.</span>
           )}
-        </details>
+        </div>
       )}
       {changed && !claims && <p className="hint">If anyone has already chosen this, they'll get an email about your change.</p>}
       {warn && warned && (
