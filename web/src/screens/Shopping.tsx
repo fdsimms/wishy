@@ -231,7 +231,7 @@ export function Shopping() {
             return (
               <div key={p.id} id={shopCardId(p.id)} className="card budget">
                 <div className="row">
-                  <Avatar person={p} size={30} />
+                  <Avatar person={p} size={40} />
                   <h3 className="spacer">
                     {all.find((g) => g.for.id === p.id) ? (
                       <a className="plainlink" href={`#/list/${all.find((g) => g.for.id === p.id)!.listId}`}>
