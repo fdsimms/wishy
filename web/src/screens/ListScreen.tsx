@@ -439,7 +439,7 @@ export function ListScreen({ id, opens }: { id: string; opens?: "share" | "add" 
           </div>
         )}
 
-        {gifter && !revealing && listed.length > 0 && <h2 className="listsec">Wishes</h2>}
+        {gifter && !revealing && listed.length > 0 && <h2 className="listsec">{ownerName}'s wish list</h2>}
 
         {revealing && <Reveal view={view} meId={me.id} onPlain={() => setPlainView(true)} />}
 
