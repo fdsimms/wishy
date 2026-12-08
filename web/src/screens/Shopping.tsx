@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import type { Budget, Person, SavedIdea, ShoppingGift, ShoppingView } from "../../../shared/types.ts";
-import { PaidButton, TrackingButton } from "../sheets/GiftSheets.tsx";
+import { BudgetForm, GiftsFor, isWrapped, shareOn } from "../GiftsFor.tsx";
+import { SavedIdeaRow } from "../IdeaRows.tsx";
 import { SavedIdeaSheet } from "../sheets/SavedIdeaSheet.tsx";
 import { ShoppingSkeleton } from "../skeletons.tsx";
 import { api, errorText, useLastAnswer } from "../api.ts";
-import { Avatar, GiftProgress, Icon, Nothing, PriceInput, SlowNote, TopBar, useTitle, confetti, dollars, joinNames, money, parsePrice, stepBody, useToast, ViewSelect } from "../ui.tsx";
+import { Avatar, Nothing, SlowNote, TopBar, useTitle, money, parsePrice, useToast, ViewSelect } from "../ui.tsx";
 import { categoryOptions, inCategory } from "../viewing.ts";
 import { AboutLines, saysAnything } from "../sheets/AboutSheet.tsx";
 import { PastGifts } from "../sheets/PastGifts.tsx";
@@ -18,7 +19,6 @@ export function Shopping() {
   const [everyoneAnswer, setEveryone] = useLastAnswer<Person[]>("/api/people");
   const everyone = everyoneAnswer ?? [];
   const [error, setError] = useState("");
-  const [editing, setEditing] = useState<string | null>(null);
   const [newFor, setNewFor] = useState("");
   const [newBudget, setNewBudget] = useState(false);
   // The sheet for adding an idea for someone, or editing one.
@@ -63,7 +63,6 @@ export function Shopping() {
     try {
       const budgets = await api<Budget[]>("PUT", `/api/budgets/${personId}`, { cents });
       setData((d) => (d ? { ...d, budgets } : d));
-      setEditing(null);
       setNewFor("");
       setNewBudget(false);
     } catch (e) {
@@ -93,20 +92,13 @@ export function Shopping() {
 
   const { gifts, budgets, saved } = data;
   const budgetFor = (id: string) => budgets.find((b) => b.for.id === id)?.cents ?? null;
-  // A gift for two people counts against both budgets, half each. The first person gets the odd cent.
   const isFor = (g: ShoppingGift, id: string) => g.for.id === id || g.alsoFor?.id === id;
-  const shareOn = (g: ShoppingGift, id: string) => {
-    if (g.myShareCents == null) return 0;
-    if (!g.alsoFor) return g.myShareCents;
-    return g.for.id === id ? Math.ceil(g.myShareCents / 2) : Math.floor(g.myShareCents / 2);
-  };
   // Everyone with a gift, a budget or a saved idea, in the order their first gift was picked.
   const everyonePicked = [...new Map([...gifts.flatMap((g) => (g.alsoFor ? [g.for, g.alsoFor] : [g.for])).map((p) => [p.id, p] as const), ...budgets.map((b) => [b.for.id, b.for] as const), ...saved.map((s) => [s.for.id, s.for] as const)]).values()];
   const categories = categoryOptions(gifts.map((g) => g.category));
   const chosenCategory = categories.some((c) => c.value === category) ? category : "";
-  const wrappedGift = (g: ShoppingGift) => g.status === "bought" && g.stage === "wrapped";
   const showGift = (g: ShoppingGift) =>
-    inCategory(g.category, chosenCategory) && (stage === "all" || (stage === "notbought" ? g.status === "getting" : stage === "notwrapped" ? !wrappedGift(g) : wrappedGift(g)));
+    inCategory(g.category, chosenCategory) && (stage === "all" || (stage === "notbought" ? g.status === "getting" : stage === "notwrapped" ? !isWrapped(g) : isWrapped(g)));
   const narrowing = stage !== "all" || chosenCategory !== "";
   const leftToBuy = (id: string) => gifts.filter((g) => isFor(g, id) && g.status === "getting").length;
   // While narrowing down, only people with a gift that fits are shown.
@@ -218,13 +210,14 @@ export function Shopping() {
           )}
           {people.map((p) => {
             const all = gifts.filter((g) => isFor(g, p.id));
-            const theirs = all.filter(showGift);
             const ideas = saved.filter((s) => s.for.id === p.id);
             const total = all.reduce((n, g) => n + shareOn(g, p.id), 0);
             const budget = budgetFor(p.id);
-            const allWrapped = all.length > 0 && all.every(wrappedGift);
+            const allWrapped = all.length > 0 && all.every(isWrapped);
+            // Their list, where the wishes are: from a gift's own list, or an idea's.
+            const listId = all.find((g) => g.for.id === p.id)?.listId ?? ideas.find((s) => s.listId)?.listId;
             // Someone whose gifts are all wrapped, with no ideas left to buy, is done: their card folds to
-            // its first lines so the people still to shop for stand out. Not while narrowing down, which
+            // its first line so the people still to shop for stand out. Not while narrowing down, which
             // asked to see particular gifts.
             const canFold = allWrapped && ideas.length === 0 && !narrowing;
             const folded = canFold && !unfolded.has(p.id);
@@ -233,155 +226,68 @@ export function Shopping() {
                 <div className="row">
                   <Avatar person={p} size={40} />
                   <h3 className="spacer">
-                    {all.find((g) => g.for.id === p.id) ? (
-                      <a className="plainlink" href={`#/list/${all.find((g) => g.for.id === p.id)!.listId}`}>
+                    {listId ? (
+                      <a className="plainlink" href={`#/list/${listId}`}>
                         {p.name}
                       </a>
                     ) : (
                       p.name
                     )}
                   </h3>
-                  {(total > 0 || budget != null) && (
-                    <span className="price">
-                      {money(total) || "$0"}
-                      {budget != null && <span className="hint"> of {money(budget)}</span>}
-                    </span>
-                  )}
+                  {/* Folded, the card's one line says what it all came to; open, the card's own summary does. */}
+                  {folded && (total > 0 || budget != null) && <span className="price">{money(total) || "$0"}</span>}
                 </div>
-                {budget != null && (
-                  <div className={`bar ${total > budget ? "over" : ""}`} role="img" aria-label={`${money(total) || "$0"} of a ${money(budget)} budget`}>
-                    <i style={{ width: `${Math.min(100, (total / budget) * 100)}%` }} />
-                  </div>
-                )}
-                {allWrapped && (
+                {folded ? (
                   <div className="row wrapok">
                     <span className="allwrapped spacer">Everything for {p.name} is wrapped.</span>
+                    <button className="btn ghost small" aria-expanded={false} onClick={() => setUnfolded((was) => toggled(was, p.id))}>
+                      Show gifts
+                    </button>
+                  </div>
+                ) : (
+                  <>
+                    {saysAnything(data.about?.[p.id]) && (
+                      <details className="more">
+                        <summary>{p.name}'s sizes and likes</summary>
+                        <AboutLines about={data.about[p.id]} />
+                      </details>
+                    )}
+                    <GiftsFor
+                      person={p}
+                      gifts={all}
+                      shown={all.filter(showGift)}
+                      budget={budget}
+                      run={change}
+                      onBudget={(next) => setData((d) => (d ? { ...d, budgets: next } : d))}
+                      empty={`Nothing for ${p.name} yet.`}
+                      actions={
+                        <>
+                          {listId && (
+                            <a className="btn ghost small" href={`#/list/${listId}`}>
+                              Open {p.name}'s list
+                            </a>
+                          )}
+                          <button className="btn ghost small" onClick={() => setSheet({ person: p })}>
+                            Add an idea
+                          </button>
+                        </>
+                      }
+                    >
+                      {ideas.length > 0 && (
+                        <div className="ideas">
+                          <h3>Ideas to buy</h3>
+                          <p className="hint">Only you see these.</p>
+                          {ideas.map((s) => (
+                            <SavedIdeaRow key={s.id} idea={s} run={change} onEdit={() => setSheet({ person: p, idea: s })} />
+                          ))}
+                        </div>
+                      )}
+                    </GiftsFor>
                     {canFold && (
-                      <button className="btn ghost small" aria-expanded={!folded} onClick={() => setUnfolded((was) => toggled(was, p.id))}>
-                        {folded ? "Show gifts" : "Hide gifts"}
+                      <button className="btn ghost small start" aria-expanded onClick={() => setUnfolded((was) => toggled(was, p.id))}>
+                        Hide gifts
                       </button>
                     )}
-                  </div>
-                )}
-                {!folded && (
-                  <>
-                  {saysAnything(data.about?.[p.id]) && (
-                    <details className="more">
-                      <summary>{p.name}'s sizes and likes</summary>
-                      <AboutLines about={data.about[p.id]} />
-                    </details>
-                  )}
-                  {budget != null && total > budget && <span className="removed">{money(total - budget)} over your budget</span>}
-                  {all.length === 0 && ideas.length === 0 && <Nothing icon="gift">Nothing for {p.name} yet.</Nothing>}
-                  {theirs.map((g) => (
-                    <div key={g.claimId} className="gift">
-                      <div className="what gift-private">
-                        <div>{g.title}</div>
-                        <div className="hint">
-                          {g.paidCents != null
-                            ? g.with.length > 0
-                              ? `Paid ${money(g.paidCents)}, your share ${money(g.myShareCents)}`
-                              : `Paid ${money(g.paidCents)}`
-                            : g.myShareCents != null
-                              ? g.with.length > 0
-                                ? `Your share ${money(g.myShareCents)}`
-                                : `Price ${money(g.myShareCents)}`
-                              : "No price"}
-                        </div>
-                        {g.with.length > 0 && <div className="hint">With {joinNames(g.with)}</div>}
-                        {g.alsoFor && <div className="hint">Also for {g.for.id === p.id ? g.alsoFor.name : g.for.name}, split between both budgets</div>}
-                        {g.offList && <div className="hint">Not on the list</div>}
-                        {g.occasion && <div className="hint">For {g.occasion}</div>}
-                        {g.removed && <div className="removed">{g.for.name} took this off their list</div>}
-                      </div>
-                      <GiftProgress
-                        title={g.title}
-                        status={g.status}
-                        stage={g.stage}
-                        how={g.how}
-                        onHow={(how) => change("PATCH", `/api/claims/${g.claimId}`, { how }, "Saved.")}
-                        onPick={(step, el) => {
-                          const r = el.getBoundingClientRect();
-                          // Wrapping the last gift for someone gets a little celebration, and so does buying one.
-                          const lastOne = step === "wrapped" && all.every((x) => x.claimId === g.claimId || wrappedGift(x));
-                          const bought = g.status === "getting" && step !== "none";
-                          const done = lastOne ? `Everything for ${p.name} is wrapped.` : bought ? (g.how === "made" ? "Marked as started." : "Marked as bought.") : step === "none" ? (g.how === "made" ? "Moved back to not started." : "Moved back to not bought.") : undefined;
-                          change("PATCH", `/api/claims/${g.claimId}`, stepBody(step), done).then((ok) => {
-                            if (ok && lastOne) confetti(innerWidth / 2, innerHeight / 3);
-                            else if (ok && bought) confetti(r.left + r.width / 2, r.top + r.height / 2);
-                          });
-                        }}
-                      />
-                      <div className="gift-actions">
-                        {g.status === "bought" && g.how === "online" && (g.stage === "ordered" || g.tracking) && (
-                          <TrackingButton title={g.title} tracking={g.tracking} splitting={g.with.length > 0} save={(tracking) => change("PATCH", `/api/claims/${g.claimId}`, { tracking }, "Saved.")} />
-                        )}
-                        {g.status === "bought" && (
-                          <PaidButton title={g.title} paidCents={g.paidCents} splitting={g.with.length > 0} save={(paidCents) => change("PATCH", `/api/claims/${g.claimId}`, { paidCents }, "Saved.")} />
-                        )}
-                        <button className="btn ghost small start" onClick={() => change("POST", `/api/claims/${g.claimId}/leave`, undefined, "It's available again.")}>
-                          {g.with.length ? "Stop splitting it" : "I'm not getting it"}
-                        </button>
-                      </div>
-                    </div>
-                  ))}
-                  {ideas.length > 0 && (
-                    <div className="ideas">
-                      <h3>Ideas to buy</h3>
-                      <p className="hint">Only you see these.</p>
-                      {ideas.map((s) => (
-                        <div key={s.id} className="gift">
-                          <div className="what gift-private">
-                            <div>
-                              {s.url ? (
-                                <a href={s.url} target="_blank" rel="noopener noreferrer">
-                                  {s.title} <Icon name="arrow-up-right" size={14} />
-                                </a>
-                              ) : (
-                                s.title
-                              )}
-                            </div>
-                            <div className="hint">{s.priceCents != null ? money(s.priceCents) : "No price"}</div>
-                            {s.note && <div className="hint">{s.note}</div>}
-                          </div>
-                          <div className="actions">
-                            {s.listId && (
-                              <button
-                                className="btn small primary"
-                                onClick={(e) => {
-                                  const r = e.currentTarget.getBoundingClientRect();
-                                  change("POST", `/api/saved/${s.id}/get`, undefined, `Moved to your gifts. Others giving to ${p.name} can see it under Other gifts.`).then(
-                                    (ok) => ok && confetti(r.left + r.width / 2, r.top + r.height / 2),
-                                  );
-                                }}
-                              >
-                                I'll get this
-                              </button>
-                            )}
-                            <button className="btn ghost small" onClick={() => setSheet({ person: p, idea: s })}>
-                              Edit
-                            </button>
-                            <button className="btn ghost small danger" onClick={() => change("DELETE", `/api/saved/${s.id}`, undefined, "Removed")}>
-                              Remove
-                            </button>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                  {/* What you can do for this person as a whole, together at the bottom of their card. */}
-                  {editing === p.id ? (
-                    <BudgetForm initial={dollars(budget)} onSave={(v) => saveBudget(p.id, v)} onCancel={() => setEditing(null)} />
-                  ) : (
-                    <div className="actions person-actions">
-                      <button className="btn ghost small" onClick={() => setSheet({ person: p })}>
-                        Add an idea for {p.name}
-                      </button>
-                      <button className="btn ghost small" onClick={() => setEditing(p.id)}>
-                        {budget == null ? "Set a budget" : "Change budget"}
-                      </button>
-                    </div>
-                  )}
                   </>
                 )}
               </div>
@@ -432,30 +338,6 @@ export function Shopping() {
       <PastGifts past={data.past ?? []} />
       {sheet && <SavedIdeaSheet person={sheet.person} idea={sheet.idea} onSaved={load} onClose={() => setSheet(null)} />}
     </>
-  );
-}
-
-function BudgetForm({ initial, onSave, onCancel }: { initial: string; onSave: (v: string) => void; onCancel: () => void }) {
-  const [value, setValue] = useState(initial);
-  return (
-    <form
-      className="row wrapok"
-      onSubmit={(e) => {
-        e.preventDefault();
-        onSave(value);
-      }}
-    >
-      <PriceInput label="Budget in dollars" placeholder="e.g. 100" autoFocus width={130} value={value} onChange={setValue} />
-      <button className="btn small primary">Save</button>
-      {initial && (
-        <button type="button" className="btn ghost small danger" onClick={() => onSave("")}>
-          Remove budget
-        </button>
-      )}
-      <button type="button" className="btn ghost small" onClick={onCancel}>
-        Cancel
-      </button>
-    </form>
   );
 }
 

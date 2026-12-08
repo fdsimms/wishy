@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { Avatar, GiftProgress, Icon, Logo, PeoplePicker, PriorityBadge, Sheet, confettiFrom, joinNames, useMe, type GiftStep } from "../ui.tsx";
+import { Avatar, Icon, Logo, PeoplePicker, PriorityBadge, Sheet, confettiFrom, joinNames, stepOf, useMe, type GiftStep } from "../ui.tsx";
+import { GiftRow } from "../GiftRow.tsx";
+import type { ShoppingGift } from "../../../shared/types.ts";
 
 /**
  * How Wishy works, a step at a time. Home offers it (TourCard) until someone has seen it or said
@@ -323,40 +325,53 @@ function ClaimPractice() {
 // The tour's gift is ordered online, so these are that way's steps.
 const WHERE: Partial<Record<GiftStep, ReactNode>> = {
   none: <>Moved back to not bought.</>,
-  ordered: <>Marked as ordered. When it comes, tap "Arrived".</>,
-  arrived: <>Marked as arrived. Once it's wrapped, tap "Wrapped".</>,
+  ordered: <>Marked as ordered. When it comes, tap "Mark as arrived".</>,
+  arrived: <>Marked as arrived. Once it's wrapped, tap "Mark as wrapped".</>,
   wrapped: <>Marked as wrapped. That gift is ready.</>,
 };
 
-/** A gift on Your shopping, moving from not bought to wrapped. */
+/** A gift you're getting, as it shows in their list's Your gifts tab and on Your shopping, moving from not bought to wrapped. */
 function ShoppingPractice() {
-  const [step, setStep] = useState<GiftStep>("none");
+  const [gift, setGift] = useState<ShoppingGift>(PRACTICE_GIFT);
   const [tried, setTried] = useState(false);
+  // The real row, with a pretend save: nothing here reaches the server.
+  const run = async (_method: string, path: string, body?: unknown) => {
+    const b = (body ?? {}) as Partial<ShoppingGift>;
+    if (path.endsWith("/leave")) setGift(PRACTICE_GIFT);
+    else setGift((g) => ({ ...g, ...b, stage: b.status === "getting" ? null : (b.stage ?? g.stage) }));
+    setTried(true);
+    return true;
+  };
   return (
-    <Practice ask={<>you've ordered Uncle Joe's cookbook, so tap "Ordered".</>} said={WHERE[step]} tried={tried}>
-      <div className="card stack">
-        <div className="gift">
-          <div className="what">
-            <div>Big cookbook</div>
-            <div className="hint">Your share $25</div>
-          </div>
-          <GiftProgress
-            title="Big cookbook"
-            status={step === "none" ? "getting" : "bought"}
-            stage={step === "none" ? null : step}
-            how="online"
-            onPick={(to, el) => {
-              // Confetti the first time it's bought, as on the real list.
-              if (step === "none") confettiFrom(el);
-              setStep(to);
-              setTried(true);
-            }}
-          />
-        </div>
+    <Practice ask={<>you've ordered Uncle Joe's cookbook, so tap "Mark as ordered".</>} said={WHERE[stepOf(gift.status, gift.stage, gift.how)]} tried={tried}>
+      <div className="card">
+        <GiftRow gift={gift} run={run} personId={gift.for.id} />
       </div>
     </Practice>
   );
 }
+
+const PRACTICE_GIFT: ShoppingGift = {
+  claimId: "practice",
+  listId: "practice",
+  season: 0,
+  for: { id: "joe", name: "Uncle Joe" },
+  title: "Big cookbook",
+  category: "",
+  occasion: "",
+  priceCents: 2500,
+  listPriceCents: 2500,
+  paidCents: null,
+  myShareCents: 2500,
+  with: [],
+  status: "getting",
+  stage: null,
+  how: "online",
+  tracking: "",
+  offList: false,
+  note: "",
+  removed: false,
+};
 
 /** The menu on your name, where the tour is. */
 function MenuPractice() {
@@ -447,8 +462,8 @@ const STEPS: Step[] = [
     title: "Keep track of your shopping",
     text: (
       <p>
-        <b>"Your shopping"</b>, on the home screen, shows every gift you're getting. As each one is ordered, arrives or is wrapped, tap that
-        step, so you can see what's left to do.
+        What you're getting someone is under <b>"Your gifts"</b> on their list, and <b>"Your shopping"</b>, on the home screen, has it for everyone.
+        As each gift is ordered, arrives or is wrapped, tap the button under it, so you can see what's left to do.
       </p>
     ),
     pic: <ShoppingPractice />,

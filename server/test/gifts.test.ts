@@ -278,3 +278,36 @@ describe("changing a gift that isn't on the list", () => {
     expect((await t.mum.call("PATCH", `/api/claims/${claimId}`, { title: "Other" })).status).toBe(400);
   });
 });
+
+describe("your gifts on the list itself", () => {
+  it("puts what you're giving from a list on it, wishes and gifts not on the list, in Your shopping's shape", async () => {
+    const t = await family();
+    await t.mum.call("POST", `/api/items/${t.itemId}/claim`);
+    await t.mum.call("POST", `/api/lists/${t.listId}/offlist`, { title: "Pottery class", priceCents: 8000 });
+    await t.dad.call("POST", `/api/lists/${t.listId}/offlist`, { title: "Cascadia board game" });
+    await t.mum.call("PUT", `/api/budgets/${t.frankie.id}`, { cents: 15000 });
+    const { json } = await t.mum.call("GET", `/api/lists/${t.listId}`);
+    expect(json.myGifts.map((g: { title: string }) => g.title)).toEqual(["AeroPress Go", "Pottery class"]);
+    expect(json.myGifts[1]).toMatchObject({ offList: true, myShareCents: 8000, status: "bought" });
+    expect(json.budgetCents).toBe(15000);
+    // The same gifts Your shopping shows.
+    const shopping = (await t.mum.call("GET", "/api/shopping")).json.gifts;
+    expect(json.myGifts).toEqual(shopping);
+    // Dad's own, and his budget (none) only.
+    const { json: dads } = await t.dad.call("GET", `/api/lists/${t.listId}`);
+    expect(dads.myGifts.map((g: { title: string }) => g.title)).toEqual(["Cascadia board game"]);
+    expect(dads.budgetCents).toBeNull();
+    // Home counts them on the list's tile.
+    const home = (await t.mum.call("GET", "/api/home")).json;
+    expect(home.shared.find((l: { id: string }) => l.id === t.listId).myGifts).toBe(2);
+  });
+
+  it("never gives the owner a list of gifts or a budget on their own list", async () => {
+    const t = await family();
+    await t.mum.call("POST", `/api/items/${t.itemId}/claim`);
+    await t.mum.call("PUT", `/api/budgets/${t.frankie.id}`, { cents: 15000 });
+    const { json } = await t.frankie.call("GET", `/api/lists/${t.listId}`);
+    expect(json).not.toHaveProperty("myGifts");
+    expect(json).not.toHaveProperty("budgetCents");
+  });
+});

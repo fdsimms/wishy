@@ -1,0 +1,124 @@
+import { useState } from "react";
+import { stageFor, type How, type ShoppingGift } from "../../../shared/types.ts";
+import type { GiftRun } from "../GiftRow.tsx";
+import { GiftProgress, HOW_OPTIONS, Icon, PriceInput, Sheet, dollars, filledIn, joinNames, parsePrice, stepBody, stepOf, trackingUrl, type GiftStep } from "../ui.tsx";
+
+/**
+ * Everything about a gift you're giving, in one place: how you're getting it, where it is, what you paid
+ * and its tracking number, and for a gift that isn't on the list, its name, price and note for the others.
+ * Opened from "Details" on the gift's row, on someone's list or on Your shopping. Saving sends it all at once.
+ */
+export function GiftSheet({ gift: g, run, onClose }: { gift: ShoppingGift; run: GiftRun; onClose: () => void }) {
+  const [how, setHow] = useState<How>(g.how);
+  const [step, setStep] = useState<GiftStep>(stepOf(g.status, g.stage, g.how));
+  const [paid, setPaid] = useState(dollars(g.paidCents));
+  const [tracking, setTracking] = useState(g.tracking);
+  const [title, setTitle] = useState(g.title);
+  const [price, setPrice] = useState(dollars(g.listPriceCents));
+  const [note, setNote] = useState(g.note);
+  const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
+  const splitting = g.with.length > 0;
+  const only = `Only you${splitting ? " and the people splitting it with you" : ""} can see this.`;
+  const bought = step !== "none";
+
+  const save = async () => {
+    if (g.offList && !filledIn(title, "gift-title", "Say what you got first.", setError)) return;
+    const paidCents = parsePrice(paid);
+    const priceCents = parsePrice(price);
+    if (paidCents === undefined || (g.offList && priceCents === undefined)) return setError("That doesn't look like a price. Try 30 or 29.99.");
+    setSaving(true);
+    setError("");
+    const body = {
+      how,
+      ...stepBody(step),
+      // What was paid and tracking only mean something once it's bought (and tracking, ordered online); the server clears them otherwise.
+      ...(bought ? { paidCents } : {}),
+      ...(bought && how === "online" ? { tracking } : {}),
+      ...(g.offList ? { title, priceCents, note } : {}),
+    };
+    if (await run("PATCH", `/api/claims/${g.claimId}`, body, "Saved.")) onClose();
+    setSaving(false);
+  };
+
+  const leave = async () => {
+    if (await run("POST", `/api/claims/${g.claimId}/leave`, undefined, g.offList && !splitting ? "Removed" : "It's available again.")) onClose();
+  };
+
+  return (
+    <Sheet
+      title={g.offList ? "Your gift" : g.title}
+      onClose={onClose}
+      action={
+        <button className="btn primary" onClick={save} disabled={saving}>
+          Save
+        </button>
+      }
+    >
+      {splitting && <p className="hint">You're splitting it with {joinNames(g.with)}. They see what you change here.</p>}
+      {g.offList && (
+        <>
+          <div className="field">
+            <label htmlFor="gift-title">What is it?</label>
+            <input id="gift-title" value={title} onChange={(e) => setTitle(e.target.value)} />
+          </div>
+          <div className="field">
+            <label htmlFor="gift-price">Price (optional)</label>
+            <PriceInput id="gift-price" value={price} onChange={setPrice} placeholder="e.g. 30.00" />
+            <span className="hint">Everyone but {g.for.name} sees this.</span>
+          </div>
+          <div className="field">
+            <label htmlFor="gift-note">Note for the others (optional)</label>
+            <input id="gift-note" value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. Already wrapped" />
+          </div>
+        </>
+      )}
+      <div className="field">
+        <label htmlFor="gift-how">How are you getting it?</label>
+        <select
+          id="gift-how"
+          value={how}
+          onChange={(e) => {
+            const next = e.target.value as How;
+            setHow(next);
+            // The new way's matching step, as the server would move it.
+            if (step !== "none") setStep(stageFor(next, step));
+          }}
+        >
+          {HOW_OPTIONS.map((o) => (
+            <option key={o.value} value={o.value}>
+              {o.label}
+            </option>
+          ))}
+        </select>
+      </div>
+      <div className="field">
+        <span className="fieldlabel">Where is it?</span>
+        <GiftProgress title={title} status={bought ? "bought" : "getting"} stage={bought ? (step as Exclude<GiftStep, "none">) : null} how={how} onPick={(s) => setStep(s)} />
+      </div>
+      {bought && (
+        <div className="field">
+          <label htmlFor="gift-paid">{splitting ? "Total paid by everyone (optional)" : "What you paid (optional)"}</label>
+          <PriceInput id="gift-paid" value={paid} onChange={setPaid} placeholder="e.g. 29.99" />
+          <span className="hint">Include tax and shipping. {only}</span>
+        </div>
+      )}
+      {bought && how === "online" && (
+        <div className="field">
+          <label htmlFor="gift-tracking">Tracking number or link (optional)</label>
+          <input id="gift-tracking" value={tracking} onChange={(e) => setTracking(e.target.value)} placeholder="e.g. 1Z999AA10123456784" autoCapitalize="off" autoCorrect="off" spellCheck={false} />
+          <span className="hint">Copy it from your shipping email. {only}</span>
+          {g.tracking && (
+            <a className="btn ghost small start" href={trackingUrl(g.tracking)} target="_blank" rel="noopener noreferrer">
+              Track package <Icon name="arrow-up-right" size={14} />
+            </a>
+          )}
+        </div>
+      )}
+      {error && <p className="error">{error}</p>}
+      <button className="btn ghost danger start" onClick={leave}>
+        {splitting ? "Stop splitting it" : g.offList ? "Remove this gift" : "I'm not getting it"}
+      </button>
+    </Sheet>
+  );
+}

@@ -165,6 +165,11 @@ export function Home() {
               showTitle={!sharedTitle}
               extra={(l) => (
                 <>
+                  {l.myGifts > 0 && (
+                    <span className="badge mine">
+                      <Icon name="gift" size={13} /> You're getting {l.myGifts}
+                    </span>
+                  )}
                   {l.done && (
                     <span className="badge done">
                       <Icon name="check" size={13} /> Done buying

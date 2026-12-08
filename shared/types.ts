@@ -145,6 +145,10 @@ export interface OffListGift {
   priceCents: number | null;
   /** What the viewer paid in total, only for a gift they are giving and have bought. */
   paidCents?: number | null;
+  /** Where it is, how it's being got and its tracking: only for a gift the viewer is giving, like `Claim`'s. */
+  stage?: Stage | null;
+  how?: How | null;
+  tracking?: string;
   note: string;
   givers: Person[];
   status: ClaimStatus;
@@ -248,6 +252,10 @@ export interface ListView {
   ideas?: Idea[];
   /** The ideas you're keeping just for yourself about this list's owner. Absent on your own list. */
   saved?: SavedIdea[];
+  /** The gifts you're giving from this list (wishes and gifts not on it), as Your shopping shows them. Absent on your own list. */
+  myGifts?: ShoppingGift[];
+  /** Your own budget for this list's person, null for none. Only you see it. Absent on your own list. */
+  budgetCents?: number | null;
   /** Comments between gifters. Never present for the list's owner, even after the reveal date. */
   comments?: Comment[];
 }
@@ -270,6 +278,8 @@ export interface HomeView {
     groups: string[];
     /** You look after this list for its owner. */
     keeper: boolean;
+    /** How many gifts you're giving from this list. */
+    myGifts: number;
   }[];
   shopping: { gifts: number; people: number; notBought: number; saved: number };
   /** Lists someone has been keeping for you, waiting for you to take them over. */
@@ -299,6 +309,8 @@ export interface ShoppingGift {
   occasion: string;
   /** What you paid if you said, otherwise the price on the list. */
   priceCents: number | null;
+  /** The price before anything was paid: the wish's price for as many as you're getting, or the price given for a gift not on the list. */
+  listPriceCents: number | null;
   /** What you paid in total, if you said. */
   paidCents: number | null;
   /** The price split evenly between everyone splitting it. */
@@ -310,6 +322,8 @@ export interface ShoppingGift {
   /** A tracking number or link, or empty. */
   tracking: string;
   offList: boolean;
+  /** For a gift not on the list, the note the other gifters see. "" otherwise. */
+  note: string;
   /** The owner took it off their list after this was claimed. */
   removed: boolean;
 }
