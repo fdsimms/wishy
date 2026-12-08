@@ -283,7 +283,9 @@ export function Shopping() {
                               ? `Paid ${money(g.paidCents)}, your share ${money(g.myShareCents)}`
                               : `Paid ${money(g.paidCents)}`
                             : g.myShareCents != null
-                              ? `Your share ${money(g.myShareCents)}`
+                              ? g.with.length > 0
+                                ? `Your share ${money(g.myShareCents)}`
+                                : `Price ${money(g.myShareCents)}`
                               : "No price"}
                         </div>
                         {g.with.length > 0 && <div className="hint">With {joinNames(g.with)}</div>}
