@@ -13,12 +13,15 @@ export function shareOn(g: ShoppingGift, personId: string): number {
 
 export const isWrapped = (g: ShoppingGift) => g.status === "bought" && g.stage === "wrapped";
 
+/** What to say when wrapping `g` finishes everything for `name`, if it would. Wrapping the last gift for someone gets a little celebration of its own. */
+export const lastWrappedText = (gifts: ShoppingGift[], g: ShoppingGift, name: string) => (gifts.every((x) => x.claimId === g.claimId || isWrapped(x)) ? `Everything for ${name} is wrapped.` : undefined);
+
 /** What's left to do first: gifts not bought yet, then ones on their way, then wrapped ones. Ties keep their order. */
 const stillToDo = (g: ShoppingGift) => (g.status === "getting" ? 0 : isWrapped(g) ? 2 : 1);
 
 /**
  * What you're giving one person: what it comes to against your budget for them, how many you've got,
- * each gift (GiftRow), and what you can do for them. The same on their list ("Your gifts for ...") and
+ * each gift (GiftRow), and what you can do for them. The same on their list (its Your gifts tab) and
  * on Your shopping, where it's one per person. The gifts not bought yet come first and wrapped ones
  * last. `shown` is the gifts to list when the page is narrowed down; the totals always count them all. `children` goes after the gifts (Your shopping's ideas), and
  * `actions` before the budget button.
@@ -91,8 +94,7 @@ export function GiftsFor({
           gift={g}
           run={run}
           personId={person.id}
-          // Wrapping the last gift for someone gets a little celebration of its own.
-          lastWrapped={gifts.every((x) => x.claimId === g.claimId || isWrapped(x)) ? `Everything for ${person.name} is wrapped.` : undefined}
+          lastWrapped={lastWrappedText(gifts, g, person.name)}
         />
       ))}
       {children}

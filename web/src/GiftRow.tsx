@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { STAGES, type ShoppingGift, type Stage } from "../../shared/types.ts";
 import { GiftSheet } from "./sheets/GiftSheet.tsx";
 import { Icon, confetti, joinNames, money, stepBody, stepLabel, stepOf } from "./ui.tsx";
@@ -17,18 +17,13 @@ export function nextStep(g: Pick<ShoppingGift, "status" | "stage" | "how">): Sta
 }
 
 /**
- * A gift you're giving, the same on someone's list ("Your gifts for ...") and on Your shopping: what it
- * is, where it is, and one button for the next step. Everything else about it (how you're getting it,
- * going back a step, what you paid, tracking, letting it go) is in its sheet, behind "Details".
- *
- * `personId` is whose gifts it's shown among, so a gift for two people names the other one. `lastWrapped`
- * is what to say when wrapping this finishes everything for them.
+ * A gift's next step and its "Details" sheet: the buttons that move a gift along, on its row in "Your
+ * gifts" and on the wish it came from. `children` are more buttons for the same row. `lastWrapped` is
+ * what to say when wrapping this finishes everything for the person.
  */
-export function GiftRow({ gift: g, run, personId, lastWrapped }: { gift: ShoppingGift; run: GiftRun; personId: string; lastWrapped?: string }) {
+export function GiftSteps({ gift: g, run, lastWrapped, children }: { gift: ShoppingGift; run: GiftRun; lastWrapped?: string; children?: ReactNode }) {
   const [open, setOpen] = useState(false);
-  const now = stepOf(g.status, g.stage, g.how);
   const next = nextStep(g);
-  const wrapped = now === "wrapped";
   const advance = (el: Element) => {
     if (!next) return;
     const r = el.getBoundingClientRect();
@@ -39,6 +34,32 @@ export function GiftRow({ gift: g, run, personId, lastWrapped }: { gift: Shoppin
       else if (ok && (g.status === "getting" || next === "wrapped")) confetti(r.left + r.width / 2, r.top + r.height / 2);
     });
   };
+  return (
+    <div className="actions">
+      {next && (
+        <button className={`btn small${g.status === "getting" ? " primary" : ""}`} onClick={(e) => advance(e.currentTarget)}>
+          {NEXT_LABEL[next]}
+        </button>
+      )}
+      <button className="btn ghost small" onClick={() => setOpen(true)}>
+        Details
+      </button>
+      {children}
+      {open && <GiftSheet gift={g} run={run} onClose={() => setOpen(false)} />}
+    </div>
+  );
+}
+
+/**
+ * A gift you're giving, the same on someone's list ("Your gifts" tab) and on Your shopping: what it
+ * is, where it is, and one button for the next step. Everything else about it (how you're getting it,
+ * going back a step, what you paid, tracking, letting it go) is in its sheet, behind "Details".
+ *
+ * `personId` is whose gifts it's shown among, so a gift for two people names the other one.
+ */
+export function GiftRow({ gift: g, run, personId, lastWrapped }: { gift: ShoppingGift; run: GiftRun; personId: string; lastWrapped?: string }) {
+  const now = stepOf(g.status, g.stage, g.how);
+  const wrapped = now === "wrapped";
   return (
     <div className={`giftrow${wrapped ? " isdone" : ""}`}>
       <div className="gifthead">
@@ -55,17 +76,7 @@ export function GiftRow({ gift: g, run, personId, lastWrapped }: { gift: Shoppin
       {g.occasion && <span className="fact">For {g.occasion}</span>}
       {g.paidCents != null && g.with.length > 0 && <span className="fact">Paid {money(g.paidCents)} altogether</span>}
       {g.removed && <span className="removed">{g.for.name} took this off their list</span>}
-      <div className="actions">
-        {next && (
-          <button className={`btn small${g.status === "getting" ? " primary" : ""}`} onClick={(e) => advance(e.currentTarget)}>
-            {NEXT_LABEL[next]}
-          </button>
-        )}
-        <button className="btn ghost small" onClick={() => setOpen(true)}>
-          Details
-        </button>
-      </div>
-      {open && <GiftSheet gift={g} run={run} onClose={() => setOpen(false)} />}
+      <GiftSteps gift={g} run={run} lastWrapped={lastWrapped} />
     </div>
   );
 }

@@ -330,7 +330,7 @@ const WHERE: Partial<Record<GiftStep, ReactNode>> = {
   wrapped: <>Marked as wrapped. That gift is ready.</>,
 };
 
-/** A gift you're getting, as it shows at the top of their list and on Your shopping, moving from not bought to wrapped. */
+/** A gift you're getting, as it shows in their list's Your gifts tab and on Your shopping, moving from not bought to wrapped. */
 function ShoppingPractice() {
   const [gift, setGift] = useState<ShoppingGift>(PRACTICE_GIFT);
   const [tried, setTried] = useState(false);
@@ -462,7 +462,7 @@ const STEPS: Step[] = [
     title: "Keep track of your shopping",
     text: (
       <p>
-        What you're getting someone is at the top of their list, and <b>"Your shopping"</b>, on the home screen, has it for everyone.
+        What you're getting someone is under <b>"Your gifts"</b> on their list, and <b>"Your shopping"</b>, on the home screen, has it for everyone.
         As each gift is ordered, arrives or is wrapped, tap the button under it, so you can see what's left to do.
       </p>
     ),
