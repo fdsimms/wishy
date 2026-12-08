@@ -145,6 +145,10 @@ export interface OffListGift {
   priceCents: number | null;
   /** What the viewer paid in total, only for a gift they are giving and have bought. */
   paidCents?: number | null;
+  /** Where it is, how it's being got and its tracking: only for a gift the viewer is giving, like `Claim`'s. */
+  stage?: Stage | null;
+  how?: How | null;
+  tracking?: string;
   note: string;
   givers: Person[];
   status: ClaimStatus;

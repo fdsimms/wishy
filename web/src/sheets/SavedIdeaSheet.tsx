@@ -1,17 +1,24 @@
 import { useState } from "react";
-import type { Person, SavedIdea } from "../../../shared/types.ts";
+import type { ListView, Person, SavedIdea } from "../../../shared/types.ts";
 import { api, errorText } from "../api.ts";
 import { PriceInput, Sheet, dollars, filledIn, parsePrice, useToast } from "../ui.tsx";
 
-/** An idea you're keeping for yourself about someone: only you see it. Adds one, or edits `idea`. */
-export function SavedIdeaSheet({ person, idea, onSaved, onClose }: { person: Person; idea?: SavedIdea; onSaved: () => void; onClose: () => void }) {
+/**
+ * A gift idea for someone. Adds one, or edits `idea` (one you're keeping just for yourself). Given the list
+ * it's about (`list`), a new idea can also be shared with everyone else giving to them; otherwise, as on
+ * Your shopping, it's kept just for you. Either way the person it's for never sees it.
+ */
+export function SavedIdeaSheet({ person, idea, list, onSaved, onClose }: { person: Person; idea?: SavedIdea; list?: ListView; onSaved: () => void; onClose: () => void }) {
   const toast = useToast();
   const [title, setTitle] = useState(idea?.title ?? "");
   const [url, setUrl] = useState(idea?.url ?? "");
   const [price, setPrice] = useState(dollars(idea?.priceCents ?? null));
   const [note, setNote] = useState(idea?.note ?? "");
+  const [shared, setShared] = useState(false);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
+  const canShare = !idea && !!list;
+  const sharing = canShare && shared;
 
   const save = async () => {
     if (!filledIn(title, "saved-title", "Give the idea a name first.", setError)) return;
@@ -22,8 +29,9 @@ export function SavedIdeaSheet({ person, idea, onSaved, onClose }: { person: Per
     try {
       const body = { title, url: url.trim(), priceCents, note };
       if (idea) await api("PATCH", `/api/saved/${idea.id}`, body);
+      else if (sharing) await api("POST", `/api/lists/${list!.id}/ideas`, body);
       else await api("POST", "/api/saved", { ...body, forId: person.id });
-      toast(idea ? "Saved" : `Saved. Only you can see it. It's on this page and in "Your shopping".`);
+      toast(idea ? "Saved" : sharing ? `Saved. Everyone but ${person.name} can see it.` : list ? `Saved. Only you can see it. It's on this page and in "Your shopping".` : "Saved. Only you can see it.");
       onSaved();
       onClose();
     } catch (e) {
@@ -43,7 +51,18 @@ export function SavedIdeaSheet({ person, idea, onSaved, onClose }: { person: Per
         </button>
       }
     >
-      <p className="hint">Only you can see this. It won't show up on {person.name}'s list or to anyone else.</p>
+      {canShare ? (
+        <div className="field">
+          <label htmlFor="saved-who">Who can see it?</label>
+          <select id="saved-who" value={shared ? "shared" : "me"} onChange={(e) => setShared(e.target.value === "shared")}>
+            <option value="me">Only me</option>
+            <option value="shared">Everyone but {person.name}</option>
+          </select>
+          <span className="hint">{shared ? `The others giving to ${person.name} can see it, and any of them can tap "I'll get this".` : `It shows on ${person.name}'s list and in "Your shopping", only for you.`}</span>
+        </div>
+      ) : (
+        <p className="hint">Only you can see this. It won't show up on {person.name}'s list or to anyone else.</p>
+      )}
       <div className="field">
         <label htmlFor="saved-title">What is it?</label>
         <input id="saved-title" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. Cast iron skillet" />
@@ -57,8 +76,8 @@ export function SavedIdeaSheet({ person, idea, onSaved, onClose }: { person: Per
         <PriceInput id="saved-price" value={price} onChange={setPrice} placeholder="e.g. 30.00" />
       </div>
       <div className="field">
-        <label htmlFor="saved-note">Note to yourself</label>
-        <textarea id="saved-note" value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. They mentioned wanting one in October" />
+        <label htmlFor="saved-note">{sharing ? "Notes (optional)" : "Note to yourself (optional)"}</label>
+        <textarea id="saved-note" value={note} onChange={(e) => setNote(e.target.value)} placeholder={sharing ? "e.g. Size medium, or the blue one" : "e.g. They mentioned wanting one in October"} />
       </div>
       {error && <p className="error">{error}</p>}
     </Sheet>

@@ -96,59 +96,6 @@ export function OffListSheet({ view, onSaved, onClose }: { view: ListView; onSav
   );
 }
 
-export function IdeaSheet({ view, onSaved, onClose }: { view: ListView; onSaved: (v: ListView) => void; onClose: () => void }) {
-  const toast = useToast();
-  const [title, setTitle] = useState("");
-  const [url, setUrl] = useState("");
-  const [price, setPrice] = useState("");
-  const [note, setNote] = useState("");
-  const [error, setError] = useState("");
-  const save = async () => {
-    if (!filledIn(title, "idea-title", "Type your idea first.", setError)) return;
-    const priceCents = parsePrice(price);
-    if (priceCents === undefined) return setError("That doesn't look like a price. Try 30 or 29.99.");
-    try {
-      onSaved(await api<ListView>("POST", `/api/lists/${view.id}/ideas`, { title, url, priceCents, note }));
-      toast("Idea saved");
-      onClose();
-    } catch (e) {
-      setError(errorText(e));
-    }
-  };
-  return (
-    <Sheet
-      title="Suggest an idea"
-      onClose={onClose}
-      action={
-        <button className="btn primary" onClick={save}>
-          Save
-        </button>
-      }
-    >
-      <p className="hint">
-        Everyone except {view.owner.name} can see ideas. Anyone can tap "I'll get this" on one.
-      </p>
-      <div className="field">
-        <label htmlFor="idea-title">Idea</label>
-        <input id="idea-title" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. Bike lights" />
-      </div>
-      <div className="field">
-        <label htmlFor="idea-url">Link (optional)</label>
-        <input id="idea-url" value={url} onChange={(e) => setUrl(e.target.value)} inputMode="url" placeholder="https://" />
-      </div>
-      <div className="field">
-        <label htmlFor="idea-price">Price (optional)</label>
-        <PriceInput id="idea-price" value={price} onChange={setPrice} placeholder="e.g. 30.00" />
-      </div>
-      <div className="field">
-        <label htmlFor="idea-note">Notes</label>
-        <textarea id="idea-note" value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. Size medium, or the blue one" />
-      </div>
-      {error && <p className="error">{error}</p>}
-    </Sheet>
-  );
-}
-
 /**
  * What you actually paid for a gift you've bought: a button that says so, and the sheet it opens.
  * `save` makes the change and answers true once it's saved (it shows its own error otherwise).

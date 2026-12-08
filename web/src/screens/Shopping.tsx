@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import type { Budget, Person, SavedIdea, ShoppingGift, ShoppingView } from "../../../shared/types.ts";
-import { PaidButton, TrackingButton } from "../sheets/GiftSheets.tsx";
+import { MyGift } from "../MyGift.tsx";
+import { SavedIdeaRow } from "../IdeaRows.tsx";
 import { SavedIdeaSheet } from "../sheets/SavedIdeaSheet.tsx";
 import { ShoppingSkeleton } from "../skeletons.tsx";
 import { api, errorText, useLastAnswer } from "../api.ts";
-import { Avatar, GiftProgress, Icon, Nothing, PriceInput, SlowNote, TopBar, useTitle, confetti, dollars, joinNames, money, parsePrice, stepBody, useToast, ViewSelect } from "../ui.tsx";
+import { Avatar, Nothing, PriceInput, SlowNote, TopBar, useTitle, dollars, joinNames, money, parsePrice, useToast, ViewSelect } from "../ui.tsx";
 import { categoryOptions, inCategory } from "../viewing.ts";
 import { AboutLines, saysAnything } from "../sheets/AboutSheet.tsx";
 import { PastGifts } from "../sheets/PastGifts.tsx";
@@ -292,35 +293,20 @@ export function Shopping() {
                         {g.occasion && <div className="hint">For {g.occasion}</div>}
                         {g.removed && <div className="removed">{g.for.name} took this off their list</div>}
                       </div>
-                      <GiftProgress
+                      <MyGift
+                        claimId={g.claimId}
                         title={g.title}
                         status={g.status}
                         stage={g.stage}
                         how={g.how}
-                        onHow={(how) => change("PATCH", `/api/claims/${g.claimId}`, { how }, "Saved.")}
-                        onPick={(step, el) => {
-                          const r = el.getBoundingClientRect();
-                          // Wrapping the last gift for someone gets a little celebration, and so does buying one.
-                          const lastOne = step === "wrapped" && all.every((x) => x.claimId === g.claimId || wrappedGift(x));
-                          const bought = g.status === "getting" && step !== "none";
-                          const done = lastOne ? `Everything for ${p.name} is wrapped.` : bought ? (g.how === "made" ? "Marked as started." : "Marked as bought.") : step === "none" ? (g.how === "made" ? "Moved back to not started." : "Moved back to not bought.") : undefined;
-                          change("PATCH", `/api/claims/${g.claimId}`, stepBody(step), done).then((ok) => {
-                            if (ok && lastOne) confetti(innerWidth / 2, innerHeight / 3);
-                            else if (ok && bought) confetti(r.left + r.width / 2, r.top + r.height / 2);
-                          });
-                        }}
+                        paidCents={g.paidCents}
+                        tracking={g.tracking}
+                        splitting={g.with.length > 0}
+                        offList={g.offList}
+                        run={change}
+                        // Wrapping the last gift for someone gets a little celebration of its own.
+                        lastWrapped={all.every((x) => x.claimId === g.claimId || wrappedGift(x)) ? `Everything for ${p.name} is wrapped.` : undefined}
                       />
-                      <div className="gift-actions">
-                        {g.status === "bought" && g.how === "online" && (g.stage === "ordered" || g.tracking) && (
-                          <TrackingButton title={g.title} tracking={g.tracking} splitting={g.with.length > 0} save={(tracking) => change("PATCH", `/api/claims/${g.claimId}`, { tracking }, "Saved.")} />
-                        )}
-                        {g.status === "bought" && (
-                          <PaidButton title={g.title} paidCents={g.paidCents} splitting={g.with.length > 0} save={(paidCents) => change("PATCH", `/api/claims/${g.claimId}`, { paidCents }, "Saved.")} />
-                        )}
-                        <button className="btn ghost small start" onClick={() => change("POST", `/api/claims/${g.claimId}/leave`, undefined, "It's available again.")}>
-                          {g.with.length ? "Stop splitting it" : "I'm not getting it"}
-                        </button>
-                      </div>
                     </div>
                   ))}
                   {ideas.length > 0 && (
@@ -328,42 +314,7 @@ export function Shopping() {
                       <h3>Ideas to buy</h3>
                       <p className="hint">Only you see these.</p>
                       {ideas.map((s) => (
-                        <div key={s.id} className="gift">
-                          <div className="what gift-private">
-                            <div>
-                              {s.url ? (
-                                <a href={s.url} target="_blank" rel="noopener noreferrer">
-                                  {s.title} <Icon name="arrow-up-right" size={14} />
-                                </a>
-                              ) : (
-                                s.title
-                              )}
-                            </div>
-                            <div className="hint">{s.priceCents != null ? money(s.priceCents) : "No price"}</div>
-                            {s.note && <div className="hint">{s.note}</div>}
-                          </div>
-                          <div className="actions">
-                            {s.listId && (
-                              <button
-                                className="btn small primary"
-                                onClick={(e) => {
-                                  const r = e.currentTarget.getBoundingClientRect();
-                                  change("POST", `/api/saved/${s.id}/get`, undefined, `Moved to your gifts. Others giving to ${p.name} can see it under Other gifts.`).then(
-                                    (ok) => ok && confetti(r.left + r.width / 2, r.top + r.height / 2),
-                                  );
-                                }}
-                              >
-                                I'll get this
-                              </button>
-                            )}
-                            <button className="btn ghost small" onClick={() => setSheet({ person: p, idea: s })}>
-                              Edit
-                            </button>
-                            <button className="btn ghost small danger" onClick={() => change("DELETE", `/api/saved/${s.id}`, undefined, "Removed")}>
-                              Remove
-                            </button>
-                          </div>
-                        </div>
+                        <SavedIdeaRow key={s.id} idea={s} run={change} onEdit={() => setSheet({ person: p, idea: s })} />
                       ))}
                     </div>
                   )}

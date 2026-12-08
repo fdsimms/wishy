@@ -447,8 +447,8 @@ const STEPS: Step[] = [
     title: "Keep track of your shopping",
     text: (
       <p>
-        <b>"Your shopping"</b>, on the home screen, shows every gift you're getting. As each one is ordered, arrives or is wrapped, tap that
-        step, so you can see what's left to do.
+        Under each gift you're getting, tap the step it's at as it's ordered, arrives or is wrapped. It's right there on their list, and{" "}
+        <b>"Your shopping"</b>, on the home screen, has every gift for everyone in one place.
       </p>
     ),
     pic: <ShoppingPractice />,

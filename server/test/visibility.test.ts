@@ -116,6 +116,27 @@ describe("what a list's owner sees", () => {
     expect(seen.offList.find((o: { title: string }) => o.title === "Pottery class").priceCents).toBe(8765);
   });
 
+  it("shows where a gift not on the list is only to the people giving it", async () => {
+    const t = await giftEverything();
+    const { json: made } = await t.dad.call("POST", `/api/lists/${t.listId}/offlist`, { title: "Pottery class", how: "online" });
+    const claimId = made.offList.find((o: { title: string }) => o.title === "Pottery class").id;
+    await t.dad.call("PATCH", `/api/claims/${claimId}`, { status: "bought", stage: "ordered", tracking: "9400111899223197428490" });
+    // The giver gets it on the list itself, to move along from there.
+    const { json: seen } = await t.dad.call("GET", `/api/lists/${t.listId}`);
+    expect(seen.offList.find((o: { id: string }) => o.id === claimId)).toMatchObject({ stage: "ordered", how: "online", tracking: "9400111899223197428490" });
+    // Nobody else does: not the other gifters, and not the owner after the reveal date.
+    const { json: other } = await t.mum.call("GET", `/api/lists/${t.listId}`);
+    const theirs = other.offList.find((o: { id: string }) => o.id === claimId);
+    expect(theirs).not.toHaveProperty("stage");
+    expect(theirs).not.toHaveProperty("tracking");
+    t.clock.now = new Date(2026, 11, 27, 9);
+    const { json: owner } = await t.frankie.call("GET", `/api/lists/${t.listId}`);
+    const given = owner.offList.find((o: { id: string }) => o.id === claimId);
+    expect(given).toMatchObject({ title: "Pottery class" });
+    for (const key of ["stage", "how", "tracking"]) expect(given).not.toHaveProperty(key);
+    expect(JSON.stringify(owner)).not.toMatch(/ordered|9400111899223197428490/);
+  });
+
   it("never shows a list with no reveal date", async () => {
     const t = await giftEverything();
     await t.frankie.call("PATCH", `/api/lists/${t.listId}`, { revealOn: null });
