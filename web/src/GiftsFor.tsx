@@ -13,11 +13,14 @@ export function shareOn(g: ShoppingGift, personId: string): number {
 
 export const isWrapped = (g: ShoppingGift) => g.status === "bought" && g.stage === "wrapped";
 
+/** What's left to do first: gifts not bought yet, then ones on their way, then wrapped ones. Ties keep their order. */
+const stillToDo = (g: ShoppingGift) => (g.status === "getting" ? 0 : isWrapped(g) ? 2 : 1);
+
 /**
  * What you're giving one person: what it comes to against your budget for them, how many you've got,
  * each gift (GiftRow), and what you can do for them. The same on their list ("Your gifts for ...") and
- * on Your shopping, where it's one per person. `shown` is the gifts to list when the page is narrowed
- * down; the totals always count them all. `children` goes after the gifts (Your shopping's ideas), and
+ * on Your shopping, where it's one per person. The gifts not bought yet come first and wrapped ones
+ * last. `shown` is the gifts to list when the page is narrowed down; the totals always count them all. `children` goes after the gifts (Your shopping's ideas), and
  * `actions` before the budget button.
  */
 export function GiftsFor({
@@ -82,7 +85,7 @@ export function GiftsFor({
         </div>
       )}
       {gifts.length === 0 && <p className="hint">{empty}</p>}
-      {shown.map((g) => (
+      {[...shown].sort((a, b) => stillToDo(a) - stillToDo(b)).map((g) => (
         <GiftRow
           key={g.claimId}
           gift={g}

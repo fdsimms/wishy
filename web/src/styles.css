@@ -420,11 +420,13 @@ button, input, select, textarea { overflow-wrap: normal; }
    gift (GiftRow): its name and price, where it is as a small colored label, a fact per line, and the
    button for its next step. The rest is in the gift's sheet. The same on a list and on Your shopping. */
 .giftsfor { display: flex; flex-direction: column; }
-.giftsum { display: flex; flex-direction: column; gap: var(--s-1); padding-bottom: var(--s-4); }
-.sumline { display: flex; justify-content: space-between; align-items: baseline; gap: var(--s-3); }
+/* The totals sit in a tinted panel of their own, so they don't read as one more gift. */
+.giftsum { display: flex; flex-direction: column; gap: var(--s-1); padding: var(--s-3) var(--s-4); margin-bottom: var(--s-4); border-radius: var(--r-sm); background: var(--surface-2); font-size: var(--fs-sm); }
+.giftsum .bar { background: var(--line); }
+.sumline { display: flex; justify-content: space-between; align-items: baseline; gap: var(--s-3); font-weight: 600; }
+.sumline .price { font-size: var(--fs-lg); }
 .giftrow { display: flex; flex-direction: column; align-items: flex-start; gap: var(--s-1); padding: var(--s-4) 0; border-top: 1px solid var(--line); }
 .giftsum + .giftrow, .giftsfor > .giftrow:first-child { border-top: 0; padding-top: 0; }
-.giftsum + .giftrow { border-top: 1px solid var(--line); padding-top: var(--s-4); }
 .gifthead { display: flex; justify-content: space-between; align-items: baseline; gap: var(--s-3); align-self: stretch; }
 .gifthead h3 { flex: 1; min-width: 0; font-size: var(--fs-md); }
 .giftrow .fact { color: var(--muted); font-size: var(--fs-sm); }
