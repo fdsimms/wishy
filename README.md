@@ -63,9 +63,11 @@ Christmas wishlists for family and friends, at [frankiesimms.com/wishy](https://
   see one of your lists sees it at the top of the list and on their "Your shopping". Whoever looks after
   someone's list can fill it in for them.
 - Everyone else marks what they're getting or have bought, splits a gift with others, records
-  gifts that weren't on the list, and suggests ideas. A gift you're getting is moved along (bought, ordered,
-  arrived, wrapped, what you paid, tracking) right under it on their list, with the same control as on Your
-  shopping (`MyGift`), so neither page is needed for the other.
+  gifts that weren't on the list, and suggests ideas. "Your gifts for ..." at the top of someone's list has
+  everything you're getting them, wishes and gifts not on the list, with your budget for them. Each gift has
+  one button for its next step ("Mark as ordered", "Mark as wrapped") and "Details" for the rest (how you're
+  getting it, what you paid, tracking). Your shopping is that same card for everyone (`GiftsFor`, `GiftRow`),
+  so a gift is moved along from whichever page you're on. Home shows on each list how many you're getting.
 - Keep gift ideas for yourself: on Your shopping, "Add an idea" under anyone you know saves a name,
   link, price and note that only you can see (the person it's about never does, and neither does
   anyone else). "I'll get this" turns it into a gift you're getting on their newest list you can see,

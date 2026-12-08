@@ -1,0 +1,132 @@
+import { useState, type ReactNode } from "react";
+import type { Budget, Person, ShoppingGift } from "../../shared/types.ts";
+import { api, errorText } from "./api.ts";
+import { GiftRow, type GiftRun } from "./GiftRow.tsx";
+import { PriceInput, dollars, money, parsePrice, useToast } from "./ui.tsx";
+
+/** Your share of a gift, counted against this person: a gift for two people counts half on each, the first getting the odd cent. */
+export function shareOn(g: ShoppingGift, personId: string): number {
+  if (g.myShareCents == null) return 0;
+  if (!g.alsoFor) return g.myShareCents;
+  return g.for.id === personId ? Math.ceil(g.myShareCents / 2) : Math.floor(g.myShareCents / 2);
+}
+
+export const isWrapped = (g: ShoppingGift) => g.status === "bought" && g.stage === "wrapped";
+
+/**
+ * What you're giving one person: what it comes to against your budget for them, how many you've got,
+ * each gift (GiftRow), and what you can do for them. The same on their list ("Your gifts for ...") and
+ * on Your shopping, where it's one per person. `shown` is the gifts to list when the page is narrowed
+ * down; the totals always count them all. `children` goes after the gifts (Your shopping's ideas), and
+ * `actions` before the budget button.
+ */
+export function GiftsFor({
+  person,
+  gifts,
+  shown = gifts,
+  budget,
+  run,
+  onBudget,
+  empty,
+  children,
+  actions,
+}: {
+  person: Person;
+  gifts: ShoppingGift[];
+  shown?: ShoppingGift[];
+  budget: number | null;
+  run: GiftRun;
+  onBudget: (budgets: Budget[]) => void;
+  empty: ReactNode;
+  children?: ReactNode;
+  actions?: ReactNode;
+}) {
+  const toast = useToast();
+  const [editing, setEditing] = useState(false);
+  const total = gifts.reduce((n, g) => n + shareOn(g, person.id), 0);
+  const got = gifts.filter((g) => g.status === "bought").length;
+  const wrapped = gifts.filter(isWrapped).length;
+  const allWrapped = gifts.length > 0 && wrapped === gifts.length;
+
+  const saveBudget = async (text: string) => {
+    const cents = parsePrice(text);
+    if (cents === undefined) return toast("That doesn't look like a budget. Try a number of dollars, like 100.");
+    try {
+      onBudget(await api<Budget[]>("PUT", `/api/budgets/${person.id}`, { cents }));
+      setEditing(false);
+    } catch (e) {
+      toast(errorText(e));
+    }
+  };
+
+  return (
+    <div className="giftsfor">
+      {(gifts.length > 0 || budget != null) && (
+        <div className="giftsum">
+          <div className="sumline">
+            <span>{budget != null ? "Spent" : "Altogether"}</span>
+            <span className="price">
+              {money(total) || "$0"}
+              {budget != null && <span className="hint"> of {money(budget)}</span>}
+            </span>
+          </div>
+          {budget != null && (
+            <div className={`bar ${total > budget ? "over" : ""}`} role="img" aria-label={`${money(total) || "$0"} of a ${money(budget)} budget`}>
+              <i style={{ width: `${Math.min(100, (total / budget) * 100)}%` }} />
+            </div>
+          )}
+          {budget != null && total > budget && <span className="removed">{money(total - budget)} over your budget</span>}
+          {allWrapped && <span className="allwrapped">Everything for {person.name} is wrapped.</span>}
+          {gifts.length > 0 && !allWrapped && <span className="hint">Got {got} of {gifts.length}</span>}
+          {wrapped > 0 && !allWrapped && <span className="hint">{wrapped} wrapped</span>}
+        </div>
+      )}
+      {gifts.length === 0 && <p className="hint">{empty}</p>}
+      {shown.map((g) => (
+        <GiftRow
+          key={g.claimId}
+          gift={g}
+          run={run}
+          personId={person.id}
+          // Wrapping the last gift for someone gets a little celebration of its own.
+          lastWrapped={gifts.every((x) => x.claimId === g.claimId || isWrapped(x)) ? `Everything for ${person.name} is wrapped.` : undefined}
+        />
+      ))}
+      {children}
+      {editing ? (
+        <BudgetForm initial={dollars(budget)} onSave={saveBudget} onCancel={() => setEditing(false)} />
+      ) : (
+        <div className="actions person-actions no-print">
+          {actions}
+          <button className="btn ghost small" onClick={() => setEditing(true)}>
+            {budget == null ? "Set a budget" : "Change budget"}
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function BudgetForm({ initial, onSave, onCancel }: { initial: string; onSave: (v: string) => void; onCancel: () => void }) {
+  const [value, setValue] = useState(initial);
+  return (
+    <form
+      className="row wrapok person-actions"
+      onSubmit={(e) => {
+        e.preventDefault();
+        onSave(value);
+      }}
+    >
+      <PriceInput label="Budget in dollars" placeholder="e.g. 100" autoFocus width={130} value={value} onChange={setValue} />
+      <button className="btn small primary">Save</button>
+      {initial && (
+        <button type="button" className="btn ghost small danger" onClick={() => onSave("")}>
+          Remove budget
+        </button>
+      )}
+      <button type="button" className="btn ghost small" onClick={onCancel}>
+        Cancel
+      </button>
+    </form>
+  );
+}

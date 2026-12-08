@@ -1,5 +1,5 @@
 import type { Idea, SavedIdea } from "../../shared/types.ts";
-import type { GiftRun } from "./MyGift.tsx";
+import type { GiftRun } from "./GiftRow.tsx";
 import { Icon, confetti, money } from "./ui.tsx";
 
 /** An idea's name, a link to it when there is one. */

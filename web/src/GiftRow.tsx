@@ -1,0 +1,71 @@
+import { useState } from "react";
+import { STAGES, type ShoppingGift, type Stage } from "../../shared/types.ts";
+import { GiftSheet } from "./sheets/GiftSheet.tsx";
+import { Icon, confetti, joinNames, money, stepBody, stepLabel, stepOf } from "./ui.tsx";
+
+/** Makes a change to a gift and answers true once it's saved (it shows its own error otherwise). */
+export type GiftRun = (method: string, path: string, body?: unknown, done?: string) => Promise<boolean>;
+
+/** What the button for a gift's next step says. */
+const NEXT_LABEL: Record<Stage, string> = { ordered: "Mark as ordered", bought: "Mark as bought", making: "Mark as started", arrived: "Mark as arrived", made: "Mark as made", wrapped: "Mark as wrapped" };
+
+/** The step after where a gift is now, or null once it's wrapped. */
+export function nextStep(g: Pick<ShoppingGift, "status" | "stage" | "how">): Stage | null {
+  const steps = STAGES[g.how];
+  const now = stepOf(g.status, g.stage, g.how);
+  return now === "none" ? steps[0] : (steps[steps.indexOf(now) + 1] ?? null);
+}
+
+/**
+ * A gift you're giving, the same on someone's list ("Your gifts for ...") and on Your shopping: what it
+ * is, where it is, and one button for the next step. Everything else about it (how you're getting it,
+ * going back a step, what you paid, tracking, letting it go) is in its sheet, behind "Details".
+ *
+ * `personId` is whose gifts it's shown among, so a gift for two people names the other one. `lastWrapped`
+ * is what to say when wrapping this finishes everything for them.
+ */
+export function GiftRow({ gift: g, run, personId, lastWrapped }: { gift: ShoppingGift; run: GiftRun; personId: string; lastWrapped?: string }) {
+  const [open, setOpen] = useState(false);
+  const now = stepOf(g.status, g.stage, g.how);
+  const next = nextStep(g);
+  const wrapped = now === "wrapped";
+  const advance = (el: Element) => {
+    if (!next) return;
+    const r = el.getBoundingClientRect();
+    const last = next === "wrapped" && !!lastWrapped;
+    const done = last ? lastWrapped : `${NEXT_LABEL[next].replace("Mark as", "Marked as")}.`;
+    run("PATCH", `/api/claims/${g.claimId}`, stepBody(next), done).then((ok) => {
+      if (ok && last) confetti(innerWidth / 2, innerHeight / 3);
+      else if (ok && (g.status === "getting" || next === "wrapped")) confetti(r.left + r.width / 2, r.top + r.height / 2);
+    });
+  };
+  return (
+    <div className={`giftrow${wrapped ? " isdone" : ""}`}>
+      <div className="gifthead">
+        <h3 className="gift-private">{g.title}</h3>
+        {g.myShareCents != null && <span className="price">{money(g.myShareCents)}</span>}
+      </div>
+      <span className={`step ${now === "none" ? "todo" : wrapped ? "ready" : "moving"}`}>
+        {wrapped && <Icon name="check" size={14} />}
+        {now === "none" ? (g.how === "made" ? "Not started yet" : "Not bought yet") : stepLabel(g.how, now)}
+      </span>
+      {g.with.length > 0 && <span className="fact">Splitting it with {joinNames(g.with)}</span>}
+      {g.alsoFor && <span className="fact">Also for {(g.for.id === personId ? g.alsoFor : g.for).name}</span>}
+      {g.offList && <span className="fact">Not on the list</span>}
+      {g.occasion && <span className="fact">For {g.occasion}</span>}
+      {g.paidCents != null && g.with.length > 0 && <span className="fact">Paid {money(g.paidCents)} altogether</span>}
+      {g.removed && <span className="removed">{g.for.name} took this off their list</span>}
+      <div className="actions">
+        {next && (
+          <button className={`btn small${g.status === "getting" ? " primary" : ""}`} onClick={(e) => advance(e.currentTarget)}>
+            {NEXT_LABEL[next]}
+          </button>
+        )}
+        <button className="btn ghost small" onClick={() => setOpen(true)}>
+          Details
+        </button>
+      </div>
+      {open && <GiftSheet gift={g} run={run} onClose={() => setOpen(false)} />}
+    </div>
+  );
+}

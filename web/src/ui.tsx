@@ -740,13 +740,12 @@ export const stepBody = (step: GiftStep) => (step === "none" ? { status: "gettin
  * buttons. Equal parts, one per step of the way it's being got, that wrap their words rather than
  * run off a narrow screen.
  */
-export function GiftProgress({ status, stage, how, onPick, onHow, title }: { status: ClaimStatus; stage: Stage | null; how: How; onPick: (step: GiftStep, from: Element) => void; onHow?: (how: How) => void; title: string }) {
+export function GiftProgress({ status, stage, how, onPick, title }: { status: ClaimStatus; stage: Stage | null; how: How; onPick: (step: GiftStep, from: Element) => void; title: string }) {
   const steps = stepsOf(how);
   const now = stepOf(status, stage, how);
   const at = steps.indexOf(now);
   return (
     <div className="steps-box">
-      {onHow && <ViewSelect label="How you're getting it" value={how} onChange={(v) => onHow(v as How)} options={HOW_OPTIONS} />}
       <div className={`steps n${steps.length}`} role="group" aria-label={`Where ${title} is`}>
         {steps.map((s, i) => (
           <button key={s} type="button" className={`${s === now ? "on" : ""}${i < at ? " done" : ""}`} aria-pressed={s === now} onClick={(e) => s !== now && onPick(s, e.currentTarget)}>

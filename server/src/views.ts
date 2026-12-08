@@ -351,7 +351,16 @@ export function listView(db: DB, list: ListRow, viewerId: string, today: string)
     view.ideas = ideaRows.map((d): Idea => ({ id: d.id, title: d.title, url: d.url, priceCents: d.price_cents, note: d.note, suggestedBy: person(db, d.suggested_by), mine: d.suggested_by === viewerId }));
   }
   // What this viewer keeps for themselves about the owner. Never the owner's own view: the query is the viewer's ideas about the owner.
-  if (!isOwner) view.saved = savedIdeasOf(db, viewerId, list.owner_id);
+  if (!isOwner) {
+    view.saved = savedIdeasOf(db, viewerId, list.owner_id);
+    // What you're giving this person from this list, in Your shopping's own shape, so the list shows the same
+    // gifts the same way (and a gift for two people, or an item on two lists, wherever it shows). Only your own
+    // claims: shoppingView reads nothing but the gifts you give. Its season isn't used here.
+    const here = new Set(claimRows.map((c) => c.id));
+    // A wish taken off the list, or since kept from you, isn't there for you (Your shopping says it came off).
+    view.myGifts = shoppingView(db, viewerId, () => today).filter((g) => here.has(g.claimId) && !g.removed);
+    view.budgetCents = budgetsOf(db, viewerId).find((b) => b.for.id === list.owner_id)?.cents ?? null;
+  }
   return view;
 }
 
@@ -449,6 +458,14 @@ export function homeView(db: DB, userId: string, today: string, ymdOf: (d: Date)
       groups: sharedGroupNames(db, userId, l.owner_id),
       done: buyingOf(db, l.id, userId).done,
       keeper,
+      myGifts: (
+        db
+          .prepare(
+            `SELECT COUNT(*) AS n FROM claims c JOIN claim_givers g ON g.claim_id = c.id LEFT JOIN items i ON i.id = c.item_id
+             WHERE g.user_id = ? AND (c.list_id = ? OR c.also_list_id = ? OR i.also_list_id = ?)`,
+          )
+          .get(userId, l.id, l.id, l.id) as { n: number }
+      ).n,
     };
   });
 
@@ -495,6 +512,7 @@ export function shoppingView(db: DB, userId: string, ymdOf: (d: Date) => string)
     stage: Stage | null;
     how: How;
     tracking: string;
+    note: string;
     title: string;
     category: MaybeCategory;
     occasion: string;
@@ -532,6 +550,7 @@ export function shoppingView(db: DB, userId: string, ymdOf: (d: Date) => string)
       category: r.category,
       occasion: r.occasion,
       priceCents: total,
+      listPriceCents: r.price_cents,
       paidCents: r.paid_cents,
       myShareCents: total == null ? null : Math.round(total / Math.max(1, givers.length)),
       with: givers.filter((g) => g.id !== userId),
@@ -540,6 +559,7 @@ export function shoppingView(db: DB, userId: string, ymdOf: (d: Date) => string)
       how: r.how,
       tracking: r.tracking,
       offList: r.item_id == null,
+      note: r.item_id == null ? r.note : "",
       // An item the owner has since kept from you looks, to you, just like one they took off their list.
       removed: r.removed_at != null || !!r.draft || (!!r.restricted && !r.in_audience),
     };
