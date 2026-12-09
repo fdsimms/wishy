@@ -206,6 +206,11 @@ fly certs add wishy-api.frankiesimms.com --app wishy-api
 request, so it costs very little (the volume is about $0.15 a month). Fly snapshots the volume daily
 and keeps 5 days.
 
+The server also copies the database once a day to `backups/` beside it on the volume (`server/src/backups.ts`),
+keeping the newest 14 (`BACKUP_KEEP` changes that). Those cover a bad migration, a mistaken delete or a damaged
+file, and `fly ssh sftp get /data/backups/wishy-YYYY-MM-DD.db` fetches one. They are on the same volume, so
+they don't help if the volume itself is lost.
+
 **3. DNS (Namecheap).** Domain List, `frankiesimms.com`, Manage, Advanced DNS. Add a CNAME record
 with host `wishy-api` and value `wishy-api.fly.dev` (`fly certs show wishy-api.frankiesimms.com`
 confirms what it wants), plus Resend's records from step 1. Namecheap adds `.frankiesimms.com` to
