@@ -759,6 +759,7 @@ details.more .picker { margin-top: var(--s-3); }
   .links a { min-height: 0; color: #000; text-decoration: none; }
   .links a::after { content: " (" attr(href) ")"; font-size: 9pt; }
   .links .icon { display: none; }
+  .links a.search { display: none; }
 }
 
 /* Ideas you're keeping for yourself, inside a person's card on Your shopping. */

@@ -753,6 +753,13 @@ function ItemBody({ item: it, showPriority, showCategory, secret, occasion, onOp
             ))}
           </div>
         )}
+        {it.links.length === 0 && !onOpen && (
+          <div className={hide ? `links ${hide}` : "links"}>
+            <a className="search" href={`https://www.google.com/search?q=${encodeURIComponent(it.title)}`} target="_blank" rel="noopener noreferrer">
+              Search online <Icon name="arrow-up-right" size={14} />
+            </a>
+          </div>
+        )}
       </div>
       {onOpen && <Icon name="chevron-right" className="chev" size={18} />}
     </div>
