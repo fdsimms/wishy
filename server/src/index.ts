@@ -1,6 +1,6 @@
 import { serve } from "@hono/node-server";
 import { mkdirSync } from "node:fs";
-import { dirname } from "node:path";
+import { dirname, join } from "node:path";
 import { openDb } from "./db.ts";
 import { createApp } from "./app.ts";
 import { ensureAllSeasons } from "./actions.ts";
@@ -10,6 +10,7 @@ import { LogMailer, ResendMailer, type Mailer } from "./mail.ts";
 import { dueReminders } from "./reminders.ts";
 import { sweepPictures } from "./pictures.ts";
 import { sweepOAuth } from "./oauth.ts";
+import { backUp, DEFAULT_KEEP } from "./backups.ts";
 
 const env = process.env;
 const dbPath = env.DATABASE_PATH ?? "./data/wishy.db";
@@ -59,6 +60,14 @@ const sweep = () => {
     sweepOAuth(db, new Date());
   } catch (e) {
     console.error("Couldn't clear expired Claude connections:", e);
+  }
+  // A copy of the database beside it, once a day (backups.ts). The check is every hour like the rest.
+  try {
+    const keep = Number(env.BACKUP_KEEP) > 0 ? Number(env.BACKUP_KEEP) : DEFAULT_KEEP;
+    const made = backUp(db, join(dirname(dbPath), "backups"), ymdOf(new Date()), keep);
+    if (made) console.log(`Backed up the database to ${made}.`);
+  } catch (e) {
+    console.error("Couldn't back up the database:", e);
   }
   // Reminder emails, checked every hour like the lists.
   try {
