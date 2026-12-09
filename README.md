@@ -81,6 +81,9 @@ Christmas wishlists for family and friends, at [frankiesimms.com/wishy](https://
   optional amount to spend and pairs who shouldn't draw each other (a couple). Each person is emailed whose
   name they drew and sees it on their home screen. Nobody sees anyone else's, not even whoever ran it. Nobody
   draws the same person as last year if it can be helped. It can be drawn again or called off.
+- See who you still need to shop for: once you've picked a first gift and before Christmas, Home lists the
+  people for this Christmas who have wishes still available and nobody you've picked a gift for ("Still to shop for",
+  `web/src/StillToShop.tsx`). Saying you're done buying for someone takes them off it.
 - Say you're done buying for someone ("I'm done buying for Frankie" on their list). It marks the list
   "Done buying" on your home screen, and "Not done buying" narrows the home screen to the rest. Only
   you see it: not the list's owner, not the other gifters.

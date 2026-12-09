@@ -17,6 +17,7 @@ import { hasSharedLink } from "../sharedLink.ts";
 import { PartnerBlock, PartnerRequest } from "../sheets/PartnerSheet.tsx";
 import { MoreCard } from "../MoreCard.tsx";
 import { TourCard } from "../TourCard.tsx";
+import { StillToShop } from "../StillToShop.tsx";
 
 export function Home() {
   useTitle("");
@@ -343,6 +344,8 @@ export function Home() {
             <>
               {/* With nothing picked yet, the lists to pick from come first. */}
               {!wide && !shoppingEmpty && shoppingBlock}
+              {/* Only once shopping has started, and only before Christmas: until then the lists below say it. */}
+              {!shoppingEmpty && daysUntilChristmas() > 0 && <StillToShop lists={shared} />}
               {sharedBlock}
               {!wide && shoppingEmpty && shoppingBlock}
               {mineBlock}
