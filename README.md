@@ -88,6 +88,11 @@ Christmas wishlists for family and friends, at [frankiesimms.com/wishy](https://
   the store's page again and says today's price next to the one on the list, and whether the store says it's in or out
   of stock. It changes nothing on the list, and it needs no new setup (`POST /api/items/:id/check`,
   `web/src/PriceCheckButton.tsx`, `server/test/pricecheck.test.ts`). Some stores refuse, and it then says to open the link.
+- Open Wishy with no signal, like in a store: a service worker (`web/public/sw.js`) keeps the app's own files, and the
+  app keeps the last answer to each thing it read (`web/src/offline.ts`), so Home, Your shopping and the lists you opened
+  still show, under a "No connection" note. Nothing can be changed offline: those taps say they couldn't reach Wishy.
+  The saved answers are on that device, and signing out, signing in as someone else or deleting an account empties them,
+  so the next person on a shared phone doesn't find someone's gifts. Answers older than a month aren't shown.
 - Say you're done buying for someone ("I'm done buying for Frankie" on their list). It marks the list
   "Done buying" on your home screen, and "Not done buying" narrows the home screen to the rest. Only
   you see it: not the list's owner, not the other gifters.

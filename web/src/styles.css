@@ -788,6 +788,9 @@ details.more > :not(summary) { margin-top: var(--s-2); }
   @keyframes netslide { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
 }
 body.is-busy { cursor: progress; }
+/* Shown while the screen is the last thing the server said, because it can't be reached (OfflineBar.tsx). One fact per line. */
+.offlinebar { display: flex; flex-direction: column; gap: var(--s-1); padding: var(--s-3) var(--s-4); background: var(--surface-2); border-bottom: 1px solid var(--line-strong); color: var(--ink); font-size: var(--fs-sm); }
+.offlinebar span { color: var(--muted); }
 
 /* Someone's sizes and likes: short answers side by side, longer ones across the card. */
 .about { display: grid; grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr)); gap: var(--s-2) var(--s-4); margin: 0; }

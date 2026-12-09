@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { forgetSavedAnswers, saveAnswer, savedAnswer, setOffline } from "./offline.ts";
 
 // The server lives on its own subdomain; the session cookie is sent because both are frankiesimms.com.
 export const BASE = (import.meta.env.VITE_API_URL as string | undefined) ?? "http://localhost:8787";
@@ -22,6 +23,12 @@ export const subscribeBusy = (l: () => void) => {
   };
 };
 export const isBusy = () => inflight > 0;
+
+/** Empties everything the app remembers of the server's answers: when someone signs in or out or deletes their account. */
+export function forgetAnswers() {
+  lastAnswers.clear();
+  forgetSavedAnswers();
+}
 
 // The last answer to each GET, so a screen you've already been to comes back as you left it, at once,
 // instead of as a loading placeholder that jumps when the answer arrives. The screen still asks again
@@ -60,16 +67,26 @@ export async function api<T>(method: string, path: string, body?: unknown): Prom
         body: body === undefined ? undefined : JSON.stringify(body),
       });
     } catch {
+      // With no signal, a read can show what it showed last time. Nothing that changes anything does.
+      const saved = method === "GET" && !path.startsWith("/api/auth/") ? savedAnswer<T>(path) : undefined;
+      if (saved !== undefined) {
+        setOffline(true);
+        return saved;
+      }
       throw new ApiError(0, "Couldn't reach Wishy. Check your connection and try again.");
     }
+    setOffline(false);
     const json = await res.json().catch(() => ({}));
-    if (path.startsWith("/api/auth/")) lastAnswers.clear();
+    if (path.startsWith("/api/auth/") || (method === "DELETE" && path === "/api/me")) forgetAnswers();
     if (!res.ok) {
       // Signed out, or the thing is gone: don't show the old answer next time.
       if (method === "GET") lastAnswers.delete(path);
       throw new ApiError(res.status, (json as { error?: string }).error ?? "Something went wrong. Try again in a minute.");
     }
-    if (method === "GET") lastAnswers.set(path, json);
+    if (method === "GET") {
+      lastAnswers.set(path, json);
+      if (!path.startsWith("/api/auth/")) saveAnswer(path, json);
+    }
     return json as T;
   } finally {
     clearTimeout(timer);

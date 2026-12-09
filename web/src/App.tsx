@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Me } from "../../shared/types.ts";
-import { api, ApiError, errorText } from "./api.ts";
+import { api, ApiError, errorText, forgetAnswers } from "./api.ts";
 import { useRoute } from "./route.ts";
+import { OfflineBar } from "./OfflineBar.tsx";
 import { AccountContext, MeContext, NetworkBar, ShellBar, SlowNote, ToastProvider } from "./ui.tsx";
 import { HomeSkeleton, ListSkeleton, ShoppingSkeleton } from "./skeletons.tsx";
 import { SignIn, NamePrompt } from "./screens/SignIn.tsx";
@@ -80,6 +81,8 @@ export function App() {
       hideGifts,
       setHideGifts,
       signOut: async () => {
+        // Forgotten first: with no signal the request fails, and the next person must not find these.
+        forgetAnswers();
         await api("POST", "/api/auth/signout").catch(() => {});
         setState({ kind: "out" });
       },
@@ -147,6 +150,7 @@ export function App() {
   return (
     <ToastProvider>
       <NetworkBar />
+      <OfflineBar />
       {screen}
     </ToastProvider>
   );
