@@ -68,3 +68,31 @@ self.addEventListener("fetch", (event) => {
     );
   }
 });
+
+// A notification from the server (server/src/push.ts): a title, a line of text and where tapping it goes.
+self.addEventListener("push", (event) => {
+  let note = {};
+  try {
+    note = event.data ? event.data.json() : {};
+  } catch {
+    // Not what the server sends: show nothing special.
+  }
+  event.waitUntil(
+    self.registration.showNotification(note.title || "Wishy", {
+      body: note.body || "",
+      icon: SCOPE + "icon-192.png",
+      data: { url: note.url || self.registration.scope },
+    }),
+  );
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const url = event.notification.data?.url || self.registration.scope;
+  event.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((windows) => {
+      const open = windows[0];
+      return open ? open.focus().then(() => open.navigate(url)) : self.clients.openWindow(url);
+    }),
+  );
+});

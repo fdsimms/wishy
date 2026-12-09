@@ -11,6 +11,7 @@ import { dueReminders } from "./reminders.ts";
 import { sweepPictures } from "./pictures.ts";
 import { sweepOAuth } from "./oauth.ts";
 import { backUp, DEFAULT_KEEP } from "./backups.ts";
+import { NoPush, WebPushSender, type PushSender } from "./push.ts";
 
 const env = process.env;
 const dbPath = env.DATABASE_PATH ?? "./data/wishy.db";
@@ -24,6 +25,13 @@ if (env.RESEND_API_KEY) {
   mailer = new LogMailer();
 }
 
+let push: PushSender = new NoPush();
+if (env.VAPID_PUBLIC_KEY && env.VAPID_PRIVATE_KEY) {
+  push = new WebPushSender(env.VAPID_PUBLIC_KEY, env.VAPID_PRIVATE_KEY, env.VAPID_SUBJECT ?? "mailto:wishy@frankiesimms.com");
+} else {
+  console.warn("VAPID_PUBLIC_KEY and VAPID_PRIVATE_KEY aren't set, so notifications on phones are off.");
+}
+
 const webUrl = env.WEB_URL ?? "http://localhost:5173/wishy/";
 const tz = env.APP_TZ ?? "America/New_York";
 const port = Number(env.PORT ?? 8787);
@@ -34,6 +42,7 @@ const app = createApp(db, mailer, {
   adminEmails: new Set((env.ADMIN_EMAILS ?? "").split(",").map((e) => e.trim().toLowerCase()).filter(Boolean)),
   tz,
   secureCookies: webUrl.startsWith("https:"),
+  push,
 });
 
 // Everyone gets a list for the current Christmas, and on December 26 each one rolls over to the next
@@ -84,7 +93,7 @@ setInterval(sweep, 60 * 60 * 1000).unref();
 let lastNotify = 0;
 const notify = () => {
   lastNotify = Date.now();
-  sendNewItemNotices(db, mailer, { now: new Date(), webUrl }).catch((e) => console.error("Couldn't send new-item emails:", e));
+  sendNewItemNotices(db, mailer, { now: new Date(), webUrl, push }).catch((e) => console.error("Couldn't send new-item emails:", e));
 };
 setInterval(notify, 5 * 60 * 1000).unref();
 

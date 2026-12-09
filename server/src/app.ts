@@ -4,6 +4,7 @@ import { bodyLimit } from "hono/body-limit";
 import { getCookie, setCookie, deleteCookie } from "hono/cookie";
 import type { DB } from "./db.ts";
 import { HttpError } from "./errors.ts";
+import { NoPush, notifyComment, subscribe as pushSubscribe, unsubscribe as pushUnsubscribe, type PushSender } from "./push.ts";
 import { type Mailer, drawEmail, accountDeletedEmail, groupInviteEmail, inviteEmail, itemChangedEmail, listDeletedEmail, signInEmail, takeoverEmail } from "./mail.ts";
 import * as auth from "./auth.ts";
 import * as act from "./actions.ts";
@@ -27,6 +28,8 @@ export interface Config {
   tz: string;
   secureCookies: boolean;
   now?: () => Date;
+  /** Sends notifications to phones and browsers. Absent means push is off. */
+  push?: PushSender;
 }
 
 const COOKIE = "wishy_session";
@@ -34,6 +37,7 @@ type Env = { Variables: { user: auth.UserRow } };
 
 export function createApp(db: DB, mailer: Mailer, config: Config) {
   const now = config.now ?? (() => new Date());
+  const push = config.push ?? new NoPush();
   act.useClock(now);
   const webOrigin = new URL(config.webUrl).origin;
   const app = new Hono<Env>();
@@ -310,6 +314,16 @@ export function createApp(db: DB, mailer: Mailer, config: Config) {
       throw new HttpError(400, "Couldn't read the store's page. Some stores block this, so open the link to check.");
     }
   });
+  // Notifications on this device. The key is null when the server has no VAPID keys, and the app doesn't offer them then.
+  app.get("/api/push/key", (c) => c.json({ publicKey: push.publicKey }));
+  app.post("/api/push/subscribe", async (c) => {
+    pushSubscribe(db, me(c).id, await body(c), now().toISOString());
+    return c.json({ ok: true });
+  });
+  app.post("/api/push/unsubscribe", async (c) => {
+    pushUnsubscribe(db, me(c).id, (await body(c)).endpoint);
+    return c.json({ ok: true });
+  });
   app.get("/api/people", (c) => c.json(peopleOf(db, me(c).id)));
 
   // ===== lists =====
@@ -326,6 +340,7 @@ export function createApp(db: DB, mailer: Mailer, config: Config) {
   });
   app.post("/api/lists/:id/comments", async (c) => {
     act.addComment(db, me(c).id, c.req.param("id"), await body(c));
+    notifyComment(db, push, c.req.param("id"), me(c).id, config.webUrl).catch((e) => console.error("Couldn't send comment notifications:", e));
     return c.json(viewOf(c.req.param("id"), me(c).id));
   });
   app.delete("/api/comments/:id", (c) => {

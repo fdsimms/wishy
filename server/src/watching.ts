@@ -1,5 +1,6 @@
 import type { DB } from "./db.ts";
 import { type Mailer, newItemsEmail } from "./mail.ts";
+import { type PushSender, notify } from "./push.ts";
 import { getList, canView, itemVisibleTo, person, pronounsOf } from "./views.ts";
 
 // Two private things a gifter can say about a list: "email me when new things go on it" and "I'm done
@@ -20,10 +21,11 @@ export function announceItem(db: DB, listId: string, itemId: string, at: string)
  * items that person can see (an item kept from them, a draft, or one since removed isn't mentioned).
  * Returns how many emails it sent. A failed send is logged and not retried.
  */
-export async function sendNewItemNotices(db: DB, mailer: Mailer, opts: { now: Date; webUrl: string }): Promise<number> {
+export async function sendNewItemNotices(db: DB, mailer: Mailer, opts: { now: Date; webUrl: string; push?: PushSender }): Promise<number> {
   const cutoff = new Date(opts.now.getTime() - QUIET_MINUTES * 60_000).toISOString();
   const quiet = db.prepare("SELECT list_id FROM item_news GROUP BY list_id HAVING MAX(listed_at) <= ?").all(cutoff) as { list_id: string }[];
   const emails: Parameters<Mailer["send"]>[0][] = [];
+  const pushes: { userId: string; title: string; body: string; url: string }[] = [];
 
   for (const { list_id } of quiet) {
     const list = getList(db, list_id);
@@ -43,11 +45,17 @@ export async function sendNewItemNotices(db: DB, mailer: Mailer, opts: { now: Da
       for (const w of watchers) {
         if (w.user_id === list.owner_id || !canView(db, list, w.user_id)) continue;
         const titles = news.filter((n) => n.listed_at >= w.watching_since && itemVisibleTo(db, n.item_id, w.user_id, list.owner_id)).map((n) => n.title);
+        if (titles.length) {
+          const owner = person(db, list.owner_id).name;
+          pushes.push({ userId: w.user_id, title: `New on ${owner}'s list`, body: titles.length === 1 ? titles[0] : `${titles.length} new wishes`, url: `${opts.webUrl}#/list/${list_id}` });
+        }
         if (titles.length) emails.push(newItemsEmail(w.email, person(db, list.owner_id).name, list.title, titles, `${opts.webUrl}#/list/${list_id}`, pronounsOf(db, list.owner_id)));
       }
     }
     db.prepare("DELETE FROM item_news WHERE list_id = ?").run(list_id);
   }
+
+  if (opts.push) for (const p of pushes) await notify(db, opts.push, p.userId, { title: p.title, body: p.body, url: p.url });
 
   let sent = 0;
   for (const email of emails) {

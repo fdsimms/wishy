@@ -64,6 +64,7 @@ const SHIPPED = [
   "d0899f4cbfee", // 30
   "d7facfee2243", // 31
   "f0e425750360", // 32
+  "02fcd0dc5a96", // 33
 ];
 
 describe("MIGRATIONS", () => {
@@ -103,6 +104,7 @@ describe("migrations", () => {
     db.exec("ALTER TABLE items DROP COLUMN either");
     db.exec("ALTER TABLE claims DROP COLUMN occasion_pick");
     db.exec("DROP TABLE kept_invites");
+    db.exec("DROP TABLE push_subscriptions");
     undoTwoLists(db);
     db.exec("PRAGMA user_version = 21");
     const path = `${process.env.TMPDIR ?? "/tmp"}/wishy-migration-${process.pid}.db`;
@@ -135,8 +137,9 @@ describe("the migration that makes every item on a list with other occasions 'ei
     t.db.exec(`VACUUM INTO '${path}'`);
     const old = new DatabaseSync(path);
     old.exec("DROP TABLE kept_invites");
+    old.exec("DROP TABLE push_subscriptions");
     undoTwoLists(old);
-    old.exec(`PRAGMA user_version = ${user_version - 10}`);
+    old.exec(`PRAGMA user_version = ${user_version - 11}`);
     old.close();
     const again = openDb(path);
     const claims = (id: string) => again.prepare("SELECT occasion_pick FROM claims WHERE item_id = ?").get(id) as { occasion_pick: string };
