@@ -454,6 +454,18 @@ export const MIGRATIONS: (string | ((db: DB) => void))[] = [
   `
   ALTER TABLE claims ADD COLUMN how TEXT NOT NULL DEFAULT 'online';
   `,
+  // A phone or browser that asked for notifications (server/src/push.ts). The endpoint is the push service's address for that one device.
+  `
+  CREATE TABLE push_subscriptions (
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    endpoint TEXT NOT NULL UNIQUE,
+    p256dh TEXT NOT NULL,
+    auth TEXT NOT NULL,
+    created_at TEXT NOT NULL
+  );
+  CREATE INDEX push_subscriptions_user ON push_subscriptions(user_id);
+  `,
 ];
 
 export function openDb(path: string): DB {

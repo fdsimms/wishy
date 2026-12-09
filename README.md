@@ -93,6 +93,12 @@ Christmas wishlists for family and friends, at [frankiesimms.com/wishy](https://
   still show, under a "No connection" note. Nothing can be changed offline: those taps say they couldn't reach Wishy.
   The saved answers are on that device, and signing out, signing in as someone else or deleting an account empties them,
   so the next person on a shared phone doesn't find someone's gifts. Answers older than a month aren't shown.
+- Get notifications on a phone or browser ("Notify this device" in the menu on your name; on an iPhone, Wishy has to be
+  added to the home screen first). It tells you what the emails do: new things on a list you get "Email me about new
+  things" for, and a new comment on a list you have a gift on or watch. Never the list's owner, and never anything about
+  who is getting what. The message is encrypted to your device, so the push services (Apple, Google, Mozilla) can't read
+  it. Off unless the server has VAPID keys (below), and the menu row doesn't appear then. (`server/src/push.ts`,
+  `web/src/push.ts`, `server/test/push.test.ts`.)
 - Say you're done buying for someone ("I'm done buying for Frankie" on their list). It marks the list
   "Done buying" on your home screen, and "Not done buying" narrows the home screen to the rest. Only
   you see it: not the list's owner, not the other gifters.
@@ -214,6 +220,15 @@ fly certs add wishy-api.frankiesimms.com --app wishy-api
 `https://wishy-api.fly.dev/health` should answer `ok`. It suspends when idle and resumes on the next
 request, so it costs very little (the volume is about $0.15 a month). Fly snapshots the volume daily
 and keeps 5 days.
+
+For notifications on phones, make a key pair once and set it as secrets (they are not in the repo):
+
+```bash
+npx web-push generate-vapid-keys
+fly secrets set --app wishy-api VAPID_PUBLIC_KEY=... VAPID_PRIVATE_KEY=... VAPID_SUBJECT=mailto:you@example.com
+```
+
+Without them the server says so at startup and the app doesn't offer notifications.
 
 The server also copies the database once a day to `backups/` beside it on the volume (`server/src/backups.ts`),
 keeping the newest 14 (`BACKUP_KEEP` changes that). Those cover a bad migration, a mistaken delete or a damaged
