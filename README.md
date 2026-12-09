@@ -99,6 +99,10 @@ Christmas wishlists for family and friends, at [frankiesimms.com/wishy](https://
   who is getting what. The message is encrypted to your device, so the push services (Apple, Google, Mozilla) can't read
   it. Off unless the server has VAPID keys (below), and the menu row doesn't appear then. (`server/src/push.ts`,
   `web/src/push.ts`, `server/test/push.test.ts`.)
+- Collapse parts of a long page: on Home each group of shared lists, on Your shopping each person, and on a list
+  grouped by category each category. Tap the heading (or the arrow on a person's card) to hide or show it. What you
+  collapsed is remembered on that device (`web/src/collapse.ts`), and a collapsed group on Home still says when it has
+  new comments.
 - Say you're done buying for someone ("I'm done buying for Frankie" on their list). It marks the list
   "Done buying" on your home screen, and "Not done buying" narrows the home screen to the rest. Only
   you see it: not the list's owner, not the other gifters.

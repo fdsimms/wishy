@@ -1,20 +1,15 @@
-import { useState } from "react";
 import type { ReactNode } from "react";
 import { Icon } from "./ui.tsx";
+import { useCollapsed } from "./collapse.ts";
 
 /** A list shown in groups, each under its category's name and how many things are in it. Tap a name to hide or show its group. */
-export function CategoryGroups<T>({ groups, card, onAdd }: { groups: { key: string; label: string; rows: T[] }[]; card: (row: T) => ReactNode; onAdd?: (key: string) => void }) {
-  const [closed, setClosed] = useState<Set<string>>(new Set());
-  const toggle = (key: string) =>
-    setClosed((prev) => {
-      const next = new Set(prev);
-      if (!next.delete(key)) next.add(key);
-      return next;
-    });
+export function CategoryGroups<T>({ scope, groups, card, onAdd }: { scope: string; groups: { key: string; label: string; rows: T[] }[]; card: (row: T) => ReactNode; onAdd?: (key: string) => void }) {
+  // Remembered per list, so each list comes back as it was left.
+  const { isClosed: wasClosed, toggle } = useCollapsed(`list:${scope}`);
   return (
     <>
       {groups.map((g) => {
-        const isClosed = closed.has(g.key);
+        const isClosed = wasClosed(g.key);
         return (
           <section key={g.key || "none"} className="catgroup" aria-label={g.label}>
             <h3 className="grouplabel">

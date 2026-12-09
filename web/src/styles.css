@@ -223,6 +223,10 @@ button, input, select, textarea { overflow-wrap: normal; }
 .catgroup .grouplabel { margin-bottom: 0; }
 .catcount { font-weight: 400; }
 .groupadd { margin-left: auto; }
+/* A card's collapse chevron (Your shopping): the icon alone, still a full-size tap target. */
+.iconbtn { min-width: 44px; min-height: 44px; padding: 0; justify-content: center; }
+.grouplabel .badge { align-self: center; margin: 0 0 0 var(--s-2); }
+.grouplabel.closed { margin-bottom: 0; }
 .grouptoggle { display: flex; align-items: center; gap: var(--s-1); min-height: 44px; padding: var(--s-1) 0; border: 0; background: none; font: inherit; color: inherit; cursor: pointer; }
 .iconchip { flex: none; width: 2.75rem; height: 2.75rem; border-radius: 50%; display: grid; place-items: center; background: var(--surface-2); color: var(--pine); }
 .iconchip.small { width: 1.75rem; height: 1.75rem; }

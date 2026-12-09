@@ -1,3 +1,4 @@
+import { useCollapsed } from "../collapse.ts";
 import { useEffect, useRef, useState } from "react";
 import type { Budget, Person, SavedIdea, ShoppingGift, ShoppingView } from "../../../shared/types.ts";
 import { BudgetForm, GiftsFor, isWrapped, shareOn } from "../GiftsFor.tsx";
@@ -5,7 +6,7 @@ import { SavedIdeaRow } from "../IdeaRows.tsx";
 import { SavedIdeaSheet } from "../sheets/SavedIdeaSheet.tsx";
 import { ShoppingSkeleton } from "../skeletons.tsx";
 import { api, errorText, useLastAnswer } from "../api.ts";
-import { Avatar, Nothing, SlowNote, TopBar, useTitle, money, parsePrice, useToast, ViewSelect } from "../ui.tsx";
+import { Avatar, Icon, Nothing, SlowNote, TopBar, useTitle, money, parsePrice, useToast, ViewSelect } from "../ui.tsx";
 import { categoryOptions, inCategory } from "../viewing.ts";
 import { AboutLines, saysAnything } from "../sheets/AboutSheet.tsx";
 import { PastGifts } from "../sheets/PastGifts.tsx";
@@ -28,6 +29,8 @@ export function Shopping() {
   const [category, setCategory] = useState("");
   // People whose card is folded (everything wrapped) that were opened anyway.
   const [unfolded, setUnfolded] = useState<Set<string>>(new Set());
+  // People whose card the person collapsed by hand, remembered on this device.
+  const collapsedPeople = useCollapsed("shopping");
   const [peopleOrder, setPeopleOrder] = useState<"picked" | "name" | "left">("picked");
   const busy = useRef(false);
 
@@ -220,7 +223,9 @@ export function Shopping() {
             // its first line so the people still to shop for stand out. Not while narrowing down, which
             // asked to see particular gifts.
             const canFold = allWrapped && ideas.length === 0 && !narrowing;
-            const folded = canFold && !unfolded.has(p.id);
+            // Collapsed by hand: just the name and what it all came to. Otherwise the card folds on its own once everything is wrapped.
+            const collapsed = collapsedPeople.isClosed(p.id);
+            const folded = !collapsed && canFold && !unfolded.has(p.id);
             return (
               <div key={p.id} id={shopCardId(p.id)} className="card budget">
                 <div className="row">
@@ -235,9 +240,12 @@ export function Shopping() {
                     )}
                   </h3>
                   {/* Folded, the card's one line says what it all came to; open, the card's own summary does. */}
-                  {folded && (total > 0 || budget != null) && <span className="price">{money(total) || "$0"}</span>}
+                  {(folded || collapsed) && (total > 0 || budget != null) && <span className="price">{money(total) || "$0"}</span>}
+                  <button className="btn ghost small iconbtn no-print" aria-expanded={!collapsed} aria-label={`${collapsed ? "Show" : "Hide"} everything for ${p.name}`} onClick={() => collapsedPeople.toggle(p.id)}>
+                    <Icon name={collapsed ? "chevron-right" : "chevron-down"} size={18} />
+                  </button>
                 </div>
-                {folded ? (
+                {collapsed ? null : folded ? (
                   <div className="row wrapok">
                     <span className="allwrapped spacer">Everything for {p.name} is wrapped.</span>
                     <button className="btn ghost small" aria-expanded={false} onClick={() => setUnfolded((was) => toggled(was, p.id))}>
