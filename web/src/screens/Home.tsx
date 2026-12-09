@@ -17,6 +17,7 @@ import { hasSharedLink } from "../sharedLink.ts";
 import { PartnerBlock, PartnerRequest } from "../sheets/PartnerSheet.tsx";
 import { MoreCard } from "../MoreCard.tsx";
 import { TourCard } from "../TourCard.tsx";
+import { useCollapsed } from "../collapse.ts";
 import { StillToShop } from "../StillToShop.tsx";
 
 export function Home() {
@@ -35,6 +36,8 @@ export function Home() {
   // How the lists shared with you are shown.
   const [listSort, setListSort] = useState<"newest" | "name" | "available">("newest");
   const [listShow, setListShow] = useState<"all" | "available" | "comments" | "buying">("all");
+  // Groups of shared lists the person has collapsed, remembered on this device.
+  const closedGroups = useCollapsed("home");
 
   const load = () => {
     setError("");
@@ -158,10 +161,19 @@ export function Home() {
       ) : shared.length ? (
         sharedByGroup(shownLists).map(([name, lists]) => (
           <div key={name ?? ""} className="sharedgroup">
-            <h3 className="grouplabel">
-              <Icon name="users" size={15} /> {name ?? "Shared with you directly"}
+            <h3 className={closedGroups.isClosed(name ?? "") ? "grouplabel closed" : "grouplabel"}>
+              <button className="grouptoggle" aria-expanded={!closedGroups.isClosed(name ?? "")} onClick={() => closedGroups.toggle(name ?? "")}>
+                <Icon name={closedGroups.isClosed(name ?? "") ? "chevron-right" : "chevron-down"} size={16} />
+                <Icon name="users" size={15} /> {name ?? "Shared with you directly"} <span className="catcount">({lists.length})</span>
+              </button>
+              {/* Collapsed, a group still says when something in it needs a look. */}
+              {closedGroups.isClosed(name ?? "") && lists.some((l) => l.newComments > 0) && (
+                <span className="badge">
+                  <Icon name="message" size={13} /> New comments
+                </span>
+              )}
             </h3>
-            <ListTiles
+            {!closedGroups.isClosed(name ?? "") && <ListTiles
               lists={lists}
               showTitle={!sharedTitle}
               extra={(l) => (
@@ -183,7 +195,7 @@ export function Home() {
                   )}
                 </>
               )}
-            />
+            />}
           </div>
         ))
       ) : (

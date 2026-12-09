@@ -548,7 +548,7 @@ export function ListScreen({ id, opens, tab: startTab }: { id: string; opens?: "
           </div>
         )}
 
-        {!revealing && onWishes && open.length > 0 && (grouped && categories.length > 0 && !arranging ? <CategoryGroups groups={groupByCategory(open)} card={(row) => card(row, true)} onAdd={editor ? (key) => setSheet({ kind: "item", category: key }) : undefined} /> : <div className={`items${arranging ? " arranging" : ""}`}>{open.map((row) => card(row))}</div>)}
+        {!revealing && onWishes && open.length > 0 && (grouped && categories.length > 0 && !arranging ? <CategoryGroups scope={id} groups={groupByCategory(open)} card={(row) => card(row, true)} onAdd={editor ? (key) => setSheet({ kind: "item", category: key }) : undefined} /> : <div className={`items${arranging ? " arranging" : ""}`}>{open.map((row) => card(row))}</div>)}
       </div>
 
       {owner && !arranging && <ThankYous view={view} meId={me.id} run={run} />}
