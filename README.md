@@ -84,6 +84,10 @@ Christmas wishlists for family and friends, at [frankiesimms.com/wishy](https://
 - See who you still need to shop for: once you've picked a first gift and before Christmas, Home lists the
   people for this Christmas who have wishes still available and nobody you've picked a gift for ("Still to shop for",
   `web/src/StillToShop.tsx`). Saying you're done buying for someone takes them off it.
+- Check a wish's price before buying: on someone else's list, a wish with a link has "Check price now". The server reads
+  the store's page again and says today's price next to the one on the list, and whether the store says it's in or out
+  of stock. It changes nothing on the list, and it needs no new setup (`POST /api/items/:id/check`,
+  `web/src/PriceCheckButton.tsx`, `server/test/pricecheck.test.ts`). Some stores refuse, and it then says to open the link.
 - Say you're done buying for someone ("I'm done buying for Frankie" on their list). It marks the list
   "Done buying" on your home screen, and "Not done buying" narrows the home screen to the rest. Only
   you see it: not the list's owner, not the other gifters.

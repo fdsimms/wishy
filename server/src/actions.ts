@@ -645,6 +645,21 @@ export function claimItem(db: DB, userId: string, itemId: string, body: Record<s
 }
 
 /**
+ * The first link of an item the person can see, for "Check price now". Refuses an item they can't see in the same
+ * words as one that isn't there, so a kept item or a draft isn't given away.
+ */
+export function checkableLink(db: DB, userId: string, itemId: string): string {
+  const item = itemRow(db, itemId);
+  const lists = [item.list_id, item.also_list_id].filter((id): id is string => !!id).map((id) => getList(db, id)!);
+  const list = lists.find((l) => canView(db, l, userId));
+  if (!list || !itemVisibleTo(db, itemId, userId, list.owner_id)) throw new HttpError(404, "That wish isn't on the list anymore.");
+  const { links } = db.prepare("SELECT links FROM items WHERE id = ?").get(itemId) as { links: string };
+  const url = (JSON.parse(links) as { url: string }[])[0]?.url;
+  if (!url) throw new HttpError(400, "This wish doesn't have a link to check.");
+  return url;
+}
+
+/**
  * Says whether you want emails about new things on a list (`watching`) and whether you're done
  * buying for it (`done`). Either can be left out to stay as it was. Marking yourself not done
  * starts the emails from that moment, so nothing that went on while you were done turns up later.

@@ -229,8 +229,24 @@ export function parsePreview(html: string, base?: URL): LinkPreview {
     toCents(meta(html, "product:price:amount", "og:price:amount", "price")) ??
     null;
   const image = pageImage(html, product, base);
+  const available = stockOf(html, product);
   // Stores put trademark signs in names ("Fire Emblem™"); a wishlist reads better without them.
-  return { title: title.replace(/[™®℠©]/g, "").replace(/\s+/g, " ").trim().slice(0, 120), priceCents, image };
+  return { title: title.replace(/[™®℠©]/g, "").replace(/\s+/g, " ").trim().slice(0, 120), priceCents, image, ...(available === undefined ? {} : { available }) };
+}
+
+/** Whether the page says the product is in stock (true), out of stock (false), or doesn't say (undefined). */
+function stockOf(html: string, product: Record<string, unknown> | undefined): boolean | undefined {
+  const offers = product?.offers;
+  const list = (Array.isArray(offers) ? offers : offers ? [offers] : []) as Record<string, unknown>[];
+  const says = [...list.map((o) => o.availability), meta(html, "product:availability", "og:availability", "availability")].filter((v): v is string => typeof v === "string");
+  // One offer in stock is enough: a page listing several sizes is available if any is.
+  let out = false;
+  for (const v of says) {
+    const t = v.toLowerCase().replace(/[\s_-]/g, "");
+    if (/outofstock|soldout|discontinued|oos/.test(t)) out = true;
+    else if (/instock|preorder|limitedavailability|available/.test(t)) return true;
+  }
+  return out ? false : undefined;
 }
 
 /** The page's main picture as an https address: Open Graph first, then the Product's own. Never fetched here, only passed on. */

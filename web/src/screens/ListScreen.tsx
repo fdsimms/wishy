@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { categoryLabel, type Claim, type Comment, type Item, type ListView, type OffListGift, type Person, type SavedIdea, type ShoppingGift } from "../../../shared/types.ts";
+import { PriceCheckButton } from "../PriceCheckButton.tsx";
 import { ApiError, api, errorText, useLastAnswer } from "../api.ts";
 import { ListSkeleton } from "../skeletons.tsx";
 import { Avatar, Bow, Icon, Nothing, PriorityBadge, Thumb, SlowNote, TopBar, confetti, useTitle, filledIn, joinNames, longDate, money, stepLabel, stepOf, useMe, useToast, ViewSelect } from "../ui.tsx";
@@ -753,6 +754,7 @@ function ItemBody({ item: it, showPriority, showCategory, secret, occasion, onOp
             ))}
           </div>
         )}
+        {it.links.length > 0 && !onOpen && <PriceCheckButton itemId={it.id} priceCents={it.priceCents} secret={hide} />}
         {it.links.length === 0 && !onOpen && (
           <div className={hide ? `links ${hide}` : "links"}>
             <a className="search" href={`https://www.google.com/search?q=${encodeURIComponent(it.title)}`} target="_blank" rel="noopener noreferrer">

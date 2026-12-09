@@ -14,7 +14,7 @@ import { currentSeason } from "./seasons.ts";
 import { cancelDraw, drawsOf, runDraw } from "./draws.ts";
 import { OAuthError, checkAuthorize, connectionsOf, denyRedirect, disconnect, issueCode } from "./oauth.ts";
 import { mountConnect } from "./connect.ts";
-import type { Me, ShoppingView } from "../../shared/types.ts";
+import type { Me, PriceCheck, ShoppingView } from "../../shared/types.ts";
 
 export interface Config {
   /** Where the web app lives, e.g. https://frankiesimms.com/wishy/ (links in emails point here). */
@@ -300,6 +300,16 @@ export function createApp(db: DB, mailer: Mailer, config: Config) {
   });
 
   app.post("/api/preview", async (c) => c.json(await fetchPreview(String((await body(c)).url ?? ""))));
+  // "Check price now" on a wish: what its link says today. Changes nothing, and any link the person can already see.
+  app.post("/api/items/:id/check", async (c) => {
+    const url = act.checkableLink(db, me(c).id, c.req.param("id"));
+    try {
+      const p = await fetchPreview(url);
+      return c.json({ priceCents: p.priceCents, ...(p.available === undefined ? {} : { available: p.available }) } satisfies PriceCheck);
+    } catch {
+      throw new HttpError(400, "Couldn't read the store's page. Some stores block this, so open the link to check.");
+    }
+  });
   app.get("/api/people", (c) => c.json(peopleOf(db, me(c).id)));
 
   // ===== lists =====
