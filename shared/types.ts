@@ -333,6 +333,14 @@ export interface LinkPreview {
   priceCents: number | null;
   /** The page's main picture, an https address, or null. */
   image: string | null;
+  /** Whether the store says it's in stock. Absent when the page doesn't say. */
+  available?: boolean;
+}
+
+/** What "Check price now" finds on an item's link, without changing the item. */
+export interface PriceCheck {
+  priceCents: number | null;
+  available?: boolean;
 }
 
 export interface Group {

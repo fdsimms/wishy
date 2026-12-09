@@ -1,0 +1,63 @@
+import { useSyncExternalStore } from "react";
+
+// What the app last saw from the server, kept on this device so Wishy still opens with no signal (in a
+// store, say). Only answers to reads are kept, never anything you changed, and a screen that needs the
+// server still says it couldn't reach it. It's emptied when someone signs in or out and when an account
+// is deleted, the same moments api.ts empties its in-memory copy, so one person's gifts are never left
+// for the next person on a shared phone or tablet.
+
+const PREFIX = "wishy-seen:";
+/** An answer older than this isn't shown: a month-old list is more likely to mislead than help. */
+const MAX_AGE_MS = 30 * 86400_000;
+/** Longest answer kept, so one huge list can't fill the browser's storage. */
+const MAX_CHARS = 400_000;
+
+export function saveAnswer(path: string, json: unknown, now = Date.now()) {
+  try {
+    const text = JSON.stringify({ at: now, json });
+    if (text.length <= MAX_CHARS) localStorage.setItem(PREFIX + path, text);
+  } catch {
+    // Storage full or switched off: the app just works as it did before.
+  }
+}
+
+export function savedAnswer<T>(path: string, now = Date.now()): T | undefined {
+  try {
+    const text = localStorage.getItem(PREFIX + path);
+    if (!text) return undefined;
+    const { at, json } = JSON.parse(text) as { at: number; json: T };
+    return now - at <= MAX_AGE_MS ? json : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+export function forgetSavedAnswers() {
+  try {
+    for (let i = localStorage.length - 1; i >= 0; i--) {
+      const key = localStorage.key(i);
+      if (key?.startsWith(PREFIX)) localStorage.removeItem(key);
+    }
+  } catch {
+    // Nothing to forget if storage isn't available.
+  }
+}
+
+// Whether the screen is showing saved answers because the server couldn't be reached.
+let offline = false;
+const listeners = new Set<() => void>();
+export function setOffline(on: boolean) {
+  if (offline === on) return;
+  offline = on;
+  listeners.forEach((l) => l());
+}
+export const useOffline = () =>
+  useSyncExternalStore(
+    (l) => {
+      listeners.add(l);
+      return () => {
+        listeners.delete(l);
+      };
+    },
+    () => offline,
+  );
