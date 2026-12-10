@@ -1,4 +1,4 @@
-import webpush from "web-push";
+import { sendNotification } from "web-push";
 import type { DB } from "./db.ts";
 import { newId } from "./db.ts";
 import { HttpError } from "./errors.ts";
@@ -36,7 +36,7 @@ export class WebPushSender implements PushSender {
   }
   async send(sub: { endpoint: string; p256dh: string; auth: string }, push: Push): Promise<boolean> {
     try {
-      await webpush.sendNotification({ endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } }, JSON.stringify(push), {
+      await sendNotification({ endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } }, JSON.stringify(push), {
         vapidDetails: { subject: this.subject, publicKey: this.publicKey, privateKey: this.privateKey },
         TTL: 24 * 3600,
         timeout: 10_000,
