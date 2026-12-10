@@ -25,7 +25,7 @@ export function ListAvailability({ list, title = true }: { list: { title: string
       {/* Your own budget for them, so only on the tiles of people you've set one for. */}
       {budgetCents != null && (
         <span className={spentCents > budgetCents ? "sub removed" : "sub"}>
-          {spentCents > budgetCents ? `${money(spentCents - budgetCents)} over budget` : `${money(budgetCents - spentCents) || "$0"} left to spend`}
+          {money(spentCents) || "$0"} of {money(budgetCents)} spent
         </span>
       )}
     </>
