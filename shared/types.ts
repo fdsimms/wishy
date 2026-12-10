@@ -280,6 +280,10 @@ export interface HomeView {
     keeper: boolean;
     /** How many gifts you're giving from this list. */
     myGifts: number;
+    /** Your own budget for this list's person, null for none (and for a list from an earlier Christmas). Only you see it. */
+    budgetCents: number | null;
+    /** What this Christmas's gifts for this person come to, your share only. */
+    spentCents: number;
   }[];
   shopping: { gifts: number; people: number; notBought: number; saved: number };
   /** Lists someone has been keeping for you, waiting for you to take them over. */

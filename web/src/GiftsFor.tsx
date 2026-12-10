@@ -1,15 +1,9 @@
 import { useState, type ReactNode } from "react";
 import type { Budget, Person, ShoppingGift } from "../../shared/types.ts";
+import { shareOn } from "../../shared/shares.ts";
 import { api, errorText } from "./api.ts";
 import { GiftRow, type GiftRun } from "./GiftRow.tsx";
 import { PriceInput, dollars, money, parsePrice, useToast } from "./ui.tsx";
-
-/** Your share of a gift, counted against this person: a gift for two people counts half on each, the first getting the odd cent. */
-export function shareOn(g: ShoppingGift, personId: string): number {
-  if (g.myShareCents == null) return 0;
-  if (!g.alsoFor) return g.myShareCents;
-  return g.for.id === personId ? Math.ceil(g.myShareCents / 2) : Math.floor(g.myShareCents / 2);
-}
 
 export const isWrapped = (g: ShoppingGift) => g.status === "bought" && g.stage === "wrapped";
 
