@@ -23,6 +23,7 @@
   --pine-hover: #174a34;
   --pine-ink: #ffffff;
   --berry: #a8283b;
+  --warn: #8a6100;
   --green: #1d6b3f;
   --ribbon: #b8323f;
   --ribbon-dark: #8f2230;
@@ -63,7 +64,7 @@
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     --bg: #131614; --surface: #1b1f1c; --surface-2: #242925; --ink: #e9eeea; --muted: #a4aea7; --line: #2f3631; --line-strong: #4a534c;
-    --pine: #4aa77a; --pine-hover: #5bb98b; --pine-ink: #05140c; --berry: #ef6b7d; --green: #7fd8a0;
+    --pine: #4aa77a; --pine-hover: #5bb98b; --pine-ink: #05140c; --berry: #ef6b7d; --warn: #f0c14b; --green: #7fd8a0;
     --ribbon: #e0525e; --ribbon-dark: #b23a46; --paper: #231a1c; --hero: #2d352f; --stripe-a: #c23a4f; --stripe-b: #131614;
     --scrim: rgba(0, 0, 0, 0.6); --float: 0 12px 32px -12px rgba(0, 0, 0, 0.8);
     --select-chev: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23a4aea7' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
@@ -72,7 +73,7 @@
 }
 :root[data-theme="dark"] {
   --bg: #131614; --surface: #1b1f1c; --surface-2: #242925; --ink: #e9eeea; --muted: #a4aea7; --line: #2f3631; --line-strong: #4a534c;
-  --pine: #4aa77a; --pine-hover: #5bb98b; --pine-ink: #05140c; --berry: #ef6b7d; --green: #7fd8a0;
+  --pine: #4aa77a; --pine-hover: #5bb98b; --pine-ink: #05140c; --berry: #ef6b7d; --warn: #f0c14b; --green: #7fd8a0;
   --ribbon: #e0525e; --ribbon-dark: #b23a46; --paper: #231a1c; --hero: #2d352f; --stripe-a: #c23a4f; --stripe-b: #131614;
   --scrim: rgba(0, 0, 0, 0.6); --float: 0 12px 32px -12px rgba(0, 0, 0, 0.8);
   --select-chev: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23a4aea7' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
@@ -200,6 +201,7 @@ button, input, select, textarea { overflow-wrap: normal; }
 .tilehead h3 { min-width: 0; }
 .tile .sub { color: var(--muted); font-size: var(--fs-sm); line-height: 1.35; }
 .tile .bar { margin-top: var(--s-1); }
+.tile .sub.over { color: var(--warn); font-weight: 600; }
 .tile .badge { margin: var(--s-2) 0 0; }
 .tile .badge + .badge { margin-top: var(--s-1); }
 /* Tiles say what state a list is in. A list with nothing on it is the quietest thing on the page
