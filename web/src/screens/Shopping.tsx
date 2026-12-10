@@ -1,7 +1,8 @@
 import { useCollapsed } from "../collapse.ts";
 import { useEffect, useRef, useState } from "react";
 import type { Budget, Person, SavedIdea, ShoppingGift, ShoppingView } from "../../../shared/types.ts";
-import { BudgetForm, GiftsFor, isWrapped, shareOn } from "../GiftsFor.tsx";
+import { BudgetForm, GiftsFor, isWrapped } from "../GiftsFor.tsx";
+import { shareOn } from "../../../shared/shares.ts";
 import { SavedIdeaRow } from "../IdeaRows.tsx";
 import { SavedIdeaSheet } from "../sheets/SavedIdeaSheet.tsx";
 import { ShoppingSkeleton } from "../skeletons.tsx";

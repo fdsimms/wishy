@@ -1,3 +1,5 @@
+import { money } from "./ui.tsx";
+
 // What a shared list's card says about it: the list's name, then how much is still available, then the bar.
 // Each is its own line, so a long name or a longer count never wraps in the middle of a sentence.
 // Home and the lists kept for someone else show the same thing, so they share this. The name is left
@@ -6,8 +8,8 @@
 /** "3 of 5 wishes available". Says what is being counted, and is no longer than "3 of 5 still available" was, so a tile still keeps it on one line. */
 export const availableText = (available: number, total: number) => `${available} of ${total} ${total === 1 ? "wish" : "wishes"} available`;
 
-export function ListAvailability({ list, title = true }: { list: { title: string; itemCount: number; availableCount: number }; title?: boolean }) {
-  const { itemCount, availableCount } = list;
+export function ListAvailability({ list, title = true }: { list: { title: string; itemCount: number; availableCount: number; budgetCents?: number | null; spentCents?: number }; title?: boolean }) {
+  const { itemCount, availableCount, budgetCents, spentCents = 0 } = list;
   return (
     <>
       {title && <span className="sub">{list.title}</span>}
@@ -19,6 +21,12 @@ export function ListAvailability({ list, title = true }: { list: { title: string
         <div className="bar" role="img" aria-label={availableText(availableCount, itemCount)}>
           <i style={{ width: `${(availableCount / itemCount) * 100}%` }} />
         </div>
+      )}
+      {/* Your own budget for them, so only on the tiles of people you've set one for. */}
+      {budgetCents != null && (
+        <span className={spentCents > budgetCents ? "sub over" : "sub"}>
+          {money(spentCents) || "$0"} of {money(budgetCents)} spent
+        </span>
       )}
     </>
   );

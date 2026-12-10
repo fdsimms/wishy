@@ -302,6 +302,18 @@ describe("your gifts on the list itself", () => {
     expect(home.shared.find((l: { id: string }) => l.id === t.listId).myGifts).toBe(2);
   });
 
+  it("puts your budget and what you've spent on the list's tile on Home, only for you", async () => {
+    const t = await family();
+    await t.mum.call("POST", `/api/lists/${t.listId}/offlist`, { title: "Pottery class", priceCents: 8000 });
+    const tile = async (who: typeof t.mum) => (await who.call("GET", "/api/home")).json.shared.find((l: { id: string }) => l.id === t.listId);
+    // No budget set: the tile has nothing to say about one.
+    expect(await tile(t.mum)).toMatchObject({ budgetCents: null, spentCents: 8000 });
+    await t.mum.call("PUT", `/api/budgets/${t.frankie.id}`, { cents: 15000 });
+    expect(await tile(t.mum)).toMatchObject({ budgetCents: 15000, spentCents: 8000 });
+    // Dad never sees Mum's budget, or what she spent.
+    expect(await tile(t.dad)).toMatchObject({ budgetCents: null, spentCents: 0 });
+  });
+
   it("never gives the owner a list of gifts or a budget on their own list", async () => {
     const t = await family();
     await t.mum.call("POST", `/api/items/${t.itemId}/claim`);

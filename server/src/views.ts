@@ -1,5 +1,6 @@
 import type { DB } from "./db.ts";
 import { currentSeason, listSeason } from "./seasons.ts";
+import { shareOn } from "../../shared/shares.ts";
 import { asPronouns, type Pronouns } from "../../shared/pronouns.ts";
 import { ABOUT_FIELDS, type About, type Partner, type BuyingStatus, type Budget, type Claim, type Comment, type Group, type HomeView, type Idea, type Item, type Link, type ListView, type OffListGift, type Occasion, type Person, type Priority, type SavedIdea, type ShoppingGift, type Stage, type How, type ClaimStatus, type MaybeCategory } from "../../shared/types.ts";
 
@@ -427,8 +428,12 @@ export function homeView(db: DB, userId: string, today: string, ymdOf: (d: Date)
        WHERE v.user_id = ? ORDER BY l.created_at DESC, l.rowid DESC`,
     )
     .all(userId) as { id: string; title: string; owner_id: string; reveal_on: string | null; created_at: string }[];
+  // Only this Christmas's: gifts given in earlier years are done.
+  const gifts = shoppingView(db, userId, ymdOf).filter((g) => g.season >= currentSeason(today));
+  const budgets = budgetsOf(db, userId);
   const shared = sharedRows.map((l) => {
     const keeper = isKeeper(db, l.owner_id, userId);
+    const season = listSeason(l.reveal_on, ymdOf(new Date(l.created_at)));
     const items = db
       .prepare("SELECT id, qty, open_ended, list_id, also_list_id, was_also_list_id FROM items WHERE (list_id = ? OR also_list_id = ?) AND removed_at IS NULL AND draft = 0 AND (restricted = 0 OR ? OR id IN (SELECT item_id FROM item_audience WHERE user_id = ?))")
       .all(l.id, l.id, keeper ? 1 : 0, userId) as {
@@ -454,7 +459,7 @@ export function homeView(db: DB, userId: string, today: string, ymdOf: (d: Date)
       itemCount: items.length,
       availableCount,
       newComments,
-      season: listSeason(l.reveal_on, ymdOf(new Date(l.created_at))),
+      season,
       groups: sharedGroupNames(db, userId, l.owner_id),
       done: buyingOf(db, l.id, userId).done,
       keeper,
@@ -466,11 +471,12 @@ export function homeView(db: DB, userId: string, today: string, ymdOf: (d: Date)
           )
           .get(userId, l.id, l.id, l.id) as { n: number }
       ).n,
+      // A budget is per person, so it only means something on this Christmas's list.
+      budgetCents: season >= currentSeason(today) ? (budgets.find((b) => b.for.id === l.owner_id)?.cents ?? null) : null,
+      spentCents: gifts.reduce((n, g) => n + shareOn(g, l.owner_id), 0),
     };
   });
 
-  // Only this Christmas's: gifts given in earlier years are done.
-  const gifts = shoppingView(db, userId, ymdOf).filter((g) => g.season >= currentSeason(today));
   return {
     mine,
     shared,
