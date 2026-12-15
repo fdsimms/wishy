@@ -1167,6 +1167,13 @@ interface OwnedList {
 }
 
 /** A person's lists, newest first, each with the Christmas it's for. `ymdOf` turns a moment into the app's local date. */
+/** The person's own list for this Christmas, when they have exactly one (the tab bar's "My list"). */
+export function currentListOf(db: DB, userId: string, today: string, ymdOf: (d: Date) => string): string | undefined {
+  const season = currentSeason(today);
+  const lists = listsWithSeasons(db, userId, ymdOf).filter((l) => l.season === season);
+  return lists.length === 1 ? lists[0].id : undefined;
+}
+
 function listsWithSeasons(db: DB, userId: string, ymdOf: (d: Date) => string): OwnedList[] {
   const rows = db.prepare("SELECT id, title, reveal_on, created_at FROM lists WHERE owner_id = ? ORDER BY created_at DESC, rowid DESC").all(userId) as Omit<OwnedList, "season">[];
   return rows.map((l) => ({ ...l, season: listSeason(l.reveal_on, ymdOf(new Date(l.created_at))) }));

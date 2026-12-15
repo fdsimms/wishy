@@ -177,6 +177,8 @@ export function createApp(db: DB, mailer: Mailer, config: Config) {
   app.get("/api/me", (c) => {
     const u = me(c);
     const out: Me = { id: u.id, email: u.email, name: u.name || u.suggested_name || u.email.split("@")[0], named: !!u.name, suggestedName: u.suggested_name ?? undefined, tourSeen: !!u.tour_seen_at, reminders: u.reminders !== 0 };
+    const myList = act.currentListOf(db, u.id, today(), ymdOf);
+    if (myList) out.myList = myList;
     return c.json(out);
   });
 

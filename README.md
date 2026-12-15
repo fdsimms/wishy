@@ -140,6 +140,11 @@ Christmas wishlists for family and friends, at [frankiesimms.com/wishy](https://
   who gave it, with a box to tick once you've said thank you. Only you see it.
 - Your shopping: everything you're getting for everyone, what it all comes to, your share of each price, whether each
   gift is ordered, arrived or wrapped, and a budget per person that only you see.
+- Get around with the tab bar: Home, My list (your own list for this Christmas; Home when you have several) and
+  Shopping. It's at the bottom of a phone's screen and in the top bar on a wider one (`web/src/TabBar.tsx`).
+- Add a store's link from another app. On Android, Wishy is in the Share menu once it's on the home screen. An iPhone
+  doesn't offer that to web apps, so your list has "Add a copied link": copy the link (Share, then Copy), open Wishy,
+  tap it, and Add something opens with the link and fills in the name and price (`web/src/CopiedLinkButton.tsx`).
 - Settle up a gift you split. Once it's bought, each of you says what you put in (the gift's Details, "What you put
   in"), and the gift's total is what you all said. Everyone's share is an equal part of that, so "Settling up" on Your
   shopping says who owes whom ("Sam owes you $15"), and either of you taps "Mark as paid back". Only the people
