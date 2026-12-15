@@ -9,6 +9,7 @@ import { type Mailer, drawEmail, accountDeletedEmail, groupInviteEmail, inviteEm
 import * as auth from "./auth.ts";
 import * as act from "./actions.ts";
 import { aboutsFor, alsoListsOf, giftableList, getList, canView, budgetsOf, groupsOf, homeView, listView, partnerOf, peopleOf, person, pronounsOf, savedIdeasOf, shoppingView, todayIn } from "./views.ts";
+import { owedOf, settleUp } from "./settle.ts";
 import { fetchPreview } from "./preview.ts";
 import { MAX_PICTURE_BYTES, addPicture, pictureFor } from "./pictures.ts";
 import { currentSeason } from "./seasons.ts";
@@ -218,8 +219,13 @@ export function createApp(db: DB, mailer: Mailer, config: Config) {
     // This Christmas's gifts, and what you gave in earlier years, kept apart.
     const season = currentSeason(today());
     const all = shoppingView(db, me(c).id, ymdOf);
-    const out: ShoppingView = { gifts: all.filter((g) => g.season >= season), past: all.filter((g) => g.season < season).sort((a, b) => b.season - a.season), budgets: budgetsOf(db, me(c).id), saved: savedIdeasOf(db, me(c).id), about: aboutsFor(db, me(c).id) };
+    const out: ShoppingView = { gifts: all.filter((g) => g.season >= season), past: all.filter((g) => g.season < season).sort((a, b) => b.season - a.season), budgets: budgetsOf(db, me(c).id), saved: savedIdeasOf(db, me(c).id), about: aboutsFor(db, me(c).id), owed: owedOf(db, me(c).id) };
     return c.json(out);
+  });
+  // "Mark as paid back" on Your shopping: whatever is owed between you and this person is settled.
+  app.post("/api/settle/:personId", (c) => {
+    settleUp(db, me(c).id, c.req.param("personId"), now());
+    return c.json(owedOf(db, me(c).id));
   });
   app.put("/api/budgets/:personId", async (c) => {
     act.setBudget(db, me(c).id, c.req.param("personId"), await body(c));

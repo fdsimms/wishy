@@ -321,6 +321,8 @@ export interface ShoppingGift {
   paidCents: number | null;
   /** The price split evenly between everyone splitting it. */
   myShareCents: number | null;
+  /** For a gift you're splitting: what each of you said you put in (null: hasn't said), you included. Absent otherwise. */
+  putIn?: { person: Person; cents: number | null }[];
   with: Person[];
   status: ClaimStatus;
   stage: Stage | null;
@@ -412,6 +414,14 @@ export interface ShoppingView {
   saved: SavedIdea[];
   /** Sizes and likes of the people you know, by their id. Only people who've said something. */
   about: Record<string, About>;
+  /** Settling up the gifts you split: who owes you and whom you owe. */
+  owed: Owed[];
+}
+
+/** Money between you and someone you split gifts with. cents > 0: they owe you; cents < 0: you owe them. */
+export interface Owed {
+  person: Person;
+  cents: number;
 }
 
 export interface ApiError {

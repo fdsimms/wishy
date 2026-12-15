@@ -1,4 +1,5 @@
 import type { DB } from "./db.ts";
+import { putInOf } from "./settle.ts";
 import { currentSeason, listSeason } from "./seasons.ts";
 import { recipientsOf, shareOn } from "../../shared/shares.ts";
 import { asPronouns, type Pronouns } from "../../shared/pronouns.ts";
@@ -121,7 +122,7 @@ export function person(db: DB, id: string): Person {
   return { id: row.id, name: displayName(row) };
 }
 
-function giversOf(db: DB, claimId: string): Person[] {
+export function giversOf(db: DB, claimId: string): Person[] {
   const rows = db
     .prepare("SELECT u.id, COALESCE(u.name, u.suggested_name) AS name, u.email FROM claim_givers g JOIN users u ON u.id = g.user_id WHERE g.claim_id = ? ORDER BY name")
     .all(claimId) as { id: string; name: string | null; email: string }[];
@@ -588,6 +589,7 @@ export function shoppingView(db: DB, userId: string, ymdOf: (d: Date) => string)
       listPriceCents: r.price_cents,
       paidCents: r.paid_cents,
       myShareCents: total == null ? null : Math.round(total / Math.max(1, givers.length)),
+      ...(givers.length > 1 ? { putIn: putInOf(db, r.id) } : {}),
       with: givers.filter((g) => g.id !== userId),
       status: r.status,
       stage: r.stage,

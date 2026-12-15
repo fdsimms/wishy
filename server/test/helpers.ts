@@ -11,6 +11,14 @@ import { createSession, createUser } from "../src/auth.ts";
 export const UNDO_GIFTS_FOR_MANY =
   "DROP TABLE claim_also; ALTER TABLE claims DROP COLUMN private; ALTER TABLE claims ADD COLUMN also_list_id TEXT REFERENCES lists(id) ON DELETE SET NULL; CREATE INDEX claims_also_list ON claims(also_list_id);";
 
+/**
+ * Undoes every migration after the one for gifts for any number of people, newest first, so a test that runs
+ * older migrations again starts from a database that hasn't run them. AFTER_GIFTS_FOR_MANY is how many there are:
+ * add a new migration's undo here, and count it, and every such test keeps working.
+ */
+export const UNDO_AFTER_GIFTS_FOR_MANY = "DROP TABLE settlements; DROP TABLE claim_put_in;";
+export const AFTER_GIFTS_FOR_MANY = 1;
+
 export const WEB = "https://frankiesimms.com/wishy/";
 export const ORIGIN = "https://frankiesimms.com";
 export const API = "https://wishy-api.frankiesimms.com";

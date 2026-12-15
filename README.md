@@ -135,6 +135,10 @@ Christmas wishlists for family and friends, at [frankiesimms.com/wishy](https://
   who gave it, with a box to tick once you've said thank you. Only you see it.
 - Your shopping: everything you're getting for everyone, what it all comes to, your share of each price, whether each
   gift is ordered, arrived or wrapped, and a budget per person that only you see.
+- Settle up a gift you split. Once it's bought, each of you says what you put in (the gift's Details, "What you put
+  in"), and the gift's total is what you all said. Everyone's share is an equal part of that, so "Settling up" on Your
+  shopping says who owes whom ("Sam owes you $15"), and either of you taps "Mark as paid back". Only the people
+  splitting a gift see any of it. (`server/src/settle.ts`, `server/test/settle.test.ts`.)
 - Everyone has a list for the current Christmas without making one: a blank "Christmas 2026" that
   reveals on December 26 appears the first time they open the app. On December 26 it rolls over to
   "Christmas 2027" by itself, with the same people and whatever nobody got them, even for people who

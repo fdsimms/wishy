@@ -180,6 +180,25 @@ describe("what everyone else sees", () => {
     expect(JSON.stringify((await t.frankie.call("GET", `/api/lists/${t.listId}`)).json)).not.toContain("made");
   });
 
+  it("shows what each person put into a split gift, and who owes whom, only to the people giving it", async () => {
+    const t = await giftEverything();
+    const claimId = (await t.mum.call("GET", `/api/lists/${t.listId}`)).json.items[0].claims[0].id;
+    await t.mum.call("PATCH", `/api/claims/${claimId}`, { status: "bought", putInCents: 3333 });
+    const grandma = t.person("Grandma");
+    await t.frankie.call("POST", `/api/lists/${t.listId}/invite`, { email: "grandma@example.com" });
+    for (const when of [new Date(2026, 11, 20, 9), new Date(2026, 11, 27, 9)]) {
+      t.clock.now = when;
+      for (const who of [t.frankie, grandma]) {
+        for (const path of [`/api/lists/${t.listId}`, "/api/home", "/api/shopping"]) {
+          const { json } = await who.call("GET", path);
+          expect(JSON.stringify(json), `${who.name} ${path}`).not.toMatch(/3333|1667|1666|putIn/);
+        }
+        expect((await who.call("GET", "/api/shopping")).json.owed).toEqual([]);
+      }
+    }
+    expect((await t.dad.call("GET", "/api/shopping")).json.owed).toEqual([{ person: { id: t.mum.id, name: "Mum" }, cents: -1667 }]);
+  });
+
   it("shows a gift's tracking number only to the people giving it", async () => {
     const t = await giftEverything();
     const numbers = async (who: typeof t.mum) => (await who.call("GET", `/api/lists/${t.listId}`)).json.items[0].claims.map((c: { tracking: string }) => c.tracking);

@@ -3,7 +3,7 @@ import { DatabaseSync } from "node:sqlite";
 import { rmSync } from "node:fs";
 import { openDb } from "../src/db.ts";
 import { withoutTracking } from "../src/tracking.ts";
-import { UNDO_GIFTS_FOR_MANY, family } from "./helpers.ts";
+import { AFTER_GIFTS_FOR_MANY, UNDO_AFTER_GIFTS_FOR_MANY, UNDO_GIFTS_FOR_MANY, family } from "./helpers.ts";
 
 describe("taking the tracking out of a link", () => {
   it("cuts Amazon's down to the product, keeping which size or color", () => {
@@ -45,9 +45,10 @@ describe("taking the tracking out of a link", () => {
     const path = `${process.env.TMPDIR ?? "/tmp"}/wishy-tracking-${process.pid}.db`;
     t.db.exec(`VACUUM INTO '${path}'`);
     const old = new DatabaseSync(path);
+    old.exec(UNDO_AFTER_GIFTS_FOR_MANY);
     old.exec(UNDO_GIFTS_FOR_MANY);
     old.exec("ALTER TABLE users DROP COLUMN pronouns; ALTER TABLE ideas DROP COLUMN price_cents; ALTER TABLE ideas DROP COLUMN note; ALTER TABLE claims DROP COLUMN how; DROP TABLE push_subscriptions;");
-    old.exec(`PRAGMA user_version = ${user_version - 6}`);
+    old.exec(`PRAGMA user_version = ${user_version - 6 - AFTER_GIFTS_FOR_MANY}`);
     old.close();
     const again = openDb(path);
     const row = again.prepare("SELECT links FROM items WHERE id = ?").get(t.itemId) as { links: string };
