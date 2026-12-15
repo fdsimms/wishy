@@ -2,7 +2,7 @@ import { type DB, newId, tx } from "./db.ts";
 import { HttpError } from "./errors.ts";
 import { withoutTracking } from "./tracking.ts";
 import { PICTURE_PATH } from "./pictures.ts";
-import { type ListRow, canEdit, canView, getList, giftableList, isKeeper, ANY_OCCASION, itemSeesGifts, itemVisibleTo, occasionsOf, ownGiftHidden, seesGifts, partnerOf, peopleOf, person, pickSeesGifts, takenQty } from "./views.ts";
+import { type ListRow, alsoListsOf, canEdit, canView, getList, giftableList, isKeeper, ANY_OCCASION, itemSeesGifts, itemVisibleTo, occasionsOf, ownGiftHidden, seesGifts, partnerOf, peopleOf, person, pickSeesGifts, takenQty } from "./views.ts";
 import { announceItem } from "./watching.ts";
 import { currentSeason, listSeason, revealOnForSeason, seasonRevealOn, seasonTitle, titleForSeason } from "./seasons.ts";
 import { asPronouns } from "../../shared/pronouns.ts";
@@ -132,18 +132,17 @@ function itemRow(db: DB, itemId: string): ItemRow {
 interface ClaimRow {
   id: string;
   list_id: string;
-  /** The other list a gift for two people, or an item on two lists, is also for. */
-  also_list_id: string | null;
+  /** The other lists a gift for several people, or an item on two lists, is also for (alsoListsOf). */
+  also: string[];
   item_id: string | null;
   status: ClaimStatus;
+  private: number;
 }
 
 function claimRow(db: DB, claimId: string): ClaimRow {
-  const c = db
-    .prepare("SELECT c.id, c.list_id, COALESCE(c.also_list_id, i.also_list_id) AS also_list_id, c.item_id, c.status FROM claims c LEFT JOIN items i ON i.id = c.item_id WHERE c.id = ?")
-    .get(claimId) as ClaimRow | undefined;
+  const c = db.prepare("SELECT id, list_id, item_id, status, private FROM claims WHERE id = ?").get(claimId) as Omit<ClaimRow, "also"> | undefined;
   if (!c) throw new HttpError(404, "That gift isn't there anymore. Someone may have just removed it.");
-  return c;
+  return { ...c, also: alsoListsOf(db, claimId) };
 }
 
 const isGiver = (db: DB, claimId: string, userId: string) => !!db.prepare("SELECT 1 FROM claim_givers WHERE claim_id = ? AND user_id = ?").get(claimId, userId);
@@ -691,8 +690,9 @@ export function setBuying(db: DB, userId: string, listId: string, body: Record<s
 
 export function joinClaim(db: DB, userId: string, claimId: string) {
   const c = claimRow(db, claimId);
-  const list = giftingListOf(db, [c.list_id, c.also_list_id], userId);
-  if (c.item_id && !itemVisibleTo(db, c.item_id, userId, list.owner_id)) throw new HttpError(404, "That gift isn't there anymore. Someone may have just removed it.");
+  const list = giftingListOf(db, [c.list_id, ...c.also], userId);
+  // A gift its givers keep to themselves isn't there for anyone else, so nobody can join it.
+  if ((c.item_id && !itemVisibleTo(db, c.item_id, userId, list.owner_id)) || (c.private && !isGiver(db, claimId, userId))) throw new HttpError(404, "That gift isn't there anymore. Someone may have just removed it.");
   if (isGiver(db, claimId, userId)) throw new HttpError(409, "You're already splitting this.");
   db.prepare("INSERT INTO claim_givers (claim_id, user_id) VALUES (?, ?)").run(claimId, userId);
 }
@@ -741,7 +741,11 @@ export function updateClaim(db: DB, userId: string, claimId: string, body: Recor
     if (tracking && status === "getting") throw new HttpError(400, "Mark it as bought before adding a tracking number.");
   }
   if (status === "getting" || how !== "online") tracking = "";
-  db.prepare("UPDATE claims SET status = ?, stage = ?, how = ?, paid_cents = ?, tracking = ? WHERE id = ?").run(status, stage, how, paid, tracking, claimId);
+  // Keeping a gift to its givers ("Only me") is only for a gift not on the list: a wish's gifts have to show, or
+  // someone else would get the same thing.
+  if (body.private !== undefined && c.item_id) throw new HttpError(400, "Only a gift that isn't on the list can be kept to yourself.");
+  const priv = body.private !== undefined ? (body.private === true ? 1 : 0) : c.private;
+  db.prepare("UPDATE claims SET status = ?, stage = ?, how = ?, paid_cents = ?, tracking = ?, private = ? WHERE id = ?").run(status, stage, how, paid, tracking, priv, claimId);
   // A gift that isn't on the list has no item to take these from, so the givers can change them here.
   if (body.title !== undefined || body.note !== undefined || body.priceCents !== undefined) {
     if (c.item_id) throw new HttpError(400, "The name, note and price of a gift on the list come from the list itself.");
@@ -781,29 +785,33 @@ function cleanTracking(v: unknown): string {
   return number;
 }
 
+/**
+ * A gift that isn't on the list. A gift for several people (both Mom and Dad, or the whole family) is marked on one
+ * list and says which other lists it's also for (`alsoListIds`; `alsoListId`, a single one, is what the app sent
+ * before). `private` keeps it to its givers: nobody else giving to these people sees it.
+ */
 export function addOffList(db: DB, userId: string, listId: string, body: Record<string, unknown>, status: ClaimStatus = "bought") {
   const list = giftingList(db, listId, userId);
-  // A gift for two people (both Mom and Dad) is marked on one list and says which other list it's also for.
-  const alsoId = typeof body.alsoListId === "string" && body.alsoListId ? body.alsoListId : null;
-  if (alsoId === listId) throw new HttpError(400, "Pick someone else for the second person.");
-  const also = alsoId ? giftingList(db, alsoId, userId) : null;
-  if (also?.owner_id === list.owner_id) throw new HttpError(400, "Pick someone else for the second person.");
+  const alsoIds = [...(Array.isArray(body.alsoListIds) ? body.alsoListIds : []), body.alsoListId].filter((id): id is string => typeof id === "string" && !!id);
+  const also = [...new Set(alsoIds)].map((id) => giftingList(db, id, userId));
+  const lists = [list, ...also];
+  const owners = lists.map((l) => l.owner_id);
+  if (new Set(owners).size < owners.length) throw new HttpError(400, "Pick each person it's for only once.");
   const title = text(body.title, "What you got", 120, true);
   const how = body.how !== undefined ? oneOf<How>(body.how, HOWS, "How you're getting it") : "online";
   const others = Array.isArray(body.withUserIds) ? [...new Set(body.withUserIds.map(String))].filter((id) => id !== userId) : [];
   for (const id of others) {
-    const owners = [list.owner_id, ...(also ? [also.owner_id] : [])];
-    const sees = [listId, ...(also ? [also.id] : [])].every((l) => db.prepare("SELECT 1 FROM list_viewers WHERE list_id = ? AND user_id = ?").get(l, id));
+    const sees = lists.every((l) => db.prepare("SELECT 1 FROM list_viewers WHERE list_id = ? AND user_id = ?").get(l.id, id));
     if (owners.includes(id) || !sees) {
-      throw new HttpError(400, `You can only split a gift with people ${also ? "both these lists are" : "this list is"} shared with.`);
+      throw new HttpError(400, `You can only split a gift with people ${also.length ? "all these lists are" : "this list is"} shared with.`);
     }
   }
   return tx(db, () => {
     const id = newId();
-    db.prepare("INSERT INTO claims (id, list_id, also_list_id, title, price_cents, note, qty, status, stage, how, created_at) VALUES (?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?)").run(
+    db.prepare("INSERT INTO claims (id, list_id, private, title, price_cents, note, qty, status, stage, how, created_at) VALUES (?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?)").run(
       id,
       listId,
-      also?.id ?? null,
+      body.private === true ? 1 : 0,
       title,
       cents(body.priceCents),
       text(body.note, "The note", 300),
@@ -812,6 +820,7 @@ export function addOffList(db: DB, userId: string, listId: string, body: Record<
       how,
       now(),
     );
+    for (const l of also) db.prepare("INSERT INTO claim_also (claim_id, list_id) VALUES (?, ?)").run(id, l.id);
     for (const u of [userId, ...others]) db.prepare("INSERT INTO claim_givers (claim_id, user_id) VALUES (?, ?)").run(id, u);
     return id;
   });
@@ -1132,7 +1141,7 @@ export function getSaved(db: DB, userId: string, id: string, body: Record<string
   const listId = giftableList(db, userId, row.for_user_id);
   if (!listId) throw new HttpError(409, `${person(db, row.for_user_id).name} hasn't shared a list with you, so there's nowhere to put this gift. You can keep it as an idea.`);
   return tx(db, () => {
-    const claimId = addOffList(db, userId, listId, { title: row.title, priceCents: row.price_cents, note: row.note, alsoListId: body.alsoListId, withUserIds: body.withUserIds }, "getting");
+    const claimId = addOffList(db, userId, listId, { title: row.title, priceCents: row.price_cents, note: row.note, alsoListIds: body.alsoListIds, withUserIds: body.withUserIds, private: body.private }, "getting");
     db.prepare("DELETE FROM saved_ideas WHERE id = ? AND user_id = ?").run(id, userId);
     return claimId;
   });
@@ -1316,8 +1325,8 @@ export function setThanked(db: DB, userId: string, claimId: string, thanked: unk
     | { list_id: string; occasion_pick: string | null; occasion_id: string | null; either: number | null }
     | undefined;
   const row = c && claimRow(db, claimId);
-  // A gift for two people is thanked once, by whichever of them does it.
-  const list = c && row && [row.list_id, row.also_list_id].map((id) => (id ? getList(db, id) : undefined)).find((l) => l?.owner_id === userId);
+  // A gift for several people is thanked once, by whichever of them does it.
+  const list = c && row && [row.list_id, ...row.also].map((id) => getList(db, id)).find((l) => l?.owner_id === userId);
   // Another occasion and a day left for the giver belong to the list the item began on; the other list only has its own.
   const hosted = !!list && list.id === c?.list_id;
   const revealOn = hosted && c?.occasion_id ? (occasionsOf(db, c.list_id).find((o) => o.id === c.occasion_id)?.revealOn ?? null) : null;
@@ -1445,8 +1454,10 @@ export function acceptKept(db: DB, userId: string, personId: string, today: stri
       const room = (db.prepare("SELECT COALESCE(MAX(position) + 1, 0) AS n FROM items WHERE list_id = ?").get(t.id) as { n: number }).n;
       db.prepare("UPDATE items SET list_id = ?, position = position + ? WHERE list_id = ?").run(t.id, room, k.id);
       for (const table of ["claims", "ideas", "comments", "occasions", "item_news"]) db.prepare(`UPDATE ${table} SET list_id = ? WHERE list_id = ?`).run(t.id, k.id);
-      // A gift for two people whose second person was this list: deleting the list below would drop them from it.
-      db.prepare("UPDATE claims SET also_list_id = ? WHERE also_list_id = ?").run(t.id, k.id);
+      // A gift for several people, one of whom was this list: deleting the list below would drop them from it. A gift
+      // that was already for both lists, or that was just moved onto t, keeps the one place.
+      db.prepare("UPDATE OR IGNORE claim_also SET list_id = ? WHERE list_id = ?").run(t.id, k.id);
+      db.prepare("DELETE FROM claim_also WHERE list_id = ? AND claim_id IN (SELECT id FROM claims WHERE list_id = ?)").run(t.id, t.id);
       db.prepare("INSERT OR IGNORE INTO list_viewers (list_id, user_id, added_at) SELECT ?, user_id, added_at FROM list_viewers WHERE list_id = ?").run(t.id, k.id);
       db.prepare("INSERT OR IGNORE INTO list_reads (list_id, user_id, seen_at) SELECT ?, user_id, seen_at FROM list_reads WHERE list_id = ?").run(t.id, k.id);
       db.prepare("INSERT OR IGNORE INTO buying_status (list_id, user_id, watching_since, done_at) SELECT ?, user_id, watching_since, done_at FROM buying_status WHERE list_id = ?").run(t.id, k.id);

@@ -350,3 +350,78 @@ describe("the second owner of a shared gift, looking at the other list", () => {
     expect((await t.dad.call("GET", `/api/lists/${t.momList}`)).json.items[0].claims).toHaveLength(1);
   });
 });
+
+describe("a gift kept to its givers (Only me)", () => {
+  it("is seen by nobody else giving, and by the person it's for only from the reveal date", async () => {
+    const t = await family();
+    const made = await t.mum.call("POST", `/api/lists/${t.listId}/offlist`, { title: "Family photo book", priceCents: 6500, private: true });
+    expect(made.status).toBe(200);
+    expect(made.json.offList[0]).toMatchObject({ title: "Family photo book", private: true, mine: true });
+    expect((await t.mum.call("GET", "/api/shopping")).json.gifts[0]).toMatchObject({ title: "Family photo book", private: true });
+    // Dad gives from the same list and sees nothing of it: not the gift, not that there's something hidden.
+    const dads = (await t.dad.call("GET", `/api/lists/${t.listId}`)).json;
+    expect(JSON.stringify(dads)).not.toMatch(/Family photo book|6500/);
+    expect(dads.offList).toEqual([]);
+    // Nor can he join it by its id.
+    expect((await t.dad.call("POST", `/api/claims/${made.json.offList[0].id}/join`)).status).toBe(404);
+    expect(JSON.stringify((await t.frankie.call("GET", `/api/lists/${t.listId}`)).json)).not.toMatch(/Family photo book/);
+    t.clock.now = new Date(2026, 11, 27, 12);
+    const frankies = (await t.frankie.call("GET", `/api/lists/${t.listId}`)).json;
+    expect(frankies.offList[0]).toMatchObject({ title: "Family photo book", givers: [{ name: "Mum" }] });
+    expect(frankies.offList[0]).not.toHaveProperty("private");
+    expect((await t.dad.call("GET", `/api/lists/${t.listId}`)).json.offList).toEqual([]);
+  });
+
+  it("is seen by the people splitting it", async () => {
+    const t = await family();
+    await t.mum.call("POST", `/api/lists/${t.listId}/offlist`, { title: "Family photo book", private: true, withUserIds: [t.dad.id] });
+    expect((await t.dad.call("GET", `/api/lists/${t.listId}`)).json.offList[0]).toMatchObject({ title: "Family photo book", private: true });
+  });
+
+  it("can be kept to yourself, or shown to the others again, after it's added", async () => {
+    const t = await family();
+    const id = (await t.mum.call("POST", `/api/lists/${t.listId}/offlist`, { title: "Family photo book" })).json.offList[0].id as string;
+    expect((await t.dad.call("GET", `/api/lists/${t.listId}`)).json.offList).toHaveLength(1);
+    // Only a giver can change it.
+    expect((await t.dad.call("PATCH", `/api/claims/${id}`, { private: true })).status).toBe(403);
+    expect((await t.mum.call("PATCH", `/api/claims/${id}`, { private: true })).status).toBe(200);
+    expect((await t.dad.call("GET", `/api/lists/${t.listId}`)).json.offList).toEqual([]);
+    expect((await t.mum.call("PATCH", `/api/claims/${id}`, { private: false })).status).toBe(200);
+    expect((await t.dad.call("GET", `/api/lists/${t.listId}`)).json.offList).toHaveLength(1);
+  });
+
+  it("isn't offered for a gift on the list, which the others have to see", async () => {
+    const t = await family();
+    const claimId = (await t.mum.call("POST", `/api/items/${t.itemId}/claim`)).json.items[0].claims[0].id as string;
+    const refused = await t.mum.call("PATCH", `/api/claims/${claimId}`, { private: true });
+    expect(refused.status).toBe(400);
+    expect(refused.json.error).toBe("Only a gift that isn't on the list can be kept to yourself.");
+  });
+
+  it("is hidden from whoever looks after the list", async () => {
+    const t = await family();
+    const lily = (await t.frankie.call("POST", "/api/kept", { name: "Lily" })).json as { listId: string };
+    await t.frankie.call("POST", `/api/lists/${lily.listId}/invite`, { email: "mum@example.com" });
+    expect((await t.mum.call("POST", `/api/lists/${lily.listId}/offlist`, { title: "Rocking horse", private: true })).status).toBe(200);
+    expect(JSON.stringify((await t.frankie.call("GET", `/api/lists/${lily.listId}`)).json)).not.toMatch(/Rocking horse/);
+  });
+
+  it("for the whole family, is seen by none of them until their own reveal date, and by no other giver at all", async () => {
+    const t = setup();
+    const [mom, dad, kid, sis] = ["Mom", "Dad", "Kid", "Sis"].map((n) => t.person(n));
+    const lists: string[] = [];
+    for (const owner of [mom, dad, sis]) {
+      const id = (await owner.call("POST", "/api/lists", { title: "Christmas 2026", revealOn: "2026-12-26" })).json.id as string;
+      for (const who of ["mom", "dad", "kid", "sis"]) if (who !== owner.email.split("@")[0]) await owner.call("POST", `/api/lists/${id}/invite`, { email: `${who}@example.com` });
+      lists.push(id);
+    }
+    const [momList, dadList, sisList] = lists;
+    expect((await kid.call("POST", `/api/lists/${momList}/offlist`, { title: "Cabin weekend", alsoListIds: [dadList, sisList], private: true })).status).toBe(200);
+    for (const who of [mom, dad, sis]) for (const list of lists) expect(JSON.stringify((await who.call("GET", `/api/lists/${list}`)).json)).not.toMatch(/Cabin weekend/);
+    expect((await kid.call("GET", `/api/lists/${dadList}`)).json.offList[0]).toMatchObject({ title: "Cabin weekend", private: true, alsoFor: [{ name: "Mom" }, { name: "Sis" }] });
+    t.clock.now = new Date(2026, 11, 27, 12);
+    for (const [who, list] of [[mom, momList], [dad, dadList], [sis, sisList]] as const) {
+      expect((await who.call("GET", `/api/lists/${list}`)).json.offList[0]).toMatchObject({ title: "Cabin weekend" });
+    }
+  });
+});

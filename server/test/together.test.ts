@@ -35,15 +35,15 @@ describe("a gift for two people", () => {
     const t = await couple();
     const made = await t.kid.call("POST", `/api/lists/${t.momList}/offlist`, { title: "Spa day", priceCents: 20000, alsoListId: t.dadList });
     expect(made.status).toBe(200);
-    expect(made.json.offList[0]).toMatchObject({ title: "Spa day", alsoFor: { name: "Dad" } });
+    expect(made.json.offList[0]).toMatchObject({ title: "Spa day", alsoFor: [{ name: "Dad" }] });
 
     // The other list shows it too, naming the first one's owner.
     const fromDad = (await t.sis.call("GET", `/api/lists/${t.dadList}`)).json;
-    expect(fromDad.offList[0]).toMatchObject({ title: "Spa day", alsoFor: { name: "Mom" } });
+    expect(fromDad.offList[0]).toMatchObject({ title: "Spa day", alsoFor: [{ name: "Mom" }] });
 
     const shopping = (await t.kid.call("GET", "/api/shopping")).json;
     expect(shopping.gifts).toHaveLength(1);
-    expect(shopping.gifts[0]).toMatchObject({ title: "Spa day", for: { name: "Mom" }, alsoFor: { name: "Dad" } });
+    expect(shopping.gifts[0]).toMatchObject({ title: "Spa day", for: { name: "Mom" }, alsoFor: [{ name: "Dad" }] });
     const home = (await t.kid.call("GET", "/api/home")).json;
     expect(home.shopping).toMatchObject({ gifts: 1, people: 2 });
 
@@ -58,7 +58,7 @@ describe("a gift for two people", () => {
     t.clock.now = new Date(2026, 11, 27, 12);
     for (const [owner, list, other] of [[t.mom, t.momList, "Dad"], [t.dad, t.dadList, "Mom"]] as const) {
       const { json } = await owner.call("GET", `/api/lists/${list}`);
-      expect(json.offList[0]).toMatchObject({ title: "Spa day", alsoFor: { name: other }, priceCents: null });
+      expect(json.offList[0]).toMatchObject({ title: "Spa day", alsoFor: [{ name: other }], priceCents: null });
     }
   });
 
@@ -98,6 +98,75 @@ describe("a gift for two people", () => {
     await t.dad.call("DELETE", `/api/lists/${t.dadList}`);
     expect((await t.kid.call("GET", "/api/shopping")).json.gifts[0]).toMatchObject({ title: "Spa day", for: { name: "Mom" } });
     expect((await t.kid.call("GET", "/api/shopping")).json.gifts[0]).not.toHaveProperty("alsoFor");
+  });
+});
+
+describe("a gift for the whole family", () => {
+  /** The couple, plus Grandma, whose list Kid and Sis give from too. Mom shares her list with everyone. */
+  async function threeOf() {
+    const t = await couple();
+    const grandma = t.person("Grandma");
+    const grandmaList = (await grandma.call("POST", "/api/lists", { title: "Christmas 2026", revealOn: "2026-12-26" })).json.id as string;
+    for (const who of ["kid", "sis"]) await grandma.call("POST", `/api/lists/${grandmaList}/invite`, { email: `${who}@example.com` });
+    await t.mom.call("POST", `/api/lists/${t.momList}/invite`, { email: "grandma@example.com" });
+    return { ...t, grandma, grandmaList };
+  }
+
+  it("is for everyone picked, shows on each of their lists, and stays hidden from each of them until their reveal date", async () => {
+    const t = await threeOf();
+    const made = await t.kid.call("POST", `/api/lists/${t.momList}/offlist`, { title: "Cabin weekend", priceCents: 30001, alsoListIds: [t.dadList, t.grandmaList] });
+    expect(made.status).toBe(200);
+    expect(made.json.offList[0]).toMatchObject({ title: "Cabin weekend", alsoFor: [{ name: "Dad" }, { name: "Grandma" }] });
+    // Sis sees it on every list it's for, with the others it's for named.
+    expect((await t.sis.call("GET", `/api/lists/${t.grandmaList}`)).json.offList[0]).toMatchObject({ title: "Cabin weekend", alsoFor: [{ name: "Mom" }, { name: "Dad" }] });
+
+    const shopping = (await t.kid.call("GET", "/api/shopping")).json;
+    expect(shopping.gifts).toHaveLength(1);
+    expect(shopping.gifts[0]).toMatchObject({ for: { name: "Mom" }, alsoFor: [{ name: "Dad" }, { name: "Grandma" }], myShareCents: 30001 });
+    // Home counts it once, under three people, and spends a third of it on each.
+    const home = (await t.kid.call("GET", "/api/home")).json;
+    expect(home.shopping).toMatchObject({ gifts: 1, people: 3 });
+    const spent = (id: string) => home.shared.find((l: { id: string }) => l.id === id).spentCents;
+    expect([spent(t.momList), spent(t.dadList), spent(t.grandmaList)]).toEqual([10001, 10000, 10000]);
+    expect(home.shared.find((l: { id: string }) => l.id === t.grandmaList).myGifts).toBe(1);
+
+    // None of them sees it before the reveal date, on their own list or on Mom's.
+    for (const [who, list] of [[t.mom, t.momList], [t.dad, t.dadList], [t.grandma, t.grandmaList], [t.dad, t.momList], [t.grandma, t.momList]] as const) {
+      expect(JSON.stringify((await who.call("GET", `/api/lists/${list}`)).json)).not.toMatch(/Cabin weekend|30001/);
+    }
+    t.clock.now = new Date(2026, 11, 27, 12);
+    expect((await t.grandma.call("GET", `/api/lists/${t.grandmaList}`)).json.offList[0]).toMatchObject({ title: "Cabin weekend", alsoFor: [{ name: "Mom" }, { name: "Dad" }] });
+    // Thanked once, by whichever of them does it.
+    expect((await t.grandma.call("PUT", `/api/claims/${made.json.offList[0].id}/thanked`, { thanked: true })).status).toBe(200);
+  });
+
+  it("can only be split with people who see every list it's for", async () => {
+    const t = await threeOf();
+    const ok = await t.kid.call("POST", `/api/lists/${t.momList}/offlist`, { title: "Cabin weekend", alsoListIds: [t.dadList, t.grandmaList], withUserIds: [t.sis.id] });
+    expect(ok.status).toBe(200);
+    // Grandma's list isn't shared with Dad, so Dad can't split it even if it weren't for him.
+    const extra = t.person("Cousin");
+    await t.mom.call("POST", `/api/lists/${t.momList}/invite`, { email: "cousin@example.com" });
+    await t.dad.call("POST", `/api/lists/${t.dadList}/invite`, { email: "cousin@example.com" });
+    const refused = await t.kid.call("POST", `/api/lists/${t.momList}/offlist`, { title: "Rug", alsoListIds: [t.dadList, t.grandmaList], withUserIds: [extra.id] });
+    expect(refused.status).toBe(400);
+    expect(refused.json.error).toMatch(/all these lists are shared with/);
+  });
+
+  it("refuses the same person twice", async () => {
+    const t = await threeOf();
+    const extra = (await t.dad.call("POST", "/api/lists", { title: "Another", revealOn: "2026-12-26" })).json.id as string;
+    await t.dad.call("POST", `/api/lists/${extra}/invite`, { email: "kid@example.com" });
+    const refused = await t.kid.call("POST", `/api/lists/${t.momList}/offlist`, { title: "X", alsoListIds: [t.dadList, extra] });
+    expect(refused.status).toBe(400);
+    expect(refused.json.error).toBe("Pick each person it's for only once.");
+  });
+
+  it("drops only the person whose list is deleted", async () => {
+    const t = await threeOf();
+    await t.kid.call("POST", `/api/lists/${t.momList}/offlist`, { title: "Cabin weekend", alsoListIds: [t.dadList, t.grandmaList] });
+    await t.dad.call("DELETE", `/api/lists/${t.dadList}`);
+    expect((await t.kid.call("GET", "/api/shopping")).json.gifts[0]).toMatchObject({ for: { name: "Mom" }, alsoFor: [{ name: "Grandma" }] });
   });
 });
 
@@ -167,7 +236,7 @@ describe("an item on both partners' lists", () => {
     const sis = (await t.sis.call("GET", `/api/lists/${t.momList}`)).json;
     expect(sis.items[0].claims).toHaveLength(1);
     expect((await t.sis.call("POST", `/api/items/${t.couch}/claim`)).status).toBe(409);
-    expect((await t.kid.call("GET", "/api/shopping")).json.gifts[0]).toMatchObject({ title: "Couch", for: { name: "Mom" }, alsoFor: { name: "Dad" } });
+    expect((await t.kid.call("GET", "/api/shopping")).json.gifts[0]).toMatchObject({ title: "Couch", for: { name: "Mom" }, alsoFor: [{ name: "Dad" }] });
     const home = (await t.sis.call("GET", "/api/home")).json;
     expect(home.shared.map((l: { availableCount: number }) => l.availableCount)).toEqual([0, 0]);
   });
@@ -400,7 +469,7 @@ describe("an item on both lists, when things change around it", () => {
     await t.dad.call("POST", `/api/lists/${t.dadList}/invite`, { email: "cousin@example.com" });
     expect((await cousin.call("POST", `/api/items/${t.couch}/claim`)).status).toBe(200);
     const gift = (await cousin.call("GET", "/api/shopping")).json.gifts[0];
-    expect(gift).toMatchObject({ listId: t.dadList, for: { name: "Dad" }, alsoFor: { name: "Mom" } });
+    expect(gift).toMatchObject({ listId: t.dadList, for: { name: "Dad" }, alsoFor: [{ name: "Mom" }] });
     expect((await cousin.call("GET", `/api/lists/${gift.listId}`)).status).toBe(200);
   });
 });

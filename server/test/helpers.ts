@@ -4,6 +4,13 @@ import { createApp } from "../src/app.ts";
 import { LogMailer } from "../src/mail.ts";
 import { createSession, createUser } from "../src/auth.ts";
 
+/**
+ * Undoes the migration for gifts for any number of people (claim_also, claims.private), putting claims.also_list_id
+ * back as it was, for a test that runs older migrations again.
+ */
+export const UNDO_GIFTS_FOR_MANY =
+  "DROP TABLE claim_also; ALTER TABLE claims DROP COLUMN private; ALTER TABLE claims ADD COLUMN also_list_id TEXT REFERENCES lists(id) ON DELETE SET NULL; CREATE INDEX claims_also_list ON claims(also_list_id);";
+
 export const WEB = "https://frankiesimms.com/wishy/";
 export const ORIGIN = "https://frankiesimms.com";
 export const API = "https://wishy-api.frankiesimms.com";

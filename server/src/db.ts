@@ -466,6 +466,23 @@ export const MIGRATIONS: (string | ((db: DB) => void))[] = [
   );
   CREATE INDEX push_subscriptions_user ON push_subscriptions(user_id);
   `,
+  // A gift not on the list can be for any number of people (one gift for the whole family). claims.list_id is the
+  // list it was marked on, and each other person it's for has a row here, in the order they were picked. This takes
+  // the place of claims.also_list_id, which only held one. Either list going away just drops that person.
+  // A gift not on the list can also be kept to its givers (private = 1): nobody else giving to the people it's for
+  // sees it. The people it's for still do, once their own list shows them what they were given.
+  `
+  CREATE TABLE claim_also (
+    claim_id TEXT NOT NULL REFERENCES claims(id) ON DELETE CASCADE,
+    list_id TEXT NOT NULL REFERENCES lists(id) ON DELETE CASCADE,
+    PRIMARY KEY (claim_id, list_id)
+  );
+  CREATE INDEX claim_also_list ON claim_also(list_id);
+  INSERT INTO claim_also (claim_id, list_id) SELECT id, also_list_id FROM claims WHERE also_list_id IS NOT NULL;
+  DROP INDEX claims_also_list;
+  ALTER TABLE claims DROP COLUMN also_list_id;
+  ALTER TABLE claims ADD COLUMN private INTEGER NOT NULL DEFAULT 0;
+  `,
 ];
 
 export function openDb(path: string): DB {

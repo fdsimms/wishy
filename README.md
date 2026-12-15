@@ -49,9 +49,15 @@ Christmas wishlists for family and friends, at [frankiesimms.com/wishy](https://
   folded into it. The people who looked after it stay on it as people it's shared with, so they keep their gifts
   and comments but stop seeing what's been bought for the new owner until the reveal date, and ideas saved
   for them stay private to whoever saved them. (`acceptKept` in `server/src/actions.ts`, `server/test/takeover.test.ts`.) If the only person looking after it deletes their account, it goes too.
-- Give one gift to two people, like Mom and Dad. In "A gift not on the list", "Is it for someone else too?" picks the
-  other person (from the lists you can see for the same Christmas). It shows once in Your shopping, and on both lists,
-  and each of them sees it from their own reveal date. Either one can tick it off in their thank-you notes.
+- Give one gift to several people, like Mom and Dad, or the whole family. In "A gift not on the list", "Is it for
+  anyone else too?" picks the others (from the lists you can see for the same Christmas; "Pick everyone" picks them
+  all). It shows on each of their lists, under each of them in Your shopping (counted once in the total, and split
+  evenly in each person's), and each of them sees it from their own reveal date. Any one of them can tick it off in
+  their thank-you notes. (`claim_also`, `addOffList` in `server/src/actions.ts`, `server/test/together.test.ts`.)
+- Keep a gift not on the list to yourself. "Who can see it?" in "A gift not on the list", or in its Details, picks
+  "Everyone but" the people it's for, or "Only me": then nobody else giving to them sees it, not even whoever looks
+  after the list, and nobody can join it. The people it's for still see it from their reveal date. Anyone splitting it
+  sees it too. (`privateHiddenFrom` in `server/src/views.ts`, `server/test/visibility.test.ts`.)
 - Put an item on two lists with a partner. One of you asks someone you share lists with (Home, "Partner") and the other
   says yes. Then "Also put this on their list" in Edit item shows it on both lists, in a place of its own on each. It's
   one item: whoever takes it, it's taken on both, and either of you can change it. Who sees it, drafts and other

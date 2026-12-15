@@ -2,7 +2,7 @@ import { useCollapsed } from "../collapse.ts";
 import { useEffect, useRef, useState } from "react";
 import type { Budget, Person, SavedIdea, ShoppingGift, ShoppingView } from "../../../shared/types.ts";
 import { BudgetForm, GiftsFor, isWrapped } from "../GiftsFor.tsx";
-import { shareOn } from "../../../shared/shares.ts";
+import { recipientsOf, shareOn } from "../../../shared/shares.ts";
 import { SavedIdeaRow } from "../IdeaRows.tsx";
 import { SavedIdeaSheet } from "../sheets/SavedIdeaSheet.tsx";
 import { ShoppingSkeleton } from "../skeletons.tsx";
@@ -96,9 +96,9 @@ export function Shopping() {
 
   const { gifts, budgets, saved } = data;
   const budgetFor = (id: string) => budgets.find((b) => b.for.id === id)?.cents ?? null;
-  const isFor = (g: ShoppingGift, id: string) => g.for.id === id || g.alsoFor?.id === id;
+  const isFor = (g: ShoppingGift, id: string) => recipientsOf(g).some((p) => p.id === id);
   // Everyone with a gift, a budget or a saved idea, in the order their first gift was picked.
-  const everyonePicked = [...new Map([...gifts.flatMap((g) => (g.alsoFor ? [g.for, g.alsoFor] : [g.for])).map((p) => [p.id, p] as const), ...budgets.map((b) => [b.for.id, b.for] as const), ...saved.map((s) => [s.for.id, s.for] as const)]).values()];
+  const everyonePicked = [...new Map([...gifts.flatMap(recipientsOf).map((p) => [p.id, p] as const), ...budgets.map((b) => [b.for.id, b.for] as const), ...saved.map((s) => [s.for.id, s.for] as const)]).values()];
   const categories = categoryOptions(gifts.map((g) => g.category));
   const chosenCategory = categories.some((c) => c.value === category) ? category : "";
   const showGift = (g: ShoppingGift) =>

@@ -206,20 +206,27 @@ describe("Wishy's tools", () => {
       for (const who of ["kid", "sis"]) await owner.call("POST", `/api/lists/${list}/invite`, { email: `${who}@example.com` });
     }
     const claude = await connectClaude(t, kid);
-    const made = await claude.tool("add_gift_not_on_list", { list_id: momList, also_list_id: dadList, with_user_ids: [sis.id], title: "Dinner", price: 80 });
+    const made = await claude.tool("add_gift_not_on_list", { list_id: momList, also_list_ids: [dadList], with_user_ids: [sis.id], title: "Dinner", price: 80 });
     expect(made.error).toBe(false);
     const gift = (await claude.tool("get_shopping")).data.gifts[0];
-    expect(gift).toMatchObject({ for: { id: mom.id }, alsoFor: { id: dad.id }, with: [{ id: sis.id }], myShareCents: 4000 });
+    expect(gift).toMatchObject({ for: { id: mom.id }, alsoFor: [{ id: dad.id }], with: [{ id: sis.id }], myShareCents: 4000 });
     // Someone the lists aren't shared with can't be a giver.
     const refused = await claude.tool("add_gift_not_on_list", { list_id: momList, with_user_ids: [other.id], title: "Candle" });
     expect(refused.error).toBe(true);
     expect(refused.text).toMatch(/shared with/);
     // The same options on a saved idea.
     const idea = (await claude.tool("save_idea_for_me", { person_id: mom.id, title: "Concert" })).data.savedId;
-    const got = await claude.tool("get_saved_idea", { idea_id: idea, also_list_id: dadList, with_user_ids: [sis.id] });
+    const got = await claude.tool("get_saved_idea", { idea_id: idea, also_list_ids: [dadList], with_user_ids: [sis.id] });
     expect(got.error).toBe(false);
     const concert = (await claude.tool("get_shopping")).data.gifts.find((g: { title: string }) => g.title === "Concert");
-    expect(concert).toMatchObject({ for: { id: mom.id }, alsoFor: { id: dad.id }, with: [{ id: sis.id }] });
+    expect(concert).toMatchObject({ for: { id: mom.id }, alsoFor: [{ id: dad.id }], with: [{ id: sis.id }] });
+    // A gift kept to yourself: Sis, who gives to Mom too, never sees it, until it's shown to the others again.
+    const secret = (await claude.tool("add_gift_not_on_list", { list_id: momList, also_list_ids: [dadList], title: "Cabin weekend", only_me: true })).data.claimId as string;
+    const sees = async () => JSON.stringify((await sis.call("GET", `/api/lists/${momList}`)).json).includes("Cabin weekend");
+    expect(await sees()).toBe(false);
+    expect((await claude.tool("get_shopping")).data.gifts.find((g: { claimId: string }) => g.claimId === secret)).toMatchObject({ private: true });
+    expect((await claude.tool("update_gift", { claim_id: secret, only_me: false })).error).toBe(false);
+    expect(await sees()).toBe(true);
   });
 
   it("changes only the sizes passed", async () => {

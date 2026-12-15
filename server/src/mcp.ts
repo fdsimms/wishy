@@ -58,10 +58,11 @@ const dollars = (v: number | null | undefined) => (v === undefined ? undefined :
 
 const PRIORITY = z.enum(["really", "like", "idea"]).describe('How much they want it: "really" (really want), "like" (would like, the default) or "idea" (just an idea)');
 const JOINT =
-  "A gift for two people (a couple, say) takes also_list_id: the second person's list id, a list you can give from. A gift you're splitting with other givers takes with_user_ids: their person ids from list_people; each must be someone every list involved is shared with.";
+  "A gift for more than one person (a couple, or the whole family) takes also_list_ids: the other people's list ids, lists you can give from, one per person. A gift you're splitting with other givers takes with_user_ids: their person ids from list_people; each must be someone every list involved is shared with. only_me: true keeps it to you and anyone splitting it: nobody else giving to these people sees it, though the people it's for still see it once their own list shows them what they were given.";
 const jointInput = {
-  also_list_id: z.string().optional().describe("The second recipient's list, for a gift for two people"),
+  also_list_ids: z.array(z.string()).optional().describe("The other recipients' lists, for a gift for more than one person"),
   with_user_ids: z.array(z.string()).optional().describe("Other people giving this gift with you"),
+  only_me: z.boolean().optional().describe("true to keep it to you (and anyone splitting it): nobody else giving to these people sees it"),
 };
 const PRICE = z.number().min(0).describe("Price in dollars, e.g. 29.99");
 
@@ -272,7 +273,7 @@ export function mcpServer(deps: McpDeps, userId: string): McpServer {
     {
       title: "Update a gift",
       description:
-        'Updates a gift you\'re giving: status "getting" or "bought"; how you\'re getting it ("online", "store" or "made", for something you\'re making yourself); once bought, its stage, what you paid in total (dollars) and, for a gift ordered online, a tracking number or link. Each way has its own stages: online "ordered", "arrived", "wrapped"; store "bought", "wrapped"; made "making", "made", "wrapped". Changing how moves the gift to the matching stage of the new way, and drops its tracking number unless it\'s online.',
+        'Updates a gift you\'re giving: status "getting" or "bought"; how you\'re getting it ("online", "store" or "made", for something you\'re making yourself); once bought, its stage, what you paid in total (dollars) and, for a gift ordered online, a tracking number or link. Each way has its own stages: online "ordered", "arrived", "wrapped"; store "bought", "wrapped"; made "making", "made", "wrapped". Changing how moves the gift to the matching stage of the new way, and drops its tracking number unless it\'s online. For a gift not on the list, only_me true keeps it to you and anyone splitting it (nobody else giving sees it), false shows it to the others again.',
       inputSchema: {
         claim_id: z.string(),
         status: z.enum(["getting", "bought"]).optional(),
@@ -280,12 +281,13 @@ export function mcpServer(deps: McpDeps, userId: string): McpServer {
         stage: z.enum(["ordered", "arrived", "bought", "making", "made", "wrapped"]).optional(),
         paid: PRICE.nullable().optional(),
         tracking: z.string().optional(),
+        only_me: z.boolean().optional(),
       },
       annotations: write,
     },
-    ({ claim_id, paid, ...rest }) =>
+    ({ claim_id, paid, only_me, ...rest }) =>
       run(() => {
-        act.updateClaim(db, userId, claim_id, { ...rest, paidCents: dollars(paid) });
+        act.updateClaim(db, userId, claim_id, { ...rest, paidCents: dollars(paid), private: only_me });
         return ok("Saved.");
       }),
   );
@@ -309,12 +311,12 @@ export function mcpServer(deps: McpDeps, userId: string): McpServer {
     "add_gift_not_on_list",
     {
       title: "A gift not on the list",
-      description: `Records a gift for someone that isn't on their list. The other people giving to them see it; they don't, until the reveal date. ${JOINT}`,
+      description: `Records a gift for someone that isn't on their list. The other people giving to them see it (unless only_me); they don't, until the reveal date. ${JOINT}`,
       inputSchema: { list_id: z.string(), title: z.string(), price: PRICE.optional(), note: z.string().optional(), bought: z.boolean().optional().describe("true if already bought or started (the default), false if you're still getting it"), how: z.enum(["online", "store", "made"]).optional().describe('How you\'re getting it: "online" (the default), "store", or "made" for something you\'re making yourself'), ...jointInput },
       annotations: write,
     },
-    ({ list_id, title, price, note, bought, how, also_list_id, with_user_ids }) =>
-      run(() => ok("Added.", { claimId: act.addOffList(db, userId, list_id, { title, note, priceCents: dollars(price), how, alsoListId: also_list_id, withUserIds: with_user_ids }, bought === false ? "getting" : "bought") })),
+    ({ list_id, title, price, note, bought, how, also_list_ids, with_user_ids, only_me }) =>
+      run(() => ok("Added.", { claimId: act.addOffList(db, userId, list_id, { title, note, priceCents: dollars(price), how, alsoListIds: also_list_ids, withUserIds: with_user_ids, private: only_me }, bought === false ? "getting" : "bought") })),
   );
 
   server.registerTool(
@@ -370,7 +372,7 @@ export function mcpServer(deps: McpDeps, userId: string): McpServer {
       inputSchema: { idea_id: z.string(), ...jointInput },
       annotations: write,
     },
-    ({ idea_id, also_list_id, with_user_ids }) => run(() => ok("Marked as yours to get.", { claimId: act.getSaved(db, userId, idea_id, { alsoListId: also_list_id, withUserIds: with_user_ids }) })),
+    ({ idea_id, also_list_ids, with_user_ids, only_me }) => run(() => ok("Marked as yours to get.", { claimId: act.getSaved(db, userId, idea_id, { alsoListIds: also_list_ids, withUserIds: with_user_ids, private: only_me }) })),
   );
 
   server.registerTool(

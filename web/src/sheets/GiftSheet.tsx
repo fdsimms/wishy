@@ -1,11 +1,13 @@
 import { useState } from "react";
 import { stageFor, type How, type ShoppingGift } from "../../../shared/types.ts";
+import { recipientsOf } from "../../../shared/shares.ts";
 import type { GiftRun } from "../GiftRow.tsx";
+import { SeenBySelect } from "./GiftSheets.tsx";
 import { GiftProgress, HOW_OPTIONS, Icon, PriceInput, Sheet, dollars, filledIn, joinNames, parsePrice, stepBody, stepOf, trackingUrl, type GiftStep } from "../ui.tsx";
 
 /**
  * Everything about a gift you're giving, in one place: how you're getting it, where it is, what you paid
- * and its tracking number, and for a gift that isn't on the list, its name, price and note for the others.
+ * and its tracking number, and for a gift that isn't on the list, its name, price, note and who can see it.
  * Opened from "Details" on the gift's row, on someone's list or on Your shopping. Saving sends it all at once.
  */
 export function GiftSheet({ gift: g, run, onClose }: { gift: ShoppingGift; run: GiftRun; onClose: () => void }) {
@@ -16,6 +18,7 @@ export function GiftSheet({ gift: g, run, onClose }: { gift: ShoppingGift; run: 
   const [title, setTitle] = useState(g.title);
   const [price, setPrice] = useState(dollars(g.listPriceCents));
   const [note, setNote] = useState(g.note);
+  const [onlyMe, setOnlyMe] = useState(g.private);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
   const splitting = g.with.length > 0;
@@ -35,7 +38,7 @@ export function GiftSheet({ gift: g, run, onClose }: { gift: ShoppingGift; run: 
       // What was paid and tracking only mean something once it's bought (and tracking, ordered online); the server clears them otherwise.
       ...(bought ? { paidCents } : {}),
       ...(bought && how === "online" ? { tracking } : {}),
-      ...(g.offList ? { title, priceCents, note } : {}),
+      ...(g.offList ? { title, priceCents, note, private: onlyMe } : {}),
     };
     if (await run("PATCH", `/api/claims/${g.claimId}`, body, "Saved.")) onClose();
     setSaving(false);
@@ -65,12 +68,13 @@ export function GiftSheet({ gift: g, run, onClose }: { gift: ShoppingGift; run: 
           <div className="field">
             <label htmlFor="gift-price">Price (optional)</label>
             <PriceInput id="gift-price" value={price} onChange={setPrice} placeholder="e.g. 30.00" />
-            <span className="hint">Everyone but {g.for.name} sees this.</span>
+            <span className="hint">{only}</span>
           </div>
           <div className="field">
-            <label htmlFor="gift-note">Note for the others (optional)</label>
+            <label htmlFor="gift-note">{onlyMe ? "Note (optional)" : "Note for the others (optional)"}</label>
             <input id="gift-note" value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. Already wrapped" />
           </div>
+          <SeenBySelect id="gift-seen" recipients={recipientsOf(g)} splitting={splitting} onlyMe={onlyMe} onChange={setOnlyMe} />
         </>
       )}
       <div className="field">
