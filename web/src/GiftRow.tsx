@@ -20,9 +20,10 @@ export function nextStep(g: Pick<ShoppingGift, "status" | "stage" | "how">): Sta
 /**
  * A gift's next step and its "Details" sheet: the buttons that move a gift along, on its row in "Your
  * gifts" and on the wish it came from. `children` are more buttons for the same row. `lastWrapped` is
- * what to say when wrapping this finishes everything for the person.
+ * what to say when wrapping this finishes everything for the person. `details={false}` leaves "Details"
+ * off, for a wish's row, whose sheet has it.
  */
-export function GiftSteps({ gift: g, run, lastWrapped, children }: { gift: ShoppingGift; run: GiftRun; lastWrapped?: string; children?: ReactNode }) {
+export function GiftSteps({ gift: g, run, lastWrapped, details = true, children }: { gift: ShoppingGift; run: GiftRun; lastWrapped?: string; details?: boolean; children?: ReactNode }) {
   const [open, setOpen] = useState(false);
   const next = nextStep(g);
   const advance = (el: Element) => {
@@ -42,9 +43,11 @@ export function GiftSteps({ gift: g, run, lastWrapped, children }: { gift: Shopp
           {NEXT_LABEL[next]}
         </button>
       )}
-      <button className="btn ghost small" onClick={() => setOpen(true)}>
-        Details
-      </button>
+      {details && (
+        <button className="btn ghost small" onClick={() => setOpen(true)}>
+          Details
+        </button>
+      )}
       {children}
       {open && <GiftSheet gift={g} run={run} onClose={() => setOpen(false)} />}
     </div>

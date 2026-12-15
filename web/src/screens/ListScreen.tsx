@@ -24,8 +24,10 @@ import { KeeperBanner } from "../sheets/KeptSheets.tsx";
 import { AboutCard, AboutSheet } from "../sheets/AboutSheet.tsx";
 import { ThankYous } from "../sheets/ThankYous.tsx";
 import { ChangeDayButton, TakeButton, dayLabel, type Day } from "../sheets/DaySheet.tsx";
+import { WishRow } from "../WishRow.tsx";
+import { WishSheet } from "../sheets/WishSheet.tsx";
 
-type SheetState = { kind: "item"; item?: Item; category?: string; link?: string } | { kind: "bulk" } | { kind: "share" } | { kind: "offlist" } | { kind: "idea" } | { kind: "editIdea"; idea: SavedIdea } | { kind: "settings" } | { kind: "about" } | null;
+type SheetState = { kind: "item"; item?: Item; category?: string; link?: string } | { kind: "bulk" } | { kind: "share" } | { kind: "offlist" } | { kind: "idea" } | { kind: "editIdea"; idea: SavedIdea } | { kind: "settings" } | { kind: "about" } | { kind: "wish"; itemId: string } | null;
 
 /** Opens the browser's print dialog. What prints is PrintSheet, a page of its own; the rest of the screen is hidden. */
 function PrintButton() {
@@ -290,11 +292,21 @@ export function ListScreen({ id, opens, tab: startTab }: { id: string; opens?: "
   );
 
   // Inside a category's group the category goes without saying, so its pill is left off there.
-  const card = ({ it, i }: { it: Item; i: number }, inCategoryGroup = false) => {
+  const card = ({ it, i }: { it: Item; i: number }, inCategoryGroup = false, whole = false) => {
     const isDraft = !!it.draft;
     const mine = !!it.claims?.some((c) => c.mine);
     const editable = editor && !arranging;
     const cls = ["item", mine ? "wrapped" : "", doneByOthers(it) ? "taken" : "", editable ? "tappable" : "", drag?.from === i ? "dragging" : "", drag && drag.to !== drag.from && drag.to === i ? (drag.to > drag.from ? "drop-below" : "drop-above") : ""];
+    const occasionName = view.occasions.length ? (it.occasion === "any" ? "" : (view.occasions.find((o) => o.id === it.occasion)?.name ?? view.title)) : "";
+    const gifterActions = (main?: boolean) => <GifterActions item={it} run={run} ownerName={ownerName} days={days} gift={view.myGifts?.find((g) => it.claims?.some((c) => c.mine && c.id === g.claimId))} lastWrapped={(g) => lastWrappedText(view.myGifts!, g, ownerName)} main={main} />;
+    // Someone else's list is short rows, each opening the whole wish in a sheet (WishRow.tsx). Not for whoever looks after it: they edit wishes from there.
+    if (!editor && !whole)
+      return (
+        <div key={it.id} className={cls.filter(Boolean).join(" ")}>
+          {mine && <Bow />}
+          <WishRow item={it} showPriority={mixedPriorities} occasion={occasionName} status={<ClaimTags item={it} meId={me.id} owner={false} days={days} />} action={gifterActions(true)} onOpen={() => setSheet({ kind: "wish", itemId: it.id })} />
+        </div>
+      );
     return (
       <div
         key={it.id}
@@ -306,7 +318,7 @@ export function ListScreen({ id, opens, tab: startTab }: { id: string; opens?: "
       >
         {/* A gift you're getting is wrapped, with a bow (styles.css, "Wrapped gifts"). */}
         {mine && <Bow />}
-        <ItemBody item={it} showPriority={mixedPriorities && !isDraft} showCategory={!inCategoryGroup} secret={gifter} occasion={view.occasions.length ? (it.occasion === "any" ? "" : (view.occasions.find((o) => o.id === it.occasion)?.name ?? view.title)) : ""} onOpen={editable ? () => setSheet({ kind: "item", item: it }) : undefined} />
+        <ItemBody item={it} showPriority={mixedPriorities && !isDraft} showCategory={!inCategoryGroup} secret={gifter} picture={!whole} occasion={occasionName} onOpen={editable ? () => setSheet({ kind: "item", item: it }) : undefined} />
         {it.claims && !isDraft && <ClaimTags item={it} meId={me.id} owner={owner} days={days} />}
         {isDraft ? (
           <div className="actions">
@@ -341,7 +353,7 @@ export function ListScreen({ id, opens, tab: startTab }: { id: string; opens?: "
             )}
           </div>
         ) : owner ? null : (
-          <GifterActions item={it} run={run} ownerName={ownerName} days={days} gift={view.myGifts?.find((g) => it.claims?.some((c) => c.mine && c.id === g.claimId))} lastWrapped={(g) => lastWrappedText(view.myGifts!, g, ownerName)} />
+          gifterActions()
         )}
       </div>
     );
@@ -628,6 +640,7 @@ export function ListScreen({ id, opens, tab: startTab }: { id: string; opens?: "
       {sheet?.kind === "settings" && <ListSettingsSheet view={view} onSaved={setView} onClose={() => setSheet(null)} />}
       {sheet?.kind === "offlist" && <OffListSheet view={view} onSaved={setView} onClose={() => setSheet(null)} />}
       {sheet?.kind === "idea" && <SavedIdeaSheet person={view.owner} list={view} onSaved={load} onClose={() => setSheet(null)} />}
+      {sheet?.kind === "wish" && view.items.some((x) => x.id === sheet.itemId) && <WishSheet item={view.items.find((x) => x.id === sheet.itemId)!} ownerName={ownerName} onClose={() => setSheet(null)}>{card({ it: view.items.find((x) => x.id === sheet.itemId)!, i: -1 }, false, true)}</WishSheet>}
       {sheet?.kind === "editIdea" && <SavedIdeaSheet person={view.owner} idea={sheet.idea} onSaved={load} onClose={() => setSheet(null)} />}
     </div>
   );
@@ -696,7 +709,7 @@ const isTaken = (it: Item) => !it.openEnded && taken(it) >= it.qty;
  * What's on an item's card. For the owner the whole card opens it to edit: the title is the button,
  * stretched over the card (styles.css, ".tappable"), so links inside still work on their own.
  */
-function ItemBody({ item: it, showPriority, showCategory, secret, occasion, onOpen }: { item: Item; showPriority: boolean; showCategory: boolean; secret?: boolean; occasion: string; onOpen?: () => void }) {
+function ItemBody({ item: it, showPriority, showCategory, secret, picture = true, occasion, onOpen }: { item: Item; showPriority: boolean; showCategory: boolean; secret?: boolean; picture?: boolean; occasion: string; onOpen?: () => void }) {
   // "Would like" is the usual amount, so only the other two are called out.
   const priority = showPriority && it.priority !== "like";
   const category = showCategory && !!it.category;
@@ -705,7 +718,7 @@ function ItemBody({ item: it, showPriority, showCategory, secret, occasion, onOp
   const hide = secret ? "gift-private" : undefined;
   return (
     <div className="itembody">
-      <Thumb src={it.image} secret={secret} />
+      {picture && <Thumb src={it.image} secret={secret} />}
       <div className="itext">
         {eyebrow && (
           <span className="eyebrow">
@@ -821,7 +834,8 @@ function ClaimTags({ item: it, meId, owner, days }: { item: Item; meId: string; 
   );
 }
 
-function GifterActions({ item: it, run, ownerName, days, gift, lastWrapped }: { item: Item; run: GiftRun; ownerName: string; days: Day[]; gift?: ShoppingGift; lastWrapped: (g: ShoppingGift) => string | undefined }) {
+/** A gifter's buttons for a wish. `main` is just the first of them, for a wish's row (WishRow): the rest are in its sheet. */
+function GifterActions({ item: it, run, ownerName, days, gift, lastWrapped, main }: { item: Item; run: GiftRun; ownerName: string; days: Day[]; gift?: ShoppingGift; lastWrapped: (g: ShoppingGift) => string | undefined; main?: boolean }) {
   const mine = it.claims?.find((c) => c.mine);
   const full = isTaken(it);
   const buttons = [];
@@ -835,6 +849,7 @@ function GifterActions({ item: it, run, ownerName, days, gift, lastWrapped }: { 
   // A gift you're getting moves along from the wish too (its next step and Details, as in the Your gifts
   // tab), beside what belongs to the wish (another of it, the day it's for).
   if (mine) {
+    if (main) return gift ? <GiftSteps gift={gift} run={run} lastWrapped={lastWrapped(gift)} details={false} /> : null;
     if (!full && !it.openEnded && it.qty > 1)
       buttons.push(
         <button key="more" className="btn ghost small" onClick={(e) => celebrate(e.currentTarget, () => run("POST", `/api/items/${it.id}/claim`, undefined, gettingMessage()))}>
@@ -875,7 +890,7 @@ function GifterActions({ item: it, run, ownerName, days, gift, lastWrapped }: { 
         Split it with {joinNames(group.givers)}
       </button>,
     );
-  return buttons.length ? <div className="actions">{buttons}</div> : null;
+  return buttons.length ? <div className="actions">{main ? buttons[0] : buttons}</div> : null;
 }
 
 function Comments({ comments, newIds, ownerName, listId, run }: { comments: Comment[]; newIds: Set<string>; ownerName: string; listId: string; run: (m: string, p: string, b?: unknown, done?: string) => Promise<boolean> }) {

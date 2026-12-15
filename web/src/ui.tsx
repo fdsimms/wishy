@@ -125,7 +125,7 @@ export function Thumb({ src, size = 72, secret }: { src: string; size?: number; 
   useEffect(() => setBroken(false), [src]);
   if (!src || broken) return null;
   const style = { "--t": `${size / 16}rem` } as React.CSSProperties;
-  const url = src.startsWith("/") ? BASE + src : src;
+  const url = pictureUrl(src);
   const img = <img className={secret ? "thumb gift-private" : "thumb"} style={secret ? style : undefined} src={url} alt="" width={size} height={size} loading="lazy" referrerPolicy="no-referrer" onError={() => setBroken(true)} />;
   // With "Hide gift details" on, the picture stays hidden, so there's nothing to enlarge.
   if (secret) return img;
@@ -142,6 +142,9 @@ export function Thumb({ src, size = 72, secret }: { src: string; size?: number; 
     </>
   );
 }
+
+/** Where a picture loads from: one added in Wishy is on its server ("/api/pictures/..."), one from a store's page is its own address. */
+export const pictureUrl = (src: string) => (src.startsWith("/") ? BASE + src : src);
 
 export function money(cents: number | null | undefined): string {
   if (cents == null) return "";
