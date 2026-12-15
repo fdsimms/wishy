@@ -262,6 +262,9 @@ button, input, select, textarea { overflow-wrap: normal; }
 .banner { display: flex; gap: var(--s-3); align-items: flex-start; padding: var(--s-3) var(--s-4); background: var(--surface-2); border-radius: var(--r-sm); }
 .banner .em { margin-top: var(--s-1); color: var(--muted); }
 .banner-text { display: flex; flex-direction: column; gap: var(--s-1); min-width: 0; }
+/* The one-line form of the note on someone else's list, once it has been seen in full (GifterNote). */
+.lockline { display: flex; align-items: center; gap: var(--s-2); }
+.lockline .icon { flex: none; }
 .inline-confirm { display: flex; flex-direction: column; gap: var(--s-3); padding: var(--s-3) var(--s-4); background: var(--surface-2); border-radius: var(--r-sm); }
 /* A message for someone to send by hand: set apart like a quote, and easy to select whole. */
 /* A short list of plain sentences, like what deleting an account does. */
@@ -772,7 +775,7 @@ details.more .picker { margin-top: var(--s-3); }
 /* The other pages that print (Your shopping) are their own screens, printed as they are minus the buttons. */
 @media print {
   body { background: #fff; color: #000; font-size: 11pt; }
-  .stripe, .topbar, .back, .btn, .actions, .owner-actions, .banner, .scrim, .toast, canvas, .bar, .nothing-icon, details, .bow, .confetti, form, .chev, .listcard, .no-print { display: none !important; }
+  .stripe, .topbar, .back, .btn, .actions, .owner-actions, .banner, .lockline, .scrim, .toast, canvas, .bar, .nothing-icon, details, .bow, .confetti, form, .chev, .listcard, .no-print { display: none !important; }
   h2 { break-after: avoid; }
   .item.wrapped { padding-right: var(--s-4); }
   /* Where a gift is: just the step it's at, as words. */
