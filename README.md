@@ -71,7 +71,9 @@ Christmas wishlists for family and friends, at [frankiesimms.com/wishy](https://
 - Everyone else marks what they're getting or have bought, splits a gift with others, records
   gifts that weren't on the list, and suggests ideas. Someone else's list comes in three tabs (`ListTabs`):
   Wishes (what's on it, with what others are getting and ideas folded underneath), Your gifts (everything
-  you're getting them, wishes and gifts not on the list, with your budget for them) and Comments. Each gift
+  you're getting them, wishes and gifts not on the list, with your budget for them) and Comments. Each wish on the Wishes tab is a short row (its picture, name and price, the first line of its note, who's getting
+  it and one button); tapping the row opens the whole wish, with its links, Check price now and every other button
+  (`web/src/WishRow.tsx`, `web/src/sheets/WishSheet.tsx`). Whoever looks after a list still sees each wish in full. Each gift
   has one button for its next step ("Mark as ordered", "Mark as wrapped") and "Details" for the rest (how
   you're getting it, what you paid, tracking), on its wish too. Your shopping is the Your gifts card for
   everyone (`GiftsFor`, `GiftRow`), so a gift is moved along from whichever page you're on. Home shows on
