@@ -8,6 +8,7 @@ import { SavedIdeaSheet } from "../sheets/SavedIdeaSheet.tsx";
 import { ShoppingSkeleton } from "../skeletons.tsx";
 import { api, errorText, useLastAnswer } from "../api.ts";
 import { Avatar, Icon, Nothing, SlowNote, TopBar, useTitle, money, parsePrice, useToast, ViewSelect } from "../ui.tsx";
+import { ViewMenus } from "../ViewMenus.tsx";
 import { categoryOptions, inCategory } from "../viewing.ts";
 import { AboutLines, saysAnything } from "../sheets/AboutSheet.tsx";
 import { PastGifts } from "../sheets/PastGifts.tsx";
@@ -152,7 +153,7 @@ export function Shopping() {
           {planned > 0 && spent > planned && <p className="removed">{money(spent - planned)} over your budgets altogether</p>}
           {gifts.length >= 3 && (
             <div className="stack">
-              <div className="viewbar">
+              <ViewMenus narrowed={narrowing}>
                 <ViewSelect
                   label="Show"
                   value={stage}
@@ -177,9 +178,9 @@ export function Shopping() {
                     ]}
                   />
                 )}
-              </div>
+              </ViewMenus>
               {narrowing && (
-                <p className="hint stack">
+                <p className="hint viewnote">
                   {gifts.filter(showGift).length} of {gifts.length} gifts
                   <button
                     className="btn small start"
