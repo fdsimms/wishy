@@ -25,6 +25,7 @@ import { AboutCard, AboutSheet } from "../sheets/AboutSheet.tsx";
 import { ThankYous } from "../sheets/ThankYous.tsx";
 import { ChangeDayButton, TakeButton, dayLabel, type Day } from "../sheets/DaySheet.tsx";
 import { WishRow } from "../WishRow.tsx";
+import { ViewMenus } from "../ViewMenus.tsx";
 import { WishSheet } from "../sheets/WishSheet.tsx";
 
 type SheetState = { kind: "item"; item?: Item; category?: string; link?: string } | { kind: "bulk" } | { kind: "share" } | { kind: "offlist" } | { kind: "idea" } | { kind: "editIdea"; idea: SavedIdea } | { kind: "settings" } | { kind: "about" } | { kind: "wish"; itemId: string } | null;
@@ -513,7 +514,7 @@ export function ListScreen({ id, opens, tab: startTab }: { id: string; opens?: "
 
         {showControls && onWishes && (
           <div className="stack">
-            <div className="viewbar">
+            <ViewMenus narrowed={narrowing}>
               <ViewSelect
                 label="Sort by"
                 value={sort}
@@ -535,9 +536,9 @@ export function ListScreen({ id, opens, tab: startTab }: { id: string; opens?: "
                   ]}
                 />
               )}
-            </div>
+            </ViewMenus>
             {narrowing && (
-              <p className="hint stack">
+              <p className="hint viewnote">
                 Showing {narrowed.length} of {listed.length}
                 <button
                   className="btn small start"

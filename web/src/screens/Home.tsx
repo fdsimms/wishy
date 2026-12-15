@@ -3,6 +3,7 @@ import { GroupInvites } from "../sheets/GroupInvites.tsx";
 import type { Draw, Group, HomeView } from "../../../shared/types.ts";
 import { api, errorText, useLastAnswer } from "../api.ts";
 import { AccountContext, Icon, Nothing, SlowNote, TopBar, ViewSelect, useMe, useSnow, useTitle } from "../ui.tsx";
+import { ViewMenus } from "../ViewMenus.tsx";
 import { useChristmasLook } from "../season.ts";
 import { go } from "../route.ts";
 import { HomeListsSkeleton } from "../skeletons.tsx";
@@ -130,7 +131,7 @@ export function Home() {
         </div>
       </div>
       {shared.length >= 4 && (
-        <div className="viewbar">
+        <ViewMenus narrowed={listShow !== "all"}>
           <ViewSelect
             label="Sort by"
             value={listSort}
@@ -152,7 +153,7 @@ export function Home() {
               { value: "buying", label: "Not done buying" },
             ]}
           />
-        </div>
+        </ViewMenus>
       )}
       {shared.length > 0 && shownLists.length === 0 ? (
         <div className="group">
