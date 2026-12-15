@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { connectClaude, family, setup } from "./helpers.ts";
+import { watchPrices } from "../src/prices.ts";
 
 // The rule the whole app is built around: a list's owner never learns what's been bought for them
 // (or by whom, or what's been suggested) before the reveal date. These check the raw responses,
@@ -197,6 +198,20 @@ describe("what everyone else sees", () => {
       }
     }
     expect((await t.dad.call("GET", "/api/shopping")).json.owed).toEqual([{ person: { id: t.mum.id, name: "Mum" }, cents: -1667 }]);
+  });
+
+  it("tells only the people giving a wish that its price dropped, never its owner", async () => {
+    const t = await giftEverything();
+    t.clock.now = new Date("2026-12-01T17:00:00Z"); // noon in New York, wherever the tests run
+    const emails = await watchPrices(t.db, { now: t.clock.now, webUrl: "https://frankiesimms.com/wishy/", tz: "America/New_York", read: async () => ({ priceCents: 1000 }) });
+    // Mum and Dad's gift is marked bought, so nobody is told; Grandma, who said she's getting it, is.
+    expect(emails).toEqual([]);
+    const grandma = t.person("Grandma");
+    await t.frankie.call("POST", `/api/lists/${t.listId}/invite`, { email: "grandma@example.com" });
+    const { json } = await t.frankie.call("POST", `/api/lists/${t.listId}/items`, { title: "Wool socks", priceCents: 3000, links: [{ url: "https://www.rei.com/product/socks" }] });
+    await grandma.call("POST", `/api/items/${json.items.find((i: { title: string }) => i.title === "Wool socks").id}/claim`);
+    const told = await watchPrices(t.db, { now: t.clock.now, webUrl: "https://frankiesimms.com/wishy/", tz: "America/New_York", read: async () => ({ priceCents: 1000 }) });
+    expect(told.map((e) => e.to)).toEqual(["grandma@example.com"]);
   });
 
   it("shows a gift's tracking number only to the people giving it", async () => {

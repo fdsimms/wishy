@@ -503,6 +503,21 @@ export const MIGRATIONS: (string | ((db: DB) => void))[] = [
   CREATE INDEX settlements_from ON settlements(from_id);
   CREATE INDEX settlements_to ON settlements(to_id);
   `,
+  // Watching prices (server/src/prices.ts): the price an item's link showed when it was last read, once a day while
+  // someone is getting it, and for each person getting it the lowest price they've been told about.
+  `
+  CREATE TABLE price_checks (
+    item_id TEXT PRIMARY KEY REFERENCES items(id) ON DELETE CASCADE,
+    cents INTEGER,
+    checked_at TEXT NOT NULL
+  );
+  CREATE TABLE price_drops_told (
+    item_id TEXT NOT NULL REFERENCES items(id) ON DELETE CASCADE,
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    cents INTEGER NOT NULL,
+    PRIMARY KEY (item_id, user_id)
+  );
+  `,
 ];
 
 export function openDb(path: string): DB {
