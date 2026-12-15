@@ -370,6 +370,7 @@ const PRACTICE_GIFT: ShoppingGift = {
   tracking: "",
   offList: false,
   note: "",
+  private: false,
   removed: false,
 };
 

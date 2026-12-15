@@ -153,8 +153,10 @@ export interface OffListGift {
   givers: Person[];
   status: ClaimStatus;
   mine: boolean;
-  /** For a gift that is for two people: the owner of the other list it is for. */
-  alsoFor?: Person;
+  /** For a gift for more than one person: the others it is for, besides this list's owner. */
+  alsoFor?: Person[];
+  /** Its givers keep it to themselves ("Only me"): nobody else giving to these people sees it. Only sent to its givers. */
+  private?: true;
   /** For an item left for the giver to place (`occasion` "any"): the day they chose, "" for the list's own or an occasion's id. */
   occasionPick?: string;
   /** The list's owner has thanked whoever gave it. Only ever sent to the owner, once they see it. */
@@ -304,8 +306,8 @@ export interface ShoppingGift {
   /** The Christmas it's for, by its year: the season of the list it's on. */
   season: number;
   for: Person;
-  /** For a gift that is for two people (a gift for both Mom and Dad): the other one. */
-  alsoFor?: Person;
+  /** For a gift for more than one person (a gift for both Mom and Dad, or the whole family): the others, besides `for`. */
+  alsoFor?: Person[];
   title: string;
   /** The category the owner gave the item. "" for a gift that wasn't on the list. */
   category: MaybeCategory;
@@ -328,6 +330,8 @@ export interface ShoppingGift {
   offList: boolean;
   /** For a gift not on the list, the note the other gifters see. "" otherwise. */
   note: string;
+  /** A gift not on the list that its givers keep to themselves ("Only me"): nobody else giving to these people sees it. */
+  private: boolean;
   /** The owner took it off their list after this was claimed. */
   removed: boolean;
 }

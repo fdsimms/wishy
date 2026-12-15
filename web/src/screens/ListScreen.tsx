@@ -647,7 +647,7 @@ function OffListRow({ gift: o, meId, owner }: { gift: OffListGift; meId: string;
         {o.alsoFor && (
           <div className="fact">
             <Icon name="users" size={16} />
-            <span>Also for {o.alsoFor.name}</span>
+            <span>Also for {joinNames(o.alsoFor)}</span>
           </div>
         )}
         {o.note && (

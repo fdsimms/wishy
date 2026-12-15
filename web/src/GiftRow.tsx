@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from "react";
+import { recipientsOf } from "../../shared/shares.ts";
 import { STAGES, type ShoppingGift, type Stage } from "../../shared/types.ts";
 import { GiftSheet } from "./sheets/GiftSheet.tsx";
 import { Icon, confetti, joinNames, money, stepBody, stepLabel, stepOf } from "./ui.tsx";
@@ -55,7 +56,7 @@ export function GiftSteps({ gift: g, run, lastWrapped, children }: { gift: Shopp
  * is, where it is, and one button for the next step. Everything else about it (how you're getting it,
  * going back a step, what you paid, tracking, letting it go) is in its sheet, behind "Details".
  *
- * `personId` is whose gifts it's shown among, so a gift for two people names the other one.
+ * `personId` is whose gifts it's shown among, so a gift for several people names the others.
  */
 export function GiftRow({ gift: g, run, personId, lastWrapped }: { gift: ShoppingGift; run: GiftRun; personId: string; lastWrapped?: string }) {
   const now = stepOf(g.status, g.stage, g.how);
@@ -71,7 +72,8 @@ export function GiftRow({ gift: g, run, personId, lastWrapped }: { gift: Shoppin
         {now === "none" ? (g.how === "made" ? "Not started yet" : "Not bought yet") : stepLabel(g.how, now)}
       </span>
       {g.with.length > 0 && <span className="fact">Splitting it with {joinNames(g.with)}</span>}
-      {g.alsoFor && <span className="fact">Also for {(g.for.id === personId ? g.alsoFor : g.for).name}</span>}
+      {g.alsoFor && <span className="fact">Also for {joinNames(recipientsOf(g).filter((p) => p.id !== personId))}</span>}
+      {g.private && <span className="fact">Only you{g.with.length ? " and the people splitting it" : ""} can see it</span>}
       {g.offList && <span className="fact">Not on the list</span>}
       {g.occasion && <span className="fact">For {g.occasion}</span>}
       {g.paidCents != null && g.with.length > 0 && <span className="fact">Paid {money(g.paidCents)} altogether</span>}

@@ -8,7 +8,7 @@ import { NoPush, notifyComment, subscribe as pushSubscribe, unsubscribe as pushU
 import { type Mailer, drawEmail, accountDeletedEmail, groupInviteEmail, inviteEmail, itemChangedEmail, listDeletedEmail, signInEmail, takeoverEmail } from "./mail.ts";
 import * as auth from "./auth.ts";
 import * as act from "./actions.ts";
-import { aboutsFor, giftableList, getList, canView, budgetsOf, groupsOf, homeView, listView, partnerOf, peopleOf, person, pronounsOf, savedIdeasOf, shoppingView, todayIn } from "./views.ts";
+import { aboutsFor, alsoListsOf, giftableList, getList, canView, budgetsOf, groupsOf, homeView, listView, partnerOf, peopleOf, person, pronounsOf, savedIdeasOf, shoppingView, todayIn } from "./views.ts";
 import { fetchPreview } from "./preview.ts";
 import { MAX_PICTURE_BYTES, addPicture, pictureFor } from "./pictures.ts";
 import { currentSeason } from "./seasons.ts";
@@ -490,14 +490,14 @@ export function createApp(db: DB, mailer: Mailer, config: Config) {
   // ===== gifts =====
   // Each answers with the list as the gifter now sees it, so the screen shows anyone else's claim too.
 
-  // The list to answer with: the one a gift is on, or for a gift on two lists, whichever of them this person can see.
+  // The list to answer with: the one a gift is on, or for a gift on several lists, the first of them this person can see.
   const viewable = (userId: string, ...ids: (string | null | undefined)[]) => {
     const lists = ids.filter((id): id is string => !!id);
     return lists.find((id) => canView(db, getList(db, id)!, userId)) ?? lists[0];
   };
   const claimList = (claimId: string, userId: string) => {
-    const row = db.prepare("SELECT c.list_id, COALESCE(c.also_list_id, i.also_list_id) AS also_list_id FROM claims c LEFT JOIN items i ON i.id = c.item_id WHERE c.id = ?").get(claimId) as { list_id: string; also_list_id: string | null } | undefined;
-    return row && viewable(userId, row.list_id, row.also_list_id);
+    const row = db.prepare("SELECT list_id FROM claims WHERE id = ?").get(claimId) as { list_id: string } | undefined;
+    return row && viewable(userId, row.list_id, ...alsoListsOf(db, claimId));
   };
 
   app.post("/api/items/:id/claim", async (c) => {

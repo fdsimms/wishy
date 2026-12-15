@@ -3,6 +3,7 @@ import { rmSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import { MIGRATIONS, openDb } from "../src/db.ts";
+import { UNDO_GIFTS_FOR_MANY } from "./helpers.ts";
 
 /**
  * One short hash per entry of MIGRATIONS: of its SQL, or for a function, of the schema it leaves
@@ -65,6 +66,7 @@ const SHIPPED = [
   "d7facfee2243", // 31
   "f0e425750360", // 32
   "02fcd0dc5a96", // 33
+  "f6c964774fc1", // 34
 ];
 
 describe("MIGRATIONS", () => {
@@ -83,14 +85,16 @@ describe("MIGRATIONS", () => {
 function undoTwoLists(db: { exec: (sql: string) => void }) {
   // The OAuth tables came after it.
   db.exec("DROP TABLE oauth_tokens; DROP TABLE oauth_grants; DROP TABLE oauth_codes; DROP TABLE oauth_clients;");
+  // Gifts for any number of people came later still, and already took claims.also_list_id and its index away.
+  db.exec("DROP TABLE claim_also; ALTER TABLE claims DROP COLUMN private;");
   // Later migrations added to these tables, so they're undone first.
   db.exec("ALTER TABLE group_members DROP COLUMN accepted; ALTER TABLE items DROP COLUMN was_also_list_id; ALTER TABLE login_tokens DROP COLUMN invited_by;");
   db.exec("ALTER TABLE users DROP COLUMN pronouns;");
   db.exec("ALTER TABLE claims DROP COLUMN how;");
   db.exec("ALTER TABLE ideas DROP COLUMN price_cents; ALTER TABLE ideas DROP COLUMN note;");
-  db.exec("DROP INDEX items_also_list; DROP INDEX claims_also_list; DROP TABLE partners;");
+  db.exec("DROP INDEX items_also_list; DROP TABLE partners;");
   db.exec("ALTER TABLE items DROP COLUMN wants_partner;");
-  db.exec("ALTER TABLE items DROP COLUMN also_list_id; ALTER TABLE items DROP COLUMN also_position; ALTER TABLE claims DROP COLUMN also_list_id;");
+  db.exec("ALTER TABLE items DROP COLUMN also_list_id; ALTER TABLE items DROP COLUMN also_position;");
 }
 
 // A deployed database remembers how many migrations it has run, so a migration added anywhere but the
@@ -139,7 +143,7 @@ describe("the migration that makes every item on a list with other occasions 'ei
     old.exec("DROP TABLE kept_invites");
     old.exec("DROP TABLE push_subscriptions");
     undoTwoLists(old);
-    old.exec(`PRAGMA user_version = ${user_version - 11}`);
+    old.exec(`PRAGMA user_version = ${user_version - 12}`);
     old.close();
     const again = openDb(path);
     const claims = (id: string) => again.prepare("SELECT occasion_pick FROM claims WHERE item_id = ?").get(id) as { occasion_pick: string };
@@ -147,6 +151,31 @@ describe("the migration that makes every item on a list with other occasions 'ei
     expect(claims(shoes).occasion_pick).toBe(birthday);
     expect(claims(t.itemId).occasion_pick).toBe("");
     expect(again.prepare("SELECT either FROM items WHERE list_id = ?").get(other)).toMatchObject({ either: 0 });
+    again.close();
+    for (const f of [path, `${path}-wal`, `${path}-shm`]) rmSync(f, { force: true });
+  });
+});
+
+describe("the migration for gifts for any number of people", () => {
+  it("keeps each gift for two people for both of them, and starts every gift shown to the others", () => {
+    const db = openDb(":memory:");
+    const now = new Date().toISOString();
+    for (const id of ["mom", "dad", "kid"]) db.prepare("INSERT INTO users (id, email, name, created_at) VALUES (?, ?, ?, ?)").run(id, `${id}@example.com`, id, now);
+    for (const id of ["mom", "dad"]) db.prepare("INSERT INTO lists (id, owner_id, title, created_at) VALUES (?, ?, 'Christmas', ?)").run(`${id}-list`, id, now);
+    // The database as deployed before it: one column for the second person, and no way to keep a gift private.
+    db.exec(UNDO_GIFTS_FOR_MANY);
+    db.exec(`PRAGMA user_version = ${MIGRATIONS.length - 1}`);
+    db.prepare("INSERT INTO claims (id, list_id, also_list_id, title, status, created_at) VALUES ('both', 'mom-list', 'dad-list', 'Spa day', 'bought', ?)").run(now);
+    db.prepare("INSERT INTO claims (id, list_id, title, status, created_at) VALUES ('one', 'mom-list', 'Scarf', 'bought', ?)").run(now);
+    const path = `${process.env.TMPDIR ?? "/tmp"}/wishy-many-${process.pid}.db`;
+    db.exec(`VACUUM INTO '${path}'`);
+    const again = openDb(path);
+    expect(again.prepare("SELECT claim_id, list_id FROM claim_also").all()).toEqual([{ claim_id: "both", list_id: "dad-list" }]);
+    expect(again.prepare("SELECT id, private FROM claims ORDER BY id").all()).toEqual([
+      { id: "both", private: 0 },
+      { id: "one", private: 0 },
+    ]);
+    expect((again.prepare("PRAGMA table_info(claims)").all() as { name: string }[]).map((c) => c.name)).not.toContain("also_list_id");
     again.close();
     for (const f of [path, `${path}-wal`, `${path}-shm`]) rmSync(f, { force: true });
   });
