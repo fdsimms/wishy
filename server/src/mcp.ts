@@ -1,4 +1,5 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { owedOf } from "./settle.ts";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
 import type { DB } from "./db.ts";
@@ -110,14 +111,14 @@ export function mcpServer(deps: McpDeps, userId: string): McpServer {
     "get_shopping",
     {
       title: "Your shopping",
-      description: "Every gift you're getting this Christmas (claimId, who it's for, status, how you're getting it and its stage, your share of the price), gifts you gave in earlier years, your budgets per person, and the ideas you're keeping just for yourself.",
+      description: "Every gift you're getting this Christmas (claimId, who it's for, status, how you're getting it and its stage, your share of the price), gifts you gave in earlier years, your budgets per person, the ideas you're keeping just for yourself, and who owes whom for gifts you split (owed: cents > 0 they owe you, < 0 you owe them).",
       annotations: read,
     },
     () =>
       run(() => {
         const season = currentSeason(today());
         const all = shoppingView(db, userId, ymdOf);
-        return json({ gifts: all.filter((g) => g.season >= season), past: all.filter((g) => g.season < season), budgets: budgetsOf(db, userId), saved: savedIdeasOf(db, userId) });
+        return json({ gifts: all.filter((g) => g.season >= season), past: all.filter((g) => g.season < season), budgets: budgetsOf(db, userId), saved: savedIdeasOf(db, userId), owed: owedOf(db, userId) });
       }),
   );
 

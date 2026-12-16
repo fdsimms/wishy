@@ -115,6 +115,8 @@ button, input, select, textarea { overflow-wrap: normal; }
 :root[data-season="christmas"] .topbar .brand { color: #fff; }
 :root[data-season="christmas"] .topbar .brand .logo { color: var(--gold); }
 :root[data-season="christmas"] .topbar .who { color: #dcebe2; }
+:root[data-season="christmas"] .topbar .tabbar a { color: #dcebe2; }
+:root[data-season="christmas"] .topbar .tabbar a:hover, :root[data-season="christmas"] .topbar .tabbar a.on { background: rgba(255, 255, 255, 0.14); color: #fff; }
 :root[data-season="christmas"] .topbar .who:hover, :root[data-season="christmas"] .topbar .who[aria-expanded="true"] { background: rgba(255, 255, 255, 0.14); color: #fff; }
 :root[data-season="christmas"] :is(.hero, .countdown) { outline: 1px solid var(--gold); outline-offset: -1px; }
 :root[data-season="christmas"] :is(.hero, .topbar)::after {
@@ -128,6 +130,22 @@ button, input, select, textarea { overflow-wrap: normal; }
 .topbar { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); padding: var(--s-1) 0; margin-bottom: var(--s-5); border-bottom: 1px solid var(--line); }
 .brand { flex: none; white-space: nowrap; display: inline-flex; align-items: center; gap: var(--s-2); min-height: 44px; font-family: var(--font-display); font-weight: 800; font-size: var(--fs-lg); letter-spacing: -0.01em; color: var(--ink); text-decoration: none; }
 .brand .logo, .hero .logo { color: var(--berry); }
+/* TabBar: Home, My list and Shopping. Fixed to the bottom on a phone, in the top bar from 700px wide. */
+.tabbar a { display: flex; align-items: center; gap: var(--s-1); color: var(--muted); font-weight: 600; text-decoration: none; }
+.tabbar-top { display: none; }
+.tabbar-bottom { position: fixed; left: 0; right: 0; bottom: 0; z-index: 10; display: flex; padding: 0 env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px); background: var(--surface); border-top: 1px solid var(--line); }
+.tabbar-bottom a { flex: 1; flex-direction: column; justify-content: center; gap: 2px; min-height: 56px; font-size: var(--fs-xs); }
+.tabbar-bottom a.on { color: var(--pine); }
+/* Room under the page for the bar, so its last button isn't behind it. */
+body:has(.tabbar-bottom) .wrap { padding-bottom: calc(var(--s-7) + 56px + env(safe-area-inset-bottom, 0px)); }
+@media (min-width: 700px) {
+  .tabbar-bottom { display: none; }
+  body:has(.tabbar-bottom) .wrap { padding-bottom: var(--s-7); }
+  .tabbar-top { display: flex; gap: var(--s-1); margin-left: auto; }
+  .tabbar-top a { min-height: 44px; padding: 0 var(--s-3); border-radius: var(--r-sm); font-size: var(--fs-sm); }
+  .tabbar-top a:hover { background: var(--surface-2); }
+  .tabbar-top a.on { background: var(--surface-2); color: var(--ink); }
+}
 /* Your name in the top bar opens the account menu, which floats, so it gets the one shadow. */
 /* The account menu sizes to the name, and only a long name shrinks (with "…") to keep "Wishy" whole.
    A flex row, not max-width: 100%, which made even "Dad" shrink. */
@@ -262,7 +280,12 @@ button, input, select, textarea { overflow-wrap: normal; }
 .banner { display: flex; gap: var(--s-3); align-items: flex-start; padding: var(--s-3) var(--s-4); background: var(--surface-2); border-radius: var(--r-sm); }
 .banner .em { margin-top: var(--s-1); color: var(--muted); }
 .banner-text { display: flex; flex-direction: column; gap: var(--s-1); min-width: 0; }
+/* The one-line form of the note on someone else's list, once it has been seen in full (GifterNote). */
+.lockline { display: flex; align-items: center; gap: var(--s-2); }
+.lockline .icon { flex: none; }
 .inline-confirm { display: flex; flex-direction: column; gap: var(--s-3); padding: var(--s-3) var(--s-4); background: var(--surface-2); border-radius: var(--r-sm); }
+/* One person on Settling up (SettleUp): who owes whom, and its button or the question before it. */
+.settle { display: flex; flex-direction: column; gap: var(--s-2); padding-top: var(--s-3); border-top: 1px solid var(--line); }
 /* A message for someone to send by hand: set apart like a quote, and easy to select whole. */
 /* A short list of plain sentences, like what deleting an account does. */
 .plainlist { display: flex; flex-direction: column; gap: var(--s-2); margin: 0; padding-left: var(--s-5); }
@@ -772,7 +795,7 @@ details.more .picker { margin-top: var(--s-3); }
 /* The other pages that print (Your shopping) are their own screens, printed as they are minus the buttons. */
 @media print {
   body { background: #fff; color: #000; font-size: 11pt; }
-  .stripe, .topbar, .back, .btn, .actions, .owner-actions, .banner, .scrim, .toast, canvas, .bar, .nothing-icon, details, .bow, .confetti, form, .chev, .listcard, .no-print { display: none !important; }
+  .stripe, .topbar, .back, .btn, .actions, .owner-actions, .banner, .lockline, .tabbar, .scrim, .toast, canvas, .bar, .nothing-icon, details, .bow, .confetti, form, .chev, .listcard, .no-print { display: none !important; }
   h2 { break-after: avoid; }
   .item.wrapped { padding-right: var(--s-4); }
   /* Where a gift is: just the step it's at, as words. */

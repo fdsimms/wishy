@@ -3,7 +3,7 @@ import { rmSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import { MIGRATIONS, openDb } from "../src/db.ts";
-import { UNDO_GIFTS_FOR_MANY } from "./helpers.ts";
+import { AFTER_GIFTS_FOR_MANY, UNDO_AFTER_GIFTS_FOR_MANY, UNDO_GIFTS_FOR_MANY } from "./helpers.ts";
 
 /**
  * One short hash per entry of MIGRATIONS: of its SQL, or for a function, of the schema it leaves
@@ -67,6 +67,8 @@ const SHIPPED = [
   "f0e425750360", // 32
   "02fcd0dc5a96", // 33
   "f6c964774fc1", // 34
+  "70b7a141eef0", // 35
+  "19c7913a41d7", // 36
 ];
 
 describe("MIGRATIONS", () => {
@@ -105,6 +107,7 @@ describe("migrations", () => {
     const db = openDb(":memory:");
     for (const c of ["shirt", "pants", "shoes", "jacket", "ring", "colors", "interests", "stores"]) db.exec(`ALTER TABLE users DROP COLUMN about_${c}`);
     // Later migrations ran in this copy too, so they're undone here to run again.
+    db.exec(UNDO_AFTER_GIFTS_FOR_MANY);
     db.exec("ALTER TABLE items DROP COLUMN either");
     db.exec("ALTER TABLE claims DROP COLUMN occasion_pick");
     db.exec("DROP TABLE kept_invites");
@@ -140,10 +143,11 @@ describe("the migration that makes every item on a list with other occasions 'ei
     const path = `${process.env.TMPDIR ?? "/tmp"}/wishy-either-${process.pid}.db`;
     t.db.exec(`VACUUM INTO '${path}'`);
     const old = new DatabaseSync(path);
+    old.exec(UNDO_AFTER_GIFTS_FOR_MANY);
     old.exec("DROP TABLE kept_invites");
     old.exec("DROP TABLE push_subscriptions");
     undoTwoLists(old);
-    old.exec(`PRAGMA user_version = ${user_version - 12}`);
+    old.exec(`PRAGMA user_version = ${user_version - 12 - AFTER_GIFTS_FOR_MANY}`);
     old.close();
     const again = openDb(path);
     const claims = (id: string) => again.prepare("SELECT occasion_pick FROM claims WHERE item_id = ?").get(id) as { occasion_pick: string };
@@ -163,8 +167,9 @@ describe("the migration for gifts for any number of people", () => {
     for (const id of ["mom", "dad", "kid"]) db.prepare("INSERT INTO users (id, email, name, created_at) VALUES (?, ?, ?, ?)").run(id, `${id}@example.com`, id, now);
     for (const id of ["mom", "dad"]) db.prepare("INSERT INTO lists (id, owner_id, title, created_at) VALUES (?, ?, 'Christmas', ?)").run(`${id}-list`, id, now);
     // The database as deployed before it: one column for the second person, and no way to keep a gift private.
+    db.exec(UNDO_AFTER_GIFTS_FOR_MANY);
     db.exec(UNDO_GIFTS_FOR_MANY);
-    db.exec(`PRAGMA user_version = ${MIGRATIONS.length - 1}`);
+    db.exec(`PRAGMA user_version = ${MIGRATIONS.length - 1 - AFTER_GIFTS_FOR_MANY}`);
     db.prepare("INSERT INTO claims (id, list_id, also_list_id, title, status, created_at) VALUES ('both', 'mom-list', 'dad-list', 'Spa day', 'bought', ?)").run(now);
     db.prepare("INSERT INTO claims (id, list_id, title, status, created_at) VALUES ('one', 'mom-list', 'Scarf', 'bought', ?)").run(now);
     const path = `${process.env.TMPDIR ?? "/tmp"}/wishy-many-${process.pid}.db`;

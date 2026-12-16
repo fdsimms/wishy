@@ -8,6 +8,8 @@ import { todayIn } from "./views.ts";
 import { sendNewItemNotices } from "./watching.ts";
 import { LogMailer, ResendMailer, type Mailer } from "./mail.ts";
 import { dueReminders } from "./reminders.ts";
+import { watchPrices } from "./prices.ts";
+import { fetchPreview } from "./preview.ts";
 import { sweepPictures } from "./pictures.ts";
 import { sweepOAuth } from "./oauth.ts";
 import { backUp, DEFAULT_KEEP } from "./backups.ts";
@@ -84,7 +86,18 @@ const sweep = () => {
   } catch (e) {
     console.error("Couldn't work out reminder emails:", e);
   }
+  // Prices of gifts people are getting, read from their stores once a day (prices.ts). One sweep at a time.
+  if (!readingPrices) {
+    readingPrices = true;
+    watchPrices(db, { now: new Date(), webUrl, tz, read: (url) => fetchPreview(url), push })
+      .then((emails) => emails.forEach((email) => mailer.send(email).catch((e) => console.error(`Couldn't send "${email.subject}":`, e))))
+      .catch((e) => console.error("Couldn't check prices:", e))
+      .finally(() => {
+        readingPrices = false;
+      });
+  }
 };
+let readingPrices = false;
 sweep();
 setInterval(sweep, 60 * 60 * 1000).unref();
 

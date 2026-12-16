@@ -483,6 +483,41 @@ export const MIGRATIONS: (string | ((db: DB) => void))[] = [
   ALTER TABLE claims DROP COLUMN also_list_id;
   ALTER TABLE claims ADD COLUMN private INTEGER NOT NULL DEFAULT 0;
   `,
+  // Settling up a gift several people split (server/src/settle.ts). Each giver can say what they put in; the gift's
+  // paid_cents is then the sum of what's been said. A settlement is one person paying another back, for whatever
+  // was owed between them at the time.
+  `
+  CREATE TABLE claim_put_in (
+    claim_id TEXT NOT NULL REFERENCES claims(id) ON DELETE CASCADE,
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    cents INTEGER NOT NULL,
+    PRIMARY KEY (claim_id, user_id)
+  );
+  CREATE TABLE settlements (
+    id TEXT PRIMARY KEY,
+    from_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    to_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    cents INTEGER NOT NULL,
+    at TEXT NOT NULL
+  );
+  CREATE INDEX settlements_from ON settlements(from_id);
+  CREATE INDEX settlements_to ON settlements(to_id);
+  `,
+  // Watching prices (server/src/prices.ts): the price an item's link showed when it was last read, once a day while
+  // someone is getting it, and for each person getting it the lowest price they've been told about.
+  `
+  CREATE TABLE price_checks (
+    item_id TEXT PRIMARY KEY REFERENCES items(id) ON DELETE CASCADE,
+    cents INTEGER,
+    checked_at TEXT NOT NULL
+  );
+  CREATE TABLE price_drops_told (
+    item_id TEXT NOT NULL REFERENCES items(id) ON DELETE CASCADE,
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    cents INTEGER NOT NULL,
+    PRIMARY KEY (item_id, user_id)
+  );
+  `,
 ];
 
 export function openDb(path: string): DB {

@@ -3,6 +3,7 @@ import type { Me } from "../../shared/types.ts";
 import { api, ApiError, errorText, forgetAnswers } from "./api.ts";
 import { useRoute } from "./route.ts";
 import { OfflineBar } from "./OfflineBar.tsx";
+import { TabBar } from "./TabBar.tsx";
 import { AccountContext, MeContext, NetworkBar, ShellBar, SlowNote, ToastProvider } from "./ui.tsx";
 import { HomeSkeleton, ListSkeleton, ShoppingSkeleton } from "./skeletons.tsx";
 import { SignIn, NamePrompt } from "./screens/SignIn.tsx";
@@ -130,6 +131,7 @@ export function App() {
       <MeContext.Provider value={state.me}>
         <AccountContext.Provider value={account}>
           {route.name === "connect" ? <Connect query={route.query} /> : route.name === "list" ? <ListScreen key={route.id} id={route.id} opens={route.open} tab={route.tab} /> : route.name === "shopping" ? <Shopping /> : <Home />}
+          {route.name !== "connect" && <TabBar route={route} place="bottom" />}
           {touring && <TourSheet onClose={closeTour} />}
           {installing && <InstallSheet onClose={() => setInstalling(false)} />}
           {advanced && <AdvancedSheet onClose={() => setAdvanced(false)} />}

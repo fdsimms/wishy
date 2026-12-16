@@ -9,6 +9,7 @@ import { ShoppingSkeleton } from "../skeletons.tsx";
 import { api, errorText, useLastAnswer } from "../api.ts";
 import { Avatar, Icon, Nothing, SlowNote, TopBar, useTitle, money, parsePrice, useToast, ViewSelect } from "../ui.tsx";
 import { ViewMenus } from "../ViewMenus.tsx";
+import { SettleUp } from "../SettleUp.tsx";
 import { categoryOptions, inCategory } from "../viewing.ts";
 import { AboutLines, saysAnything } from "../sheets/AboutSheet.tsx";
 import { PastGifts } from "../sheets/PastGifts.tsx";
@@ -151,6 +152,7 @@ export function Shopping() {
             </div>
           )}
           {planned > 0 && spent > planned && <p className="removed">{money(spent - planned)} over your budgets altogether</p>}
+          <SettleUp owed={data.owed ?? []} onSettle={(id) => change("POST", `/api/settle/${id}`, undefined, "Marked as paid back.")} />
           {gifts.length >= 3 && (
             <div className="stack">
               <ViewMenus narrowed={narrowing}>

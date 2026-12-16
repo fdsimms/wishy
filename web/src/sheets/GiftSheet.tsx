@@ -3,7 +3,7 @@ import { stageFor, type How, type ShoppingGift } from "../../../shared/types.ts"
 import { recipientsOf } from "../../../shared/shares.ts";
 import type { GiftRun } from "../GiftRow.tsx";
 import { SeenBySelect } from "./GiftSheets.tsx";
-import { GiftProgress, HOW_OPTIONS, Icon, PriceInput, Sheet, dollars, filledIn, joinNames, parsePrice, stepBody, stepOf, trackingUrl, type GiftStep } from "../ui.tsx";
+import { GiftProgress, HOW_OPTIONS, Icon, PriceInput, Sheet, dollars, filledIn, joinNames, money, parsePrice, stepBody, stepOf, trackingUrl, useMe, type GiftStep } from "../ui.tsx";
 
 /**
  * Everything about a gift you're giving, in one place: how you're getting it, where it is, what you paid
@@ -11,9 +11,13 @@ import { GiftProgress, HOW_OPTIONS, Icon, PriceInput, Sheet, dollars, filledIn, 
  * Opened from "Details" on the gift's row, on someone's list or on Your shopping. Saving sends it all at once.
  */
 export function GiftSheet({ gift: g, run, onClose }: { gift: ShoppingGift; run: GiftRun; onClose: () => void }) {
+  const me = useMe();
+  // On a gift being split, each person says what they put in, and the total is what they all said (server/src/settle.ts).
+  const mine = g.putIn?.find((p) => p.person.id === me.id);
+  const others = g.putIn?.filter((p) => p.person.id !== me.id) ?? [];
   const [how, setHow] = useState<How>(g.how);
   const [step, setStep] = useState<GiftStep>(stepOf(g.status, g.stage, g.how));
-  const [paid, setPaid] = useState(dollars(g.paidCents));
+  const [paid, setPaid] = useState(dollars(g.putIn ? (mine?.cents ?? null) : g.paidCents));
   const [tracking, setTracking] = useState(g.tracking);
   const [title, setTitle] = useState(g.title);
   const [price, setPrice] = useState(dollars(g.listPriceCents));
@@ -36,7 +40,7 @@ export function GiftSheet({ gift: g, run, onClose }: { gift: ShoppingGift; run: 
       how,
       ...stepBody(step),
       // What was paid and tracking only mean something once it's bought (and tracking, ordered online); the server clears them otherwise.
-      ...(bought ? { paidCents } : {}),
+      ...(bought ? (g.putIn ? { putInCents: paidCents } : { paidCents }) : {}),
       ...(bought && how === "online" ? { tracking } : {}),
       ...(g.offList ? { title, priceCents, note, private: onlyMe } : {}),
     };
@@ -102,9 +106,17 @@ export function GiftSheet({ gift: g, run, onClose }: { gift: ShoppingGift; run: 
       </div>
       {bought && (
         <div className="field">
-          <label htmlFor="gift-paid">{splitting ? "Total paid by everyone (optional)" : "What you paid (optional)"}</label>
+          <label htmlFor="gift-paid">{g.putIn ? "What you put in (optional)" : "What you paid (optional)"}</label>
           <PriceInput id="gift-paid" value={paid} onChange={setPaid} placeholder="e.g. 29.99" />
-          <span className="hint">Include tax and shipping. {only}</span>
+          {others.map((p) => (
+            <span key={p.person.id} className="hint">
+              {p.cents == null ? `${p.person.name} hasn't said yet.` : `${p.person.name} put in ${money(p.cents) || "$0"}.`}
+            </span>
+          ))}
+          <span className="hint">
+            Include tax and shipping. {g.putIn ? "Your shopping shows who owes whom. " : ""}
+            {only}
+          </span>
         </div>
       )}
       {bought && how === "online" && (

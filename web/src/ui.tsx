@@ -1,4 +1,6 @@
 import { PushMenuItem } from "./PushMenuItem.tsx";
+import { TabBar } from "./TabBar.tsx";
+import { useRoute } from "./route.ts";
 import { createContext, useContext, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { STAGES, type ClaimStatus, type How, type Me, type Person, type Priority, type Stage } from "../../shared/types.ts";
 import { BASE, isBusy, subscribeBusy } from "./api.ts";
@@ -425,6 +427,7 @@ const BackLink = () => (
 
 export function TopBar({ back }: { back?: boolean }) {
   const { hideGifts, setHideGifts } = useContext(AccountContext);
+  const route = useRoute();
   return (
     <>
       <header className="topbar">
@@ -432,6 +435,7 @@ export function TopBar({ back }: { back?: boolean }) {
           <Logo />
           Wishy
         </a>
+        <TabBar route={route} place="top" />
         <AccountMenu />
       </header>
       {hideGifts && (

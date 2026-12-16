@@ -40,6 +40,15 @@ describe("a list for every Christmas", () => {
     expect((await mom.call("GET", "/api/home")).json.mine).toHaveLength(1);
   });
 
+  it("says which list is this Christmas's, for the tab bar, only when there's one", async () => {
+    const t = await family();
+    expect((await t.frankie.call("GET", "/api/me")).json.myList).toBe(t.listId);
+    // Mum hasn't opened Home yet, so she has no list.
+    expect((await t.mum.call("GET", "/api/me")).json.myList).toBeUndefined();
+    await t.frankie.call("POST", "/api/lists", { title: "Birthday", revealOn: "2026-12-20" });
+    expect((await t.frankie.call("GET", "/api/me")).json.myList).toBeUndefined();
+  });
+
   it("leaves someone who already has this Christmas's list alone", async () => {
     const t = await family();
     const mine = (await t.frankie.call("GET", "/api/home")).json.mine;

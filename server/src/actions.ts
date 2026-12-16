@@ -4,6 +4,7 @@ import { withoutTracking } from "./tracking.ts";
 import { PICTURE_PATH } from "./pictures.ts";
 import { type ListRow, alsoListsOf, canEdit, canView, getList, giftableList, isKeeper, ANY_OCCASION, itemSeesGifts, itemVisibleTo, occasionsOf, ownGiftHidden, seesGifts, partnerOf, peopleOf, person, pickSeesGifts, takenQty } from "./views.ts";
 import { announceItem } from "./watching.ts";
+import { setPutIn, totalFromPutIn } from "./settle.ts";
 import { currentSeason, listSeason, revealOnForSeason, seasonRevealOn, seasonTitle, titleForSeason } from "./seasons.ts";
 import { asPronouns } from "../../shared/pronouns.ts";
 import { ABOUT_FIELDS, CATEGORIES, CATEGORY_MAX, type ClaimStatus, type How, type Link, type MaybeCategory, type Priority, type Stage, HOWS, STAGES, stageFor } from "../../shared/types.ts";
@@ -703,6 +704,9 @@ export function leaveClaim(db: DB, userId: string, claimId: string) {
     claimRow(db, claimId);
     if (!isGiver(db, claimId, userId)) throw new HttpError(403, "This isn't one of your gifts.");
     db.prepare("DELETE FROM claim_givers WHERE claim_id = ? AND user_id = ?").run(claimId, userId);
+    // What they said they put in goes with them; the gift's total is then what the others said.
+    db.prepare("DELETE FROM claim_put_in WHERE claim_id = ? AND user_id = ?").run(claimId, userId);
+    totalFromPutIn(db, claimId);
     const { n } = db.prepare("SELECT COUNT(*) AS n FROM claim_givers WHERE claim_id = ?").get(claimId) as { n: number };
     if (n === 0) db.prepare("DELETE FROM claims WHERE id = ?").run(claimId);
   });
@@ -731,6 +735,7 @@ export function updateClaim(db: DB, userId: string, claimId: string, body: Recor
     paid = cents(body.paidCents);
     if (paid != null && status === "getting") throw new HttpError(400, "Mark it as bought before saying what you paid.");
   }
+  if (status === "getting" && body.putInCents != null) throw new HttpError(400, "Mark it as bought before saying what you put in.");
   if (status === "getting") paid = null;
   // A tracking number only means something once a gift is ordered online, so moving it back, or
   // changing how it's being got, clears it.
@@ -746,6 +751,10 @@ export function updateClaim(db: DB, userId: string, claimId: string, body: Recor
   if (body.private !== undefined && c.item_id) throw new HttpError(400, "Only a gift that isn't on the list can be kept to yourself.");
   const priv = body.private !== undefined ? (body.private === true ? 1 : 0) : c.private;
   db.prepare("UPDATE claims SET status = ?, stage = ?, how = ?, paid_cents = ?, tracking = ?, private = ? WHERE id = ?").run(status, stage, how, paid, tracking, priv, claimId);
+  // On a gift being split, each giver says what they put in, and the total is what they said (settle.ts). Like what
+  // was paid, it only means something once the gift is bought.
+  if (status === "getting") db.prepare("DELETE FROM claim_put_in WHERE claim_id = ?").run(claimId);
+  else if (body.putInCents !== undefined) setPutIn(db, userId, claimId, cents(body.putInCents));
   // A gift that isn't on the list has no item to take these from, so the givers can change them here.
   if (body.title !== undefined || body.note !== undefined || body.priceCents !== undefined) {
     if (c.item_id) throw new HttpError(400, "The name, note and price of a gift on the list come from the list itself.");
@@ -1158,6 +1167,13 @@ interface OwnedList {
 }
 
 /** A person's lists, newest first, each with the Christmas it's for. `ymdOf` turns a moment into the app's local date. */
+/** The person's own list for this Christmas, when they have exactly one (the tab bar's "My list"). */
+export function currentListOf(db: DB, userId: string, today: string, ymdOf: (d: Date) => string): string | undefined {
+  const season = currentSeason(today);
+  const lists = listsWithSeasons(db, userId, ymdOf).filter((l) => l.season === season);
+  return lists.length === 1 ? lists[0].id : undefined;
+}
+
 function listsWithSeasons(db: DB, userId: string, ymdOf: (d: Date) => string): OwnedList[] {
   const rows = db.prepare("SELECT id, title, reveal_on, created_at FROM lists WHERE owner_id = ? ORDER BY created_at DESC, rowid DESC").all(userId) as Omit<OwnedList, "season">[];
   return rows.map((l) => ({ ...l, season: listSeason(l.reveal_on, ymdOf(new Date(l.created_at))) }));

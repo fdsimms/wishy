@@ -10,10 +10,15 @@ export function linkFrom(search: string, hash: string): string | null {
   const added = /^#\/?add\?(.*)$/.exec(hash);
   const params = new URLSearchParams(added ? added[1] : search);
   for (const value of [params.get("url"), params.get("text"), params.get("title")]) {
-    const found = /https?:\/\/[^\s<>"]+/i.exec(value ?? "");
-    if (found) return found[0];
+    const found = firstLink(value ?? "");
+    if (found) return found;
   }
   return null;
+}
+
+/** The first web address in some text (a shared page's text, or what was copied), or null. */
+export function firstLink(text: string): string | null {
+  return /https?:\/\/[^\s<>"]+/i.exec(text)?.[0] ?? null;
 }
 
 /** Run once, before the app starts: keeps a shared link and tidies it out of the address. */

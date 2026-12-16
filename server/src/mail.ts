@@ -294,6 +294,20 @@ export function notBoughtEmail(to: string, gifts: { title: string; for: string; 
   ]);
 }
 
+/** A price as an email or notification says it: $30, or $29.99. */
+export const price = (c: number) => `$${(c / 100).toFixed(c % 100 ? 2 : 0)}`;
+
+/** A wish someone said they're getting costs less at its store today than they last knew (prices.ts). */
+export function priceDropEmail(to: string, gift: { title: string; for: string; store: string; url: string }, now: number, was: number, link: string, stop: string): Email {
+  return compose(to, `"${gift.title}" is ${price(now)} today`, "A gift you're getting costs less", [
+    { p: `"${gift.title}", for ${gift.for}, is ${price(now)} at ${gift.store} today. It was ${price(was)}.` },
+    { p: "Prices change often, so check the store's page before you buy." },
+    { button: `Open ${gift.store}`, href: gift.url },
+    { p: `Or open ${gift.for}'s list on Wishy: ${link}` },
+    { note: `To stop these and Wishy's other reminders, open this link: ${stop}` },
+  ]);
+}
+
 export function itemChangedEmail(to: string, ownerName: string, itemTitle: string, removed: boolean, link: string, pronouns: Pronouns = "they"): Email {
   const their = PRONOUN_WORDS[pronouns].possessive;
   return removed

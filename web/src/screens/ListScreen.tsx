@@ -21,11 +21,13 @@ import { OffListSheet } from "../sheets/GiftSheets.tsx";
 import { ListSettingsSheet } from "../sheets/ListSettingsSheet.tsx";
 import { SavedIdeaSheet } from "../sheets/SavedIdeaSheet.tsx";
 import { KeeperBanner } from "../sheets/KeptSheets.tsx";
-import { AboutCard, AboutSheet } from "../sheets/AboutSheet.tsx";
+import { AboutCard, AboutSheet, saysAnything } from "../sheets/AboutSheet.tsx";
 import { ThankYous } from "../sheets/ThankYous.tsx";
 import { ChangeDayButton, TakeButton, dayLabel, type Day } from "../sheets/DaySheet.tsx";
 import { WishRow } from "../WishRow.tsx";
 import { ViewMenus } from "../ViewMenus.tsx";
+import { CopiedLinkButton } from "../CopiedLinkButton.tsx";
+import { GifterNote } from "../GifterNote.tsx";
 import { WishSheet } from "../sheets/WishSheet.tsx";
 
 type SheetState = { kind: "item"; item?: Item; category?: string; link?: string } | { kind: "bulk" } | { kind: "share" } | { kind: "offlist" } | { kind: "idea" } | { kind: "editIdea"; idea: SavedIdea } | { kind: "settings" } | { kind: "about" } | { kind: "wish"; itemId: string } | null;
@@ -437,14 +439,7 @@ export function ListScreen({ id, opens, tab: startTab }: { id: string; opens?: "
             </div>
           </div>
         ) : (
-          <div className="banner gifter">
-            <Icon name="lock" className="em" size={20} />
-            <div className="banner-text">
-              <p>
-                <b>{ownerName} can't see</b> what's been bought, gifts that aren't on the list, ideas or comments.
-              </p>
-            </div>
-          </div>
+          <GifterNote name={ownerName} />
         )}
 
         {view.keeper && <KeeperBanner name={ownerName} onShare={() => setSheet({ kind: "share" })} onSettings={() => setSheet({ kind: "settings" })} />}
@@ -453,6 +448,8 @@ export function ListScreen({ id, opens, tab: startTab }: { id: string; opens?: "
 
         {/* Gifters see the person's sizes and likes first; whoever keeps the list fills them in under it. */}
         {!editor && onWishes && <AboutCard about={view.about} name={ownerName} own={false} editable={false} onEdit={() => {}} />}
+        {/* Not filled in yet: asked for at the top, where it's seen. Once it says something, it's under the list. */}
+        {editor && !arranging && !revealing && onWishes && !saysAnything(view.about) && <AboutCard about={view.about} name={ownerName} own={owner} editable onEdit={() => setSheet({ kind: "about" })} />}
 
         {/* What you're giving them: the same card as on Your shopping. */}
         {tabbed && tab === "gifts" && (
@@ -485,10 +482,11 @@ export function ListScreen({ id, opens, tab: startTab }: { id: string; opens?: "
             <button className="btn primary full" onClick={() => setSheet({ kind: "item" })}>
               Add something
             </button>
-            <div className="row">
+            <div className="row wrapok">
               <button className="btn small" onClick={() => setSheet({ kind: "bulk" })}>
                 Add several
               </button>
+              <CopiedLinkButton onLink={(link) => setSheet({ kind: "item", link })} />
               {listed.length > 1 && (
                 <button className="btn small" onClick={() => setArranging(true)}>
                   Arrange
@@ -566,7 +564,7 @@ export function ListScreen({ id, opens, tab: startTab }: { id: string; opens?: "
 
       {owner && !arranging && <ThankYous view={view} meId={me.id} run={run} />}
 
-      {editor && !arranging && (
+      {editor && !arranging && saysAnything(view.about) && (
         <div className="section">
           <AboutCard about={view.about} name={ownerName} own={owner} editable onEdit={() => setSheet({ kind: "about" })} />
         </div>

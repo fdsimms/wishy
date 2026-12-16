@@ -96,6 +96,11 @@ Christmas wishlists for family and friends, at [frankiesimms.com/wishy](https://
   the store's page again and says today's price next to the one on the list, and whether the store says it's in or out
   of stock. It changes nothing on the list, and it needs no new setup (`POST /api/items/:id/check`,
   `web/src/PriceCheckButton.tsx`, `server/test/pricecheck.test.ts`). Some stores refuse, and it then says to open the link.
+- Hear when a gift costs less. Once a day the server reads the store page of each wish someone said they're getting and
+  hasn't bought, and emails them (and notifies, if that's on) when it's at least 5% and $1 below the price on the list or
+  the last drop they were told about. Only the people getting it are told, only until the list's reveal date, between 9 AM
+  and 9 PM, and not for anyone who turned reminder emails off. At most 25 pages a sweep, so a busy day is spread over the
+  hourly sweeps. Stores that refuse (Amazon) are tried again the next day. (`server/src/prices.ts`, `server/test/prices.test.ts`.)
 - Open Wishy with no signal, like in a store: a service worker (`web/public/sw.js`) keeps the app's own files, and the
   app keeps the last answer to each thing it read (`web/src/offline.ts`), so Home, Your shopping and the lists you opened
   still show, under a "No connection" note. Nothing can be changed offline: those taps say they couldn't reach Wishy.
@@ -135,6 +140,15 @@ Christmas wishlists for family and friends, at [frankiesimms.com/wishy](https://
   who gave it, with a box to tick once you've said thank you. Only you see it.
 - Your shopping: everything you're getting for everyone, what it all comes to, your share of each price, whether each
   gift is ordered, arrived or wrapped, and a budget per person that only you see.
+- Get around with the tab bar: Home, My list (your own list for this Christmas; Home when you have several) and
+  Shopping. It's at the bottom of a phone's screen and in the top bar on a wider one (`web/src/TabBar.tsx`).
+- Add a store's link from another app. On Android, Wishy is in the Share menu once it's on the home screen. An iPhone
+  doesn't offer that to web apps, so your list has "Add a copied link": copy the link (Share, then Copy), open Wishy,
+  tap it, and Add something opens with the link and fills in the name and price (`web/src/CopiedLinkButton.tsx`).
+- Settle up a gift you split. Once it's bought, each of you says what you put in (the gift's Details, "What you put
+  in"), and the gift's total is what you all said. Everyone's share is an equal part of that, so "Settling up" on Your
+  shopping says who owes whom ("Sam owes you $15"), and either of you taps "Mark as paid back". Only the people
+  splitting a gift see any of it. (`server/src/settle.ts`, `server/test/settle.test.ts`.)
 - Everyone has a list for the current Christmas without making one: a blank "Christmas 2026" that
   reveals on December 26 appears the first time they open the app. On December 26 it rolls over to
   "Christmas 2027" by itself, with the same people and whatever nobody got them, even for people who
@@ -176,7 +190,7 @@ Christmas wishlists for family and friends, at [frankiesimms.com/wishy](https://
 
 Reminder emails go out in November and December: to someone whose shared list for this Christmas is
 still empty (at most twice), to gifters once a week with what's new on lists shared with them, and on
-December 15 to anyone with gifts they haven't marked as bought. None ever says anything about someone's own
+December 15 to anyone with gifts they haven't marked as bought. The price-drop emails above follow the same switch. None ever says anything about someone's own
 gifts, and the weekly one leaves out lists you get "Email me about new things" emails for or are done buying
 for. Each has a link that turns them off without signing in, and the menu on your name turns them off or
 back on. The server checks every hour (`server/src/reminders.ts`). Fly suspends it when idle, so the Wake
