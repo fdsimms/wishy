@@ -223,9 +223,9 @@ body:has(.tabbar-bottom) .wrap { padding-bottom: calc(var(--s-7) + 56px + env(sa
 /* Other people's lists (ListTiles). On a phone, rows in one card: a name and its facts beside the
    avatar, so each person takes one short row and a family of ten fits on a screen or two. From 700px
    wide there's room for a grid of tiles, the name beside the avatar and the facts under both. */
-.tiles { display: flex; flex-direction: column; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; }
+.tiles { display: flex; flex-direction: column; background: var(--surface); border: 1px solid var(--control-line); border-radius: var(--r); overflow: hidden; }
 .tile { display: flex; align-items: center; gap: var(--s-3); min-width: 0; padding: var(--s-3) var(--s-4); color: inherit; text-decoration: none; }
-.tile + .tile { border-top: 1px solid var(--line); }
+.tile + .tile { border-top: 1px solid var(--control-line); }
 .tile:hover { background: var(--surface-2); }
 .tile:focus-visible { outline-offset: -2px; }
 .tilebody { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
@@ -238,15 +238,15 @@ body:has(.tabbar-bottom) .wrap { padding-bottom: calc(var(--s-7) + 56px + env(sa
 .tile > .chev { color: var(--muted); }
 /* A list with nothing on it is the quietest thing on the page (nothing to do there yet). */
 .tile.empty :is(h3, .sub) { color: var(--muted); }
-.tile.empty .avatar { opacity: 0.6; }
+.tile.empty .avatar { filter: saturate(0.4); }
 /* A list you're done buying for: still there to open, but quiet, so the people left to shop for stand out. */
 .tile.quiet h3 { color: var(--muted); }
-.tile.quiet .avatar { opacity: 0.6; }
+.tile.quiet .avatar { filter: saturate(0.4); }
 .tile .doneline { display: inline-flex; align-items: center; gap: var(--s-1); }
 @media (min-width: 700px) {
   .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); gap: var(--s-3); background: none; border: 0; border-radius: 0; overflow: visible; }
-  .tile { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; align-content: start; gap: var(--s-1) var(--s-2); padding: var(--s-3); background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); }
-  .tile + .tile { border-top: 1px solid var(--line); }
+  .tile { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; align-content: start; gap: var(--s-1) var(--s-2); padding: var(--s-3); background: var(--surface); border: 1px solid var(--control-line); border-radius: var(--r); }
+  .tile + .tile { border-top: 1px solid var(--control-line); }
   .tile:hover { border-color: var(--line-strong); }
   .tilebody { display: contents; }
   .tilebody > :not(h3) { grid-column: 1 / -1; }
@@ -336,7 +336,8 @@ body:has(.tabbar-bottom) .wrap { padding-bottom: calc(var(--s-7) + 56px + env(sa
 .skeleton-line > .skeleton { flex: 1; height: 60%; border-radius: var(--r-sm); }
 
 /* ----- Progress ----- */
-.bar { height: 6px; border-radius: 3px; background: var(--surface-2); overflow: hidden; }
+/* The track is dark enough to see where the bar ends: --surface-2 on a white card is 1.3:1. */
+.bar { height: 6px; border-radius: 3px; background: color-mix(in srgb, var(--line-strong) 55%, var(--surface)); overflow: hidden; }
 .bar > i { display: block; height: 100%; background: var(--pine); border-radius: 3px; }
 .bar.over > i { background: var(--berry); }
 
@@ -352,7 +353,7 @@ body:has(.tabbar-bottom) .wrap { padding-bottom: calc(var(--s-7) + 56px + env(sa
 .countshop .bar { height: 4px; }
 /* Your shopping, inside the countdown once a gift is picked (Countdown.tsx): a gold bar, then how many you've got. */
 .countshop { position: relative; display: flex; flex-direction: column; gap: var(--s-2); min-height: 44px; color: #dcebe2; text-decoration: none; font-size: var(--fs-sm); }
-.countshop .bar { background: rgba(255, 255, 255, 0.18); }
+.countshop .bar { background: rgba(255, 255, 255, 0.32); }
 .countshop .bar > i { background: var(--gold); }
 .countshop-row { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--s-3); }
 .countshop-facts { display: flex; flex-direction: column; }
@@ -521,7 +522,6 @@ body:has(.tabbar-bottom) .wrap { padding-bottom: calc(var(--s-7) + 56px + env(sa
 .giftsfor { display: flex; flex-direction: column; }
 /* The totals are plain lines above the gifts, not a box inside the person's card: the card already is one. The first gift's own top line separates them. */
 .giftsum { display: flex; flex-direction: column; gap: var(--s-1); padding: var(--s-3) 0 var(--s-1); font-size: var(--fs-sm); }
-.giftsum .bar { background: var(--line); }
 .giftsum .sumline > span:first-child { color: var(--muted); font-weight: 400; }
 .sumline { display: flex; justify-content: space-between; align-items: baseline; gap: var(--s-3); font-weight: 600; }
 .sumline .price { font-size: var(--fs-lg); }
