@@ -192,6 +192,8 @@ body:has(.tabbar-bottom) .wrap { padding-bottom: calc(var(--s-7) + 56px + env(sa
 .center { min-height: 60vh; display: flex; flex-direction: column; justify-content: center; gap: var(--s-4); }
 .removed { color: var(--berry); font-size: var(--fs-sm); font-weight: 600; }
 .pagehead { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--s-4); }
+.pagehead.more { flex-wrap: wrap; }
+.pagehead.more > .moremenu .menu { left: auto; right: 0; }
 .pagehead.col { flex-direction: column; align-items: stretch; gap: var(--s-3); }
 .pagehead .hint, .lede { margin-top: var(--s-1); }
 .page-body { gap: var(--s-4); margin-top: var(--s-5); }
@@ -517,9 +519,10 @@ body:has(.tabbar-bottom) .wrap { padding-bottom: calc(var(--s-7) + 56px + env(sa
    gift (GiftRow): its name and price, where it is as a small colored label, a fact per line, and the
    button for its next step. The rest is in the gift's sheet. The same on a list and on Your shopping. */
 .giftsfor { display: flex; flex-direction: column; }
-/* The totals sit in a tinted panel of their own, so they don't read as one more gift. */
-.giftsum { display: flex; flex-direction: column; gap: var(--s-1); padding: var(--s-3) var(--s-4); margin-bottom: var(--s-4); border-radius: var(--r-sm); background: var(--surface-2); font-size: var(--fs-sm); }
+/* The totals are plain lines above the gifts, not a box inside the person's card: the card already is one. The first gift's own top line separates them. */
+.giftsum { display: flex; flex-direction: column; gap: var(--s-1); padding: var(--s-3) 0 var(--s-1); font-size: var(--fs-sm); }
 .giftsum .bar { background: var(--line); }
+.giftsum .sumline > span:first-child { color: var(--muted); font-weight: 400; }
 .sumline { display: flex; justify-content: space-between; align-items: baseline; gap: var(--s-3); font-weight: 600; }
 .sumline .price { font-size: var(--fs-lg); }
 .giftrow { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: var(--s-1); padding: var(--s-4) 0; border-top: 1px solid var(--line); }
@@ -529,7 +532,8 @@ body:has(.tabbar-bottom) .wrap { padding-bottom: calc(var(--s-7) + 56px + env(sa
 .giftrow:has(> .giftopen:hover) h3 { text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
 .gifthead .price { display: inline-flex; align-items: center; gap: 2px; }
 .gifthead .price .chev { color: var(--muted); margin-right: calc(-1 * var(--s-1)); }
-.giftsum + .giftrow, .giftsfor > .giftrow:first-child { border-top: 0; padding-top: 0; }
+.giftsfor > .giftrow:first-child { border-top: 0; padding-top: 0; }
+.giftsum + .giftrow { margin-top: var(--s-2); }
 .gifthead { display: flex; justify-content: space-between; align-items: baseline; gap: var(--s-3); align-self: stretch; }
 .gifthead h3 { flex: 1; min-width: 0; font-size: var(--fs-md); }
 .giftrow .fact { color: var(--muted); font-size: var(--fs-sm); }
@@ -562,8 +566,9 @@ body:has(.tabbar-bottom) .wrap { padding-bottom: calc(var(--s-7) + 56px + env(sa
 /* ----- A list's page ----- */
 .listhead { display: flex; align-items: center; gap: var(--s-4); }
 .listhead .btn { margin-left: auto; }
-.owner-actions { display: flex; flex-direction: column; gap: var(--s-2); }
-.owner-actions .row .btn { flex: 1; }
+.owner-actions { display: flex; gap: var(--s-2); }
+.owner-actions .btn { flex: 1 1 0; }
+.owner-actions .btn.primary { flex-grow: 2; }
 
 /* ----- Home ----- */
 .greetrow { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-3); margin: var(--s-2) 0 var(--s-4); }
@@ -772,9 +777,7 @@ details.more .picker { margin-top: var(--s-3); }
 /* ----- Wider windows ----- */
 /* A list's actions sit in one row, sized to their words. */
 @media (min-width: 700px) {
-  .owner-actions { flex-direction: row; flex-wrap: wrap; align-items: center; }
-  .owner-actions .row { display: contents; }
-  .owner-actions .btn, .owner-actions .row .btn { flex: none; width: auto; }
+  .owner-actions .btn, .owner-actions .btn.primary { flex: none; }
 }
 /* Home: lists on the left, the countdown and groups beside them. */
 @media (min-width: 960px) {

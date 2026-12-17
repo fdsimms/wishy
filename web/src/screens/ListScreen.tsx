@@ -28,6 +28,7 @@ import { ChangeDayButton, TakeButton, dayLabel, type Day } from "../sheets/DaySh
 import { WishRow } from "../WishRow.tsx";
 import { ViewMenus } from "../ViewMenus.tsx";
 import { CopiedLinkButton } from "../CopiedLinkButton.tsx";
+import { MoreMenu } from "../MoreMenu.tsx";
 import { GifterNote } from "../GifterNote.tsx";
 import { WishSheet } from "../sheets/WishSheet.tsx";
 
@@ -374,19 +375,26 @@ export function ListScreen({ id, opens, tab: startTab }: { id: string; opens?: "
       <PrintSheet view={view} status={gifter ? (it) => <ClaimTags item={it} meId={me.id} owner={false} days={days} /> : undefined} />
       <TopBar back />
       {owner ? (
-        <div className="pagehead col">
-          <div>
+        <div className="pagehead more">
+          <div className="grow">
             <h1>Your wishlist</h1>
             <p className="hint">{view.title}</p>
             <p className="hint">{listed.length === 1 ? "1 wish" : `${listed.length} wishes`}</p>
           </div>
-          {/* Under the title, not beside it: beside it, the title wrapped to two lines on a phone. */}
-          <div className="row">
-            <PrintButton />
-            <button className="btn small" onClick={() => setSheet({ kind: "settings" })}>
-              Edit list
-            </button>
-          </div>
+          {/* Everything but adding a wish: Add several and Arrange only where the buttons below would be (not while arranging or on a reveal). */}
+          <MoreMenu
+            label="More"
+            items={[
+              { label: "Edit list", icon: "pencil", onClick: () => setSheet({ kind: "settings" }) },
+              ...(editor && !arranging && !revealing && onWishes
+                ? [
+                    { label: "Add several", icon: "plus-square" as const, onClick: () => setSheet({ kind: "bulk" }) },
+                    ...(listed.length > 1 ? [{ label: "Arrange", icon: "grip" as const, onClick: () => setArranging(true) }] : []),
+                  ]
+                : []),
+              { label: "Print", icon: "printer", onClick: () => window.print() },
+            ]}
+          />
         </div>
       ) : (
         <>
@@ -486,20 +494,10 @@ export function ListScreen({ id, opens, tab: startTab }: { id: string; opens?: "
 
         {editor && !arranging && !revealing && onWishes && (
           <div className="owner-actions">
-            <button className="btn primary full" onClick={() => setSheet({ kind: "item" })}>
+            <button className="btn primary grow" onClick={() => setSheet({ kind: "item" })}>
               Add something
             </button>
-            <div className="row wrapok">
-              <button className="btn small" onClick={() => setSheet({ kind: "bulk" })}>
-                Add several
-              </button>
-              <CopiedLinkButton onLink={(link) => setSheet({ kind: "item", link })} />
-              {listed.length > 1 && (
-                <button className="btn small" onClick={() => setArranging(true)}>
-                  Arrange
-                </button>
-              )}
-            </div>
+            <CopiedLinkButton onLink={(link) => setSheet({ kind: "item", link })} />
           </div>
         )}
         {editor && arranging && (

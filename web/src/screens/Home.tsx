@@ -115,6 +115,9 @@ export function Home() {
     .sort((a, b) => (listSort === "name" ? a.owner.name.localeCompare(b.owner.name, undefined, { sensitivity: "base" }) : listSort === "available" ? b.availableCount - a.availableCount : 0));
   // Lists you're done buying for go last in each group, after the people you're still shopping for.
   const ordered = doneLast(shownLists);
+  const byGroup = sharedByGroup(ordered);
+  // Lists that aren't in a group have nothing to be told apart from, so "Shared with you directly" is left out when they're all there is.
+  const onlyDirect = byGroup.length === 1 && byGroup[0][0] == null;
 
   // When every list here is for the same Christmas (the usual case), the section says its name once
   // instead of every tile repeating it.
@@ -125,8 +128,10 @@ export function Home() {
     <div className="section">
       <div className="sechead">
         <div>
-          <h2>Lists shared with you</h2>
-          {sharedTitle && <p className="hint">{sharedTitle}</p>}
+          <div className="row wrapok">
+            <h2>Lists shared with you</h2>
+            {sharedTitle && <span className="pill hint">{sharedTitle}</span>}
+          </div>
           {shopping.gifts === 0 && shopping.saved === 0 && shared.length > 0 && (
             <p className="hint">Open a list and tap "I'll get this" on a wish you plan to buy. Then nobody else buys it.</p>
           )}
@@ -162,9 +167,9 @@ export function Home() {
           <Nothing icon="inbox">No lists match. Choose "All lists" to see them all.</Nothing>
         </div>
       ) : shared.length ? (
-        sharedByGroup(ordered).map(([name, lists]) => (
+        byGroup.map(([name, lists]) => (
           <div key={name ?? ""} className="sharedgroup">
-            <h3 className={closedGroups.isClosed(name ?? "") ? "grouplabel closed" : "grouplabel"}>
+            {!onlyDirect && <h3 className={closedGroups.isClosed(name ?? "") ? "grouplabel closed" : "grouplabel"}>
               <button className="grouptoggle" aria-expanded={!closedGroups.isClosed(name ?? "")} onClick={() => closedGroups.toggle(name ?? "")}>
                 <Icon name={closedGroups.isClosed(name ?? "") ? "chevron-right" : "chevron-down"} size={16} />
                 <Icon name="users" size={15} /> {name ?? "Shared with you directly"} <span className="catcount">({lists.length})</span>
@@ -175,8 +180,8 @@ export function Home() {
                   <Icon name="message" size={13} /> New comments
                 </span>
               )}
-            </h3>
-            {!closedGroups.isClosed(name ?? "") && <ListTiles
+            </h3>}
+            {(onlyDirect || !closedGroups.isClosed(name ?? "")) && <ListTiles
               lists={lists}
               showTitle={!sharedTitle}
               extra={(l) => (
