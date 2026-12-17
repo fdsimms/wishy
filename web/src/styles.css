@@ -19,6 +19,9 @@
   --muted: #5e665f;
   --line: #e4ded2;
   --line-strong: #bdb6a6;
+  /* Outlines of buttons and inputs: between a hairline and --line-strong, so a screen of them isn't a screen of tan boxes. */
+  --control-line: color-mix(in srgb, var(--line-strong) 62%, var(--line));
+  --ease: cubic-bezier(0.2, 0, 0, 1);
   --pine: #1d5a40;
   --pine-hover: #174a34;
   --pine-ink: #ffffff;
@@ -85,8 +88,12 @@
 }
 :root[data-season="christmas"][data-theme="dark"] { --bg: #0d1c14; --surface: #13261b; --surface-2: #1b3326; --line: #37604a; --line-strong: #5a8a72; --hero: #14402d; --hero-deep: #0f3324; --gold: #e3b650; --stripe-b: #d9d2c3; --stripe-w: 6px; }
 
-* { box-sizing: border-box; }
-body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: var(--fs-md); font-weight: 400; line-height: 1.5; -webkit-font-smoothing: antialiased; }
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+::selection { background: color-mix(in srgb, var(--pine) 22%, transparent); }
+html { accent-color: var(--pine); text-size-adjust: 100%; -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: var(--fs-md); font-weight: 400; line-height: 1.5; -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; font-optical-sizing: auto; }
+/* Amounts and counts line up when they're stacked in a list. */
+.item .head, .countdown, .tile, .listcard, .tabbar a, .badge { font-variant-numeric: tabular-nums; }
 .wrap { max-width: 560px; margin: 0 auto; padding: 0 max(var(--s-4), env(safe-area-inset-right, 0px)) var(--s-7) max(var(--s-4), env(safe-area-inset-left, 0px)); overflow-wrap: anywhere; }
 h1, h2, h3, p { margin: 0; }
 b, strong { font-weight: 600; }
@@ -122,15 +129,15 @@ button, input, select, textarea { overflow-wrap: normal; }
     radial-gradient(circle at 6px 5px, var(--gold) 0 3px, transparent 3.5px) 12px 0 / 36px 10px,
     radial-gradient(circle at 6px 5px, #3f9a6e 0 3px, transparent 3.5px) 24px 0 / 36px 10px;
 }
-.topbar { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); padding: var(--s-1) 0; margin-bottom: var(--s-5); border-bottom: 1px solid var(--line); }
+.topbar { position: sticky; top: 0; z-index: 12; display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); padding: var(--s-1) 0; margin-bottom: var(--s-5); border-bottom: 1px solid var(--line); background: color-mix(in srgb, var(--bg) 86%, transparent); -webkit-backdrop-filter: saturate(1.4) blur(14px); backdrop-filter: saturate(1.4) blur(14px); }
 .brand { flex: none; white-space: nowrap; display: inline-flex; align-items: center; gap: var(--s-2); min-height: 44px; font-family: var(--font-display); font-weight: 800; font-size: var(--fs-lg); letter-spacing: -0.01em; color: var(--ink); text-decoration: none; }
 .brand .logo, .hero .logo { color: var(--berry); }
 /* TabBar: Home, My list and Shopping. Fixed to the bottom on a phone, in the top bar from 700px wide. */
 .tabbar a { display: flex; align-items: center; gap: var(--s-1); color: var(--muted); font-weight: 600; text-decoration: none; }
 .tabbar-top { display: none; }
-.tabbar-bottom { position: fixed; left: 0; right: 0; bottom: 0; z-index: 10; display: flex; padding: 0 env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px); background: var(--surface); border-top: 1px solid var(--line); }
+.tabbar-bottom { position: fixed; left: 0; right: 0; bottom: 0; z-index: 10; display: flex; padding: 0 env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px); background: color-mix(in srgb, var(--surface) 88%, transparent); -webkit-backdrop-filter: saturate(1.4) blur(14px); backdrop-filter: saturate(1.4) blur(14px); border-top: 1px solid var(--line); }
 .tabbar-bottom a { flex: 1; flex-direction: column; justify-content: center; gap: 2px; min-height: 56px; font-size: var(--fs-xs); }
-.tabbar-bottom a.on { color: var(--pine); }
+.tabbar-bottom a.on { color: var(--pine); box-shadow: inset 0 2px 0 var(--pine); }
 /* Room under the page for the bar, so its last button isn't behind it. */
 body:has(.tabbar-bottom) .wrap { padding-bottom: calc(var(--s-7) + 56px + env(safe-area-inset-bottom, 0px)); }
 @media (min-width: 700px) {
@@ -175,6 +182,7 @@ body:has(.tabbar-bottom) .wrap { padding-bottom: calc(var(--s-7) + 56px + env(sa
 .stack { display: flex; flex-direction: column; gap: var(--s-3); }
 .section { display: flex; flex-direction: column; gap: var(--s-3); margin-top: var(--s-6); }
 .sechead { display: flex; align-items: center; justify-content: space-between; gap: var(--s-2); min-height: 44px; }
+.sechead .hint { margin-top: var(--s-1); }
 .row { display: flex; align-items: center; gap: var(--s-2); }
 .row.wrapok { flex-wrap: wrap; }
 .spacer { flex: 1; min-width: 0; }
@@ -287,7 +295,7 @@ body:has(.tabbar-bottom) .wrap { padding-bottom: calc(var(--s-7) + 56px + env(sa
    ("I'll get this", a gift's next step) is tinted when it isn't the one thing the page is asking for, so
    a list isn't a column of identical boxes. .ghost is kept as a name but looks like secondary: no
    link-styled text buttons. ----- */
-.btn { display: inline-flex; align-items: center; justify-content: center; gap: var(--s-2); min-height: 44px; padding: 0 var(--s-4); border-radius: var(--r-sm); border: 1px solid var(--line-strong); background: var(--surface); color: var(--ink); font-size: var(--fs-sm); font-weight: 600; line-height: 1.2; text-align: center; text-decoration: none; }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: var(--s-2); min-height: 44px; padding: 0 var(--s-4); border-radius: var(--r-sm); border: 1px solid var(--control-line); background: var(--surface); color: var(--ink); font-size: var(--fs-sm); font-weight: 600; line-height: 1.2; text-align: center; text-decoration: none; }
 .btn:hover { background: var(--surface-2); }
 .btn.primary { background: var(--pine); border-color: var(--pine); color: var(--pine-ink); }
 .btn.primary:hover { background: var(--pine-hover); border-color: var(--pine-hover); }
@@ -333,11 +341,13 @@ body:has(.tabbar-bottom) .wrap { padding-bottom: calc(var(--s-7) + 56px + env(sa
 /* ----- The countdown ----- */
 .countdown { position: relative; overflow: hidden; display: flex; flex-direction: column; justify-content: center; gap: var(--s-3); min-height: 104px; padding: var(--s-4) var(--s-5); border-radius: var(--r); background: var(--hero); color: #fff; }
 .countrow { position: relative; display: flex; align-items: center; gap: var(--s-4); }
+.countrow .txt { align-self: stretch; display: flex; flex-direction: column; justify-content: center; padding-left: var(--s-4); border-left: 1px solid rgba(255, 255, 255, 0.22); line-height: 1.35; }
 .countdown-star { position: absolute; top: var(--s-3); right: var(--s-3); color: var(--gold); }
 .countdown canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .countdown .num { position: relative; flex: none; display: grid; place-items: center; min-width: 56px; font-family: var(--font-display); font-weight: 800; font-size: var(--fs-2xl); line-height: 1; letter-spacing: -0.03em; }
 .countdown .txt { position: relative; text-shadow: 0 0 8px var(--hero-deep, var(--hero)), 0 0 2px var(--hero-deep, var(--hero)); font-size: var(--fs-sm); color: #dcebe2; }
 .countdown .txt b { display: block; color: #fff; font-size: var(--fs-md); font-weight: 600; }
+.countshop .bar { height: 4px; }
 /* Your shopping, inside the countdown once a gift is picked (Countdown.tsx): a gold bar, then how many you've got. */
 .countshop { position: relative; display: flex; flex-direction: column; gap: var(--s-2); min-height: 44px; color: #dcebe2; text-decoration: none; font-size: var(--fs-sm); }
 .countshop .bar { background: rgba(255, 255, 255, 0.18); }
@@ -670,7 +680,7 @@ body:has(.tabbar-bottom) .wrap { padding-bottom: calc(var(--s-7) + 56px + env(sa
 /* ----- Forms ----- */
 .field { display: flex; flex-direction: column; gap: var(--s-2); }
 .field label, .fieldlabel { font-size: var(--fs-sm); font-weight: 600; }
-.field input, .field textarea, .field select, .plain-input { width: 100%; min-height: 48px; padding: var(--s-3); background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--r-sm); }
+.field input, .field textarea, .field select, .plain-input { width: 100%; min-height: 48px; padding: var(--s-3); background: var(--surface); border: 1px solid var(--control-line); border-radius: var(--r-sm); }
 .field textarea { min-height: 88px; resize: vertical; }
 /* One soft ring when a text box has focus, not an outline on top of a border. */
 .field input:focus, .field textarea:focus, .field select:focus, .plain-input:focus { outline: none; border-color: var(--pine); box-shadow: 0 0 0 3px color-mix(in srgb, var(--pine) 22%, transparent); }
@@ -745,6 +755,14 @@ details.more .picker { margin-top: var(--s-3); }
   .unwrap.lid.opening { animation: lidoff 0.6s ease-in forwards; }
   @keyframes lidoff { 40% { transform: translateY(-8px) rotate(-2deg); } to { transform: translateY(-120%) rotate(-8deg); opacity: 0; } }
   .bar > i { transition: width 0.5s ease-out; }
+  /* A press and a hover ease in rather than snap. */
+  .btn, .chip, .tile, .listcard, .item, .who, .menu [role="menuitem"], .field input, .field textarea, .field select { transition: background-color 0.15s var(--ease), border-color 0.15s var(--ease), box-shadow 0.15s var(--ease), color 0.15s var(--ease); }
+  .btn:active:not(:disabled) { transform: scale(0.985); }
+  .menu { animation: menuin 0.14s var(--ease); transform-origin: top right; }
+  .moremenu .menu { transform-origin: top left; }
+  @keyframes menuin { from { opacity: 0; transform: translateY(-4px) scale(0.98); } }
+  .toast { animation: toastin 0.2s var(--ease); }
+  @keyframes toastin { from { opacity: 0; transform: translate(-50%, -8px); } }
   .tour-step.on { animation: tourin 0.2s ease-out; }
   @keyframes tourin { from { opacity: 0; transform: translateX(12px); } }
   .skeleton { animation: shimmer 1.4s linear infinite; }

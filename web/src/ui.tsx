@@ -238,7 +238,7 @@ export const AccountContext = createContext<{ rename: () => void; tour: () => vo
 
 // Seven hues that are easy to tell apart, none of them the app's green or red (those mean "do this"
 // and "yours") and none a plain gray (which looks switched off), each dark enough for white text.
-const COLORS = ["#44608f", "#7d5f2a", "#6a4c86", "#2f7077", "#a0522d", "#56687a", "#7f4f73"];
+const COLORS = ["#3f5f9a", "#9a5a0f", "#6b4fa0", "#1f6f78", "#8a4378", "#51657a", "#4a4fa3"];
 /** A person: their initial on a flat circle, in a color that's theirs wherever they appear. */
 export function Avatar({ person, size = 38 }: { person: Person; size?: number }) {
   // FNV-1a: it spreads similar ids across the colors better than a plain running sum does.
