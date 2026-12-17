@@ -23,7 +23,7 @@ export function CopiedLinkButton({ onLink }: { onLink: (link: string) => void })
     else toast("There's no link in what you copied. In Safari or a store's app, tap Share, then Copy, and try again.");
   };
   return (
-    <button className="btn small" onClick={paste}>
+    <button className="btn soft" onClick={paste}>
       Add a copied link
     </button>
   );
