@@ -3,8 +3,8 @@ import { Icon, Sheet } from "./ui.tsx";
 
 /**
  * The menus that sort and narrow a page (ViewSelects). On a phone they took about 150px above the
- * first thing on the page, so there they're one "Sort and show" button that opens them in a sheet;
- * from 700px wide there's room for them on the page, a tap each, as before. The button turns green
+ * first thing on the page, so there they're one quiet "Sort and show" button that opens them in a sheet;
+ * from 700px wide there's room for them on the page, a tap each, as before. The button is tinted green
  * while `narrowed` (something is hidden), beside the page's own "Showing 5 of 8" line.
  */
 export function ViewMenus({ narrowed, children }: { narrowed: boolean; children: ReactNode }) {

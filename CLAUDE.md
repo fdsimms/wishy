@@ -88,7 +88,9 @@ Several branches change this app at once, and they keep colliding in the same fe
   other people's gifts are ink and gray. The display font is for page titles and the name only.
   Icons come from `Icon` in `web/src/ui.tsx`; emoji are never interface. Buttons are primary,
   tinted (`.soft`, a row's common action when it isn't the page's main one) or secondary (`.btn`;
-  `.ghost` looks the same), nothing custom; a card's less-used actions go behind one labeled
+  `.ghost` looks the same), nothing custom. A small helper beside what it acts on (a sheet's Cancel,
+  Sort and show on a phone, a group's Add, a fold chevron) is plain text with no box. A list's tabs are
+  underlined (`ListTabs`); a filled segment (`.seg`) is for picking a value. A card's less-used actions go behind one labeled
   `MoreMenu` ("More for Mom") rather than a row of buttons. A sheet has one action, pinned at its bottom
   (`Sheet`); people are picked with `PeoplePicker`; where a gift is goes through `GiftProgress`.
   A bar's length always matches the number next to it. The festive parts (wrapped gifts, reveal day, confetti, snow) are

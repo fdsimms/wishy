@@ -15,7 +15,7 @@ export function ListTabs({ tab, onTab, toBuy, newComments }: { tab: ListTab; onT
     { id: "comments", label: "Comments", count: newComments, what: "new" },
   ];
   return (
-    <div className="seg listtabs no-print" role="tablist" aria-label="This list">
+    <div className="listtabs no-print" role="tablist" aria-label="This list">
       {tabs.map((t) => (
         <button key={t.id} role="tab" aria-selected={tab === t.id} className={tab === t.id ? "on" : ""} onClick={() => onTab(t.id)}>
           {t.label}
