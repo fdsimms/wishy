@@ -6,7 +6,7 @@ import type { DB } from "./db.ts";
 import { tx } from "./db.ts";
 import { HttpError } from "./errors.ts";
 import * as act from "./actions.ts";
-import { aboutOf, aboutsFor, budgetsOf, canView, getList, homeView, peopleOf, savedIdeasOf, shoppingView } from "./views.ts";
+import { aboutOf, aboutsFor, budgetsOf, canView, doneBuyingFor, getList, homeView, peopleOf, savedIdeasOf, shoppingView } from "./views.ts";
 import { fetchPreview } from "./preview.ts";
 import { currentSeason } from "./seasons.ts";
 import { ABOUT_FIELDS, type ListView } from "../../shared/types.ts";
@@ -111,14 +111,14 @@ export function mcpServer(deps: McpDeps, userId: string): McpServer {
     "get_shopping",
     {
       title: "Your shopping",
-      description: "Every gift you're getting this Christmas (claimId, who it's for, status, how you're getting it and its stage, your share of the price), gifts you gave in earlier years, your budgets per person, the ideas you're keeping just for yourself, and who owes whom for gifts you split (owed: cents > 0 they owe you, < 0 you owe them).",
+      description: "Every gift you're getting this Christmas (claimId, who it's for, status, how you're getting it and its stage, your share of the price), gifts you gave in earlier years, your budgets per person, the ideas you're keeping just for yourself, and who owes whom for gifts you split (owed: cents > 0 they owe you, < 0 you owe them). doneFor: the ids of people whose list for this Christmas you said you're done buying for.",
       annotations: read,
     },
     () =>
       run(() => {
         const season = currentSeason(today());
         const all = shoppingView(db, userId, ymdOf);
-        return json({ gifts: all.filter((g) => g.season >= season), past: all.filter((g) => g.season < season), budgets: budgetsOf(db, userId), saved: savedIdeasOf(db, userId), owed: owedOf(db, userId) });
+        return json({ gifts: all.filter((g) => g.season >= season), past: all.filter((g) => g.season < season), budgets: budgetsOf(db, userId), saved: savedIdeasOf(db, userId), owed: owedOf(db, userId), doneFor: doneBuyingFor(db, userId, today(), ymdOf) });
       }),
   );
 
@@ -410,13 +410,14 @@ export function mcpServer(deps: McpDeps, userId: string): McpServer {
     "set_buying",
     {
       title: "Done buying, new-wish emails",
-      description: "Your own choices about a list someone else owns: done (you're done buying for them) and watching (email you when they add things). Nobody else sees either.",
-      inputSchema: { list_id: z.string(), done: z.boolean().optional(), watching: z.boolean().optional() },
+      description:
+        "Your own choices about a list someone else owns: done (you're done buying for them) and watching (email you when they add things). Nobody else sees either. With done: true, mark_bought takes claim ids of your gifts on this list that aren't bought yet (get_list's myGifts with status \"getting\") and marks them bought in the same step; ask the person first, as the app does.",
+      inputSchema: { list_id: z.string(), done: z.boolean().optional(), watching: z.boolean().optional(), mark_bought: z.array(z.string()).optional() },
       annotations: write,
     },
-    ({ list_id, done, watching }) =>
+    ({ list_id, done, watching, mark_bought }) =>
       run(() => {
-        act.setBuying(db, userId, list_id, { done, watching });
+        act.setBuying(db, userId, list_id, { done, watching, bought: mark_bought });
         return ok("Saved.");
       }),
   );

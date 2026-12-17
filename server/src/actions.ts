@@ -663,11 +663,21 @@ export function checkableLink(db: DB, userId: string, itemId: string): string {
  * Says whether you want emails about new things on a list (`watching`) and whether you're done
  * buying for it (`done`). Either can be left out to stay as it was. Marking yourself not done
  * starts the emails from that moment, so nothing that went on while you were done turns up later.
+ * Saying you're done can also mark gifts of yours from this list as bought (`bought`, claim ids),
+ * the ones the app showed as not bought yet, in the same step.
  */
 export function setBuying(db: DB, userId: string, listId: string, body: Record<string, unknown>) {
   giftingList(db, listId, userId);
   for (const k of ["watching", "done"]) if (body[k] !== undefined && typeof body[k] !== "boolean") throw new HttpError(400, BAD_REQUEST);
+  const bought = body.bought ?? [];
+  if (!Array.isArray(bought) || bought.some((id) => typeof id !== "string")) throw new HttpError(400, BAD_REQUEST);
+  if (bought.length && body.done !== true) throw new HttpError(400, BAD_REQUEST);
   tx(db, () => {
+    for (const claimId of bought as string[]) {
+      const c = claimRow(db, claimId);
+      if (c.list_id !== listId && !c.also.includes(listId)) throw new HttpError(400, "That gift isn't on this list.");
+      if (c.status === "getting") updateClaim(db, userId, claimId, { status: "bought" });
+    }
     const was = db.prepare("SELECT watching_since, done_at FROM buying_status WHERE list_id = ? AND user_id = ?").get(listId, userId) as
       | { watching_since: string | null; done_at: string | null }
       | undefined;
