@@ -9,8 +9,8 @@ import { Icon, PriorityBadge, Thumb, money } from "./ui.tsx";
  * note and every other button. So the row only drops what the sheet shows.
  *
  * What changes what to buy stays on the row: how much they want it, the occasion, "Exact one only" and
- * "More than one person can get this". The category is left off: a group's heading names it, and the
- * sheet shows it.
+ * "More than one person can get this". The category is left off: the sheet shows it, and on a long list
+ * (groupsByDefault) a group's heading names it.
  */
 export function WishRow({ item: it, showPriority, occasion, status, action, onOpen }: { item: Item; showPriority: boolean; occasion: string; status: ReactNode; action: ReactNode; onOpen: () => void }) {
   const priority = showPriority && it.priority !== "like";

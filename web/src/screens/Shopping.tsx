@@ -276,18 +276,10 @@ export function Shopping() {
                       run={change}
                       onBudget={(next) => setData((d) => (d ? { ...d, budgets: next } : d))}
                       empty={`Nothing for ${p.name} yet.`}
-                      actions={
-                        <>
-                          {listId && (
-                            <a className="btn ghost small" href={`#/list/${listId}`}>
-                              Open {p.name}'s list
-                            </a>
-                          )}
-                          <button className="btn ghost small" onClick={() => setSheet({ person: p })}>
-                            Add an idea
-                          </button>
-                        </>
-                      }
+                      more={[
+                        ...(listId ? [{ label: `Open ${p.name}'s list`, icon: "gift" as const, href: `#/list/${listId}` }] : []),
+                        { label: "Add an idea", icon: "lightbulb", onClick: () => setSheet({ person: p }) },
+                      ]}
                     >
                       {ideas.length > 0 && (
                         <div className="ideas">

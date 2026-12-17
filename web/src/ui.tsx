@@ -1,6 +1,7 @@
 import { PushMenuItem } from "./PushMenuItem.tsx";
 import { TabBar } from "./TabBar.tsx";
 import { useRoute } from "./route.ts";
+import { useMenu } from "./menu.ts";
 import { createContext, useContext, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { STAGES, type ClaimStatus, type How, type Me, type Person, type Priority, type Stage } from "../../shared/types.ts";
 import { BASE, isBusy, subscribeBusy } from "./api.ts";
@@ -467,52 +468,14 @@ export function TopBar({ back }: { back?: boolean }) {
 
 /**
  * Your picture and name in the top bar. Tapping it opens a small menu: who you're signed in as,
- * Change name, How Wishy works (the tour), light or dark mode, the Christmas look on or off, Advanced (connecting Claude), Sign out and, set apart at the bottom, Delete my account. Arrow keys move through it; Escape, Tab or a tap elsewhere closes it.
+ * Change name, How Wishy works (the tour), light or dark mode, the Christmas look on or off, Advanced (connecting Claude), Sign out and, set apart at the bottom, Delete my account. It works like every menu here (useMenu, menu.ts).
  */
 function AccountMenu() {
   const me = useMe();
   const account = useContext(AccountContext);
   const christmas = useChristmasLook();
   const theme = useTheme();
-  const [open, setOpen] = useState(false);
-  const wrap = useRef<HTMLDivElement>(null);
-  const trigger = useRef<HTMLButtonElement>(null);
-
-  useEffect(() => {
-    if (!open) return;
-    wrap.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus();
-    const away = (e: PointerEvent) => {
-      if (!wrap.current?.contains(e.target as Node)) setOpen(false);
-    };
-    document.addEventListener("pointerdown", away);
-    return () => document.removeEventListener("pointerdown", away);
-  }, [open]);
-
-  const key = (e: React.KeyboardEvent) => {
-    if (!open) return;
-    const items = [...(wrap.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? [])];
-    const at = items.indexOf(document.activeElement as HTMLElement);
-    const to = (i: number) => {
-      e.preventDefault();
-      items[(i + items.length) % items.length]?.focus();
-    };
-    if (e.key === "Escape") {
-      e.preventDefault();
-      setOpen(false);
-      trigger.current?.focus();
-    } else if (e.key === "Tab") setOpen(false);
-    else if (e.key === "ArrowDown") to(at + 1);
-    else if (e.key === "ArrowUp") to(at - 1);
-    else if (e.key === "Home") to(0);
-    else if (e.key === "End") to(items.length - 1);
-  };
-
-  // Focus goes back to the name first, so a sheet opened from here returns there when it closes.
-  const choose = (action: () => void) => {
-    trigger.current?.focus();
-    setOpen(false);
-    action();
-  };
+  const { open, setOpen, wrap, trigger, key, choose } = useMenu();
 
   return (
     <div className="account" ref={wrap} onKeyDown={key}>

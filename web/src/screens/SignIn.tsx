@@ -93,7 +93,9 @@ export function SignIn({ token, listId, next, onSignedIn }: { token?: string; li
       <Hero title="Wishy" line="Wishlists for family and friends, with gifts kept a surprise." />
       {step === "email" ? (
         <form onSubmit={send}>
-          <p>Enter your email and we'll send you a sign-in link.</p>
+          <p>
+            Enter your email and we'll send you a <span className="nowrap">sign-in link</span>.
+          </p>
           <div className="field">
             <label htmlFor="signin-email">Email</label>
             <input id="signin-email" type="email" autoComplete="email" autoFocus required value={email} onChange={(e) => setEmail(e.target.value)} />

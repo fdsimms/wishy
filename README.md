@@ -74,8 +74,8 @@ Christmas wishlists for family and friends, at [frankiesimms.com/wishy](https://
   you're getting them, wishes and gifts not on the list, with your budget for them) and Comments. Each wish on the Wishes tab is a short row (its picture, name and price, the first line of its note, who's getting
   it and one button); tapping the row opens the whole wish, with its links, Check price now and every other button
   (`web/src/WishRow.tsx`, `web/src/sheets/WishSheet.tsx`). Whoever looks after a list still sees each wish in full. Each gift
-  has one button for its next step ("Mark as ordered", "Mark as wrapped") and "Details" for the rest (how
-  you're getting it, what you paid, tracking), on its wish too. Your shopping is the Your gifts card for
+  has one button for its next step ("Mark as ordered", "Mark as wrapped"), and tapping the gift opens its details for
+  the rest (how you're getting it, what you paid, tracking); on its wish, that's "Details". Your shopping is the Your gifts card for
   everyone (`GiftsFor`, `GiftRow`), so a gift is moved along from whichever page you're on. Home shows on
   each list how many you're getting.
 - Keep gift ideas for yourself: on Your shopping, "Add an idea" under anyone you know saves a name,
@@ -134,7 +134,8 @@ Christmas wishlists for family and friends, at [frankiesimms.com/wishy](https://
   down: a list by most wanted, price, name or category (gifters can also show just what's still available or
   what they're getting), Your shopping by how far along each gift is, category or person, and the lists shared
   with you by name, what's still available or new comments. A list can also be grouped by category, with a
-  heading over each group. This only changes what that person sees.
+  heading over each group; a long one (10 or more wishes, in 3 or more categories) starts that way
+  (`groupsByDefault` in `web/src/viewing.ts`). This only changes what that person sees.
 - You can arrange your list so what you want most is at the top: drag the handle, or use the arrows.
 - **You never see any of that on your own list** until its reveal date (December 26 by default).
   Everyone you shared with does.
@@ -170,7 +171,7 @@ Christmas wishlists for family and friends, at [frankiesimms.com/wishy](https://
   list, share it, gifts stay a surprise, pick a gift, Your shopping. Each step after the first has a
   practice to try: its buttons work like the real ones ("Add something", the people to share with,
   "I'll get this", Ordered and Arrived), but nothing in it is saved or sent. It opens again from the
-  menu on your name, or the button at the top of the home screen.
+  menu on your name.
 - "Add to home screen" (menu on your name, and the home screen) is a second tour of the same kind, for
   putting Wishy on a phone's home screen. It has iPhone and Android steps (picked from the phone,
   and changeable on the first step), each a picture of that screen to practice on: Share, "Add to Home

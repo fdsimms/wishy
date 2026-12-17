@@ -473,7 +473,7 @@ const STEPS: Step[] = [
     title: "You're ready",
     text: (
       <p>
-        To see this tour again, tap your name at the top of the screen. It's also the "How Wishy works" button at the top of the home screen.
+        To see this tour again, tap your name at the top of the screen, then "How Wishy works".
       </p>
     ),
     pic: <MenuPractice />,

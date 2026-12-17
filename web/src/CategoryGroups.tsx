@@ -18,7 +18,7 @@ export function CategoryGroups<T>({ scope, groups, card, onAdd }: { scope: strin
                 {g.label} <span className="catcount">({g.rows.length})</span>
               </button>
               {onAdd && (
-                <button className="btn small ghost groupadd" aria-label={`Add something to ${g.label}`} onClick={() => onAdd(g.key)}>
+                <button className="btn small groupadd" aria-label={`Add something to ${g.label}`} onClick={() => onAdd(g.key)}>
                   Add
                 </button>
               )}

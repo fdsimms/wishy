@@ -26,22 +26,23 @@ function DoneBuying({ list, title }: { list: Tile; title: boolean }) {
 export const doneLast = (lists: Tile[]) => [...lists].sort((a, b) => Number(a.done) - Number(b.done));
 
 /**
- * Other people's lists as a grid of small tiles (two to a row on a phone), so a family of ten fits on
- * a screen or two instead of a long column of rows. Home's shared lists and the lists you look after
- * both use it. `extra` adds a list's badges (what you're getting, new comments) under its bar. A list you're
- * done buying for is a quiet tile (DoneBuying) in place of the count, bar and budget.
+ * Other people's lists: short rows in one card on a phone, a grid of tiles from 700px wide (styles.css,
+ * ".tiles"). Home's shared lists and the lists you look after both use it. `extra` adds a list's badges
+ * (what you're getting, new comments) under its bar. A list you're done buying for is a quiet one
+ * (DoneBuying) in place of the count, bar and budget.
  */
 export function ListTiles({ lists, showTitle, extra }: { lists: Tile[]; showTitle: boolean; extra?: (l: Tile) => ReactNode }) {
   return (
     <div className="tiles">
       {lists.map((l) => (
         <a key={l.id} className={`tile${l.done ? " quiet" : l.itemCount === 0 ? " empty" : ""}${l.newComments > 0 ? " new" : ""}`} href={`#/list/${l.id}`}>
-          <span className="tilehead">
-            <Avatar person={l.owner} size={40} />
+          <Avatar person={l.owner} size={40} />
+          <span className="tilebody">
             <h3>{l.owner.name}</h3>
+            {l.done ? <DoneBuying list={l} title={showTitle} /> : <ListAvailability list={l} title={showTitle} />}
+            {extra?.(l)}
           </span>
-          {l.done ? <DoneBuying list={l} title={showTitle} /> : <ListAvailability list={l} title={showTitle} />}
-          {extra?.(l)}
+          <Icon name="chevron-right" className="chev" size={18} />
         </a>
       ))}
     </div>

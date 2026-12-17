@@ -87,8 +87,13 @@ Several branches change this app at once, and they keep colliding in the same fe
   something still available; red is what's yours (your gifts, wrapped) and warnings or deleting;
   other people's gifts are ink and gray. The display font is for page titles and the name only.
   Icons come from `Icon` in `web/src/ui.tsx`; emoji are never interface. Buttons are primary,
-  secondary or ghost (`.btn`), nothing custom. A sheet has one action, pinned at its bottom
+  tinted (`.soft`, a row's common action when it isn't the page's main one) or secondary (`.btn`;
+  `.ghost` looks the same), nothing custom. A small helper beside what it acts on (a sheet's Cancel,
+  Sort and show on a phone, a group's Add, a fold chevron) is plain text with no box. A list's tabs are
+  underlined (`ListTabs`); a filled segment (`.seg`) is for picking a value. A card's less-used actions go behind one labeled
+  `MoreMenu` ("More for Mom") rather than a row of buttons. A sheet has one action, pinned at its bottom
   (`Sheet`); people are picked with `PeoplePicker`; where a gift is goes through `GiftProgress`.
   A bar's length always matches the number next to it. The festive parts (wrapped gifts, reveal day, confetti, snow) are
-  moments, so don't add more wallpaper. Type and spacing come from the scales at the top of
+  moments, so don't add more wallpaper: in the Christmas look the top bar stays plain, and the lights
+  are on Home's countdown and the sign-in hero only. Type and spacing come from the scales at the top of
   `web/src/styles.css` (six sizes `--fs-*`, three weights, a 4px grid `--s-*`); use them instead of new values.
