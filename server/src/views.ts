@@ -448,6 +448,22 @@ export function keptOffers(db: DB, userId: string): { personId: string; name: st
   return rows.map((r) => ({ personId: r.person_id, name: r.name ?? "", from: r.from_name || r.from_email }));
 }
 
+/**
+ * The people whose list for this Christmas you said you're done buying for, by their id. Your shopping
+ * folds them away. Only ever your own choice: nobody else's, and never shown to the people themselves.
+ */
+export function doneBuyingFor(db: DB, userId: string, today: string, ymdOf: (d: Date) => string): string[] {
+  const rows = db
+    .prepare(
+      `SELECT l.owner_id, l.reveal_on, l.created_at FROM buying_status b JOIN lists l ON l.id = b.list_id
+       JOIN list_viewers v ON v.list_id = l.id AND v.user_id = b.user_id
+       WHERE b.user_id = ? AND b.done_at IS NOT NULL`,
+    )
+    .all(userId) as { owner_id: string; reveal_on: string | null; created_at: string }[];
+  const season = currentSeason(today);
+  return [...new Set(rows.filter((r) => listSeason(r.reveal_on, ymdOf(new Date(r.created_at))) >= season).map((r) => r.owner_id))];
+}
+
 export function homeView(db: DB, userId: string, today: string, ymdOf: (d: Date) => string): HomeView {
   const mine = db
     .prepare(

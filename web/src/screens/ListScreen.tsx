@@ -6,6 +6,7 @@ import { ListSkeleton } from "../skeletons.tsx";
 import { Avatar, Bow, Icon, Nothing, PriorityBadge, Thumb, SlowNote, TopBar, confetti, useTitle, filledIn, joinNames, longDate, money, stepLabel, stepOf, useMe, useToast, ViewSelect } from "../ui.tsx";
 import { ITEM_SORT_LABEL, categoryOptions, groupByCategory, inCategory, inOccasion, occasionOptions, sortItems, type ItemSort } from "../viewing.ts";
 import { BuyingCard } from "../BuyingCard.tsx";
+import { DoneBuyingNote } from "../DoneBuyingNote.tsx";
 import { SavedIdeaRow, SharedIdeaRow } from "../IdeaRows.tsx";
 import { GiftSteps, type GiftRun } from "../GiftRow.tsx";
 import { GiftsFor, lastWrappedText } from "../GiftsFor.tsx";
@@ -271,6 +272,10 @@ export function ListScreen({ id, opens, tab: startTab }: { id: string; opens?: "
   const narrowing = !arranging && (chosenCategory !== "" || chosenOccasion !== "" || chosenShow !== "all");
   const open = narrowed.filter(({ it }) => !doneByOthers(it));
   const done = narrowed.filter(({ it }) => doneByOthers(it));
+  // Done buying for them: your own gifts stay, and what's still available folds under them. Not while
+  // narrowing down, which asked to see particular wishes.
+  const stillOpen = gifter && view.buying?.done && !narrowing && !arranging ? open.filter(({ it }) => !it.claims?.some((c) => c.mine)) : [];
+  const shownOpen = stillOpen.length ? open.filter((row) => !stillOpen.includes(row)) : open;
   const showControls = !revealing && !arranging && listed.length >= 3;
   const available = listed.filter((i) => !isTaken(i)).length;
   const newComments = view.comments?.filter((c) => newIds.has(c.id)).length ?? 0;
@@ -559,7 +564,13 @@ export function ListScreen({ id, opens, tab: startTab }: { id: string; opens?: "
           </div>
         )}
 
-        {!revealing && onWishes && open.length > 0 && (grouped && categories.length > 0 && !arranging ? <CategoryGroups scope={id} groups={groupByCategory(open)} card={(row) => card(row, true)} onAdd={editor ? (key) => setSheet({ kind: "item", category: key }) : undefined} /> : <div className={`items${arranging ? " arranging" : ""}`}>{open.map((row) => card(row))}</div>)}
+        {!revealing && onWishes && gifter && view.buying?.done && <DoneBuyingNote ownerName={ownerName} onStillBuying={() => run("PUT", `/api/lists/${view.id}/buying`, { done: false })} />}
+        {!revealing && onWishes && shownOpen.length > 0 && (grouped && categories.length > 0 && !arranging ? <CategoryGroups scope={id} groups={groupByCategory(shownOpen)} card={(row) => card(row, true)} onAdd={editor ? (key) => setSheet({ kind: "item", category: key }) : undefined} /> : <div className={`items${arranging ? " arranging" : ""}`}>{shownOpen.map((row) => card(row))}</div>)}
+        {!revealing && onWishes && stillOpen.length > 0 && (
+          <Fold title="Still available" count={stillOpen.length}>
+            <div className="items">{stillOpen.map((row) => card(row))}</div>
+          </Fold>
+        )}
       </div>
 
       {owner && !arranging && <ThankYous view={view} meId={me.id} run={run} />}
@@ -626,7 +637,7 @@ export function ListScreen({ id, opens, tab: startTab }: { id: string; opens?: "
       {tabbed && tab === "gifts" && !view.keeper && view.buying && (
         <div className="section no-print">
           <h2>Buying for {ownerName}</h2>
-          <BuyingCard buying={view.buying} ownerName={ownerName} onChange={(change) => run("PUT", `/api/lists/${view.id}/buying`, change)} />
+          <BuyingCard buying={view.buying} ownerName={ownerName} gifts={view.myGifts ?? []} onChange={(change) => run("PUT", `/api/lists/${view.id}/buying`, change)} />
         </div>
       )}
 

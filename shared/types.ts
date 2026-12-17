@@ -418,6 +418,8 @@ export interface ShoppingView {
   about: Record<string, About>;
   /** Settling up the gifts you split: who owes you and whom you owe. */
   owed: Owed[];
+  /** The people whose list for this Christmas you said you're done buying for, by their id. */
+  doneFor: string[];
 }
 
 /** Money between you and someone you split gifts with. cents > 0: they owe you; cents < 0: you owe them. */

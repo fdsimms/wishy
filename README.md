@@ -116,9 +116,13 @@ Christmas wishlists for family and friends, at [frankiesimms.com/wishy](https://
   grouped by category each category. Tap the heading (or the arrow on a person's card) to hide or show it. What you
   collapsed is remembered on that device (`web/src/collapse.ts`), and a collapsed group on Home still says when it has
   new comments.
-- Say you're done buying for someone ("I'm done buying for Frankie" on their list). It marks the list
-  "Done buying" on your home screen, and "Not done buying" narrows the home screen to the rest. Only
-  you see it: not the list's owner, not the other gifters.
+- Say you're done buying for someone ("I'm done buying for Frankie" on their list). Their tile on your
+  home screen goes quiet and moves to the end of its group, saying only what you're getting them and what
+  it came to (`web/src/ListTiles.tsx`), and "Not done buying" narrows the home screen to the rest. On
+  their list the wishes still available fold under your own gifts, with "I'm still buying" to undo it,
+  and on Your shopping their card folds to one line at the bottom. If some of your gifts for them aren't
+  marked as bought yet, it asks first and offers to mark them in the same step
+  (`web/src/sheets/DoneBuyingSheet.tsx`). Only you see it: not the list's owner, not the other gifters.
 - Get an email when someone adds to a list you're buying for ("Email me about new things"). It covers
   what went on the list after you turned it on, including a draft the owner then puts on the list, and
   leaves out anything kept from you. The server waits until the list has been quiet for 10 minutes and

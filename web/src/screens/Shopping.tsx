@@ -107,10 +107,13 @@ export function Shopping() {
     inCategory(g.category, chosenCategory) && (stage === "all" || (stage === "notbought" ? g.status === "getting" : stage === "notwrapped" ? !isWrapped(g) : isWrapped(g)));
   const narrowing = stage !== "all" || chosenCategory !== "";
   const leftToBuy = (id: string) => gifts.filter((g) => isFor(g, id) && g.status === "getting").length;
-  // While narrowing down, only people with a gift that fits are shown.
+  // People whose list you said you're done buying for (an older copy of the page has none).
+  const doneFor = new Set(data.doneFor ?? []);
+  // While narrowing down, only people with a gift that fits are shown. People you're done buying for go last.
   const people = everyonePicked
     .filter((p) => !narrowing || gifts.some((g) => isFor(g, p.id) && showGift(g)))
-    .sort((a, b) => (peopleOrder === "name" ? a.name.localeCompare(b.name, undefined, { sensitivity: "base" }) : peopleOrder === "left" ? leftToBuy(b.id) - leftToBuy(a.id) : 0));
+    .sort((a, b) => (peopleOrder === "name" ? a.name.localeCompare(b.name, undefined, { sensitivity: "base" }) : peopleOrder === "left" ? leftToBuy(b.id) - leftToBuy(a.id) : 0))
+    .sort((a, b) => Number(doneFor.has(a.id)) - Number(doneFor.has(b.id)));
   const nav = people.map((p) => ({ person: p, note: leftFor(gifts.filter((g) => isFor(g, p.id))) }));
   const unbudgeted = everyone.filter((p) => budgetFor(p.id) == null);
   // Everything at once, for the top of the page: what you're spending (your share of each), what you
@@ -223,10 +226,11 @@ export function Shopping() {
             const allWrapped = all.length > 0 && all.every(isWrapped);
             // Their list, where the wishes are: from a gift's own list, or an idea's.
             const listId = all.find((g) => g.for.id === p.id)?.listId ?? ideas.find((s) => s.listId)?.listId;
-            // Someone whose gifts are all wrapped, with no ideas left to buy, is done: their card folds to
-            // its first line so the people still to shop for stand out. Not while narrowing down, which
-            // asked to see particular gifts.
-            const canFold = allWrapped && ideas.length === 0 && !narrowing;
+            // Someone whose gifts are all wrapped, with no ideas left to buy, is done, and so is someone you said
+            // you're done buying for: their card folds to its first line so the people still to shop for stand
+            // out. Not while narrowing down, which asked to see particular gifts.
+            const doneBuying = doneFor.has(p.id);
+            const canFold = ((allWrapped && ideas.length === 0) || doneBuying) && !narrowing;
             // Collapsed by hand: just the name and what it all came to. Otherwise the card folds on its own once everything is wrapped.
             const collapsed = collapsedPeople.isClosed(p.id);
             const folded = !collapsed && canFold && !unfolded.has(p.id);
@@ -251,7 +255,7 @@ export function Shopping() {
                 </div>
                 {collapsed ? null : folded ? (
                   <div className="row wrapok">
-                    <span className="allwrapped spacer">Everything for {p.name} is wrapped.</span>
+                    {allWrapped ? <span className="allwrapped spacer">Everything for {p.name} is wrapped.</span> : <span className="hint spacer">You're done buying for {p.name}.</span>}
                     <button className="btn ghost small" aria-expanded={false} onClick={() => setUnfolded((was) => toggled(was, p.id))}>
                       Show gifts
                     </button>
