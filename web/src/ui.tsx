@@ -666,10 +666,19 @@ export function Sheet({ title, onClose, action, closeLabel = "Cancel", children 
     box.current?.querySelector<HTMLElement>(".sheet-foot .btn")?.click();
   };
 
-  // A tap on the dimmed background doesn't close it: that's easy to do by accident and loses what
-  // was typed. Cancel (or Escape) closes it.
+  // A tap on the dimmed background closes it, the same as Escape. Both the press and the release
+  // have to land on the background, so selecting text in a field and letting go outside the sheet
+  // doesn't close it.
+  const pressedBackdrop = useRef(false);
   return (
-    <div className="scrim">
+    <div
+      className="scrim"
+      onPointerDown={(e) => (pressedBackdrop.current = e.target === e.currentTarget)}
+      onClick={(e) => {
+        if (e.target === e.currentTarget && pressedBackdrop.current) onClose();
+        pressedBackdrop.current = false;
+      }}
+    >
       <div className="sheet" role="dialog" aria-modal="true" aria-label={title} ref={box} tabIndex={-1} onKeyDown={enter}>
         <div className="bar-top">
           {closeLabel && (
