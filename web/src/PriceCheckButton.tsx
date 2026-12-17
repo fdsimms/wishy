@@ -19,7 +19,7 @@ export function PriceCheckButton({ itemId, priceCents, secret }: { itemId: strin
   };
   const found = typeof state === "object" && "found" in state ? state.found : null;
   return (
-    <div className={secret}>
+    <div className={secret ? `pricecheck ${secret}` : "pricecheck"}>
       <button className="btn ghost small" onClick={check} disabled={state === "checking"}>
         {state === "checking" ? "Checking…" : "Check price now"}
       </button>
