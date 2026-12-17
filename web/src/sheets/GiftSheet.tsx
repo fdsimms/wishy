@@ -3,6 +3,7 @@ import { stageFor, type How, type ShoppingGift } from "../../../shared/types.ts"
 import { recipientsOf } from "../../../shared/shares.ts";
 import type { GiftRun } from "../GiftRow.tsx";
 import { SeenBySelect } from "./GiftSheets.tsx";
+import { TaxHelper } from "../TaxHelper.tsx";
 import { GiftProgress, HOW_OPTIONS, Icon, PriceInput, Sheet, dollars, filledIn, joinNames, money, parsePrice, stepBody, stepOf, trackingUrl, useMe, type GiftStep } from "../ui.tsx";
 
 /**
@@ -117,6 +118,7 @@ export function GiftSheet({ gift: g, run, onClose }: { gift: ShoppingGift; run: 
             Include tax and shipping. {g.putIn ? "Your shopping shows who owes whom. " : ""}
             {only}
           </span>
+          <TaxHelper paid={paid} onUse={setPaid} />
         </div>
       )}
       {bought && how === "online" && (
