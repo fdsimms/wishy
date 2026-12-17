@@ -33,6 +33,43 @@ describe("saying you're done buying", () => {
     expect((await t.stranger.call("PUT", `/api/lists/${t.listId}/buying`, { done: true })).status).toBe(404);
     expect((await buying(t, "mum", { done: "yes" })).status).toBe(400);
   });
+
+  it("can mark your gifts from the list bought in the same step, and only yours", async () => {
+    const t = await family();
+    const { json: added } = await t.frankie.call("POST", `/api/lists/${t.listId}/items`, { title: "Wool socks" });
+    const socks = added.items.find((i: { title: string }) => i.title === "Wool socks").id;
+    const { json: mug } = await t.frankie.call("POST", `/api/lists/${t.listId}/items`, { title: "Mug" });
+    await t.mum.call("POST", `/api/items/${t.itemId}/claim`);
+    await t.mum.call("POST", `/api/items/${socks}/claim`);
+    await t.dad.call("POST", `/api/items/${mug.items.find((i: { title: string }) => i.title === "Mug").id}/claim`);
+    const gifts = (await t.mum.call("GET", `/api/lists/${t.listId}`)).json.myGifts as { claimId: string; title: string; status: string }[];
+    const press = gifts.find((g) => g.title === "AeroPress Go")!.claimId;
+    const dads = ((await t.dad.call("GET", `/api/lists/${t.listId}`)).json.myGifts as { claimId: string }[])[0].claimId;
+
+    // Only together with saying you're done, and only your own gifts: otherwise nothing changes.
+    expect((await buying(t, "mum", { bought: [press] })).status).toBe(400);
+    expect((await buying(t, "mum", { done: true, bought: [press, dads] })).status).toBe(403);
+    let view = (await t.mum.call("GET", `/api/lists/${t.listId}`)).json;
+    expect(view.buying.done).toBe(false);
+    expect(view.myGifts.every((g: { status: string }) => g.status === "getting")).toBe(true);
+
+    view = (await buying(t, "mum", { done: true, bought: [press] })).json;
+    expect(view.buying.done).toBe(true);
+    expect(Object.fromEntries(view.myGifts.map((g: { title: string; status: string }) => [g.title, g.status]))).toEqual({ "AeroPress Go": "bought", "Wool socks": "getting" });
+    expect(((await t.dad.call("GET", `/api/lists/${t.listId}`)).json.myGifts as { status: string }[])[0].status).toBe("getting");
+  });
+
+  it("is on Your shopping for this Christmas's list only", async () => {
+    const t = await family();
+    await t.mum.call("POST", `/api/items/${t.itemId}/claim`);
+    await buying(t, "mum", { done: true });
+    expect((await t.mum.call("GET", "/api/shopping")).json.doneFor).toEqual([t.frankie.id]);
+    expect((await t.dad.call("GET", "/api/shopping")).json.doneFor).toEqual([]);
+    expect((await t.frankie.call("GET", "/api/shopping")).json.doneFor).toEqual([]);
+    // Next Christmas starts fresh: last year's list being done doesn't fold anyone away.
+    t.clock.now = new Date(2026, 11, 27, 9);
+    expect((await t.mum.call("GET", "/api/shopping")).json.doneFor).toEqual([]);
+  });
 });
 
 describe("emails about new things on a list", () => {

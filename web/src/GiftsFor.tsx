@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import type { Budget, Person, ShoppingGift } from "../../shared/types.ts";
 import { shareOn } from "../../shared/shares.ts";
 import { api, errorText } from "./api.ts";
@@ -15,10 +15,22 @@ export const lastWrappedText = (gifts: ShoppingGift[], g: ShoppingGift, name: st
 const stillToDo = (g: ShoppingGift) => (g.status === "getting" ? 0 : isWrapped(g) ? 2 : 1);
 
 /**
+ * The order to show gifts in, given the order they were shown in so far. Gifts already on the page keep
+ * their place, so marking one ordered or wrapped doesn't send it to the bottom under the person's finger;
+ * gifts new to the page go after them, still-to-do first. The status order (stillToDo) is decided once, when
+ * the page first shows the gifts.
+ */
+function keptOrder(before: string[], gifts: ShoppingGift[]): string[] {
+  const known = new Set(before);
+  const added = gifts.filter((g) => !known.has(g.claimId)).sort((a, b) => stillToDo(a) - stillToDo(b));
+  return added.length ? [...before, ...added.map((g) => g.claimId)] : before;
+}
+
+/**
  * What you're giving one person: what it comes to against your budget for them, how many you've got,
  * each gift (GiftRow), and what you can do for them. The same on their list (its Your gifts tab) and
  * on Your shopping, where it's one per person. The gifts not bought yet come first and wrapped ones
- * last. `shown` is the gifts to list when the page is narrowed down; the totals always count them all. `children` goes after the gifts (Your shopping's ideas), and
+ * last, as of when the gifts were first shown: a gift changed on the page stays where it is (keptOrder). `shown` is the gifts to list when the page is narrowed down; the totals always count them all. `children` goes after the gifts (Your shopping's ideas), and
  * `actions` before the budget button. With `more`, those actions and the budget's are in one "More for <name>"
  * menu instead (Your shopping, where a card per person with three buttons each made the page a wall of them).
  */
@@ -47,6 +59,9 @@ export function GiftsFor({
 }) {
   const toast = useToast();
   const [editing, setEditing] = useState(false);
+  const order = useRef<string[]>([]);
+  order.current = keptOrder(order.current, gifts);
+  const place = new Map(order.current.map((id, i) => [id, i]));
   const total = gifts.reduce((n, g) => n + shareOn(g, person.id), 0);
   const got = gifts.filter((g) => g.status === "bought").length;
   const wrapped = gifts.filter(isWrapped).length;
@@ -86,7 +101,7 @@ export function GiftsFor({
         </div>
       )}
       {gifts.length === 0 && <p className="hint">{empty}</p>}
-      {[...shown].sort((a, b) => stillToDo(a) - stillToDo(b)).map((g) => (
+      {[...shown].sort((a, b) => place.get(a.claimId)! - place.get(b.claimId)!).map((g) => (
         <GiftRow
           key={g.claimId}
           gift={g}

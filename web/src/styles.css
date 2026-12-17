@@ -227,6 +227,10 @@ body:has(.tabbar-bottom) .wrap { padding-bottom: calc(var(--s-7) + 56px + env(sa
 /* A list with nothing on it is the quietest thing on the page (nothing to do there yet). */
 .tile.empty :is(h3, .sub) { color: var(--muted); }
 .tile.empty .avatar { opacity: 0.6; }
+/* A list you're done buying for: still there to open, but quiet, so the people left to shop for stand out. */
+.tile.quiet h3 { color: var(--muted); }
+.tile.quiet .avatar { opacity: 0.6; }
+.tile .doneline { display: inline-flex; align-items: center; gap: var(--s-1); }
 @media (min-width: 700px) {
   .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); gap: var(--s-3); background: none; border: 0; border-radius: 0; overflow: visible; }
   .tile { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; align-content: start; gap: var(--s-1) var(--s-2); padding: var(--s-3); background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); }
@@ -236,8 +240,9 @@ body:has(.tabbar-bottom) .wrap { padding-bottom: calc(var(--s-7) + 56px + env(sa
   .tilebody > :not(h3) { grid-column: 1 / -1; }
   .tile h3 { font-size: var(--fs-lg); }
   .tile > .chev { display: none; }
-  /* A tile with nothing on it is dashed, and one with new comments has a green edge. */
+  /* A tile with nothing on it is dashed, a done one has no fill, and one with new comments has a green edge. */
   .tile.empty { background: transparent; border-style: dashed; }
+  .tile.quiet { background: transparent; }
   .tile.new { border-color: var(--pine); }
 }
 .sharedgroup + .sharedgroup { margin-top: var(--s-5); }
@@ -265,7 +270,6 @@ body:has(.tabbar-bottom) .wrap { padding-bottom: calc(var(--s-7) + 56px + env(sa
 .badge { display: inline-flex; align-items: center; gap: var(--s-1); align-self: flex-start; margin-right: var(--s-2); padding: 0 var(--s-2); border-radius: var(--r-sm); background: var(--pine); color: var(--pine-ink); font-size: var(--fs-xs); font-weight: 600; line-height: 1.6; }
 .buying { display: flex; flex-direction: column; gap: var(--s-3); }
 .badge.mine { background: transparent; color: var(--ribbon); border: 1px solid var(--ribbon); }
-.badge.done { background: var(--surface-2); color: var(--muted); border: 1px solid var(--line); }
 .groupchips, .chips { display: flex; flex-wrap: wrap; gap: var(--s-2); }
 .chip { display: inline-flex; align-items: center; gap: var(--s-2); min-height: 44px; padding: 0 var(--s-3); border: 1px solid var(--line); background: var(--surface); border-radius: var(--r-sm); color: var(--ink); font-size: var(--fs-sm); }
 .chip:hover { background: var(--surface-2); }

@@ -10,7 +10,7 @@ import { canInstall } from "../install.ts";
 import { NewListSheet } from "../sheets/NewListSheet.tsx";
 import { GroupsSheet } from "../sheets/GroupsSheet.tsx";
 import { commonTitle } from "../ListAvailability.tsx";
-import { ListTiles } from "../ListTiles.tsx";
+import { doneLast, ListTiles } from "../ListTiles.tsx";
 import { KeptLists, NewKeptSheet, OfferedLists } from "../sheets/KeptSheets.tsx";
 import { DrawCards } from "../sheets/DrawSheets.tsx";
 import { hasSharedLink } from "../sharedLink.ts";
@@ -113,6 +113,8 @@ export function Home() {
   const shownLists = shared
     .filter((l) => listShow === "all" || (listShow === "available" ? l.availableCount > 0 : listShow === "buying" ? !l.done : l.newComments > 0))
     .sort((a, b) => (listSort === "name" ? a.owner.name.localeCompare(b.owner.name, undefined, { sensitivity: "base" }) : listSort === "available" ? b.availableCount - a.availableCount : 0));
+  // Lists you're done buying for go last in each group, after the people you're still shopping for.
+  const ordered = doneLast(shownLists);
 
   // When every list here is for the same Christmas (the usual case), the section says its name once
   // instead of every tile repeating it.
@@ -160,7 +162,7 @@ export function Home() {
           <Nothing icon="inbox">No lists match. Choose "All lists" to see them all.</Nothing>
         </div>
       ) : shared.length ? (
-        sharedByGroup(shownLists).map(([name, lists]) => (
+        sharedByGroup(ordered).map(([name, lists]) => (
           <div key={name ?? ""} className="sharedgroup">
             <h3 className={closedGroups.isClosed(name ?? "") ? "grouplabel closed" : "grouplabel"}>
               <button className="grouptoggle" aria-expanded={!closedGroups.isClosed(name ?? "")} onClick={() => closedGroups.toggle(name ?? "")}>
@@ -179,14 +181,9 @@ export function Home() {
               showTitle={!sharedTitle}
               extra={(l) => (
                 <>
-                  {l.myGifts > 0 && (
+                  {l.myGifts > 0 && !l.done && (
                     <span className="badge mine">
                       <Icon name="gift" size={13} /> You're getting {l.myGifts}
-                    </span>
-                  )}
-                  {l.done && (
-                    <span className="badge done">
-                      <Icon name="check" size={13} /> Done buying
                     </span>
                   )}
                   {l.newComments > 0 && (
