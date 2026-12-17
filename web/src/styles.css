@@ -344,6 +344,8 @@ body:has(.tabbar-bottom) .wrap { padding-bottom: calc(var(--s-7) + 56px + env(sa
 .notes { color: var(--muted); font-size: var(--fs-sm); }
 /* Each link is 44px tall to tap; the negative margins give that height back to the text around it. */
 .links { display: flex; flex-wrap: wrap; gap: 0 var(--s-4); min-width: 0; margin: calc(-1 * var(--s-2)) 0 calc(-1 * var(--s-3)); }
+/* The links' negative bottom margin pulls the next thing up under the link's tap area, so the button gets its gap back. */
+.pricecheck { margin-top: var(--s-3); }
 .links a { overflow-wrap: break-word; }
 .links a { display: inline-flex; align-items: center; gap: var(--s-1); min-height: 44px; max-width: 100%; font-size: var(--fs-sm); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
 .links a:hover { text-decoration-thickness: 2px; }
