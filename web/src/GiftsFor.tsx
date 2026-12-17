@@ -4,6 +4,7 @@ import { shareOn } from "../../shared/shares.ts";
 import { api, errorText } from "./api.ts";
 import { GiftRow, type GiftRun } from "./GiftRow.tsx";
 import { PriceInput, dollars, money, parsePrice, useToast } from "./ui.tsx";
+import { MoreMenu, type MoreItem } from "./MoreMenu.tsx";
 
 export const isWrapped = (g: ShoppingGift) => g.status === "bought" && g.stage === "wrapped";
 
@@ -18,7 +19,8 @@ const stillToDo = (g: ShoppingGift) => (g.status === "getting" ? 0 : isWrapped(g
  * each gift (GiftRow), and what you can do for them. The same on their list (its Your gifts tab) and
  * on Your shopping, where it's one per person. The gifts not bought yet come first and wrapped ones
  * last. `shown` is the gifts to list when the page is narrowed down; the totals always count them all. `children` goes after the gifts (Your shopping's ideas), and
- * `actions` before the budget button.
+ * `actions` before the budget button. With `more`, those actions and the budget's are in one "More for <name>"
+ * menu instead (Your shopping, where a card per person with three buttons each made the page a wall of them).
  */
 export function GiftsFor({
   person,
@@ -30,6 +32,7 @@ export function GiftsFor({
   empty,
   children,
   actions,
+  more,
 }: {
   person: Person;
   gifts: ShoppingGift[];
@@ -40,6 +43,7 @@ export function GiftsFor({
   empty: ReactNode;
   children?: ReactNode;
   actions?: ReactNode;
+  more?: MoreItem[];
 }) {
   const toast = useToast();
   const [editing, setEditing] = useState(false);
@@ -94,6 +98,10 @@ export function GiftsFor({
       {children}
       {editing ? (
         <BudgetForm initial={dollars(budget)} onSave={saveBudget} onCancel={() => setEditing(false)} />
+      ) : more ? (
+        <div className="actions person-actions no-print">
+          <MoreMenu label={`More for ${person.name}`} items={[...more, { label: budget == null ? "Set a budget" : "Change budget", icon: "bag", onClick: () => setEditing(true) }]} />
+        </div>
       ) : (
         <div className="actions person-actions no-print">
           {actions}

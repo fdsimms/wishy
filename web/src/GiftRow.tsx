@@ -21,7 +21,7 @@ export function nextStep(g: Pick<ShoppingGift, "status" | "stage" | "how">): Sta
  * A gift's next step and its "Details" sheet: the buttons that move a gift along, on its row in "Your
  * gifts" and on the wish it came from. `children` are more buttons for the same row. `lastWrapped` is
  * what to say when wrapping this finishes everything for the person. `details={false}` leaves "Details"
- * off, for a wish's row, whose sheet has it.
+ * off, for a row that opens the sheet itself when it's tapped (GiftRow, and a wish's row, whose sheet has it).
  */
 export function GiftSteps({ gift: g, run, lastWrapped, details = true, children }: { gift: ShoppingGift; run: GiftRun; lastWrapped?: string; details?: boolean; children?: ReactNode }) {
   const [open, setOpen] = useState(false);
@@ -39,7 +39,8 @@ export function GiftSteps({ gift: g, run, lastWrapped, details = true, children 
   return (
     <div className="actions">
       {next && (
-        <button className={`btn small${g.status === "getting" ? " primary" : ""}`} onClick={(e) => advance(e.currentTarget)}>
+        // Buying it is the step that matters most, so it's the filled button; the steps after it are tinted.
+        <button className={`btn small ${g.status === "getting" ? "primary" : "soft"}`} onClick={(e) => advance(e.currentTarget)}>
           {NEXT_LABEL[next]}
         </button>
       )}
@@ -57,18 +58,24 @@ export function GiftSteps({ gift: g, run, lastWrapped, details = true, children 
 /**
  * A gift you're giving, the same on someone's list ("Your gifts" tab) and on Your shopping: what it
  * is, where it is, and one button for the next step. Everything else about it (how you're getting it,
- * going back a step, what you paid, tracking, letting it go) is in its sheet, behind "Details".
+ * going back a step, what you paid, tracking, letting it go) is in its sheet, which a tap anywhere else
+ * on the row opens, the same as a wish on someone's list (WishRow). The chevron by the price says so.
  *
  * `personId` is whose gifts it's shown among, so a gift for several people names the others.
  */
 export function GiftRow({ gift: g, run, personId, lastWrapped }: { gift: ShoppingGift; run: GiftRun; personId: string; lastWrapped?: string }) {
+  const [open, setOpen] = useState(false);
   const now = stepOf(g.status, g.stage, g.how);
   const wrapped = now === "wrapped";
   return (
     <div className={`giftrow${wrapped ? " isdone" : ""}`}>
+      <button className="giftopen" onClick={() => setOpen(true)} aria-label={`Details for ${g.title}`} />
       <div className="gifthead">
         <h3 className="gift-private">{g.title}</h3>
-        {g.myShareCents != null && <span className="price">{money(g.myShareCents)}</span>}
+        <span className="price">
+          {g.myShareCents != null && money(g.myShareCents)}
+          <Icon name="chevron-right" className="chev" size={16} />
+        </span>
       </div>
       <span className={`step ${now === "none" ? "todo" : wrapped ? "ready" : "moving"}`}>
         {wrapped && <Icon name="check" size={14} />}
@@ -81,7 +88,8 @@ export function GiftRow({ gift: g, run, personId, lastWrapped }: { gift: Shoppin
       {g.occasion && <span className="fact">For {g.occasion}</span>}
       {g.paidCents != null && g.with.length > 0 && <span className="fact">Paid {money(g.paidCents)} altogether</span>}
       {g.removed && <span className="removed">{g.for.name} took this off their list</span>}
-      <GiftSteps gift={g} run={run} lastWrapped={lastWrapped} />
+      <GiftSteps gift={g} run={run} lastWrapped={lastWrapped} details={false} />
+      {open && <GiftSheet gift={g} run={run} onClose={() => setOpen(false)} />}
     </div>
   );
 }

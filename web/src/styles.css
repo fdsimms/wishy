@@ -109,24 +109,17 @@ button, input, select, textarea { overflow-wrap: normal; }
 /* ----- The frame ----- */
 .stripe { height: var(--s-1); background: var(--pine); }
 :root[data-season="christmas"] .stripe { height: var(--s-2); background: repeating-linear-gradient(-45deg, var(--stripe-a) 0 var(--stripe-w, 8px), var(--stripe-b) var(--stripe-w, 8px) calc(var(--stripe-w, 8px) * 2)); }
-/* The Christmas banners get a gold hairline and a string of lights along the bottom. */
-/* Every screen has the top bar, so in the Christmas look it becomes a deep pine band with its own lights. */
-:root[data-season="christmas"] .topbar { position: relative; margin-top: var(--s-3); padding: var(--s-1) var(--s-4) var(--s-4); border: 0; border-radius: var(--r); background: var(--hero-deep); outline: 1px solid var(--gold); outline-offset: -1px; }
-:root[data-season="christmas"] .topbar .brand { color: #fff; }
-:root[data-season="christmas"] .topbar .brand .logo { color: var(--gold); }
-:root[data-season="christmas"] .topbar .who { color: #dcebe2; }
-:root[data-season="christmas"] .topbar .tabbar a { color: #dcebe2; }
-:root[data-season="christmas"] .topbar .tabbar a:hover, :root[data-season="christmas"] .topbar .tabbar a.on { background: rgba(255, 255, 255, 0.14); color: #fff; }
-:root[data-season="christmas"] .topbar .who:hover, :root[data-season="christmas"] .topbar .who[aria-expanded="true"] { background: rgba(255, 255, 255, 0.14); color: #fff; }
+/* The Christmas look's festive moments (the sign-in hero and Home's countdown) get a gold hairline and a
+   string of lights along the bottom. The top bar stays plain, since it's on every screen: the stripe above
+   it is the one mark of December there. */
 :root[data-season="christmas"] :is(.hero, .countdown) { outline: 1px solid var(--gold); outline-offset: -1px; }
-:root[data-season="christmas"] :is(.hero, .topbar)::after {
+:root[data-season="christmas"] :is(.hero, .countdown)::after {
   content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 10px; pointer-events: none;
   background:
     radial-gradient(circle at 6px 5px, var(--ribbon) 0 3px, transparent 3.5px) 0 0 / 36px 10px,
     radial-gradient(circle at 6px 5px, var(--gold) 0 3px, transparent 3.5px) 12px 0 / 36px 10px,
     radial-gradient(circle at 6px 5px, #3f9a6e 0 3px, transparent 3.5px) 24px 0 / 36px 10px;
 }
-:root[data-season="christmas"] .topbar::after { left: var(--s-3); right: var(--s-3); }
 .topbar { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); padding: var(--s-1) 0; margin-bottom: var(--s-5); border-bottom: 1px solid var(--line); }
 .brand { flex: none; white-space: nowrap; display: inline-flex; align-items: center; gap: var(--s-2); min-height: 44px; font-family: var(--font-display); font-weight: 800; font-size: var(--fs-lg); letter-spacing: -0.01em; color: var(--ink); text-decoration: none; }
 .brand .logo, .hero .logo { color: var(--berry); }
@@ -162,6 +155,10 @@ body:has(.tabbar-bottom) .wrap { padding-bottom: calc(var(--s-7) + 56px + env(sa
 /* Deleting your account: last, apart from the rest, in the color for deleting. */
 .menu-sep { margin: var(--s-1) 0; border: 0; border-top: 1px solid var(--line); }
 .menu [role="menuitem"].danger { color: var(--berry); }
+/* A card's "More for <name>" (MoreMenu.tsx): the menu drops from the button's left edge. */
+.moremenu { position: relative; display: inline-flex; }
+.moremenu .menu { left: 0; right: auto; }
+.menu a[role="menuitem"] { text-decoration: none; }
 .menu [role="menuitem"].danger .icon { color: var(--berry); }
 .back { display: inline-flex; align-items: center; gap: var(--s-1); min-height: 44px; margin: calc(-1 * var(--s-3)) 0 0 calc(-1 * var(--s-1)); font-size: var(--fs-sm); font-weight: 600; text-decoration: none; }
 .avatar { flex: none; width: var(--s, 2.5rem); height: var(--s, 2.5rem); border-radius: 50%; display: grid; place-items: center; background: var(--c); color: #fff; font-weight: 600; font-size: calc(var(--s, 2.5rem) * 0.42); line-height: 1; }
@@ -211,24 +208,38 @@ body:has(.tabbar-bottom) .wrap { padding-bottom: calc(var(--s-7) + 56px + env(sa
 .listcard .bar + .badge, .listcard .sub + .badge { margin-top: var(--s-2); }
 .chev { color: var(--muted); }
 .sharedgroup { margin-top: var(--s-3); }
-/* Other people's lists on Home (ListTiles.tsx): small tiles, two to a row on a phone. */
-.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); gap: var(--s-3); }
-.tile { display: flex; flex-direction: column; gap: var(--s-1); min-width: 0; padding: var(--s-3); background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); color: inherit; text-decoration: none; }
-.tile:hover { border-color: var(--line-strong); background: var(--surface-2); }
-.tilehead { display: flex; align-items: center; gap: var(--s-2); min-width: 0; margin-bottom: var(--s-1); }
-.tilehead h3 { min-width: 0; }
+/* Other people's lists (ListTiles). On a phone, rows in one card: a name and its facts beside the
+   avatar, so each person takes one short row and a family of ten fits on a screen or two. From 700px
+   wide there's room for a grid of tiles, the name beside the avatar and the facts under both. */
+.tiles { display: flex; flex-direction: column; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; }
+.tile { display: flex; align-items: center; gap: var(--s-3); min-width: 0; padding: var(--s-3) var(--s-4); color: inherit; text-decoration: none; }
+.tile + .tile { border-top: 1px solid var(--line); }
+.tile:hover { background: var(--surface-2); }
+.tile:focus-visible { outline-offset: -2px; }
+.tilebody { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.tile h3 { min-width: 0; font-size: var(--fs-md); }
 .tile .sub { color: var(--muted); font-size: var(--fs-sm); line-height: 1.35; }
 .tile .bar { margin-top: var(--s-1); }
 .tile .sub.over { color: var(--warn); font-weight: 600; }
 .tile .badge { margin: var(--s-2) 0 0; }
 .tile .badge + .badge { margin-top: var(--s-1); }
-/* Tiles say what state a list is in. A list with nothing on it is the quietest thing on the page
-   (nothing to do there yet), and one with new comments has a green edge. */
-.tilehead h3 { font-size: var(--fs-lg); }
-.tile.empty { background: transparent; border-style: dashed; }
+.tile > .chev { color: var(--muted); }
+/* A list with nothing on it is the quietest thing on the page (nothing to do there yet). */
 .tile.empty :is(h3, .sub) { color: var(--muted); }
 .tile.empty .avatar { opacity: 0.6; }
-.tile.new { border-color: var(--pine); }
+@media (min-width: 700px) {
+  .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); gap: var(--s-3); background: none; border: 0; border-radius: 0; overflow: visible; }
+  .tile { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; align-content: start; gap: var(--s-1) var(--s-2); padding: var(--s-3); background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); }
+  .tile + .tile { border-top: 1px solid var(--line); }
+  .tile:hover { border-color: var(--line-strong); }
+  .tilebody { display: contents; }
+  .tilebody > :not(h3) { grid-column: 1 / -1; }
+  .tile h3 { font-size: var(--fs-lg); }
+  .tile > .chev { display: none; }
+  /* A tile with nothing on it is dashed, and one with new comments has a green edge. */
+  .tile.empty { background: transparent; border-style: dashed; }
+  .tile.new { border-color: var(--pine); }
+}
 .sharedgroup + .sharedgroup { margin-top: var(--s-5); }
 .sharedgroup .grouplabel::after { content: ""; flex: 1; height: 1px; margin-left: var(--s-2); background: var(--line); }
 /* Your shopping is what December is for, so its card is the one filled surface on Home. */
@@ -265,11 +276,16 @@ body:has(.tabbar-bottom) .wrap { padding-bottom: calc(var(--s-7) + 56px + env(sa
 .plainlink { display: inline-flex; align-items: center; min-height: 44px; color: inherit; text-decoration: none; }
 .callout { display: flex; flex-direction: column; gap: var(--s-3); border-color: var(--pine); }
 
-/* ----- Buttons: primary, secondary (.btn). .ghost is kept as a name but looks like secondary: no link-styled text buttons. ----- */
+/* ----- Buttons: primary (filled), tinted (.soft) and secondary (.btn, outlined). A row's common action
+   ("I'll get this", a gift's next step) is tinted when it isn't the one thing the page is asking for, so
+   a list isn't a column of identical boxes. .ghost is kept as a name but looks like secondary: no
+   link-styled text buttons. ----- */
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: var(--s-2); min-height: 44px; padding: 0 var(--s-4); border-radius: var(--r-sm); border: 1px solid var(--line-strong); background: var(--surface); color: var(--ink); font-size: var(--fs-sm); font-weight: 600; line-height: 1.2; text-align: center; text-decoration: none; }
 .btn:hover { background: var(--surface-2); }
 .btn.primary { background: var(--pine); border-color: var(--pine); color: var(--pine-ink); }
 .btn.primary:hover { background: var(--pine-hover); border-color: var(--pine-hover); }
+.btn.soft { background: color-mix(in srgb, var(--pine) 12%, var(--surface)); border-color: transparent; color: var(--pine); }
+.btn.soft:hover { background: color-mix(in srgb, var(--pine) 20%, var(--surface)); }
 .btn.small { padding: 0 var(--s-3); }
 .btn.ghost { color: var(--ink); }
 .btn.danger, .btn.ghost.danger { color: var(--berry); }
@@ -303,12 +319,24 @@ body:has(.tabbar-bottom) .wrap { padding-bottom: calc(var(--s-7) + 56px + env(sa
 .bar.over > i { background: var(--berry); }
 
 /* ----- The countdown ----- */
-.countdown { position: relative; overflow: hidden; display: flex; align-items: center; gap: var(--s-4); min-height: 104px; padding: var(--s-4) var(--s-5); border-radius: var(--r); background: var(--hero); color: #fff; }
+.countdown { position: relative; overflow: hidden; display: flex; flex-direction: column; justify-content: center; gap: var(--s-3); min-height: 104px; padding: var(--s-4) var(--s-5); border-radius: var(--r); background: var(--hero); color: #fff; }
+.countrow { position: relative; display: flex; align-items: center; gap: var(--s-4); }
 .countdown-star { position: absolute; top: var(--s-3); right: var(--s-3); color: var(--gold); }
 .countdown canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .countdown .num { position: relative; flex: none; display: grid; place-items: center; min-width: 56px; font-family: var(--font-display); font-weight: 800; font-size: var(--fs-2xl); line-height: 1; letter-spacing: -0.03em; }
 .countdown .txt { position: relative; text-shadow: 0 0 8px var(--hero-deep, var(--hero)), 0 0 2px var(--hero-deep, var(--hero)); font-size: var(--fs-sm); color: #dcebe2; }
 .countdown .txt b { display: block; color: #fff; font-size: var(--fs-md); font-weight: 600; }
+/* Your shopping, inside the countdown once a gift is picked (Countdown.tsx): a gold bar, then how many you've got. */
+.countshop { position: relative; display: flex; flex-direction: column; gap: var(--s-2); min-height: 44px; color: #dcebe2; text-decoration: none; font-size: var(--fs-sm); }
+.countshop .bar { background: rgba(255, 255, 255, 0.18); }
+.countshop .bar > i { background: var(--gold); }
+.countshop-row { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--s-3); }
+.countshop-facts { display: flex; flex-direction: column; }
+.countshop b { display: inline-flex; align-items: center; gap: 2px; color: #fff; font-weight: 600; white-space: nowrap; }
+.countshop:hover b { text-decoration: underline; text-underline-offset: 3px; }
+.countshop:focus-visible { outline: 2px solid #fff; outline-offset: 2px; border-radius: var(--r-sm); }
+/* The lights along the bottom would sit on the words. */
+:root[data-season="christmas"] .countdown:has(.countshop) { padding-bottom: var(--s-5); }
 .listprogress { display: flex; flex-direction: column; gap: var(--s-1); margin-top: var(--s-3); }
 
 /* ----- Items ----- */
@@ -332,10 +360,10 @@ body:has(.tabbar-bottom) .wrap { padding-bottom: calc(var(--s-7) + 56px + env(sa
 .item .head h3 { flex: 1; min-width: 0; }
 .price { font-variant-numeric: tabular-nums; font-weight: 600; white-space: nowrap; }
 /* On a list, the wishes they really want lead: a larger name and an inverted pill. Every other available wish asks
-   for its "I'll get this" in outline, so the page isn't a column of identical green buttons. */
+   for its "I'll get this" tinted (.btn.soft), so the page isn't a column of identical green buttons. */
 .item .head h3 { font-size: var(--fs-lg); }
-.items .item:not(:has(.prio-pill.really)) .actions .btn.primary { background: transparent; border-color: var(--pine); color: var(--pine); }
-.items .item:not(:has(.prio-pill.really)) .actions .btn.primary:hover { background: var(--surface-2); }
+.items .item:not(:has(.prio-pill.really)) .actions .btn.primary { background: color-mix(in srgb, var(--pine) 12%, var(--surface)); border-color: transparent; color: var(--pine); }
+.items .item:not(:has(.prio-pill.really)) .actions .btn.primary:hover { background: color-mix(in srgb, var(--pine) 20%, var(--surface)); }
 /* Above an item's name: how much they want it, and whether more than one person can get it. */
 .eyebrow { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-1) var(--s-3); font-size: var(--fs-xs); font-weight: 600; letter-spacing: 0.01em; color: var(--muted); }
 /* How much they want it and what kind of thing it is: small outlined pills, flat with a hairline border. */
@@ -472,12 +500,18 @@ body:has(.tabbar-bottom) .wrap { padding-bottom: calc(var(--s-7) + 56px + env(sa
 .giftsum .bar { background: var(--line); }
 .sumline { display: flex; justify-content: space-between; align-items: baseline; gap: var(--s-3); font-weight: 600; }
 .sumline .price { font-size: var(--fs-lg); }
-.giftrow { display: flex; flex-direction: column; align-items: flex-start; gap: var(--s-1); padding: var(--s-4) 0; border-top: 1px solid var(--line); }
+.giftrow { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: var(--s-1); padding: var(--s-4) 0; border-top: 1px solid var(--line); }
+/* A tap anywhere on a gift but its button opens its Details (GiftRow): the button sits above this. */
+.giftopen { position: absolute; inset: 0; padding: 0; border: 0; background: none; cursor: pointer; }
+.giftopen:focus-visible { outline: 2px solid var(--pine); outline-offset: 2px; border-radius: var(--r-sm); }
+.giftrow:has(> .giftopen:hover) h3 { text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
+.gifthead .price { display: inline-flex; align-items: center; gap: 2px; }
+.gifthead .price .chev { color: var(--muted); margin-right: calc(-1 * var(--s-1)); }
 .giftsum + .giftrow, .giftsfor > .giftrow:first-child { border-top: 0; padding-top: 0; }
 .gifthead { display: flex; justify-content: space-between; align-items: baseline; gap: var(--s-3); align-self: stretch; }
 .gifthead h3 { flex: 1; min-width: 0; font-size: var(--fs-md); }
 .giftrow .fact { color: var(--muted); font-size: var(--fs-sm); }
-.giftrow > .actions { margin-top: var(--s-2); }
+.giftrow > .actions { position: relative; z-index: 1; margin-top: var(--s-2); }
 .step { display: inline-flex; align-items: center; gap: var(--s-1); font-size: var(--fs-sm); font-weight: 600; }
 .step::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 50%; }
 .step.todo { color: var(--muted); }

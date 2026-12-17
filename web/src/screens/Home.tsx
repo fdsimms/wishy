@@ -1,10 +1,9 @@
-import { useContext, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useContext, useEffect, useState, useSyncExternalStore } from "react";
 import { GroupInvites } from "../sheets/GroupInvites.tsx";
 import type { Draw, Group, HomeView } from "../../../shared/types.ts";
 import { api, errorText, useLastAnswer } from "../api.ts";
-import { AccountContext, Icon, Nothing, SlowNote, TopBar, ViewSelect, useMe, useSnow, useTitle } from "../ui.tsx";
+import { AccountContext, Icon, Nothing, SlowNote, TopBar, ViewSelect, useMe, useTitle } from "../ui.tsx";
 import { ViewMenus } from "../ViewMenus.tsx";
-import { useChristmasLook } from "../season.ts";
 import { go } from "../route.ts";
 import { HomeListsSkeleton } from "../skeletons.tsx";
 import { canInstall } from "../install.ts";
@@ -20,6 +19,7 @@ import { MoreCard } from "../MoreCard.tsx";
 import { TourCard } from "../TourCard.tsx";
 import { useCollapsed } from "../collapse.ts";
 import { StillToShop } from "../StillToShop.tsx";
+import { Countdown, countdownHasShopping, daysUntilChristmas } from "../Countdown.tsx";
 
 export function Home() {
   useTitle("");
@@ -271,6 +271,8 @@ export function Home() {
   // are three rows in one place rather than three sections.
   const quiet = !!home && !kept.length && !home.partner && !groups.length;
   const shoppingEmpty = shopping.gifts === 0 && shopping.saved === 0;
+  // Once a gift is picked, the countdown says how far along shopping is, so its own card isn't shown too.
+  const merged = countdownHasShopping(home?.shopping);
   const keptBlock = home && !quiet && <KeptLists lists={kept} onAdd={() => setAddingKept(true)} />;
 
   const groupsBlock = home && (
@@ -319,18 +321,13 @@ export function Home() {
   return (
     <div className="home">
       <TopBar />
+      {/* The tour is offered by the "New to Wishy?" card below until it's been seen, and after that from the menu on your name. */}
       <div className="greetrow">
         <h1 className="greeting">Hi {me.name}!</h1>
-        {/* Until they've seen the tour, the "New to Wishy?" card below offers it. */}
-        {me.tourSeen && (
-          <button className="btn ghost small" onClick={account.tour}>
-            <Icon name="help" size={16} /> How Wishy works
-          </button>
-        )}
       </div>
       <div className="home-grid">
         <div className="home-count">
-          <Countdown shopping={!!home?.shared.length} />
+          <Countdown shopping={!!home?.shared.length} shoppingSummary={home?.shopping} />
         </div>
         <div className="home-main">
           {error && (
@@ -356,7 +353,7 @@ export function Home() {
           {home && (sharedFirst ? (
             <>
               {/* With nothing picked yet, the lists to pick from come first. */}
-              {!wide && !shoppingEmpty && shoppingBlock}
+              {!wide && !shoppingEmpty && !merged && shoppingBlock}
               {/* Only once shopping has started, and only before Christmas: until then the lists below say it. */}
               {!shoppingEmpty && daysUntilChristmas() > 0 && <StillToShop lists={shared} />}
               {sharedBlock}
@@ -374,7 +371,7 @@ export function Home() {
         </div>
         {home && (
           <div className="home-aside">
-            {wide && sharedFirst && shoppingBlock}
+            {wide && sharedFirst && !merged && shoppingBlock}
             {quiet ? (
               <MoreCard onAddKept={() => setAddingKept(true)} onGroups={() => setManaging(true)} onInstall={account.install} onChanged={load} />
             ) : (
@@ -424,35 +421,5 @@ function useWide() {
       return () => m.removeEventListener("change", on);
     },
     () => matchMedia(WIDE).matches,
-  );
-}
-
-/** Days until Christmas, in the phone's own time zone: 0 on Christmas Day, negative after it. */
-function daysUntilChristmas(now = new Date()) {
-  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  return Math.round((new Date(now.getFullYear(), 11, 25).getTime() - today.getTime()) / 86400000);
-}
-
-function Countdown({ shopping }: { shopping: boolean }) {
-  const snow = useRef<HTMLCanvasElement>(null);
-  useSnow(snow);
-  const christmas = useChristmasLook();
-  const days = daysUntilChristmas();
-  const [big, line, sub] =
-    days > 0
-      ? [String(days), `${days === 1 ? "day" : "days"} until Christmas`, shopping ? null : "Time to make your list."]
-      : days === 0
-        ? [<Icon key="i" name="gift" size={44} />, "Merry Christmas!", "Enjoy the day."]
-        : [<Icon key="i" name="gift" size={44} />, "Hope you had a good Christmas.", "Open your list to see who got you what."];
-  return (
-    <div className="countdown">
-      <canvas ref={snow} aria-hidden="true" />
-      {christmas && <Icon name="star" size={20} fill className="countdown-star" />}
-      <div className="num">{big}</div>
-      <div className="txt">
-        <b>{line}</b>
-        {sub}
-      </div>
-    </div>
   );
 }

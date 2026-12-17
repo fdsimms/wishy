@@ -52,6 +52,13 @@ export function categoryOptions(used: MaybeCategory[]): { value: string; label: 
 export const inCategory = (category: MaybeCategory, chosen: string) => !chosen || (chosen === "none" ? category === "" : category === chosen);
 
 /**
+ * Whether a list is shown in category groups before the person chooses (Sort and show, "Group by"): only a
+ * long list with several kinds of thing on it. On a short one, groups made a box with a heading for each
+ * wish or two. `categories` is every wish's category, so narrowing the list down doesn't change it.
+ */
+export const groupsByDefault = (categories: MaybeCategory[]) => categories.length >= 10 && categoriesInUse(categories).length >= 3;
+
+/**
  * Splits rows holding an item into one group per category, in the usual category order, with the things that
  * have no category last. Rows keep their order inside each group, so a sort still applies. Empty groups are left out.
  */

@@ -4,7 +4,7 @@ import { PriceCheckButton } from "../PriceCheckButton.tsx";
 import { ApiError, api, errorText, useLastAnswer } from "../api.ts";
 import { ListSkeleton } from "../skeletons.tsx";
 import { Avatar, Bow, Icon, Nothing, PriorityBadge, Thumb, SlowNote, TopBar, confetti, useTitle, filledIn, joinNames, longDate, money, stepLabel, stepOf, useMe, useToast, ViewSelect } from "../ui.tsx";
-import { ITEM_SORT_LABEL, categoryOptions, groupByCategory, inCategory, inOccasion, occasionOptions, sortItems, type ItemSort } from "../viewing.ts";
+import { ITEM_SORT_LABEL, categoryOptions, groupByCategory, groupsByDefault, inCategory, inOccasion, occasionOptions, sortItems, type ItemSort } from "../viewing.ts";
 import { BuyingCard } from "../BuyingCard.tsx";
 import { SavedIdeaRow, SharedIdeaRow } from "../IdeaRows.tsx";
 import { GiftSteps, type GiftRun } from "../GiftRow.tsx";
@@ -63,9 +63,10 @@ export function ListScreen({ id, opens, tab: startTab }: { id: string; opens?: "
   const [category, setCategory] = useState("");
   const [occasion, setOccasion] = useState("");
   const [show, setShow] = useState<"all" | "available" | "mine">("all");
-  const [grouped, setGrouped] = useState(true);
+  // null until the person chooses: then the list decides (groupsByDefault).
+  const [grouped, setGrouped] = useState<boolean | null>(null);
   useEffect(() => {
-    setGrouped(true);
+    setGrouped(null);
     setSort("order");
     setCategory("");
     setOccasion("");
@@ -257,6 +258,7 @@ export function ListScreen({ id, opens, tab: startTab }: { id: string; opens?: "
   const doneByOthers = (it: Item) => gifter && isTaken(it) && !it.claims?.some((c) => c.mine);
   // Sorting and filtering never apply while arranging: the order being arranged is the whole list's.
   const categories = categoryOptions(listed.map((i) => i.category));
+  const groupedNow = grouped ?? groupsByDefault(listed.map((i) => i.category));
   const chosenCategory = categories.some((c) => c.value === category) ? category : "";
   const occasions = occasionOptions(view.title, view.occasions);
   const chosenOccasion = occasions.some((o) => o.value === occasion) ? occasion : "";
@@ -521,7 +523,7 @@ export function ListScreen({ id, opens, tab: startTab }: { id: string; opens?: "
               />
               {occasions.length > 0 && <ViewSelect label="For" value={chosenOccasion} onChange={setOccasion} options={occasions} />}
               {categories.length > 0 && <ViewSelect label="Category" value={chosenCategory} onChange={setCategory} options={categories} />}
-              {categories.length > 0 && <ViewSelect label="Group by" value={grouped ? "category" : ""} onChange={(v) => setGrouped(v === "category")} options={[{ value: "", label: "No grouping" }, { value: "category", label: "Category" }]} />}
+              {categories.length > 0 && <ViewSelect label="Group by" value={groupedNow ? "category" : ""} onChange={(v) => setGrouped(v === "category")} options={[{ value: "", label: "No grouping" }, { value: "category", label: "Category" }]} />}
               {gifter && (
                 <ViewSelect
                   label="Show"
@@ -559,7 +561,7 @@ export function ListScreen({ id, opens, tab: startTab }: { id: string; opens?: "
           </div>
         )}
 
-        {!revealing && onWishes && open.length > 0 && (grouped && categories.length > 0 && !arranging ? <CategoryGroups scope={id} groups={groupByCategory(open)} card={(row) => card(row, true)} onAdd={editor ? (key) => setSheet({ kind: "item", category: key }) : undefined} /> : <div className={`items${arranging ? " arranging" : ""}`}>{open.map((row) => card(row))}</div>)}
+        {!revealing && onWishes && open.length > 0 && (groupedNow && categories.length > 0 && !arranging ? <CategoryGroups scope={id} groups={groupByCategory(open)} card={(row) => card(row, true)} onAdd={editor ? (key) => setSheet({ kind: "item", category: key }) : undefined} /> : <div className={`items${arranging ? " arranging" : ""}`}>{open.map((row) => card(row))}</div>)}
       </div>
 
       {owner && !arranging && <ThankYous view={view} meId={me.id} run={run} />}

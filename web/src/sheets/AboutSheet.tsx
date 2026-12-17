@@ -25,11 +25,20 @@ export function AboutLines({ about }: { about: About }) {
 
 /**
  * On a list: the person's sizes and likes. Whoever can change them (the person, or someone who looks after
- * their list) gets a button to; everyone else sees it only once something has been said.
+ * their list) gets a button to; everyone else sees it only once something has been said, folded into one
+ * row above the wishes that opens in place, the same as on Your shopping. Open, it was most of the first
+ * screen on a phone, ahead of every wish.
  */
 export function AboutCard({ about, name, own, editable, onEdit }: { about: About; name: string; own: boolean; editable: boolean; onEdit: () => void }) {
   const said = saysAnything(about);
   if (!said && !editable) return null;
+  if (!editable)
+    return (
+      <details className="more">
+        <summary>{name}'s sizes and likes</summary>
+        <AboutLines about={about} />
+      </details>
+    );
   // Nothing said yet, and it's optional: one row, not a card the size of the list itself.
   if (!said)
     return (
