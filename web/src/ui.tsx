@@ -372,6 +372,19 @@ export function Skeleton({ h = 16, w, r }: { h?: number; w?: number | string; r?
 }
 
 /**
+ * A gray bar where a line of text will be. It takes the line's full height (h), so nothing moves when
+ * the text arrives, but draws the bar only as tall as the letters, so lines stacked under each other
+ * have space between them the way text does.
+ */
+export function SkeletonLine({ h, w }: { h: number; w?: number | string }) {
+  return (
+    <div className="skeleton-line" style={{ height: h, width: w }}>
+      <div className="skeleton" />
+    </div>
+  );
+}
+
+/**
  * Under a screen that's loading. It says nothing for the first few seconds. After that it explains,
  * since the server stops when nobody's using it and takes a few seconds to start; after a long time it
  * says so and, if given a way to, offers Try again.

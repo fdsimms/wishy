@@ -1,15 +1,16 @@
-import { Skeleton } from "./ui.tsx";
+import { Skeleton, SkeletonLine } from "./ui.tsx";
 
 // What each screen looks like before its data arrives: the same blocks in the same places, built from
 // the screens' own classes, so the page doesn't jump when the real thing appears. Each one also carries
 // its screen's class (.home, .listpage), which is what sets how wide the page is on a big screen
 // (styles.css, "Wider windows"). Heights are the real ones: a title is 33px, a line of hint text 21px.
+// A line of text is a SkeletonLine, which keeps that height but draws only the letters' part of it.
 
 /** The lists on the home screen. */
 export function HomeListsSkeleton() {
   return (
     <div className="section" role="status" aria-label="Loading your lists">
-      <Skeleton h={21} w="30%" />
+      <SkeletonLine h={21} w="30%" />
       <Skeleton h={72} />
       <Skeleton h={72} />
     </div>
@@ -21,7 +22,7 @@ export function HomeSkeleton() {
   return (
     <div className="home" role="status" aria-label="Loading Wishy">
       <div className="greeting">
-        <Skeleton h={33} w="45%" />
+        <SkeletonLine h={33} w="45%" />
       </div>
       <div className="home-grid">
         <div className="home-count">
@@ -41,9 +42,9 @@ export function ListSkeleton() {
     <div className="listpage" role="status" aria-label="Loading the list">
       <div className="pagehead">
         <div className="spacer">
-          <Skeleton h={33} w="55%" />
+          <SkeletonLine h={33} w="55%" />
           <div className="hint">
-            <Skeleton h={21} w="35%" />
+            <SkeletonLine h={21} w="35%" />
           </div>
         </div>
       </div>
@@ -63,9 +64,10 @@ export function ListSkeleton() {
 export function ShoppingSkeleton() {
   return (
     <div role="status" aria-label="Loading your shopping">
-      <Skeleton h={33} w="50%" />
+      <SkeletonLine h={33} w="50%" />
       <div className="lede">
-        <Skeleton h={42} />
+        <SkeletonLine h={21} />
+        <SkeletonLine h={21} w="60%" />
       </div>
       <div className="stack page-body">
         <Skeleton h={160} />
