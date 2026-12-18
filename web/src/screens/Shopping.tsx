@@ -283,11 +283,16 @@ export function Shopping() {
                     >
                       {ideas.length > 0 && (
                         <div className="ideas">
-                          <h3>Ideas to buy</h3>
+                          <div className="ideas-head">
+                            <Icon name="lightbulb" size={18} />
+                            <h4>Ideas to buy</h4>
+                          </div>
                           <p className="hint">Only you see these.</p>
-                          {ideas.map((s) => (
-                            <SavedIdeaRow key={s.id} idea={s} run={change} onEdit={() => setSheet({ person: p, idea: s })} />
-                          ))}
+                          <div className="ideas-list">
+                            {ideas.map((s) => (
+                              <SavedIdeaRow key={s.id} idea={s} run={change} onEdit={() => setSheet({ person: p, idea: s })} />
+                            ))}
+                          </div>
                         </div>
                       )}
                     </GiftsFor>

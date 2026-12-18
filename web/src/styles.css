@@ -483,7 +483,7 @@ body:has(.tabbar-bottom) .wrap { padding-bottom: calc(var(--s-7) + 56px + env(sa
 .budget { display: flex; flex-direction: column; gap: var(--s-3); }
 /* The parts of a person's card a hairline divides (each gift, the ideas, what you can do for them)
    get the same space on both sides of it, so a row of buttons never sits right under the line. */
-.budget > .gift, .budget > .ideas, .person-actions { margin-top: var(--s-3); padding-top: var(--s-5); }
+.budget > .gift, .person-actions { margin-top: var(--s-3); padding-top: var(--s-5); }
 .budget > .gift { padding-bottom: 0; }
 .person-actions { border-top: 1px solid var(--line); }
 /* The top of Your shopping: everything at once, side by side. */
@@ -497,7 +497,6 @@ body:has(.tabbar-bottom) .wrap { padding-bottom: calc(var(--s-7) + 56px + env(sa
 .budget .gift .what > div:first-child { font-weight: 600; }
 .budget > .row h3 { font-size: var(--fs-lg); }
 .gift { display: flex; flex-direction: column; gap: var(--s-3); padding: var(--s-3) 0; border-top: 1px solid var(--line); }
-.ideas .offlist:first-of-type { border-top: 0; }
 .ideaname { font-weight: 600; }
 /* Where a gift you're getting is: its steps (three or four, by how it's being got) equal in a row,
    and four two by two where that won't fit (a narrow phone, a wrapped card, bigger text), so it
@@ -545,7 +544,7 @@ body:has(.tabbar-bottom) .wrap { padding-bottom: calc(var(--s-7) + 56px + env(sa
 .step.ready { color: var(--green); }
 .step.ready::before { display: none; }
 .giftrow.isdone h3 { color: var(--muted); }
-.giftsfor > .ideas { margin-top: var(--s-2); }
+.giftsfor > .ideas { margin-top: var(--s-4); }
 .giftsfor > .person-actions { margin-top: var(--s-2); padding-top: var(--s-4); }
 /* A gifter's list in tabs (ListTabs), and the sections folded under its wishes. */
 /* A list's tabs are places, not choices: text with a pine underline under the one you're on, along a
@@ -918,8 +917,14 @@ details.more .picker { margin-top: var(--s-3); }
   .links a.search { display: none; }
 }
 
-/* Ideas you're keeping for yourself, inside a person's card on Your shopping. */
-.ideas { display: flex; flex-direction: column; gap: var(--s-1); padding-top: var(--s-3); border-top: 1px solid var(--line); }
+/* Ideas you're keeping for yourself, inside a person's card on Your shopping. They aren't gifts yet,
+   so they're a tinted panel of their own with a named head, not more rows under the gifts: a hairline
+   and an h3 the size of a gift's title read as one more gift. A part of a card that isn't the card's
+   main list gets this treatment (a heading one level below the card's, an icon, the tint). */
+.ideas { display: flex; flex-direction: column; gap: var(--s-1); padding: var(--s-4); background: var(--surface-2); border-radius: var(--r-sm); }
+.ideas-head { display: flex; align-items: center; gap: var(--s-2); color: var(--muted); }
+.ideas-head h4 { margin: 0; font-size: var(--fs-sm); font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
+.ideas-list { margin-top: var(--s-2); }
 
 /* On an owner's item: who it's kept for. */
 .occasion-edit { display: flex; flex-direction: column; gap: var(--s-2); padding: var(--s-3); border: 1px solid var(--line); border-radius: var(--r-sm); }
