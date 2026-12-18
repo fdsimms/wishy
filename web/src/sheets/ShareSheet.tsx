@@ -91,7 +91,7 @@ export function ShareSheet({ view, onChanged, onClose }: { view: ListView; onCha
     <Sheet
       title={`Who can see ${whose}`}
       onClose={onClose}
-      closeLabel={null}
+      closeLabel="Close"
       action={
         <button className="btn primary" onClick={onClose}>
           Done

@@ -189,7 +189,7 @@ export interface Comment {
 /**
  * What a person can say about their sizes and likes, in the order the sheet and the list show them. A key is
  * also its column on `users` (`about_<key>`), so a new field needs a migration and an entry here, nothing else.
- * "sizes" and "likes" are the free text this started as, kept as "Other sizes" and "Anything else they like".
+ * "sizes" and "likes" are the free text this started as, kept as "Other sizes" and "Other likes".
  */
 export const ABOUT_FIELDS = [
   { key: "shirt", group: "sizes", label: "Shirt", hint: "e.g. M", max: 40 },
@@ -201,7 +201,7 @@ export const ABOUT_FIELDS = [
   { key: "colors", group: "likes", label: "Favorite colors", hint: "e.g. Green, blue", max: 100 },
   { key: "interests", group: "likes", label: "Hobbies and interests", hint: "e.g. Birds, mystery novels", max: 200 },
   { key: "stores", group: "likes", label: "Favorite stores", hint: "e.g. Target, Barnes & Noble", max: 200 },
-  { key: "likes", group: "likes", label: "Anything else they like", hint: "", max: 300, long: true },
+  { key: "likes", group: "likes", label: "Other likes", hint: "", max: 300, long: true },
   { key: "avoid", group: "avoid", label: "Please don't get", hint: "e.g. Mugs, candles. I'm allergic to wool.", max: 300, long: true },
 ] as const;
 

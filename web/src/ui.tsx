@@ -6,6 +6,7 @@ import { createContext, useContext, useEffect, useRef, useState, useSyncExternal
 import { STAGES, type ClaimStatus, type How, type Me, type Person, type Priority, type Stage } from "../../shared/types.ts";
 import { BASE, isBusy, subscribeBusy } from "./api.ts";
 import { canInstall } from "./install.ts";
+import { useBackCloses, usePullDown, useSlideAway } from "./sheetMotion.ts";
 import { setChristmasLook, setTheme, useChristmasLook, useTheme } from "./season.ts";
 
 export const PRIORITY_LABEL: Record<Priority, string> = { really: "Really want", like: "Would like", idea: "Just an idea" };
@@ -139,7 +140,7 @@ export function Thumb({ src, size = 72, secret }: { src: string; size?: number; 
         {img}
       </button>
       {big && (
-        <Sheet title="Picture" onClose={() => setBig(false)} closeLabel={null} action={<button className="btn primary" onClick={() => setBig(false)}>Close</button>}>
+        <Sheet title="Picture" onClose={() => setBig(false)} closeLabel="Close">
           <img className="bigpic" src={url} alt="" referrerPolicy="no-referrer" />
         </Sheet>
       )}
@@ -442,6 +443,10 @@ const BackLink = () => (
 export function TopBar({ back }: { back?: boolean }) {
   const { hideGifts, setHideGifts } = useContext(AccountContext);
   const route = useRoute();
+  const me = useMe();
+  // A page the tab bar goes to (your own list, Your shopping) is one of the places, not somewhere you
+  // went into, so it has no way "back": the tab bar is how you move between them.
+  const isTab = route.name === "shopping" || (route.name === "list" && route.id === me.myList);
   return (
     <>
       <header className="topbar">
@@ -461,7 +466,7 @@ export function TopBar({ back }: { back?: boolean }) {
           </button>
         </div>
       )}
-      {back && <BackLink />}
+      {back && !isTab && <BackLink />}
     </>
   );
 }
@@ -554,14 +559,19 @@ export function useTitle(title: string) {
  * Save (or Done) button, as it does in any form.
  *
  * Its one action (Save, Done) sits at the bottom and stays there while the rest scrolls, so it's
- * never off screen and never shown twice. `closeLabel` is the button at the top that closes it
- * without saving; a sheet whose changes are saved as they're made passes null, since Cancel there
- * would suggest they could be undone.
+ * never off screen and never shown twice. `closeLabel` is the button at the top that closes it:
+ * Cancel for a form, which closes without saving, and Close for a sheet with nothing to save or
+ * whose changes are saved as they're made (Cancel there would suggest they could be undone).
+ * The back gesture, pulling the top bar down and a tap on the dimmed page close it too (sheetMotion.ts).
  */
-export function Sheet({ title, onClose, action, closeLabel = "Cancel", children }: { title: string; onClose: () => void; action?: ReactNode; closeLabel?: string | null; children: ReactNode }) {
+export function Sheet({ title, onClose, action, closeLabel = "Cancel", children }: { title: string; onClose: () => void; action?: ReactNode; closeLabel?: "Cancel" | "Close"; children: ReactNode }) {
   const box = useRef<HTMLDivElement>(null);
+  const scrim = useRef<HTMLDivElement>(null);
   const close = useRef(onClose);
   close.current = onClose;
+  useBackCloses(close);
+  useSlideAway(scrim);
+  const pull = usePullDown(box, close);
   // Read while rendering: a field inside with autoFocus takes focus as it mounts, before any effect
   // here runs, so by then document.activeElement is that field rather than what opened the sheet.
   const [opener] = useState(() => document.activeElement as HTMLElement | null);
@@ -649,6 +659,7 @@ export function Sheet({ title, onClose, action, closeLabel = "Cancel", children 
   return (
     <div
       className="scrim"
+      ref={scrim}
       onPointerDown={(e) => (pressedBackdrop.current = e.target === e.currentTarget)}
       onClick={(e) => {
         if (e.target === e.currentTarget && pressedBackdrop.current) onClose();
@@ -656,12 +667,11 @@ export function Sheet({ title, onClose, action, closeLabel = "Cancel", children 
       }}
     >
       <div className="sheet" role="dialog" aria-modal="true" aria-label={title} ref={box} tabIndex={-1} onKeyDown={enter}>
-        <div className="bar-top">
-          {closeLabel && (
-            <button className="btn ghost small" onClick={onClose}>
-              {closeLabel}
-            </button>
-          )}
+        <div className="bar-top" {...pull}>
+          <span className="grabber" aria-hidden="true" />
+          <button className="btn ghost small" onClick={onClose}>
+            {closeLabel}
+          </button>
           <h3>{title}</h3>
         </div>
         <div className="sheet-body">{children}</div>

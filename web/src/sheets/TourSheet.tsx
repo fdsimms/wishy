@@ -297,7 +297,7 @@ function ClaimPractice() {
           actions={
             <button
               type="button"
-              className="btn small primary"
+              className="btn small soft"
               onClick={(e) => {
                 confettiFrom(e.currentTarget);
                 setMine(true);

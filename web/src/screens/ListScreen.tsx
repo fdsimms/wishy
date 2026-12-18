@@ -34,12 +34,18 @@ import { WishSheet } from "../sheets/WishSheet.tsx";
 
 type SheetState = { kind: "item"; item?: Item; category?: string; link?: string } | { kind: "bulk" } | { kind: "share" } | { kind: "offlist" } | { kind: "idea" } | { kind: "editIdea"; idea: SavedIdea } | { kind: "settings" } | { kind: "about" } | { kind: "wish"; itemId: string } | null;
 
-/** Opens the browser's print dialog. What prints is PrintSheet, a page of its own; the rest of the screen is hidden. */
+/**
+ * Opens the browser's print dialog. What prints is PrintSheet, a page of its own; the rest of the screen is hidden.
+ * Your own list has Print in its More menu; anyone else's has it at the foot of the wishes, a plain helper rather
+ * than a button beside the name, since few people print.
+ */
 function PrintButton() {
   return (
-    <button className="btn small" onClick={() => window.print()}>
-      <Icon name="printer" size={16} /> Print
-    </button>
+    <div className="pagefoot no-print">
+      <button className="btn ghost small" onClick={() => window.print()}>
+        <Icon name="printer" size={16} /> Print this list
+      </button>
+    </div>
   );
 }
 
@@ -209,17 +215,28 @@ export function ListScreen({ id, opens, tab: startTab }: { id: string; opens?: "
   };
   useEffect(() => () => cancelAnimationFrame(dragging.current?.raf ?? 0), []);
 
+  // A list that isn't there stays not there, which isn't something that went wrong: it says so
+  // calmly, with the way home. Anything else may work on a second try.
+  if (error && failedStatus === 404)
+    return (
+      <div className="listpage">
+        <TopBar back />
+        <div className="card">
+          <Nothing icon="gift">{error}</Nothing>
+          <a className="btn primary full" href="#/">
+            Go to Home
+          </a>
+        </div>
+      </div>
+    );
   if (error)
     return (
       <div className="listpage">
         <TopBar back />
         <p className="error">{error}</p>
-        {/* A list that isn't there stays not there; anything else may work on a second try. */}
-        {failedStatus !== 404 && (
-          <button className="btn retry" onClick={load}>
-            Try again
-          </button>
-        )}
+        <button className="btn retry" onClick={load}>
+          Try again
+        </button>
       </div>
     );
   if (!view)
@@ -279,7 +296,9 @@ export function ListScreen({ id, opens, tab: startTab }: { id: string; opens?: "
   // narrowing down, which asked to see particular wishes.
   const stillOpen = gifter && view.buying?.done && !narrowing && !arranging ? open.filter(({ it }) => !it.claims?.some((c) => c.mine)) : [];
   const shownOpen = stillOpen.length ? open.filter((row) => !stillOpen.includes(row)) : open;
-  const showControls = !revealing && !arranging && listed.length >= 3;
+  // Sorting and narrowing earn their place on a list long enough to scroll; a shorter one is read at a glance. They
+  // stay while something is narrowed or sorted, so it can be put back.
+  const showControls = !revealing && !arranging && (listed.length >= 6 || narrowing || sort !== "order");
   const available = listed.filter((i) => !isTaken(i)).length;
   const newComments = view.comments?.filter((c) => newIds.has(c.id)).length ?? 0;
   // Gifts not on the list that someone else is giving. Your own are in "Your gifts".
@@ -370,6 +389,15 @@ export function ListScreen({ id, opens, tab: startTab }: { id: string; opens?: "
     );
   };
 
+  const addButtons = (
+    <div className="owner-actions">
+      <button className="btn primary grow" onClick={() => setSheet({ kind: "item" })}>
+        Add something
+      </button>
+      <CopiedLinkButton onLink={(link) => setSheet({ kind: "item", link })} />
+    </div>
+  );
+
   return (
     <div className="listpage">
       <PrintSheet view={view} status={gifter ? (it) => <ClaimTags item={it} meId={me.id} owner={false} days={days} /> : undefined} />
@@ -379,7 +407,7 @@ export function ListScreen({ id, opens, tab: startTab }: { id: string; opens?: "
           <div className="grow">
             <h1>Your wishlist</h1>
             <p className="hint">{view.title}</p>
-            <p className="hint">{listed.length === 1 ? "1 wish" : `${listed.length} wishes`}</p>
+            {listed.length > 0 && <p className="hint">{listed.length === 1 ? "1 wish" : `${listed.length} wishes`}</p>}
           </div>
           {/* Everything but adding a wish: Add several and Arrange only where the buttons below would be (not while arranging or on a reveal). */}
           <MoreMenu
@@ -409,7 +437,6 @@ export function ListScreen({ id, opens, tab: startTab }: { id: string; opens?: "
                 </p>
               )}
             </div>
-            <PrintButton />
           </div>
           {listed.length > 0 && (
             <div className="listprogress">
@@ -424,6 +451,13 @@ export function ListScreen({ id, opens, tab: startTab }: { id: string; opens?: "
       )}
 
       <div className="stack page-body">
+        {/* An empty list leads with adding the first wish, ahead of who can see it and sizes, which can wait. */}
+        {editor && !arranging && !revealing && onWishes && listed.length === 0 && (
+          <div className="card">
+            <Nothing icon="gift">{owner ? "Nothing on your list yet. Add the first thing you'd like." : `Nothing on ${ownerName}'s list yet. Add the first thing for them.`}</Nothing>
+            {addButtons}
+          </div>
+        )}
         {owner ? (
           <div className="banner owner">
             <Icon name={view.seesGifts ? "gift" : "eye-off"} className="em" size={20} />
@@ -463,8 +497,9 @@ export function ListScreen({ id, opens, tab: startTab }: { id: string; opens?: "
 
         {/* Gifters see the person's sizes and likes first; whoever keeps the list fills them in under it. */}
         {!editor && onWishes && <AboutCard about={view.about} name={ownerName} own={false} editable={false} onEdit={() => {}} />}
-        {/* Not filled in yet: asked for at the top, where it's seen. Once it says something, it's under the list. */}
-        {editor && !arranging && !revealing && onWishes && !saysAnything(view.about) && <AboutCard about={view.about} name={ownerName} own={owner} editable onEdit={() => setSheet({ kind: "about" })} />}
+        {/* Not filled in yet: asked for at the top, where it's seen, once there's a wish (until then, adding one comes
+            first). Once it says something, it's under the list. */}
+        {editor && !arranging && !revealing && onWishes && listed.length > 0 && !saysAnything(view.about) && <AboutCard about={view.about} name={ownerName} own={owner} editable onEdit={() => setSheet({ kind: "about" })} />}
 
         {/* What you're giving them: the same card as on Your shopping. */}
         {tabbed && tab === "gifts" && (
@@ -492,14 +527,7 @@ export function ListScreen({ id, opens, tab: startTab }: { id: string; opens?: "
 
         {revealing && <Reveal view={view} meId={me.id} onPlain={() => setPlainView(true)} />}
 
-        {editor && !arranging && !revealing && onWishes && (
-          <div className="owner-actions">
-            <button className="btn primary grow" onClick={() => setSheet({ kind: "item" })}>
-              Add something
-            </button>
-            <CopiedLinkButton onLink={(link) => setSheet({ kind: "item", link })} />
-          </div>
-        )}
+        {editor && !arranging && !revealing && onWishes && listed.length > 0 && addButtons}
         {editor && arranging && (
           <div className="row">
             <span className="hint spacer">Use Drag, Up or Down to put what you want most at the top. Everyone sees this order.</span>
@@ -509,9 +537,9 @@ export function ListScreen({ id, opens, tab: startTab }: { id: string; opens?: "
           </div>
         )}
 
-        {!revealing && onWishes && listed.length === 0 && (
+        {!editor && !revealing && onWishes && listed.length === 0 && (
           <div className="card">
-            <Nothing icon={editor ? "gift" : "clock"}>{owner ? "Nothing on your list yet. Add the first thing you'd like." : editor ? `Nothing on ${ownerName}'s list yet. Add the first thing for them.` : `${ownerName} hasn't added anything yet. Check back soon.`}</Nothing>
+            <Nothing icon="clock">{`${ownerName} hasn't added anything yet. Check back soon.`}</Nothing>
           </div>
         )}
 
@@ -632,6 +660,8 @@ export function ListScreen({ id, opens, tab: startTab }: { id: string; opens?: "
           )}
         </div>
       )}
+
+      {!owner && !revealing && onWishes && listed.length > 0 && <PrintButton />}
 
       {/* Under your gifts: it's a choice you make once, and the gifts are what you came for. */}
       {tabbed && tab === "gifts" && !view.keeper && view.buying && (
@@ -889,7 +919,7 @@ function GifterActions({ item: it, run, ownerName, days, gift, lastWrapped, main
     );
   else if (!full)
     buttons.push(
-      <button key="c" className="btn small primary" onClick={(e) => celebrate(e.currentTarget, () => run("POST", `/api/items/${it.id}/claim`, undefined, gettingMessage()))}>
+      <button key="c" className="btn small soft" onClick={(e) => celebrate(e.currentTarget, () => run("POST", `/api/items/${it.id}/claim`, undefined, gettingMessage()))}>
         {takeLabel}
       </button>,
     );

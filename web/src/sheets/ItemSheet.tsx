@@ -194,11 +194,10 @@ export function ItemSheet({ listId, listTitle, occasions, item, link: startLink,
           <option value={"__own__"}>Something else (type your own)</option>
         </select>
         {typing && <input id="item-category-own" aria-label="Your own category" value={category} maxLength={CATEGORY_MAX} placeholder="e.g. Records" onChange={(e) => setCategory(e.target.value)} autoFocus />}
-        <span className="hint">It lets people show just one kind of thing, like all the books.</span>
       </div>
       <div className="field">
         <label htmlFor="item-link-0">Where to buy it (optional)</label>
-        <span className="hint">Paste a link, then tap "Fill in" to copy the name, price and picture from the store's page.</span>
+        <span className="hint">Paste a link, then tap "Fill in" to copy the name, price and picture.</span>
         {links.map((l, i) => (
           <div className="row" key={i}>
             <input

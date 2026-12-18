@@ -22,7 +22,7 @@ export function ViewMenus({ narrowed, children }: { narrowed: boolean; children:
         <Sheet
           title="Sort and show"
           onClose={() => setOpen(false)}
-          closeLabel={null}
+          closeLabel="Close"
           action={
             <button className="btn primary" onClick={() => setOpen(false)}>
               Done

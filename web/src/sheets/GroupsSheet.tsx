@@ -36,7 +36,7 @@ export function GroupsSheet({ onClose, openId = null }: { onClose: () => void; o
     <Sheet
       title="Groups"
       onClose={onClose}
-      closeLabel={null}
+      closeLabel="Close"
       action={
         <button className="btn primary" onClick={onClose}>
           Done
