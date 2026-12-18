@@ -45,7 +45,7 @@ export function AdvancedSheet({ onClose }: { onClose: () => void }) {
     <Sheet
       title="Advanced"
       onClose={onClose}
-      closeLabel={null}
+      closeLabel="Close"
       action={
         <button className="btn primary" onClick={onClose}>
           Done

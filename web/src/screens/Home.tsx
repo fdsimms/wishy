@@ -130,7 +130,8 @@ export function Home() {
         <div>
           <div className="row wrapok">
             <h2>Lists shared with you</h2>
-            {sharedTitle && <span className="pill hint">{sharedTitle}</span>}
+            {/* Said only when it isn't the Christmas your own list is for, which goes without saying. */}
+            {sharedTitle && sharedTitle !== home?.mine[0]?.title && <span className="pill hint">{sharedTitle}</span>}
           </div>
           {shopping.gifts === 0 && shopping.saved === 0 && shared.length > 0 && (
             <p className="hint">Open a list and tap "I'll get this" on a wish you plan to buy. Then nobody else buys it.</p>
@@ -249,23 +250,35 @@ export function Home() {
     </div>
   );
 
+  // Someone who hasn't seen the tour is offered it here too, rather than in a second card above this one.
+  const tourButton = !me.tourSeen && (
+    <button className="btn ghost start" onClick={account.tour}>
+      Take the tour
+    </button>
+  );
   const nudge =
     current &&
     (current.itemCount === 0 ? (
       <div className="card callout">
         <h3>Start your list</h3>
         <p className="hint">Add the things you'd like for {current.title}. Then share it, so your family knows what to get you.</p>
-        <button className="btn primary start" onClick={() => go(`list/${current.id}/add`)}>
-          Add something
-        </button>
+        <div className="row">
+          <button className="btn primary start" onClick={() => go(`list/${current.id}/add`)}>
+            Add something
+          </button>
+          {tourButton}
+        </div>
       </div>
     ) : current.viewerCount === 0 ? (
       <div className="card callout">
         <h3>Share your list</h3>
         <p className="hint">Nobody can see {current.title} yet. Share it so your family knows what to get you.</p>
-        <button className="btn primary start" onClick={() => go(`list/${current.id}/share`)}>
-          Share my list
-        </button>
+        <div className="row">
+          <button className="btn primary start" onClick={() => go(`list/${current.id}/share`)}>
+            Share my list
+          </button>
+          {tourButton}
+        </div>
       </div>
     ) : null);
 
@@ -346,7 +359,7 @@ export function Home() {
               <SlowNote onRetry={load} />
             </>
           )}
-          {home && !me.tourSeen && <TourCard />}
+          {home && !me.tourSeen && !nudge && <TourCard />}
           {nudge}
           {home && <OfferedLists offers={home.offers} onChanged={load} />}
           {home && <GroupInvites groups={groups} onChanged={(gs) => { setGroups(gs); load(); }} />}

@@ -47,7 +47,7 @@ export function SavedIdeaRow({ idea: s, run, onEdit, labelled }: { idea: SavedId
       </div>
       <div className="actions">
         {s.listId && (
-          <button className="btn small primary" onClick={(e) => celebrate(e.currentTarget, run("POST", `/api/saved/${s.id}/get`, undefined, `You're getting this. Others giving to ${s.for.name} can see it under "Gifts not on the list".`))}>
+          <button className="btn small soft" onClick={(e) => celebrate(e.currentTarget, run("POST", `/api/saved/${s.id}/get`, undefined, `You're getting this. Others giving to ${s.for.name} can see it under "Gifts not on the list".`))}>
             I'll get this
           </button>
         )}
@@ -82,7 +82,7 @@ export function SharedIdeaRow({ idea: d, run, gifter }: { idea: Idea; run: GiftR
       </div>
       {gifter && (
         <div className="actions">
-          <button className="btn small primary" onClick={(e) => celebrate(e.currentTarget, run("POST", `/api/ideas/${d.id}/take`, undefined, `You're getting this. It's under "Gifts not on the list" now.`))}>
+          <button className="btn small soft" onClick={(e) => celebrate(e.currentTarget, run("POST", `/api/ideas/${d.id}/take`, undefined, `You're getting this. It's under "Gifts not on the list" now.`))}>
             I'll get this
           </button>
           {d.mine && (

@@ -43,7 +43,7 @@ export function TakeButton({ days, label, title, onPick }: { days: Day[]; label:
   return (
     <>
       <button
-        className="btn small primary"
+        className="btn small soft"
         onClick={(e) => {
           const r = e.currentTarget.getBoundingClientRect();
           setAt({ x: r.left + r.width / 2, y: r.top + r.height / 2 });

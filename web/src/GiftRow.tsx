@@ -39,8 +39,8 @@ export function GiftSteps({ gift: g, run, lastWrapped, details = true, children 
   return (
     <div className="actions">
       {next && (
-        // Buying it is the step that matters most, so it's the filled button; the steps after it are tinted.
-        <button className={`btn small ${g.status === "getting" ? "primary" : "soft"}`} onClick={(e) => advance(e.currentTarget)}>
+        // Tinted, like every button repeated on each row ("I'll get this" too): a filled one is for a page's one main action.
+        <button className="btn small soft" onClick={(e) => advance(e.currentTarget)}>
           {NEXT_LABEL[next]}
         </button>
       )}

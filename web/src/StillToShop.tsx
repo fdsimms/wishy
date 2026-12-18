@@ -31,7 +31,7 @@ export function StillToShop({ lists }: { lists: Shared[] }) {
       <div className="sechead">
         <div>
           <h2>Still to shop for</h2>
-          <p className="hint">You haven't picked a gift for {people.length === 1 ? "this person" : `these ${people.length} people`}. If you're not buying for someone, open their list and turn on "I'm done buying".</p>
+          <p className="hint">You haven't picked a gift for {people.length === 1 ? "this person" : `these ${people.length} people`} yet.</p>
         </div>
       </div>
       <div className="group">

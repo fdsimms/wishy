@@ -9,7 +9,21 @@
     <meta name="theme-color" content="#0f1713" media="(prefers-color-scheme: dark)" />
     <meta name="color-scheme" content="light dark" />
     <title>Wishy</title>
-    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Crect x='3' y='8' width='14' height='9' rx='1.5' fill='%23a8283b'/%3E%3Crect x='2' y='5' width='16' height='3.5' rx='1' fill='%231d5a40'/%3E%3C/svg%3E" />
+    <!-- What a link to Wishy shows in Messages, email and chat apps: the invite people are sent, and the
+         link the app offers to text them. The image is web/public/og-image.png; its address is absolute,
+         since apps fetching a preview don't resolve a relative one. -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Wishy" />
+    <meta property="og:title" content="Wishy" />
+    <meta property="og:description" content="Christmas wishlists for family and friends, with gifts kept a surprise." />
+    <meta property="og:url" content="https://frankiesimms.com/wishy/" />
+    <meta property="og:image" content="https://frankiesimms.com/wishy/og-image.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="A wrapped gift beside the word Wishy, on green." />
+    <meta name="twitter:card" content="summary_large_image" />
+    <!-- The same gift as the icon on a phone's home screen (icon-192.png). -->
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <!-- The server stops when nobody has used it for a while. Start it, and the connection to it, now,
@@ -56,11 +70,10 @@
             </div>
           </div>
           <script>
-            // Opening a list or Your shopping: just the bar for now, at that page's width (styles.css,
-            // "Wider windows"). The app draws the page's own placeholder when it starts.
+            // Opening a list or Your shopping: just the bar for now. The app draws the page's own
+            // placeholder when it starts.
             (function (page, hash) {
-              if (/^#\/?list\//.test(hash)) page.outerHTML = '<div class="listpage"></div>';
-              else if (/^#\/?[a-z]/.test(hash)) page.remove();
+              if (/^#\/?[a-z]/.test(hash)) page.remove();
             })(document.getElementById("boot-page"), location.hash);
           </script>
         </div>
