@@ -9,6 +9,7 @@ import * as act from "./actions.ts";
 import { aboutOf, aboutsFor, budgetsOf, canView, doneBuyingFor, getList, homeView, peopleOf, savedIdeasOf, shoppingView } from "./views.ts";
 import { fetchPreview } from "./preview.ts";
 import { currentSeason } from "./seasons.ts";
+import { SKILLS, SKILLS_BY_NAME, skillCatalog, skillDocument, skillUri } from "./skills.ts";
 import { ABOUT_FIELDS, type ListView } from "../../shared/types.ts";
 
 /**
@@ -40,7 +41,8 @@ export const INSTRUCTIONS = `Wishy is a Christmas wishlist app for one family an
 - The surprise rule: nobody sees who is getting what on their own list until its reveal date. The results already leave it out, so never guess or hint at it, and don't use other tools to work it out.
 - Prices in results are in cents (priceCents, paidCents). Tools that take a price take dollars (29.99).
 - Everything you change, other people see right away. Changing or removing an item someone has said they're getting emails them, so check with the person before you do that.
-- A "wish" is something on a list (the tools call it an item). A "gift" is a claim: someone saying they're getting a wish (or something not on the list). Its id is a claim id, from get_list (items[].claims, offList) or get_shopping (claimId).`;
+- A "wish" is something on a list (the tools call it an item). A "gift" is a claim: someone saying they're getting a wish (or something not on the list). Its id is a claim id, from get_list (items[].claims, offList) or get_shopping (claimId).
+- Step-by-step guides (gift-shopping, my-wishlist) are skill://wishy/ resources and get_wishy_skill's answer: read the one that fits before starting that routine.`;
 
 const ok = (text: string, data?: unknown): CallToolResult => ({ content: [{ type: "text", text: data === undefined ? text : `${text}\n${JSON.stringify(data)}` }] });
 const json = (data: unknown): CallToolResult => ({ content: [{ type: "text", text: JSON.stringify(data) }] });
@@ -420,6 +422,32 @@ export function mcpServer(deps: McpDeps, userId: string): McpServer {
         act.setBuying(db, userId, list_id, { done, watching, bought: mark_bought });
         return ok("Saved.");
       }),
+  );
+
+  // ===== guides =====
+
+  // Skills (skills.ts): the two longer routines, as skill:// resources for a client that lists them and
+  // through get_wishy_skill for one that doesn't.
+  for (const skill of SKILLS) {
+    server.registerResource(skill.name, skillUri(skill.name), { title: skill.name, description: skill.description, mimeType: "text/markdown" }, (uri) => ({
+      contents: [{ uri: uri.href, mimeType: "text/markdown", text: skillDocument(skill) }],
+    }));
+  }
+
+  server.registerTool(
+    "get_wishy_skill",
+    {
+      title: "Guides",
+      description: `Step-by-step guides for Wishy's longer routines. Without a name, lists them. Read the one that fits before you start: ${SKILLS.map((s) => s.name).join(", ")}. A guide holds the order of the calls and what never to do; it changes nothing.`,
+      inputSchema: { name: z.string().optional() },
+      annotations: read,
+    },
+    ({ name }) => {
+      if (name === undefined) return ok(skillCatalog());
+      const skill = SKILLS_BY_NAME.get(name);
+      if (!skill) return { isError: true, content: [{ type: "text", text: `There is no guide called "${name}". The guides are:\n${skillCatalog()}` }] };
+      return ok(skillDocument(skill));
+    },
   );
 
   return server;
