@@ -24,6 +24,26 @@ export const subscribeBusy = (l: () => void) => {
 };
 export const isBusy = () => inflight > 0;
 
+const SESSION_KEY = "wishy-session";
+/** The sign-in kept on this device and sent with every request, because Safari can drop the cookie the server sets. */
+const savedSession = () => {
+  try {
+    return localStorage.getItem(SESSION_KEY) ?? undefined;
+  } catch {
+    return undefined;
+  }
+};
+const keepSession = (session: string | undefined) => {
+  try {
+    if (session) localStorage.setItem(SESSION_KEY, session);
+    else localStorage.removeItem(SESSION_KEY);
+  } catch {}
+};
+const withSession = (headers: Record<string, string> = {}) => {
+  const session = savedSession();
+  return session ? { ...headers, "X-Wishy-Session": session } : headers;
+};
+
 /** Empties everything the app remembers of the server's answers: when someone signs in or out or deletes their account. */
 export function forgetAnswers() {
   lastAnswers.clear();
@@ -63,7 +83,7 @@ export async function api<T>(method: string, path: string, body?: unknown): Prom
         method,
         credentials: "include",
         signal: stop.signal,
-        headers: body === undefined ? undefined : { "Content-Type": "application/json" },
+        headers: withSession(body === undefined ? undefined : { "Content-Type": "application/json" }),
         body: body === undefined ? undefined : JSON.stringify(body),
       });
     } catch {
@@ -77,6 +97,9 @@ export async function api<T>(method: string, path: string, body?: unknown): Prom
     }
     setOffline(false);
     const json = await res.json().catch(() => ({}));
+    if (path === "/api/auth/verify" && res.ok) keepSession((json as { session?: string }).session);
+    // Signed out here, or the server no longer knows this sign-in: don't keep sending it.
+    if (path === "/api/auth/signout" || (res.status === 401 && !path.startsWith("/api/auth/"))) keepSession(undefined);
     if (path.startsWith("/api/auth/") || (method === "DELETE" && path === "/api/me")) forgetAnswers();
     if (!res.ok) {
       // Signed out, or the thing is gone: don't show the old answer next time.
@@ -108,7 +131,7 @@ export async function uploadPicture(jpeg: Blob): Promise<string> {
       const stop = new AbortController();
       const timer = setTimeout(() => stop.abort(), GIVE_UP_AFTER_MS);
       try {
-        res = await fetch(BASE + "/api/pictures", { method: "POST", credentials: "include", signal: stop.signal, headers: { "Content-Type": "image/jpeg" }, body: jpeg });
+        res = await fetch(BASE + "/api/pictures", { method: "POST", credentials: "include", signal: stop.signal, headers: withSession({ "Content-Type": "image/jpeg" }), body: jpeg });
       } catch {
         // Fall through to the next try.
       } finally {
