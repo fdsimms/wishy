@@ -60,7 +60,7 @@ export function createApp(db: DB, mailer: Mailer, config: Config) {
 
   // Nothing the app sends is bigger than a picture.
   app.use("/api/*", bodyLimit({ maxSize: MAX_PICTURE_BYTES + 100_000, onError: () => { throw new HttpError(400, "That's too big to send. Try something smaller."); } }));
-  app.use("/api/*", cors({ origin: webOrigin, credentials: true, allowMethods: ["GET", "POST", "PATCH", "PUT", "DELETE"], allowHeaders: ["Content-Type", "X-Wishy-Session"] }));
+  app.use("/api/*", cors({ origin: webOrigin, credentials: true, allowMethods: ["GET", "POST", "PATCH", "PUT", "DELETE"], allowHeaders: ["Content-Type"] }));
 
   // The session cookie is SameSite=Lax, which still lets another frankiesimms.com subdomain send it.
   // So a request that changes anything has to come from the web app itself.
@@ -88,22 +88,14 @@ export function createApp(db: DB, mailer: Mailer, config: Config) {
     }
   };
 
-  // The cookie is the session's first home. Safari can drop or cap one set by another subdomain, so the app also
-  // keeps the same session in its own storage and sends it in this header, which no browser rule expires.
-  const SESSION_HEADER = "X-Wishy-Session";
-  const sessionsOf = (c: Context) => [getCookie(c, COOKIE), c.req.header(SESSION_HEADER)].filter((v): v is string => !!v);
-  const setSessionCookie = (c: Context, raw: string) =>
-    setCookie(c, COOKIE, raw, {
+  const startSession = (c: Context, userId: string) => {
+    setCookie(c, COOKIE, auth.createSession(db, userId, now()), {
       httpOnly: true,
       secure: config.secureCookies,
       sameSite: "Lax",
       path: "/",
       maxAge: auth.SESSION_DAYS * 86400,
     });
-  const startSession = (c: Context, userId: string) => {
-    const raw = auth.createSession(db, userId, now());
-    setSessionCookie(c, raw);
-    return raw;
   };
 
   // ===== signing in =====
@@ -147,11 +139,12 @@ export function createApp(db: DB, mailer: Mailer, config: Config) {
           : "That code isn't right, or it has expired. Check the newest email, or get a new code.",
       );
     }
-    return c.json({ ok: true, session: startSession(c, userId) });
+    startSession(c, userId);
+    return c.json({ ok: true });
   });
 
   app.post("/api/auth/signout", (c) => {
-    for (const raw of sessionsOf(c)) auth.endSession(db, raw);
+    auth.endSession(db, getCookie(c, COOKIE));
     deleteCookie(c, COOKIE, { path: "/", secure: config.secureCookies });
     return c.json({ ok: true });
   });
@@ -166,16 +159,7 @@ export function createApp(db: DB, mailer: Mailer, config: Config) {
 
   // Everything below needs a signed-in user.
   app.use("/api/*", async (c, next) => {
-    // Whichever of the cookie and the header is still good (a stale cookie must not hide a good header).
-    let user = null;
-    for (const raw of sessionsOf(c)) {
-      user = auth.sessionUser(db, raw, now());
-      // Keeps the cookie as long as the session, and puts it back where the browser dropped it.
-      if (user) {
-        setSessionCookie(c, raw);
-        break;
-      }
-    }
+    const user = auth.sessionUser(db, getCookie(c, COOKIE), now());
     if (!user) return c.json({ error: "Sign in to continue." }, 401);
     c.set("user", user);
     await next();

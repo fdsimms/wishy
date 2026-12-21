@@ -22,25 +22,6 @@ describe("signing in", () => {
     expect((await post(app, "/api/auth/verify", { token })).status).toBe(401);
   });
 
-  it("also works from the session header when the browser drops the cookie, and keeps it going while it's used", async () => {
-    const { app, mailer, clock } = setup();
-    await post(app, "/api/auth/start", { email: "admin@example.com" });
-    const res = await post(app, "/api/auth/verify", { token: lastLink(mailer.sent) });
-    const { session } = (await res.json()) as { session: string };
-    const get = (headers: Record<string, string>) => app.request("/api/me", { headers });
-    expect((await get({ "X-Wishy-Session": session })).status).toBe(200);
-    // A stale cookie doesn't hide a good header.
-    expect((await get({ Cookie: "wishy_session=old", "X-Wishy-Session": session })).status).toBe(200);
-    expect((await get({ "X-Wishy-Session": "nope" })).status).toBe(401);
-    // 100 days on it still works, and that use pushes the end out past the original 180 days.
-    clock.now = new Date(clock.now.getTime() + 100 * 86400_000);
-    expect((await get({ "X-Wishy-Session": session })).status).toBe(200);
-    clock.now = new Date(clock.now.getTime() + 100 * 86400_000);
-    expect((await get({ "X-Wishy-Session": session })).status).toBe(200);
-    clock.now = new Date(clock.now.getTime() + 181 * 86400_000);
-    expect((await get({ "X-Wishy-Session": session })).status).toBe(401);
-  });
-
   it("sends the link on to the Connect page when signing in to connect Claude, and nowhere else", async () => {
     const { app, mailer } = setup();
     await post(app, "/api/auth/start", { email: "admin@example.com", next: "connect?client_id=abc&state=x%20y" });
