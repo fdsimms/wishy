@@ -17,13 +17,21 @@ function Hero({ title, line }: { title: string; line: string }) {
   );
 }
 
+/** Remembers that this sign-in was by email, so App offers to set a password once (see PasswordSheet). */
+function signedInByEmail() {
+  try {
+    sessionStorage.setItem("wishy-signed-in-by-email", "1");
+  } catch {}
+}
+
 /**
- * Email in, then a link or a 6-digit code back. With `token`, it's the link from an email:
+ * Email and password, or email in and then a link or a 6-digit code back. With `token`, it's the link from an email:
  * it signs in straight away and goes to the shared list, if the link was an invite, or back to the Connect page if it was sent from there.
  */
 export function SignIn({ token, listId, next, onSignedIn }: { token?: string; listId?: string; next?: string; onSignedIn: () => void }) {
-  const [step, setStep] = useState<"email" | "code" | "linking">(token ? "linking" : "email");
+  const [step, setStep] = useState<"password" | "email" | "code" | "linking">(token ? "linking" : "password");
   const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const [code, setCode] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -36,14 +44,17 @@ export function SignIn({ token, listId, next, onSignedIn }: { token?: string; li
     used.current = true;
     api("POST", "/api/auth/verify", { token })
       // Leaving the sign-in route makes App load the signed-in person.
-      .then(() => go(next ?? (listId ? `list/${listId}` : "")))
+      .then(() => {
+        signedInByEmail();
+        go(next ?? (listId ? `list/${listId}` : ""));
+      })
       .catch((e) => {
         setError(errorText(e));
-        setStep("email");
+        setStep("password");
       });
   }, [token, listId, next]);
 
-  const send = async (e: React.FormEvent) => {
+  const send = async (e: React.SyntheticEvent) => {
     e.preventDefault();
     setBusy(true);
     setError("");
@@ -59,6 +70,30 @@ export function SignIn({ token, listId, next, onSignedIn }: { token?: string; li
     }
   };
 
+  const signInWithPassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    setError("");
+    try {
+      await api("POST", "/api/auth/password", { email, password });
+      if (parse(location.hash).name === "signin") go("");
+      onSignedIn();
+    } catch (err) {
+      setError(errorText(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const forgot = (e: React.MouseEvent) => {
+    if (!email.trim()) {
+      setError("Type your email first, and we'll send you a sign-in link.");
+      document.getElementById("signin-email")?.focus();
+      return;
+    }
+    send(e);
+  };
+
   const verify = async (e: React.FormEvent) => {
     e.preventDefault();
     if (code.length !== 6) {
@@ -70,6 +105,7 @@ export function SignIn({ token, listId, next, onSignedIn }: { token?: string; li
     setError("");
     try {
       await api("POST", "/api/auth/verify", { email, code });
+      signedInByEmail();
       // Stay on the page you were opening (a shared list, the Connect page); only a sign-in link's own page is left.
       if (parse(location.hash).name === "signin") go("");
       onSignedIn();
@@ -91,7 +127,29 @@ export function SignIn({ token, listId, next, onSignedIn }: { token?: string; li
   return (
     <div className="welcome">
       <Hero title="Wishy" line="Wishlists for family and friends, with gifts kept a surprise." />
-      {step === "email" ? (
+      {step === "password" ? (
+        <form onSubmit={signInWithPassword}>
+          <div className="field">
+            <label htmlFor="signin-email">Email</label>
+            <input id="signin-email" type="email" autoComplete="username" autoFocus required value={email} onChange={(e) => setEmail(e.target.value)} />
+          </div>
+          <div className="field">
+            <label htmlFor="signin-password">Password</label>
+            <input id="signin-password" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
+          </div>
+          {error && <p className="error">{error}</p>}
+          <button className="btn primary full" disabled={busy}>
+            {busy ? "Signing in…" : "Sign in"}
+          </button>
+          <button type="button" className="btn ghost" disabled={busy} onClick={forgot}>
+            Forgot password?
+          </button>
+          <button type="button" className="btn" onClick={() => setStep("email")}>
+            Email me a sign-in link instead
+          </button>
+          <p className="hint">Wishy is invite-only. If no one has shared a list with this address yet, we won't send an email.</p>
+        </form>
+      ) : step === "email" ? (
         <form onSubmit={send}>
           <p>
             Enter your email and we'll send you a <span className="nowrap">sign-in link</span>.
@@ -103,6 +161,9 @@ export function SignIn({ token, listId, next, onSignedIn }: { token?: string; li
           {error && <p className="error">{error}</p>}
           <button className="btn primary full" disabled={busy}>
             {busy ? "Sending…" : "Send sign-in link"}
+          </button>
+          <button type="button" className="btn ghost" onClick={() => setStep("password")}>
+            Sign in with a password
           </button>
           <p className="hint">Wishy is invite-only. If no one has shared a list with this address yet, we won't send an email.</p>
         </form>

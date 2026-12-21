@@ -13,6 +13,7 @@ import { Shopping } from "./screens/Shopping.tsx";
 import { StopReminders } from "./screens/StopReminders.tsx";
 import { Connect } from "./screens/Connect.tsx";
 import { NameSheet } from "./sheets/NameSheet.tsx";
+import { PasswordSheet, rememberPasswordOffered, shouldOfferPassword } from "./sheets/PasswordSheet.tsx";
 import { DeleteAccountSheet } from "./sheets/DeleteAccountSheet.tsx";
 import { AdvancedSheet } from "./sheets/AdvancedSheet.tsx";
 import { InstallSheet } from "./sheets/InstallSheet.tsx";
@@ -24,6 +25,7 @@ export function App() {
   const route = useRoute();
   const [state, setState] = useState<State>({ kind: "loading" });
   const [naming, setNaming] = useState(false);
+  const [password, setPassword] = useState<false | "set" | "offer">(false);
   const [deleting, setDeleting] = useState(false);
   const [touring, setTouring] = useState(false);
   const [installing, setInstalling] = useState(false);
@@ -70,6 +72,7 @@ export function App() {
   const account = useMemo(
     () => ({
       rename: () => setNaming(true),
+      password: () => setPassword("set"),
       tour: () => setTouring(true),
       dismissTour: markTourSeen,
       install: () => setInstalling(true),
@@ -95,6 +98,12 @@ export function App() {
     // A sign-in link is handled by its own screen, which signs in first.
     if (route.name !== "signin" && route.name !== "stop-reminders") load();
   }, [load, route.name === "signin" || route.name === "stop-reminders"]);
+
+  // Right after signing in by email, ask once whether to set a password. Not over the name prompt of a new person.
+  const signedIn = state.kind === "in" && state.me.named ? state.me : null;
+  useEffect(() => {
+    if (signedIn && shouldOfferPassword(signedIn.hasPassword)) setPassword("offer");
+  }, [signedIn?.id]);
 
   // Closing the tour counts as having seen it. Home offers it (TourCard) until then, rather than
   // opening it over a screen they haven't seen yet.
@@ -136,6 +145,16 @@ export function App() {
           {installing && <InstallSheet onClose={() => setInstalling(false)} />}
           {advanced && <AdvancedSheet onClose={() => setAdvanced(false)} />}
           {naming && <NameSheet onSaved={load} onClose={() => setNaming(false)} />}
+          {password && (
+            <PasswordSheet
+              offer={password === "offer"}
+              onSaved={load}
+              onClose={() => {
+                setPassword(false);
+                if (password === "offer") rememberPasswordOffered();
+              }}
+            />
+          )}
           {deleting && (
             <DeleteAccountSheet
               onDeleted={() => {

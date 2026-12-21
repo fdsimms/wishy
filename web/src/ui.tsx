@@ -224,8 +224,9 @@ export const MeContext = createContext<Me>(null as unknown as Me);
 export const useMe = () => useContext(MeContext);
 
 /** What the account menu in the top bar can do. The app owns all of it, so it works from any screen. */
-export const AccountContext = createContext<{ rename: () => void; tour: () => void; dismissTour: () => void; install: () => void; reminders: (on: boolean) => void; signOut: () => void; remove: () => void; advanced: () => void; hideGifts: boolean; setHideGifts: (on: boolean) => void }>({
+export const AccountContext = createContext<{ rename: () => void; password: () => void; tour: () => void; dismissTour: () => void; install: () => void; reminders: (on: boolean) => void; signOut: () => void; remove: () => void; advanced: () => void; hideGifts: boolean; setHideGifts: (on: boolean) => void }>({
   rename: () => {},
+  password: () => {},
   advanced: () => {},
   tour: () => {},
   dismissTour: () => {},
@@ -473,7 +474,7 @@ export function TopBar({ back }: { back?: boolean }) {
 
 /**
  * Your picture and name in the top bar. Tapping it opens a small menu: who you're signed in as,
- * Change name, How Wishy works (the tour), light or dark mode, the Christmas look on or off, Advanced (connecting Claude), Sign out and, set apart at the bottom, Delete my account. It works like every menu here (useMenu, menu.ts).
+ * Change name, Set a password, How Wishy works (the tour), light or dark mode, the Christmas look on or off, Advanced (connecting Claude), Sign out and, set apart at the bottom, Delete my account. It works like every menu here (useMenu, menu.ts).
  */
 function AccountMenu() {
   const me = useMe();
@@ -508,6 +509,9 @@ function AccountMenu() {
           <hr className="menu-sep" />
           <button role="menuitem" tabIndex={-1} onClick={() => choose(account.rename)}>
             <Icon name="pencil" size={18} /> Change name
+          </button>
+          <button role="menuitem" tabIndex={-1} onClick={() => choose(account.password)}>
+            <Icon name="lock" size={18} /> {me.hasPassword ? "Change password" : "Set a password"}
           </button>
           <button role="menuitem" tabIndex={-1} onClick={() => choose(() => account.reminders(!me.reminders))}>
             <Icon name="message" size={18} /> {me.reminders ? "Stop reminder emails" : "Send me reminder emails"}

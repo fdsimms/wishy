@@ -518,6 +518,13 @@ export const MIGRATIONS: (string | ((db: DB) => void))[] = [
     PRIMARY KEY (item_id, user_id)
   );
   `,
+  // An optional password to sign in with, beside the emailed link and code. Empty means none. The failure count and the
+  // time it stops blocking are what slow down guessing (auth.ts, checkPassword).
+  `
+  ALTER TABLE users ADD COLUMN password_hash TEXT NOT NULL DEFAULT '';
+  ALTER TABLE users ADD COLUMN password_failures INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE users ADD COLUMN password_blocked_until TEXT NOT NULL DEFAULT '';
+  `,
 ];
 
 export function openDb(path: string): DB {

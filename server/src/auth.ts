@@ -1,4 +1,4 @@
-import { createHash, randomBytes, randomInt, timingSafeEqual } from "node:crypto";
+import { createHash, randomBytes, randomInt, scryptSync, timingSafeEqual } from "node:crypto";
 import { type DB, newId, tx } from "./db.ts";
 import { HttpError } from "./errors.ts";
 
@@ -6,6 +6,10 @@ export const SESSION_DAYS = 180;
 export const SIGN_IN_MINUTES = 15;
 export const INVITE_DAYS = 7;
 const MAX_CODE_ATTEMPTS = 5;
+export const MIN_PASSWORD = 8;
+const MAX_PASSWORD = 200;
+const MAX_PASSWORD_FAILURES = 10;
+const PASSWORD_BLOCK_MINUTES = 15;
 const MAX_EMAILS_PER_HOUR = 5;
 const MAX_INVITES_PER_HOUR = 60;
 
@@ -23,6 +27,8 @@ export interface UserRow {
   kept?: number;
   /** 0 when they've turned reminder emails off. */
   reminders?: number;
+  /** 1 once they've set a password. */
+  has_password?: number;
 }
 
 export function normalizeEmail(raw: unknown): string {
@@ -127,11 +133,65 @@ export function createSession(db: DB, userId: string, now: Date): string {
 export function sessionUser(db: DB, raw: string | undefined, now: Date): UserRow | null {
   if (!raw) return null;
   const row = db
-    .prepare("SELECT u.id, u.email, u.name, u.suggested_name, u.tour_seen_at, u.reminders FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.id_hash = ? AND s.expires_at > ?")
+    .prepare("SELECT u.id, u.email, u.name, u.suggested_name, u.tour_seen_at, u.reminders, u.password_hash != '' AS has_password FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.id_hash = ? AND s.expires_at > ?")
     .get(sha256(raw), iso(now)) as UserRow | undefined;
   return row ?? null;
 }
 
 export function endSession(db: DB, raw: string | undefined) {
   if (raw) db.prepare("DELETE FROM sessions WHERE id_hash = ?").run(sha256(raw));
+}
+
+// ===== passwords =====
+
+const hashWith = (password: string, salt: Buffer) => scryptSync(password.normalize("NFKC"), salt, 32);
+
+function hashPassword(password: string): string {
+  const salt = randomBytes(16);
+  return `scrypt$${salt.toString("base64url")}$${hashWith(password, salt).toString("base64url")}`;
+}
+
+function passwordMatches(password: string, stored: string): boolean {
+  const [kind, salt, hash] = stored.split("$");
+  if (kind !== "scrypt" || !salt || !hash) return false;
+  const want = Buffer.from(hash, "base64url");
+  const got = hashWith(password, Buffer.from(salt, "base64url"));
+  return want.length === got.length && timingSafeEqual(want, got);
+}
+
+// Checked for an address with no account too, so the answer takes as long either way.
+const NO_ACCOUNT = hashPassword(randomBytes(8).toString("hex"));
+
+/** Sets (or changes) someone's password. */
+export function setPassword(db: DB, userId: string, password: unknown) {
+  if (typeof password !== "string" || password.length < MIN_PASSWORD) throw new HttpError(400, `Use at least ${MIN_PASSWORD} characters for your password.`);
+  if (password.length > MAX_PASSWORD) throw new HttpError(400, `Use ${MAX_PASSWORD} characters or fewer for your password.`);
+  db.prepare("UPDATE users SET password_hash = ?, password_failures = 0, password_blocked_until = '' WHERE id = ?").run(hashPassword(password), userId);
+}
+
+/**
+ * Checks an email and password. Returns the user it signs in, or null when either is wrong: the same answer for an address with
+ * no account, or no password, or one blocked for too many tries, so it doesn't say who has an account. After
+ * MAX_PASSWORD_FAILURES wrong tries the password is refused for PASSWORD_BLOCK_MINUTES (the emailed link still works).
+ */
+export function checkPassword(db: DB, email: string, password: unknown, now: Date): string | null {
+  const pw = typeof password === "string" && password.length <= MAX_PASSWORD ? password : "";
+  const row = db.prepare("SELECT id, kept, password_hash, password_failures, password_blocked_until FROM users WHERE email = ?").get(email) as
+    | { id: string; kept: number; password_hash: string; password_failures: number; password_blocked_until: string }
+    | undefined;
+  const usable = !!row && !row.kept && row.password_hash !== "";
+  const matches = passwordMatches(pw, row && usable ? row.password_hash : NO_ACCOUNT);
+  if (!row) return null;
+  if (row.password_blocked_until > iso(now)) return null;
+  if (usable && matches) {
+    if (row.password_failures) db.prepare("UPDATE users SET password_failures = 0, password_blocked_until = '' WHERE id = ?").run(row.id);
+    return row.id;
+  }
+  const failures = row.password_failures + 1;
+  if (failures >= MAX_PASSWORD_FAILURES) {
+    db.prepare("UPDATE users SET password_failures = 0, password_blocked_until = ? WHERE id = ?").run(iso(addMs(now, PASSWORD_BLOCK_MINUTES * 60_000)), row.id);
+  } else {
+    db.prepare("UPDATE users SET password_failures = ? WHERE id = ?").run(failures, row.id);
+  }
+  return null;
 }
