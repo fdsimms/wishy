@@ -111,3 +111,43 @@ describe("the limit on sign-in emails", () => {
     expect(t.mailer.sent).toHaveLength(before + 1);
   });
 });
+
+describe("passwords", () => {
+  const put = (app: ReturnType<typeof setup>["app"], cookie: string, password: unknown) =>
+    app.request("/api/me/password", { method: "PUT", headers: { Cookie: cookie, Origin: ORIGIN, "Content-Type": "application/json" }, body: JSON.stringify({ password }) });
+
+  it("signs in with a password once one is set, and not before", async () => {
+    const { app, person } = setup();
+    const mom = person("Mom");
+    expect((await post(app, "/api/auth/password", { email: "mom@example.com", password: "correct horse" })).status).toBe(401);
+    expect((await put(app, mom.cookie, "short")).status).toBe(400);
+    expect((await put(app, mom.cookie, "correct horse")).status).toBe(200);
+    const res = await post(app, "/api/auth/password", { email: " Mom@Example.com", password: "correct horse" });
+    expect(res.status).toBe(200);
+    const me = await app.request("/api/me", { headers: { Cookie: res.headers.get("set-cookie")!.split(";")[0] } });
+    expect(await me.json()).toMatchObject({ email: "mom@example.com", hasPassword: true });
+    expect((await post(app, "/api/auth/password", { email: "mom@example.com", password: "wrong horse!" })).status).toBe(401);
+  });
+
+  it("answers the same for an unknown email and a wrong password, and needs a signed-in person to set one", async () => {
+    const { app, person } = setup();
+    const mom = person("Mom");
+    await put(app, mom.cookie, "correct horse");
+    const wrong = await post(app, "/api/auth/password", { email: "mom@example.com", password: "nope nope nope" });
+    const unknown = await post(app, "/api/auth/password", { email: "who@example.com", password: "nope nope nope" });
+    expect(await unknown.json()).toEqual(await wrong.json());
+    expect((await put(app, "wishy_session=x", "correct horse")).status).toBe(401);
+  });
+
+  it("stops accepting a password for 15 minutes after 10 wrong tries, even the right one, and the email link still works", async () => {
+    const { app, person, clock, mailer } = setup();
+    const mom = person("Mom");
+    await put(app, mom.cookie, "correct horse");
+    for (let i = 0; i < 10; i++) await post(app, "/api/auth/password", { email: "mom@example.com", password: `wrong ${i} wrong` });
+    expect((await post(app, "/api/auth/password", { email: "mom@example.com", password: "correct horse" })).status).toBe(401);
+    expect((await post(app, "/api/auth/start", { email: "mom@example.com" })).status).toBe(200);
+    expect(mailer.sent.length).toBe(1);
+    clock.now = new Date(clock.now.getTime() + 16 * 60_000);
+    expect((await post(app, "/api/auth/password", { email: "mom@example.com", password: "correct horse" })).status).toBe(200);
+  });
+});

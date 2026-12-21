@@ -143,6 +143,14 @@ export function createApp(db: DB, mailer: Mailer, config: Config) {
     return c.json({ ok: true });
   });
 
+  app.post("/api/auth/password", async (c) => {
+    const b = await body(c);
+    const userId = auth.checkPassword(db, auth.normalizeEmail(b.email), b.password, now());
+    if (!userId) throw new HttpError(401, "That email or password isn't right. Try again, or get a sign-in link by email.");
+    startSession(c, userId);
+    return c.json({ ok: true });
+  });
+
   app.post("/api/auth/signout", (c) => {
     auth.endSession(db, getCookie(c, COOKIE));
     deleteCookie(c, COOKIE, { path: "/", secure: config.secureCookies });
@@ -176,7 +184,7 @@ export function createApp(db: DB, mailer: Mailer, config: Config) {
 
   app.get("/api/me", (c) => {
     const u = me(c);
-    const out: Me = { id: u.id, email: u.email, name: u.name || u.suggested_name || u.email.split("@")[0], named: !!u.name, suggestedName: u.suggested_name ?? undefined, tourSeen: !!u.tour_seen_at, reminders: u.reminders !== 0 };
+    const out: Me = { id: u.id, email: u.email, name: u.name || u.suggested_name || u.email.split("@")[0], named: !!u.name, suggestedName: u.suggested_name ?? undefined, tourSeen: !!u.tour_seen_at, reminders: u.reminders !== 0, hasPassword: !!u.has_password };
     const myList = act.currentListOf(db, u.id, today(), ymdOf);
     if (myList) out.myList = myList;
     return c.json(out);
@@ -191,6 +199,11 @@ export function createApp(db: DB, mailer: Mailer, config: Config) {
   // The tour of how Wishy works opens by itself until it's been closed once (it can be opened again from the menu).
   app.post("/api/me/tour", (c) => {
     db.prepare("UPDATE users SET tour_seen_at = ? WHERE id = ?").run(now().toISOString(), me(c).id);
+    return c.json({ ok: true });
+  });
+
+  app.put("/api/me/password", async (c) => {
+    auth.setPassword(db, me(c).id, (await body(c)).password);
     return c.json({ ok: true });
   });
 

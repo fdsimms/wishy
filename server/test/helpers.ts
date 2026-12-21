@@ -16,8 +16,8 @@ export const UNDO_GIFTS_FOR_MANY =
  * older migrations again starts from a database that hasn't run them. AFTER_GIFTS_FOR_MANY is how many there are:
  * add a new migration's undo here, and count it, and every such test keeps working.
  */
-export const UNDO_AFTER_GIFTS_FOR_MANY = "DROP TABLE price_drops_told; DROP TABLE price_checks; DROP TABLE settlements; DROP TABLE claim_put_in;";
-export const AFTER_GIFTS_FOR_MANY = 2;
+export const UNDO_AFTER_GIFTS_FOR_MANY = "ALTER TABLE users DROP COLUMN password_hash; ALTER TABLE users DROP COLUMN password_failures; ALTER TABLE users DROP COLUMN password_blocked_until; DROP TABLE price_drops_told; DROP TABLE price_checks; DROP TABLE settlements; DROP TABLE claim_put_in;";
+export const AFTER_GIFTS_FOR_MANY = 3;
 
 export const WEB = "https://frankiesimms.com/wishy/";
 export const ORIGIN = "https://frankiesimms.com";

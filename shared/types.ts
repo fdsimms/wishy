@@ -71,6 +71,8 @@ export interface Me extends Person {
   tourSeen: boolean;
   /** They get reminder emails in November and December. */
   reminders: boolean;
+  /** They've set a password, so they can sign in with it instead of an emailed link. */
+  hasPassword: boolean;
   /** Their own list for this Christmas, for the tab bar's "My list". Absent when they have none yet, or several. */
   myList?: string;
 }
