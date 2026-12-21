@@ -124,21 +124,11 @@ export function createSession(db: DB, userId: string, now: Date): string {
   return raw;
 }
 
-/** Whoever uses Wishy at least once every SESSION_DAYS stays signed in: each day of use pushes the end out again. */
 export function sessionUser(db: DB, raw: string | undefined, now: Date): UserRow | null {
   if (!raw) return null;
-  const hash = sha256(raw);
   const row = db
     .prepare("SELECT u.id, u.email, u.name, u.suggested_name, u.tour_seen_at, u.reminders FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.id_hash = ? AND s.expires_at > ?")
-    .get(hash, iso(now)) as UserRow | undefined;
-  if (row) {
-    // Only when it's a day behind, so most requests write nothing.
-    db.prepare("UPDATE sessions SET expires_at = ? WHERE id_hash = ? AND expires_at < ?").run(
-      iso(addMs(now, SESSION_DAYS * 86400_000)),
-      hash,
-      iso(addMs(now, (SESSION_DAYS - 1) * 86400_000)),
-    );
-  }
+    .get(sha256(raw), iso(now)) as UserRow | undefined;
   return row ?? null;
 }
 
