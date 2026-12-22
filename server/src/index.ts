@@ -49,9 +49,9 @@ const app = createApp(db, mailer, {
 
 // Everyone gets a list for the current Christmas, and on December 26 each one rolls over to the next
 // year's, even for people who haven't opened the app. Reminder emails go out from here too. Checked now,
-// every hour, and on any request when the last check was over an hour ago: Fly suspends this machine
-// when it's idle, and a suspended machine runs no timers. The Wake workflow requests /health every hour
-// so the checks still happen when nobody is using the app.
+// every hour, and on any request when the last check was over an hour ago: fly.toml
+// keeps this machine running, but if it's ever suspended it runs no timers. The Wake workflow requests
+// /health as a backup, though GitHub skips most of its runs.
 const ymdOf = (d: Date) => todayIn(tz, d);
 let lastSweep = 0;
 const sweep = () => {

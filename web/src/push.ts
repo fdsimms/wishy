@@ -42,6 +42,17 @@ export async function turnOnPush(): Promise<PushState> {
   return "on";
 }
 
+/**
+ * Before someone signs out: this device stops getting their notifications, so the next person to use it doesn't.
+ * Never holds signing out up for long, or stops it, when there's no signal.
+ */
+export async function forgetPush(): Promise<void> {
+  if (!supported()) return;
+  // `ready` never settles where no worker was registered, so this asks for the registration instead.
+  const off = navigator.serviceWorker.getRegistration().then((reg) => (reg ? turnOffPush() : undefined));
+  await Promise.race([off.catch(() => {}), new Promise((done) => setTimeout(done, 3000))]);
+}
+
 export async function turnOffPush(): Promise<PushState> {
   const sub = await current();
   if (sub) {

@@ -323,3 +323,39 @@ describe("your gifts on the list itself", () => {
     expect(json).not.toHaveProperty("budgetCents");
   });
 });
+
+describe("changing a gift", () => {
+  it("changes nothing when any part of it is refused", async () => {
+    const t = await family();
+    const { json } = await t.mum.call("POST", `/api/lists/${t.listId}/offlist`, { title: "Bike" });
+    const res = await t.mum.call("PATCH", `/api/claims/${json.offList[0].id}`, { status: "getting", title: "" });
+    expect(res.status).toBe(400);
+    expect((await t.mum.call("GET", "/api/shopping")).json.gifts[0]).toMatchObject({ title: "Bike", status: "bought" });
+  });
+});
+
+describe("emails about a wish that changed", () => {
+  it("don't go to the person who changed it", async () => {
+    const t = await family();
+    const kept = (await t.frankie.call("POST", "/api/kept", { name: "Lily" })).json;
+    const toy = (await t.frankie.call("POST", `/api/lists/${kept.listId}/items`, { title: "Toy" })).json.items[0].id;
+    await t.frankie.call("POST", `/api/items/${toy}/claim`);
+    t.mailer.sent.length = 0;
+    await t.frankie.call("PATCH", `/api/items/${toy}`, { title: "Toy train" });
+    await t.frankie.call("DELETE", `/api/items/${toy}`);
+    expect(t.mailer.sent).toEqual([]);
+  });
+
+  it("stop once the gift has been given, but not before", async () => {
+    const t = await family();
+    await t.mum.call("POST", `/api/items/${t.itemId}/claim`);
+    t.mailer.sent.length = 0;
+    t.clock.now = new Date(2026, 11, 25, 12);
+    await t.frankie.call("PATCH", `/api/items/${t.itemId}`, { title: "AeroPress" });
+    expect(t.mailer.sent.map((m) => m.to)).toEqual(["mum@example.com"]);
+    t.clock.now = new Date(2026, 11, 27, 12);
+    await t.frankie.call("PATCH", `/api/items/${t.itemId}`, { title: "AeroPress Go" });
+    await t.frankie.call("DELETE", `/api/items/${t.itemId}`);
+    expect(t.mailer.sent).toHaveLength(1);
+  });
+});

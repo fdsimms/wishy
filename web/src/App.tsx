@@ -9,6 +9,7 @@ import { HomeSkeleton, ListSkeleton, ShoppingSkeleton } from "./skeletons.tsx";
 import { SignIn, NamePrompt } from "./screens/SignIn.tsx";
 import { Home } from "./screens/Home.tsx";
 import { ListScreen } from "./screens/ListScreen.tsx";
+import { forgetPush } from "./push.ts";
 import { Shopping } from "./screens/Shopping.tsx";
 import { StopReminders } from "./screens/StopReminders.tsx";
 import { Connect } from "./screens/Connect.tsx";
@@ -87,6 +88,7 @@ export function App() {
       signOut: async () => {
         // Forgotten first: with no signal the request fails, and the next person must not find these.
         forgetAnswers();
+        await forgetPush();
         await api("POST", "/api/auth/signout").catch(() => {});
         setState({ kind: "out" });
       },
@@ -159,6 +161,7 @@ export function App() {
             <DeleteAccountSheet
               onDeleted={() => {
                 setDeleting(false);
+                void forgetPush();
                 setState({ kind: "out" });
               }}
               onClose={() => setDeleting(false)}

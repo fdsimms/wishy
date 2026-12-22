@@ -99,13 +99,13 @@ export function redeemToken(db: DB, token: string, now: Date): string | null {
   });
 }
 
-/** Checks a typed code against the newest unused sign-in for that email. */
+/** Checks a typed code against the newest unused sign-in for that email. Invites are passed over: their email has a link and no code. */
 export function redeemCode(db: DB, email: string, code: string, now: Date): string | null {
   return tx(db, () => {
     const row = db
       .prepare(
         `SELECT t.id, t.user_id, t.code_hash, t.attempts FROM login_tokens t JOIN users u ON u.id = t.user_id
-         WHERE u.email = ? AND t.used_at IS NULL AND t.expires_at > ? ORDER BY t.created_at DESC, t.rowid DESC LIMIT 1`,
+         WHERE u.email = ? AND t.invited_by IS NULL AND t.used_at IS NULL AND t.expires_at > ? ORDER BY t.created_at DESC, t.rowid DESC LIMIT 1`,
       )
       .get(email, iso(now)) as { id: string; user_id: string; code_hash: string; attempts: number } | undefined;
     if (!row || row.attempts >= MAX_CODE_ATTEMPTS) return null;

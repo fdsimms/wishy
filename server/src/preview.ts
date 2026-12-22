@@ -99,17 +99,27 @@ export async function fetchPreview(raw: string, dispatcher: Agent = guarded): Pr
     } catch {
       throw new HttpError(400, CANT_READ);
     }
+    // Anything past here that goes wrong is the page's doing too: a redirect to nowhere, a page that stops halfway.
     if (res.status >= 300 && res.status < 400 && res.headers.get("location")) {
       await res.body?.cancel();
       if (hop >= MAX_REDIRECTS) throw new HttpError(400, CANT_READ);
-      url = new URL(res.headers.get("location")!, url);
+      try {
+        url = new URL(res.headers.get("location")!, url);
+      } catch {
+        throw new HttpError(400, CANT_READ);
+      }
       continue;
     }
     if (!res.ok || !(res.headers.get("content-type") ?? "").includes("html")) {
       await res.body?.cancel();
       throw new HttpError(400, CANT_READ);
     }
-    const html = await readCapped(res.body as { getReader(): ReadableStreamDefaultReader<Uint8Array> } | null, MAX_BYTES);
+    let html: string;
+    try {
+      html = await readCapped(res.body as { getReader(): ReadableStreamDefaultReader<Uint8Array> } | null, MAX_BYTES);
+    } catch {
+      throw new HttpError(400, CANT_READ);
+    }
     const preview = parsePreview(html, url);
     if (!preview.title) throw new HttpError(400, CANT_READ);
     return preview;
@@ -132,10 +142,12 @@ async function readCapped(body: { getReader(): ReadableStreamDefaultReader<Uint8
 }
 
 const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " };
+/** The character a numeric entity names, or nothing for a number that isn't one (String.fromCodePoint throws). */
+const codePoint = (n: number) => (n <= 0x10ffff ? String.fromCodePoint(n) : "");
 const decode = (s: string) =>
   s
-    .replace(/&#x([0-9a-f]+);/gi, (_, h) => String.fromCodePoint(parseInt(h, 16)))
-    .replace(/&#(\d+);/g, (_, d) => String.fromCodePoint(Number(d)))
+    .replace(/&#x([0-9a-f]+);/gi, (_, h) => codePoint(parseInt(h, 16)))
+    .replace(/&#(\d+);/g, (_, d) => codePoint(Number(d)))
     .replace(/&([a-z]+);/gi, (m, n) => ENTITIES[n.toLowerCase()] ?? m)
     .replace(/\s+/g, " ")
     .trim();
@@ -206,10 +218,13 @@ function jsonLdProducts(html: string): Record<string, unknown>[] {
   return out;
 }
 
+/** A product's offers, without the nulls and bare strings some pages put among them. */
+function offersOf(product: Record<string, unknown> | undefined): Record<string, unknown>[] {
+  return [product?.offers].flat().filter((o): o is Record<string, unknown> => !!o && typeof o === "object");
+}
+
 function offerPrice(product: Record<string, unknown>): number | null {
-  const offers = product.offers;
-  const list = Array.isArray(offers) ? offers : offers ? [offers] : [];
-  for (const offer of list as Record<string, unknown>[]) {
+  for (const offer of offersOf(product)) {
     const spec = offer.priceSpecification as Record<string, unknown> | undefined;
     const cents = toCents(offer.price ?? offer.lowPrice ?? spec?.price);
     if (cents != null) return cents;
@@ -236,9 +251,7 @@ export function parsePreview(html: string, base?: URL): LinkPreview {
 
 /** Whether the page says the product is in stock (true), out of stock (false), or doesn't say (undefined). */
 function stockOf(html: string, product: Record<string, unknown> | undefined): boolean | undefined {
-  const offers = product?.offers;
-  const list = (Array.isArray(offers) ? offers : offers ? [offers] : []) as Record<string, unknown>[];
-  const says = [...list.map((o) => o.availability), meta(html, "product:availability", "og:availability", "availability")].filter((v): v is string => typeof v === "string");
+  const says = [...offersOf(product).map((o) => o.availability), meta(html, "product:availability", "og:availability", "availability")].filter((v): v is string => typeof v === "string");
   // One offer in stock is enough: a page listing several sizes is available if any is.
   let out = false;
   for (const v of says) {

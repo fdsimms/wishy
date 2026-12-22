@@ -28,8 +28,16 @@ export function setPutIn(db: DB, userId: string, claimId: string, cents: number 
   totalFromPutIn(db, claimId);
 }
 
+/** Takes someone who's off a gift out of what was put in. The gift's total is then what the others said, or nothing when nobody did. */
+export function dropPutIn(db: DB, userId: string, claimId: string) {
+  const { changes } = db.prepare("DELETE FROM claim_put_in WHERE claim_id = ? AND user_id = ?").run(claimId, userId);
+  if (!changes) return;
+  db.prepare("UPDATE claims SET paid_cents = NULL WHERE id = ?").run(claimId);
+  totalFromPutIn(db, claimId);
+}
+
 /** Makes paid_cents the sum of what the givers said they put in. Leaves it alone when nobody has said. */
-export function totalFromPutIn(db: DB, claimId: string) {
+function totalFromPutIn(db: DB, claimId: string) {
   const { n, total } = db.prepare("SELECT COUNT(*) AS n, SUM(cents) AS total FROM claim_put_in WHERE claim_id = ?").get(claimId) as { n: number; total: number | null };
   if (n > 0) db.prepare("UPDATE claims SET paid_cents = ? WHERE id = ?").run(total, claimId);
 }

@@ -1,6 +1,6 @@
-# Wakes the API every hour. Fly suspends it when nobody is using it, and a suspended machine runs no
-# timers, so without this the hourly checks (each Christmas's lists, reminder emails) would wait until
-# someone opened the app. Any request runs a check that's due (server/src/index.ts).
+# A backup for the server's own timers. The machine is kept running (fly.toml), so it does its hourly
+# checks itself; if it's ever suspended, any request runs a check that's due (server/src/index.ts).
+# GitHub skips most of these runs, so never rely on this alone.
 name: Wake
 on:
   schedule:

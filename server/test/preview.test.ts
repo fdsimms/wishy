@@ -1,3 +1,6 @@
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
+import { Agent } from "undici";
 import { describe, expect, it } from "vitest";
 import { fetchPreview, isPublicAddress, parsePreview } from "../src/preview.ts";
 
@@ -97,5 +100,30 @@ describe("a page built to be slow to read", () => {
   it("still finds the name and price in an ordinary page", () => {
     const html = '<html><head><TITLE lang="en">Wool socks &amp; more</TITLE><meta property="product:price:amount" content="12.50"><metadata name="og:title" content="no"></head></html>';
     expect(parsePreview(html, new URL("https://example.com/"))).toMatchObject({ title: "Wool socks & more", priceCents: 1250 });
+  });
+});
+
+describe("a page that's malformed", () => {
+  it("skips a character code that isn't one, and offers that are null", () => {
+    expect(parsePreview("<title>Hat &#99999999;&#xFFFFFFFF;&#33;</title>").title).toBe("Hat !");
+    const html = '<script type="application/ld+json">{"@type":"Product","name":"Hat","offers":[null,"x",{"price":"12"}]}</script>';
+    expect(parsePreview(html)).toMatchObject({ title: "Hat", priceCents: 1200 });
+  });
+
+  it("says it couldn't read a redirect to nowhere or a page that stops halfway", async () => {
+    const server = createServer((req, res) => {
+      if (req.url === "/redirect") return res.writeHead(302, { Location: "http://[bad" }).end();
+      res.writeHead(200, { "Content-Type": "text/html", "Content-Length": "5000" });
+      res.write("<title>Hat</title>", () => res.destroy());
+    });
+    await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
+    const at = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+    const agent = new Agent();
+    try {
+      for (const path of ["/redirect", "/halfway"]) await expect(fetchPreview(at + path, agent)).rejects.toMatchObject({ status: 400 });
+    } finally {
+      await agent.close();
+      server.close();
+    }
   });
 });

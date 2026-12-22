@@ -25,11 +25,12 @@ function signedInByEmail() {
 }
 
 /**
- * Email and password, or email in and then a link or a 6-digit code back. With `token`, it's the link from an email:
+ * Email in and then a link or a 6-digit code back, or email and password for someone who set one. It opens on the
+ * link, since most people have no password. With `token`, it's the link from an email:
  * it signs in straight away and goes to the shared list, if the link was an invite, or back to the Connect page if it was sent from there.
  */
 export function SignIn({ token, listId, next, onSignedIn }: { token?: string; listId?: string; next?: string; onSignedIn: () => void }) {
-  const [step, setStep] = useState<"password" | "email" | "code" | "linking">(token ? "linking" : "password");
+  const [step, setStep] = useState<"password" | "email" | "code" | "linking">(token ? "linking" : "email");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [code, setCode] = useState("");
@@ -50,7 +51,7 @@ export function SignIn({ token, listId, next, onSignedIn }: { token?: string; li
       })
       .catch((e) => {
         setError(errorText(e));
-        setStep("password");
+        setStep("email");
       });
   }, [token, listId, next]);
 
@@ -119,7 +120,7 @@ export function SignIn({ token, listId, next, onSignedIn }: { token?: string; li
   if (step === "linking")
     return (
       <div className="welcome" role="status">
-        <Hero title="Wishy" line="Opening your invite…" />
+        <Hero title="Wishy" line={listId ? "Opening your invite…" : "Signing you in…"} />
         <SlowNote />
       </div>
     );

@@ -89,3 +89,24 @@ describe("settling up a split gift", () => {
     expect(await owed(t.mum)).toEqual([["Dad", 4000]]);
   });
 });
+
+describe("a giver who deletes their account", () => {
+  it("takes what they put in out of the gift's total", async () => {
+    const t = await family();
+    const claimId = await split(t);
+    await t.mum.call("PATCH", `/api/claims/${claimId}`, { putInCents: 3000 });
+    await t.dad.call("PATCH", `/api/claims/${claimId}`, { putInCents: 7000 });
+    await t.dad.call("DELETE", "/api/me", { confirm: true });
+    expect((await t.mum.call("GET", "/api/shopping")).json.gifts[0].paidCents).toBe(3000);
+  });
+
+  it("leaves no total when only they had said, whether they left the gift or Wishy", async () => {
+    for (const leave of ["gift", "Wishy"]) {
+      const t = await family();
+      const claimId = await split(t);
+      await t.dad.call("PATCH", `/api/claims/${claimId}`, { putInCents: 7000 });
+      await (leave === "gift" ? t.dad.call("POST", `/api/claims/${claimId}/leave`) : t.dad.call("DELETE", "/api/me", { confirm: true }));
+      expect((await t.mum.call("GET", "/api/shopping")).json.gifts[0].paidCents).toBeNull();
+    }
+  });
+});

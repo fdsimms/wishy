@@ -198,8 +198,8 @@ still empty (at most twice), to gifters once a week with what's new on lists sha
 December 15 to anyone with gifts they haven't marked as bought. The price-drop emails above follow the same switch. None ever says anything about someone's own
 gifts, and the weekly one leaves out lists you get "Email me about new things" emails for or are done buying
 for. Each has a link that turns them off without signing in, and the menu on your name turns them off or
-back on. The server checks every hour (`server/src/reminders.ts`). Fly suspends it when idle, so the Wake
-workflow pings it hourly.
+back on. The server checks every hour (`server/src/reminders.ts`). `fly.toml` keeps one machine
+running for that, since a suspended one runs no timers; the Wake workflow is only a backup.
 
 Signing in is by email: a link, or a 6-digit code from the same email for when it's opened on
 another device. It's invite-only. Only the addresses in `ADMIN_EMAILS`, and people someone has
@@ -248,8 +248,8 @@ fly certs add wishy-api.frankiesimms.com --app wishy-api
 ```
 
 `--ha=false` matters: the database is one file on one volume, so there must be one machine.
-`https://wishy-api.fly.dev/health` should answer `ok`. It suspends when idle and resumes on the next
-request, so it costs very little (the volume is about $0.15 a month). Fly snapshots the volume daily
+`https://wishy-api.fly.dev/health` should answer `ok`. One machine is always running, so the
+hourly checks happen on time (a small monthly cost, plus about $0.15 a month for the volume). Fly snapshots the volume daily
 and keeps 5 days.
 
 For notifications on phones, make a key pair once and set it as secrets (they are not in the repo):
@@ -262,7 +262,7 @@ fly secrets set --app wishy-api VAPID_PUBLIC_KEY=... VAPID_PRIVATE_KEY=... VAPID
 Without them the server says so at startup and the app doesn't offer notifications.
 
 The server also copies the database once a day to `backups/` beside it on the volume (`server/src/backups.ts`),
-keeping the newest 14 (`BACKUP_KEEP` changes that). Those cover a bad migration, a mistaken delete or a damaged
+keeping the newest 14 (`BACKUP_KEEP` changes that), or fewer when the volume is short of room: it always leaves 100 MB free, so copies can't stop the app from saving. Those cover a bad migration, a mistaken delete or a damaged
 file, and `fly ssh sftp get /data/backups/wishy-YYYY-MM-DD.db` fetches one. They are on the same volume, so
 they don't help if the volume itself is lost.
 

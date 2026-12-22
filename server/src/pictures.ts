@@ -1,7 +1,7 @@
 import type { DB } from "./db.ts";
 import { newId } from "./db.ts";
 import { HttpError } from "./errors.ts";
-import { canView, getList, itemVisibleTo } from "./views.ts";
+import { canView, getList, itemShownTo } from "./views.ts";
 
 /** Biggest picture the server keeps. The web app shrinks every photo to about 100 KB first, so this is only a backstop. */
 export const MAX_PICTURE_BYTES = 1_000_000;
@@ -35,7 +35,7 @@ export function pictureFor(db: DB, userId: string, id: string): Uint8Array {
     // An item on two lists shows its picture to whoever sees either one.
     for (const listId of [it.list_id, it.also_list_id]) {
       const list = listId ? getList(db, listId) : undefined;
-      if (list && canView(db, list, userId) && itemVisibleTo(db, it.id, userId, list.owner_id)) return row.data;
+      if (list && canView(db, list, userId) && itemShownTo(db, it.id, userId, list)) return row.data;
     }
   }
   throw gone;

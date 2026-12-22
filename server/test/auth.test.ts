@@ -151,3 +151,17 @@ describe("passwords", () => {
     expect((await post(app, "/api/auth/password", { email: "mom@example.com", password: "correct horse" })).status).toBe(200);
   });
 });
+
+describe("a code and an invite at once", () => {
+  it("still takes the code when someone invites the person after it was sent", async () => {
+    const t = setup();
+    const frankie = t.person("Frankie");
+    t.person("Mum");
+    const { json } = await frankie.call("POST", "/api/lists", { title: "Christmas 2026" });
+    await post(t.app, "/api/auth/start", { email: "mum@example.com" });
+    const code = lastCode(t.mailer.sent);
+    t.clock.now = new Date(t.clock.now.getTime() + 1000);
+    await frankie.call("POST", `/api/lists/${json.id}/invite`, { email: "mum@example.com" });
+    expect((await post(t.app, "/api/auth/verify", { email: "mum@example.com", code })).status).toBe(200);
+  });
+});

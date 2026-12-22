@@ -1086,7 +1086,7 @@ function Reveal({ view, meId, onPlain }: { view: ListView; meId: string; onPlain
               </div>
             ))}
           </div>
-          <p className="hint">Nobody got these. To bring them along, use "Start next year's list" in Edit list.</p>
+          <p className="hint">Nobody got these, so Wishy puts them on your list for next Christmas too.</p>
         </div>
       )}
       <button className="btn ghost start" onClick={onPlain}>

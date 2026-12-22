@@ -19,12 +19,14 @@ primary_region = "ewr"
 [http_service]
   internal_port = 8080
   force_https = true
-  # Suspends when nobody's using it and resumes on the next request. Suspend keeps the running app in
+  # One machine always runs, because a suspended one runs no timers and the hourly checks (reminder,
+  # price-drop and new-item emails, the December 26 lists) would wait for someone to open the app.
+  # Anything beyond that one suspends when idle. Suspend keeps the running app in
   # a snapshot, so waking takes well under a second; "stop" would boot Node and open the database
   # again, which took long enough that the app's "Still loading" note showed on most visits.
   auto_stop_machines = "suspend"
   auto_start_machines = true
-  min_machines_running = 0
+  min_machines_running = 1
 
   [[http_service.checks]]
     interval = "30s"

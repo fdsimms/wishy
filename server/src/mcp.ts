@@ -6,9 +6,8 @@ import type { DB } from "./db.ts";
 import { tx } from "./db.ts";
 import { HttpError } from "./errors.ts";
 import * as act from "./actions.ts";
-import { aboutOf, aboutsFor, budgetsOf, canView, doneBuyingFor, getList, homeView, peopleOf, savedIdeasOf, shoppingView } from "./views.ts";
+import { aboutOf, aboutsFor, budgetsOf, canView, doneBuyingFor, isCurrentGift, getList, homeView, peopleOf, savedIdeasOf, shoppingView } from "./views.ts";
 import { fetchPreview } from "./preview.ts";
-import { currentSeason } from "./seasons.ts";
 import { SKILLS, SKILLS_BY_NAME, skillCatalog, skillDocument, skillUri } from "./skills.ts";
 import { ABOUT_FIELDS, type ListView } from "../../shared/types.ts";
 
@@ -118,9 +117,8 @@ export function mcpServer(deps: McpDeps, userId: string): McpServer {
     },
     () =>
       run(() => {
-        const season = currentSeason(today());
         const all = shoppingView(db, userId, ymdOf);
-        return json({ gifts: all.filter((g) => g.season >= season), past: all.filter((g) => g.season < season), budgets: budgetsOf(db, userId), saved: savedIdeasOf(db, userId), owed: owedOf(db, userId), doneFor: doneBuyingFor(db, userId, today(), ymdOf) });
+        return json({ gifts: all.filter((g) => isCurrentGift(g, today())), past: all.filter((g) => !isCurrentGift(g, today())), budgets: budgetsOf(db, userId), saved: savedIdeasOf(db, userId), owed: owedOf(db, userId), doneFor: doneBuyingFor(db, userId, today(), ymdOf) });
       }),
   );
 
@@ -220,7 +218,7 @@ export function mcpServer(deps: McpDeps, userId: string): McpServer {
           emoji: item.emoji,
           draft: patch.draft,
         };
-        deps.afterItemChange(act.updateItem(db, userId, item_id, body, ymdOf));
+        deps.afterItemChange(act.updateItem(db, userId, item_id, body, today(), ymdOf));
         return ok("Saved.");
       }),
   );
@@ -235,7 +233,7 @@ export function mcpServer(deps: McpDeps, userId: string): McpServer {
     },
     ({ item_id }) =>
       run(() => {
-        deps.afterItemRemoved(act.removeItem(db, userId, item_id));
+        deps.afterItemRemoved(act.removeItem(db, userId, item_id, today()));
         return ok("Removed.");
       }),
   );

@@ -359,6 +359,7 @@ const PRACTICE_GIFT: ShoppingGift = {
   title: "Big cookbook",
   category: "",
   occasion: "",
+  occasionOn: null,
   priceCents: 2500,
   listPriceCents: 2500,
   paidCents: null,
