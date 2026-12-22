@@ -20,19 +20,20 @@ function Row({ icon, title, sub, onClick }: { icon: IconName; title: string; sub
 }
 
 /**
- * For someone who isn't using lists they look after, a partner or groups (yet): the three of them as
- * one short list of what they can do, instead of three sections that each explain themselves. Folded
+ * For someone who isn't using lists they look after, a partner or groups (yet): those and Secret Santa as
+ * one short list of what they can do, instead of sections that each explain themselves. Folded
  * to one row, so Home isn't a page of features to try every time it opens. Once they use one, Home
  * shows that feature's own section as before.
  */
-export function MoreCard({ onAddKept, onGroups, onInstall, onChanged }: { onAddKept: () => void; onGroups: () => void; onInstall: () => void; onChanged: () => void }) {
+export function MoreCard({ onAddKept, onGroups, onSanta, onInstall, onChanged }: { onAddKept: () => void; onGroups: () => void; onSanta: () => void; onInstall: () => void; onChanged: () => void }) {
   const [picking, setPicking] = useState(false);
   return (
     <div className="section">
       <Fold title="More you can do" count={0}>
         <div className="group">
           <Row icon="users" title="Make a group" sub="Everyone in it sees each other's lists." onClick={onGroups} />
-          <Row icon="gift" title="Make a list for someone else" sub="Like a young child or a grandparent who won't use Wishy." onClick={onAddKept} />
+          <Row icon="gift" title="Secret Santa" sub="Draw names, so everyone buys for one person." onClick={onSanta} />
+          <Row icon="users" title="Make a list for someone else" sub="Like a young child or a grandparent who won't use Wishy." onClick={onAddKept} />
           <Row icon="users" title="Share wishes with a partner" sub="Put a wish on both your lists." onClick={() => setPicking(true)} />
           {canInstall() && <Row icon="phone" title="Add to home screen" onClick={onInstall} />}
         </div>

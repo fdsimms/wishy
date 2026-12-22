@@ -239,14 +239,20 @@ export function accountDeletedEmail(to: string, ownerName: string, lists: { list
   ]);
 }
 
-export function drawEmail(to: string, ownerName: string, groupName: string, receiver: string, budget: string, link: string, again: boolean, fromEmail?: string): Email {
+/** `kind`: their first name, a new one because everyone's was drawn again, or a new one because someone came or went. */
+export function drawEmail(to: string, ownerName: string, groupName: string, receiver: string, budget: string, link: string, kind: "first" | "again" | "changed", fromEmail?: string): Email {
   return {
     ...compose(
       to,
-      `${ownerName} drew names for "${groupName}"`,
+      kind === "changed" ? `Your Secret Santa name for "${groupName}" changed` : `Secret Santa: ${ownerName} drew names for "${groupName}"`,
       `You're getting a gift for ${receiver}`,
       [
-        { p: `${ownerName} ${again ? "drew names again" : "drew names"} for "${groupName}" on Wishy. You're getting a gift for ${receiver}.${again ? " This replaces the name you had before." : ""}` },
+        {
+          p:
+            kind === "changed"
+              ? `${ownerName} changed who's in the Secret Santa for "${groupName}" on Wishy, so you have a new name. You're getting a gift for ${receiver}. This replaces the name you had before.`
+              : `${ownerName} ${kind === "again" ? "drew names again" : "drew names"} for "${groupName}" on Wishy. You're getting a gift for ${receiver}.${kind === "again" ? " This replaces the name you had before." : ""}`,
+        },
         ...(budget ? [{ p: `What to spend: ${budget}` }] : []),
         { button: `See ${receiver}'s list`, href: link },
         { note: `Nobody else can see whose name you drew, not even ${ownerName}. You can find it again on the Wishy home screen.` },
@@ -256,6 +262,30 @@ export function drawEmail(to: string, ownerName: string, groupName: string, rece
     fromName: ownerName,
     replyTo: fromEmail,
   };
+}
+
+/** To someone who had drawn a name and isn't taking part anymore, so they don't buy a gift nobody expects. */
+export function drawDroppedEmail(to: string, ownerName: string, groupName: string, receiver: string, fromEmail?: string): Email {
+  return {
+    ...compose(
+      to,
+      `You're not in the Secret Santa for "${groupName}" anymore`,
+      `You don't need to get a gift for ${receiver}`,
+      [{ p: `You're not taking part in ${ownerName}'s Secret Santa for "${groupName}" on Wishy anymore. You had drawn ${receiver}. Someone else has that name now, or ${receiver} isn't taking part either.` }],
+      true,
+    ),
+    fromName: ownerName,
+    replyTo: fromEmail,
+  };
+}
+
+/** To whoever runs a drawing, when someone in it left the group or Wishy and that left people without a name. */
+export function drawBrokenEmail(to: string, leaver: string, groupName: string, link: string): Email {
+  return compose(to, `Your Secret Santa for "${groupName}" needs fixing`, `${leaver} isn't in "${groupName}" anymore`, [
+    { p: `You drew names for "${groupName}", and ${leaver} has left since then. Someone in the group now has nobody to buy for, and someone has nobody buying for them.` },
+    { p: `Open Wishy and tap "Fix the names" at the top of your home screen. As few people as possible get a new name, and only they are emailed.` },
+    { button: "Open Wishy", href: link },
+  ]);
 }
 
 // ===== Reminders (November and December, and each can be turned off) =====

@@ -85,10 +85,13 @@ Christmas wishlists for family and friends, at [frankiesimms.com/wishy](https://
   everyone giving to them. Both kinds are together under "Ideas" on their list.
 - Gifters can leave comments on a list to plan together ("Should we all split the bike?"). The
   home screen shows how many are new.
-- Draw names in a group you made (Groups, "Draw names"): everyone gets one other person to buy for, with an
-  optional amount to spend and pairs who shouldn't draw each other (a couple). Each person is emailed whose
+- Secret Santa: draw names in a group you made ("Secret Santa" on Home, or in Groups). Everyone gets one other person to buy for, with an
+  optional amount to spend, pairs who shouldn't draw each other (a couple), and anyone in the group left out of it. Each person is emailed whose
   name they drew and sees it on their home screen. Nobody sees anyone else's, not even whoever ran it. Nobody
-  draws the same person as last year if it can be helped. It can be drawn again or called off.
+  draws the same person as last year if it can be helped. It can be drawn again or called off. When someone joins the
+  group, leaves it or is left out after the draw, Home tells whoever runs it (and an email does, when someone leaves by
+  themselves), and "Fix the names" gives as few people as possible a new name and emails only them.
+  (`server/src/draws.ts`, `server/test/draws.test.ts`.)
 - See who you still need to shop for: once you've picked a first gift and before Christmas, Home lists the
   people for this Christmas who have wishes still available and nobody you've picked a gift for ("Still to shop for",
   `web/src/StillToShop.tsx`). Saying you're done buying for someone takes them off it.

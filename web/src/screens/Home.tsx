@@ -12,7 +12,7 @@ import { GroupsSheet } from "../sheets/GroupsSheet.tsx";
 import { commonTitle } from "../ListAvailability.tsx";
 import { doneLast, ListTiles } from "../ListTiles.tsx";
 import { KeptLists, NewKeptSheet, OfferedLists } from "../sheets/KeptSheets.tsx";
-import { DrawCards } from "../sheets/DrawSheets.tsx";
+import { DrawCards, SecretSantaSheet } from "../sheets/DrawSheets.tsx";
 import { hasSharedLink } from "../sharedLink.ts";
 import { PartnerBlock, PartnerRequest } from "../sheets/PartnerSheet.tsx";
 import { MoreCard } from "../MoreCard.tsx";
@@ -34,6 +34,8 @@ export function Home() {
   const [draws, setDraws] = useLastAnswer<Draw[]>("/api/draws");
   /** The Groups sheet is open: true for all groups, or a group's id to show who is in it. */
   const [managing, setManaging] = useState<boolean | string>(false);
+  /** The Secret Santa sheet is open. */
+  const [santa, setSanta] = useState(false);
   // How the lists shared with you are shown.
   const [listSort, setListSort] = useState<"newest" | "name" | "available">("newest");
   const [listShow, setListShow] = useState<"all" | "available" | "comments" | "buying">("all");
@@ -316,6 +318,16 @@ export function Home() {
             Make a group, and everyone in it sees each other's lists.
           </p>
         )}
+        <button className="listcard" onClick={() => setSanta(true)}>
+          <span className="iconchip small" aria-hidden="true">
+            <Icon name="gift" size={16} />
+          </span>
+          <span className="meta">
+            <span className="rowtitle">Secret Santa</span>
+            <span className="sub">Draw names, so everyone buys for one person</span>
+          </span>
+          <Icon name="chevron-right" className="chev" size={18} />
+        </button>
       </div>
       {canInstall() && (
         <div className="group">
@@ -364,7 +376,7 @@ export function Home() {
           {home && <OfferedLists offers={home.offers} onChanged={load} />}
           {home && <GroupInvites groups={groups} onChanged={(gs) => { setGroups(gs); load(); }} />}
           {home && <PartnerRequest partner={home.partner} onChanged={load} />}
-          <DrawCards draws={draws ?? []} />
+          <DrawCards draws={draws ?? []} onFix={() => setSanta(true)} />
           {home && (sharedFirst ? (
             <>
               {/* With nothing picked yet, the lists to pick from come first. */}
@@ -388,7 +400,7 @@ export function Home() {
           <div className="home-aside">
             {wide && sharedFirst && !merged && shoppingBlock}
             {quiet ? (
-              <MoreCard onAddKept={() => setAddingKept(true)} onGroups={() => setManaging(true)} onInstall={account.install} onChanged={load} />
+              <MoreCard onAddKept={() => setAddingKept(true)} onGroups={() => setManaging(true)} onSanta={() => setSanta(true)} onInstall={account.install} onChanged={load} />
             ) : (
               <>
                 <PartnerBlock partner={home.partner} onChanged={load} />
@@ -400,6 +412,18 @@ export function Home() {
       </div>
       {creating && <NewListSheet onClose={() => setCreating(false)} />}
       {addingKept && <NewKeptSheet onClose={() => setAddingKept(false)} />}
+      {santa && (
+        <SecretSantaSheet
+          onGroups={(id) => {
+            setSanta(false);
+            setManaging(id ?? true);
+          }}
+          onClose={() => {
+            setSanta(false);
+            load();
+          }}
+        />
+      )}
       {managing && (
         <GroupsSheet
           openId={typeof managing === "string" ? managing : null}

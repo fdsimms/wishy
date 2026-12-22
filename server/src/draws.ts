@@ -26,11 +26,7 @@ const pairKey = (a: string, b: string) => (a < b ? `${a}/${b}` : `${b}/${a}`);
 export function drawNames(people: string[], rules: Set<string>, last: Map<string, string> = new Map()): Map<string, string> | null {
   const tryWith = (avoidLast: boolean) => {
     for (let attempt = 0; attempt < 5000; attempt++) {
-      const hat = [...people];
-      for (let i = hat.length - 1; i > 0; i--) {
-        const j = randomInt(i + 1);
-        [hat[i], hat[j]] = [hat[j], hat[i]];
-      }
+      const hat = shuffled(people);
       const ok = people.every((g, i) => hat[i] !== g && !rules.has(pairKey(g, hat[i])) && !(avoidLast && last.get(g) === hat[i]));
       if (ok) return new Map(people.map((g, i) => [g, hat[i]]));
     }
@@ -39,41 +35,153 @@ export function drawNames(people: string[], rules: Set<string>, last: Map<string
   return tryWith(true) ?? tryWith(false);
 }
 
+/**
+ * Gives each of `givers` one of `receivers` (as many of each), or null when it can't be done. Shuffled first,
+ * so the answer isn't predictable, and exact: a way that exists is found.
+ */
+function match(givers: string[], receivers: string[], allowed: (giver: string, receiver: string) => boolean): Map<string, string> | null {
+  const giverOf = new Map<string, string>();
+  const place = (giver: string, tried: Set<string>): boolean => {
+    for (const r of shuffled(receivers)) {
+      if (tried.has(r) || !allowed(giver, r)) continue;
+      tried.add(r);
+      const holder = giverOf.get(r);
+      if (holder === undefined || place(holder, tried)) {
+        giverOf.set(r, giver);
+        return true;
+      }
+    }
+    return false;
+  };
+  for (const g of shuffled(givers)) if (!place(g, new Set())) return null;
+  return new Map([...giverOf].map(([r, g]) => [g, r]));
+}
+
+function shuffled<T>(list: T[]): T[] {
+  const out = [...list];
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = randomInt(i + 1);
+    [out[i], out[j]] = [out[j], out[i]];
+  }
+  return out;
+}
+
+/** Every way to pick `n` of a list. */
+function picks<T>(list: T[], n: number): T[][] {
+  if (n === 0) return [[]];
+  return list.flatMap((x, i) => picks(list.slice(i + 1), n - 1).map((rest) => [x, ...rest]));
+}
+
+/** The pairs of an earlier draw that still work: both people are taking part, and no rule keeps them apart. */
+function stillGood(people: string[], rules: Set<string>, pairs: Map<string, string>): Map<string, string> {
+  return new Map([...pairs].filter(([g, r]) => people.includes(g) && people.includes(r) && !rules.has(pairKey(g, r))));
+}
+
+/**
+ * Mends a draw after people came or went, changing as few names as it can. Someone new can't draw themselves,
+ * so now and then one or two people whose names were fine have to swap too. Null when the rules leave no way.
+ */
+export function mendNames(people: string[], rules: Set<string>, pairs: Map<string, string>, last: Map<string, string> = new Map()): Map<string, string> | null {
+  const good = stillGood(people, rules, pairs);
+  const allowed = (g: string, r: string) => g !== r && !rules.has(pairKey(g, r));
+  const steps = [0, 1, 2, 3].filter((n) => n < good.size);
+  for (const n of [...steps, good.size]) {
+    for (const avoidLast of [true, false]) {
+      for (const freed of shuffled(picks([...good.keys()], n))) {
+        const keep = new Map([...good].filter(([g]) => !freed.includes(g)));
+        const taken = new Set(keep.values());
+        const found = match(people.filter((g) => !keep.has(g)), people.filter((r) => !taken.has(r)), (g, r) => allowed(g, r) && !(avoidLast && last.get(g) === r));
+        if (found) return new Map([...keep, ...found]);
+      }
+    }
+  }
+  return null;
+}
+
 function ownedGroupRow(db: DB, userId: string, groupId: string) {
   const g = db.prepare("SELECT id, name, owner_id FROM groups WHERE id = ?").get(groupId) as { id: string; name: string; owner_id: string } | undefined;
   if (!g || g.owner_id !== userId) throw new HttpError(404, "That group doesn't exist anymore.");
   return g;
 }
 
+/** A drawing as it's stored, pairs of people who have since left included. */
+function drawRow(db: DB, groupId: string, season: number) {
+  const draw = db.prepare("SELECT id, budget FROM draws WHERE group_id = ? AND season = ?").get(groupId, season) as { id: string; budget: string } | undefined;
+  if (!draw) return null;
+  const rows = db.prepare("SELECT giver_id, receiver_id FROM draw_pairs WHERE draw_id = ?").all(draw.id) as { giver_id: string; receiver_id: string }[];
+  return { ...draw, pairs: new Map(rows.map((r) => [r.giver_id, r.receiver_id])) };
+}
+
+/** The people in the group who aren't taking part. */
+function outOf(db: DB, groupId: string): Set<string> {
+  return new Set((db.prepare("SELECT user_id FROM draw_out WHERE group_id = ?").all(groupId) as { user_id: string }[]).map((r) => r.user_id));
+}
+
+/** How many people taking part have nobody to buy for. As many again have nobody buying for them. */
+function withoutName(people: string[], pairs: Map<string, string>): number {
+  return people.length - stillGood(people, new Set(), pairs).size;
+}
+
+/** The drawings this person has a name in, in groups other people run: whoever runs one may need to mend it if they go. */
+export function drawsWith(db: DB, userId: string, season: number): { groupId: string; group: string; owner: string }[] {
+  return db
+    .prepare(
+      `SELECT g.id AS groupId, g.name AS "group", g.owner_id AS owner FROM groups g JOIN draws d ON d.group_id = g.id AND d.season = ?
+       JOIN draw_pairs p ON p.draw_id = d.id AND p.giver_id = ? JOIN group_members m ON m.group_id = g.id AND m.user_id = p.giver_id
+       WHERE g.owner_id != ?`,
+    )
+    .all(season, userId, userId) as { groupId: string; group: string; owner: string }[];
+}
+
+/** Whether a group's drawing has someone without a name. */
+export function needsMending(db: DB, groupId: string, season: number): boolean {
+  const draw = drawRow(db, groupId, season);
+  const out = outOf(db, groupId);
+  return !!draw && withoutName(membersOf(db, groupId).filter((id) => !out.has(id)), draw.pairs) > 0;
+}
+
 /**
- * Draws names in a group for this Christmas, or draws again. `rules` replaces the pairs who shouldn't
- * draw each other. Returns, for each person, whom they drew, for the emails.
+ * Draws names in a group for this Christmas. `mend` changes a drawing already made as little as possible;
+ * otherwise everyone gets a new name. `rules` replaces the pairs who shouldn't draw each other, and `out`
+ * the people not taking part (left as they were when it isn't sent). Returns, for the emails, everyone whose
+ * name is new and everyone who had a name and isn't taking part anymore.
  */
-export function runDraw(db: DB, userId: string, groupId: string, body: Record<string, unknown>, season: number, now: string) {
+export function runDraw(db: DB, userId: string, groupId: string, body: Record<string, unknown>, season: number, now: string, mend = false) {
   const g = ownedGroupRow(db, userId, groupId);
-  const people = membersOf(db, groupId);
-  if (people.length < 3) throw new HttpError(400, "Drawing names needs at least 3 people in the group.");
+  const members = membersOf(db, groupId);
+  const before = drawRow(db, groupId, season);
+  if (mend && !before) throw new HttpError(400, "Names haven't been drawn yet.");
+  const out = Array.isArray(body.out) ? new Set(body.out.map(String)) : outOf(db, groupId);
+  const people = members.filter((id) => !out.has(id));
+  if (people.length < 3) throw new HttpError(400, "Drawing names needs at least 3 people taking part.");
   const budget = text(body.budget, "What to spend", 60);
   const rulesIn = Array.isArray(body.rules) ? body.rules : [];
   const rules: [string, string][] = [];
   for (const r of rulesIn) {
     const [a, b] = Array.isArray(r) ? r.map(String) : [];
-    if (!a || !b || a === b || !people.includes(a) || !people.includes(b)) throw new HttpError(400, "Each pair should be two different people in the group.");
+    if (!a || !b || a === b || !members.includes(a) || !members.includes(b)) throw new HttpError(400, "Each pair should be two different people in the group.");
     rules.push(a < b ? [a, b] : [b, a]);
   }
-  const last = db
-    .prepare("SELECT p.giver_id, p.receiver_id FROM draw_pairs p JOIN draws d ON d.id = p.draw_id WHERE d.group_id = ? AND d.season = ?")
-    .all(groupId, season - 1) as { giver_id: string; receiver_id: string }[];
-  const pairs = drawNames(people, new Set(rules.map(([a, b]) => pairKey(a, b))), new Map(last.map((r) => [r.giver_id, r.receiver_id])));
+  const apart = new Set(rules.map(([a, b]) => pairKey(a, b)));
+  const last = drawRow(db, groupId, season - 1)?.pairs;
+  const pairs = mend ? mendNames(people, apart, before!.pairs, last) : drawNames(people, apart, last);
   if (!pairs) throw new HttpError(400, "There's no way to draw names with those pairs. Take one or two pairs off and try again.");
   return tx(db, () => {
     db.prepare("DELETE FROM draw_rules WHERE group_id = ?").run(groupId);
     for (const [a, b] of rules) db.prepare("INSERT OR IGNORE INTO draw_rules (group_id, a_id, b_id) VALUES (?, ?, ?)").run(groupId, a, b);
+    db.prepare("DELETE FROM draw_out WHERE group_id = ?").run(groupId);
+    for (const id of members) if (out.has(id)) db.prepare("INSERT INTO draw_out (group_id, user_id) VALUES (?, ?)").run(groupId, id);
     db.prepare("DELETE FROM draws WHERE group_id = ? AND season = ?").run(groupId, season);
     const id = newId();
     db.prepare("INSERT INTO draws (id, group_id, season, budget, created_at) VALUES (?, ?, ?, ?, ?)").run(id, groupId, season, budget, now);
     for (const [giver, receiver] of pairs) db.prepare("INSERT INTO draw_pairs (draw_id, giver_id, receiver_id) VALUES (?, ?, ?)").run(id, giver, receiver);
-    return { group: g, budget, pairs };
+    return {
+      group: g,
+      budget,
+      named: [...pairs].filter(([giver, receiver]) => !mend || before!.pairs.get(giver) !== receiver),
+      dropped: [...(before?.pairs ?? [])].filter(([giver]) => !pairs.has(giver)),
+      hadName: new Set(before?.pairs.keys()),
+    };
   });
 }
 
@@ -93,18 +201,24 @@ export function drawsOf(db: DB, userId: string, season: number): Draw[] {
   const out: Draw[] = [];
   for (const g of groups) {
     const mine = g.owner_id === userId;
-    const draw = db.prepare("SELECT id, budget FROM draws WHERE group_id = ? AND season = ?").get(g.id, season) as { id: string; budget: string } | undefined;
+    const draw = drawRow(db, g.id, season);
     if (!draw && !mine) continue;
-    const people = membersOf(db, g.id).map((id) => person(db, id));
-    const d: Draw = { group: { id: g.id, name: g.name }, mine, drawn: !!draw, budget: draw?.budget ?? "", people };
-    if (draw) {
-      // Only the asker's own row.
-      const row = db.prepare("SELECT receiver_id FROM draw_pairs WHERE draw_id = ? AND giver_id = ?").get(draw.id, userId) as { receiver_id: string } | undefined;
-      if (row) d.drew = { ...person(db, row.receiver_id), listId: giftableList(db, userId, row.receiver_id) };
+    const members = membersOf(db, g.id);
+    const sitting = outOf(db, g.id);
+    const taking = members.filter((id) => !sitting.has(id));
+    const d: Draw = { group: { id: g.id, name: g.name }, mine, runBy: person(db, g.owner_id), drawn: !!draw, budget: draw?.budget ?? "", people: taking.map((id) => person(db, id)) };
+    if (draw && taking.includes(userId)) {
+      // Only the asker's own name, and only while that person is still taking part.
+      const drew = draw.pairs.get(userId);
+      if (drew && taking.includes(drew)) d.drew = { ...person(db, drew), listId: giftableList(db, userId, drew) };
+      else d.noName = true;
     }
     if (mine) {
+      if (draw) d.missing = withoutName(taking, draw.pairs);
+      d.out = members.filter((id) => sitting.has(id));
       const rules = db.prepare("SELECT a_id, b_id FROM draw_rules WHERE group_id = ? ORDER BY rowid").all(g.id) as { a_id: string; b_id: string }[];
-      d.rules = rules.map((r): [Person, Person] => [person(db, r.a_id), person(db, r.b_id)]);
+      // A pair with someone who has left the group is no use, and drawing with it would be refused.
+      d.rules = rules.filter((r) => members.includes(r.a_id) && members.includes(r.b_id)).map((r): [Person, Person] => [person(db, r.a_id), person(db, r.b_id)]);
     }
     out.push(d);
   }

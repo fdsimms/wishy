@@ -381,14 +381,22 @@ export interface Draw {
   group: { id: string; name: string };
   /** You made the group, so you run the drawing. */
   mine: boolean;
+  /** Whoever made the group. */
+  runBy: Person;
   /** Names have been drawn this Christmas. */
   drawn: boolean;
   /** What to spend, in the drawer's own words ("About $50"). "" for nothing said. */
   budget: string;
   /** Who you're getting a gift for, and their newest list you can see (null if none). Absent before the drawing. */
   drew?: Person & { listId: string | null };
-  /** Everyone in the drawing: the group, its owner included. */
+  /** Names are drawn and you're taking part, but you have nobody: you joined since, or the person you drew isn't taking part anymore. */
+  noName?: true;
+  /** Everyone taking part: the group, its owner included, without anyone left out. */
   people: Person[];
+  /** For whoever runs it, once drawn: how many people taking part have nobody to buy for. As many have nobody buying for them. */
+  missing?: number;
+  /** For whoever runs it: the ids of people in the group who aren't taking part. */
+  out?: string[];
   /** For whoever runs it: pairs who shouldn't draw each other. */
   rules?: [Person, Person][];
 }
