@@ -20,18 +20,18 @@ export const SKILLS: SkillDef[] = [
       "Help the person choose, record and track gifts for other people. Use when they ask what to get someone, say they are getting or bought something, or ask what is left to buy.",
     body: `# Gift shopping
 
-The surprise rule comes first. Nobody sees who is getting what on their own list until its reveal date. The results already leave it out. Never guess or hint at it, and never use other tools to work it out.
+The surprise rule comes first. Nobody sees who is getting what on their own list until the day after the occasion each gift is for. The results already leave it out. Never guess or hint at it, and never use other tools to work it out.
 
 1. Call get_home for the person's lists and the lists shared with them, then get_shopping for what they are already getting, their budgets and who owes whom.
 2. To pick a gift for someone, call get_list for their list. Read what is still available, the prices, and the owner's sizes and likes (set_sizes_and_likes holds the "please don't get" line: respect it). list_people has the same for everyone you know.
 3. Put the options to the person as a short list with prices in dollars (results give cents). Let them choose.
 4. Record only what they say:
-   - an item from the list: get_gift, with occasion only for an item marked "either day";
+   - an item from the list: get_gift, with occasion when they say what it's for (get_list's occasions; left out, the next one). "date" with on picks the day the person finds out;
    - something not on the list: add_gift_not_on_list (how: online, store or made; only_me to keep it between them and anyone splitting it);
    - a gift for more than one person: also_list_ids, one list per person;
    - a gift split with other givers: with_user_ids from list_people.
 5. Move a gift along with update_gift: status getting or bought, its stage (ordered, arrived, wrapped), what they paid, and a tracking number. Never mark one bought or wrapped unless they said so.
-6. To keep an idea for themselves, save_idea_for_me. To share one with the other givers, suggest_idea (the owner never sees it before the reveal date). Turn a saved idea into a gift with get_saved_idea.
+6. To keep an idea for themselves, save_idea_for_me. To share one with the other givers, suggest_idea (the owner never sees it). Turn a saved idea into a gift with get_saved_idea.
 7. To tell the other givers something, add_comment. The list's owner never sees comments.
 8. When they say they are done buying for someone, ask first, then set_buying with done: true and mark_bought for the gifts that are not yet bought.
 
@@ -53,7 +53,7 @@ Never:
 4. To fill in a store link's name, price and picture, use fill_in_from_link. Some stores refuse; then ask them.
 5. To record sizes, likes and what not to get, use set_sizes_and_likes. Only the fields you pass change, and "" clears one. Everyone who can see their lists sees it.
 6. Before update_item or remove_item on an item someone is getting: check with the person first. Everyone getting it is emailed that it changed or came off the list. Say that, and wait for their yes.
-7. On their own list before its reveal date, the results show nothing about gifts. Don't suggest otherwise.
+7. On their own list, the results show nothing about gifts still to come. Don't suggest otherwise.
 
 Never remove or change an item the person didn't ask you to.
 `,

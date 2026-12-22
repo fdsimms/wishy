@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import type { HomeView } from "../../shared/types.ts";
+import { LIST_TITLE, type HomeView } from "../../shared/types.ts";
 import { ListAvailability } from "./ListAvailability.tsx";
 import { Avatar, Icon, money } from "./ui.tsx";
 
@@ -9,10 +9,10 @@ type Tile = HomeView["shared"][number];
  * A list you said you're done buying for: what's still available and your budget no longer ask you to
  * shop, so the tile says only that you're done, what you're getting them and what it came to.
  */
-function DoneBuying({ list, title }: { list: Tile; title: boolean }) {
+function DoneBuying({ list }: { list: Tile }) {
   return (
     <>
-      {title && <span className="sub">{list.title}</span>}
+      {list.title !== LIST_TITLE && <span className="sub">{list.title}</span>}
       <span className="sub doneline">
         <Icon name="check" size={14} /> Done buying
       </span>
@@ -31,7 +31,7 @@ export const doneLast = (lists: Tile[]) => [...lists].sort((a, b) => Number(a.do
  * (what you're getting, new comments) under its bar. A list you're done buying for is a quiet one
  * (DoneBuying) in place of the count, bar and budget.
  */
-export function ListTiles({ lists, showTitle, extra }: { lists: Tile[]; showTitle: boolean; extra?: (l: Tile) => ReactNode }) {
+export function ListTiles({ lists, extra }: { lists: Tile[]; extra?: (l: Tile) => ReactNode }) {
   return (
     <div className="tiles">
       {lists.map((l) => (
@@ -39,7 +39,7 @@ export function ListTiles({ lists, showTitle, extra }: { lists: Tile[]; showTitl
           <Avatar person={l.owner} size={40} />
           <span className="tilebody">
             <h3>{l.owner.name}</h3>
-            {l.done ? <DoneBuying list={l} title={showTitle} /> : <ListAvailability list={l} title={showTitle} />}
+            {l.done ? <DoneBuying list={l} /> : <ListAvailability list={l} />}
             {extra?.(l)}
           </span>
           <Icon name="chevron-right" className="chev" size={18} />

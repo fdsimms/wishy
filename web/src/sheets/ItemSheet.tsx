@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from "react";
-import { CATEGORIES, CATEGORY_MAX, categoryLabel, type Item, type LinkPreview, type ListView, type MaybeCategory, type Occasion, type Person, type Priority } from "../../../shared/types.ts";
+import { CATEGORIES, CATEGORY_MAX, categoryLabel, type Item, type LinkPreview, type ListView, type MaybeCategory, type Person, type Priority } from "../../../shared/types.ts";
 import { api, errorText } from "../api.ts";
 import { categoriesInUse } from "../viewing.ts";
 import { PictureField } from "./PictureField.tsx";
 import { PRIORITY_LABEL, PeoplePicker, PriceInput, Sheet, filledIn, dollars, parsePrice, useToast } from "../ui.tsx";
 
 /** Adds an item to the owner's list, or edits one. `forName`: whose list it is, when you look after it for them. */
-export function ItemSheet({ listId, listTitle, occasions, item, link: startLink, category: startCategory, people, partner, usedCategories, forName, onSaved, onClose }: { listId: string; listTitle: string; occasions: Occasion[]; item?: Item; link?: string; category?: string; people: Person[]; partner?: Person; usedCategories: MaybeCategory[]; forName?: string; onSaved: (v: ListView) => void; onClose: () => void }) {
+export function ItemSheet({ listId, item, link: startLink, category: startCategory, people, partner, usedCategories, forName, onSaved, onClose }: { listId: string; item?: Item; link?: string; category?: string; people: Person[]; partner?: Person; usedCategories: MaybeCategory[]; forName?: string; onSaved: (v: ListView) => void; onClose: () => void }) {
   const toast = useToast();
   const yourList = forName ? `${forName}'s list` : "your list";
   const addLabel = forName ? `Add to ${yourList}` : "Add to my list";
@@ -16,7 +16,6 @@ export function ItemSheet({ listId, listTitle, occasions, item, link: startLink,
   // "Something else": the owner types a category of their own. Their other own ones on this list are offered too.
   const [typing, setTyping] = useState(false);
   const ownCategories = categoriesInUse(typing ? usedCategories : [...usedCategories, category]).filter((c) => !CATEGORIES.some((p) => p.id === c));
-  const [occasion, setOccasion] = useState(item?.occasion ?? (occasions.length ? "any" : ""));
   const [priority, setPriority] = useState<Priority>(item?.priority ?? "like");
   const [qty, setQty] = useState(String(item?.qty ?? 1));
   const [openEnded, setOpenEnded] = useState(item?.openEnded ?? false);
@@ -31,10 +30,10 @@ export function ItemSheet({ listId, listTitle, occasions, item, link: startLink,
   const [image, setImage] = useState(item?.image ?? "");
   // A draft is still being worked out: only you see it, until you add it to your list.
   const [draft, setDraft] = useState(item?.draft ?? false);
-  // An item on a partner's list too. Who sees it, whether it's a draft and what it's for belong to the list it began on.
+  // An item on a partner's list too. Who sees it and whether it's a draft belong to the list it began on.
   const hosted = item?.shared?.hosted !== false;
   const [shareIt, setShareIt] = useState(!!item?.shared);
-  const canShareHere = hosted && !!partner && !occasions.length;
+  const canShareHere = hosted && !!partner;
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
   const [removing, setRemoving] = useState(false);
@@ -98,8 +97,6 @@ export function ItemSheet({ listId, listTitle, occasions, item, link: startLink,
       priceCents,
       priority,
       category,
-      // Only said when the list has other occasions, so an item's occasion is never changed by accident.
-      ...(occasions.length && hosted ? { occasion } : {}),
       qty: openEnded ? 1 : Number(qty) || 1,
       openEnded,
       exact,
@@ -154,21 +151,6 @@ export function ItemSheet({ listId, listTitle, occasions, item, link: startLink,
         <label htmlFor="item-title">What is it?</label>
         <input id="item-title" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. Wool hiking socks" />
       </div>
-      {occasions.length > 0 && (
-        <div className="field">
-          <label htmlFor="item-occasion">What is it for?</label>
-          <select id="item-occasion" value={occasion} onChange={(e) => setOccasion(e.target.value)}>
-            <option value="any">Either day. Whoever gives it chooses.</option>
-            <option value="">{listTitle}</option>
-            {occasions.map((o) => (
-              <option key={o.id} value={o.id}>
-                {o.name}
-              </option>
-            ))}
-          </select>
-          <span className="hint">You see who got you what on each date you set in Edit list. For "either day", you see each gift on the day its giver chose.</span>
-        </div>
-      )}
       <div className="field">
         <label htmlFor="item-category">What kind of thing is it? (optional)</label>
         <select

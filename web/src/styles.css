@@ -743,7 +743,7 @@ details.more > .field { margin-top: var(--s-2); }
 .pickrow:hover { background: var(--surface-2); }
 .pickrow.locked { cursor: default; }
 .pickrow .spacer { display: flex; flex-direction: column; }
-.pickrow input { flex: none; width: 22px; height: 22px; margin: 0; accent-color: var(--pine); }
+.pickrow input { flex: none; width: 22px; height: 22px; min-height: 0; padding: 0; margin: 0; accent-color: var(--pine); }
 details.more .picker { margin-top: var(--s-3); }
 .bulk-preview { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
 .bulk-preview li { display: flex; gap: var(--s-3); padding: var(--s-2) 0; border-top: 1px solid var(--line); }
@@ -930,7 +930,7 @@ details.more .picker { margin-top: var(--s-3); }
 
 /* On an owner's item: who it's kept for. */
 .occasion-edit { display: flex; flex-direction: column; gap: var(--s-2); padding: var(--s-3); border: 1px solid var(--line); border-radius: var(--r-sm); }
-.occasion-edit input { width: 100%; min-height: 48px; padding: var(--s-3); background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--r-sm); }
+.occasion-edit input:not([type="checkbox"]) { width: 100%; min-height: 48px; padding: var(--s-3); background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--r-sm); }
 .occasion-fields { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-3); }
 .settings-group { padding-top: var(--s-4); border-top: 1px solid var(--line); }
 .settings-more { display: flex; flex-direction: column; gap: var(--s-5); padding-top: var(--s-2); }

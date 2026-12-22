@@ -267,7 +267,7 @@ function SurprisePractice() {
     if (to === "grandma") setTried(true);
   };
   return (
-    <Practice ask={<>tap "What Grandma sees" to look at your list the way Grandma would.</>} said={<>Grandma can see that Uncle Joe is getting your slippers. You can't, until December 26.</>} tried={tried}>
+    <Practice ask={<>tap "What Grandma sees" to look at your list the way Grandma would.</>} said={<>Grandma can see that Uncle Joe is getting your slippers. You can't, until the day after the occasion.</>} tried={tried}>
       <div className="seg" role="group" aria-label="Whose view of your list">
         <button type="button" className={as === "you" ? "on" : ""} aria-pressed={as === "you"} onClick={() => pick("you")}>
           What you see
@@ -354,12 +354,11 @@ function ShoppingPractice() {
 const PRACTICE_GIFT: ShoppingGift = {
   claimId: "practice",
   listId: "practice",
-  season: 0,
   for: { id: "joe", name: "Uncle Joe" },
   title: "Big cookbook",
   category: "",
-  occasion: "",
-  occasionOn: null,
+  forName: "Christmas",
+  revealOn: null,
   priceCents: 2500,
   listPriceCents: 2500,
   paidCents: null,
@@ -412,7 +411,7 @@ const STEPS: Step[] = [
     title: "Welcome to Wishy",
     text: (
       <>
-        <p>Wishy keeps your family's Christmas lists in one place, so nobody buys the same gift twice.</p>
+        <p>Wishy keeps your family's wishlists in one place, so nobody buys the same gift twice.</p>
         <p>Try each part of this tour as you go. Nothing you do here is saved.</p>
       </>
     ),
@@ -421,7 +420,7 @@ const STEPS: Step[] = [
         <div className="tour-hero">
           <Logo size={40} />
           <span className="tour-brand">Wishy</span>
-          <span>Christmas lists for family and friends</span>
+          <span>Wishlists for birthdays, Christmas and more</span>
         </div>
       </Picture>
     ),
@@ -447,7 +446,7 @@ const STEPS: Step[] = [
   {
     title: "Your gifts stay a surprise",
     text: (
-      <p>You never see what anyone is getting you, on your list or in an email. On December 26, your list shows you who got you what.</p>
+      <p>You never see what anyone is getting you, on your list or in an email. After the occasion it's for, your list shows you who got you what.</p>
     ),
     pic: <SurprisePractice />,
   },

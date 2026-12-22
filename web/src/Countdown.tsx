@@ -1,36 +1,32 @@
 import { useRef } from "react";
 import type { HomeView } from "../../shared/types.ts";
+import { daysUntil, occasionTitle, weekdayDate } from "./occasionDates.ts";
 import { Icon, useSnow } from "./ui.tsx";
 import { useChristmasLook } from "./season.ts";
 
-/** Days until Christmas, in the phone's own time zone: 0 on Christmas Day, negative after it. */
-export function daysUntilChristmas(now = new Date()) {
-  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  return Math.round((new Date(now.getFullYear(), 11, 25).getTime() - today.getTime()) / 86400000);
-}
-
-/** Whether Home's countdown carries Your shopping: once a gift is picked, and only before Christmas. Home leaves its own Your shopping card out then. */
-export const countdownHasShopping = (shopping: HomeView["shopping"] | undefined) => !!shopping && shopping.gifts > 0 && daysUntilChristmas() > 0;
+/** Whether Home's countdown carries Your shopping: once a gift is picked and there's something to count down to. Home leaves its own Your shopping card out then. */
+export const countdownHasShopping = (home: HomeView | null | undefined) => !!home && home.shopping.gifts > 0 && home.upcoming.length > 0;
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 /**
- * Home's one festive moment: the days until Christmas, over falling snow. Once you've picked a gift it
- * also says how far along your shopping is and opens Your shopping, so the two questions December asks
- * (how long, how close) are answered in one place at the top of the screen instead of two cards.
+ * Home's one festive moment: the days until whatever comes next for you or the people whose lists you see,
+ * over falling snow while the Christmas look is on. Once you've picked a gift it also says how far along
+ * your shopping is and opens Your shopping, so how long and how close are answered in one place.
  */
-export function Countdown({ shopping, shoppingSummary }: { shopping: boolean; shoppingSummary?: HomeView["shopping"] }) {
+export function Countdown({ home }: { home: HomeView }) {
   const snow = useRef<HTMLCanvasElement>(null);
   useSnow(snow);
   const christmas = useChristmasLook();
-  const days = daysUntilChristmas();
+  const next = home.upcoming[0];
+  if (!next) return null;
+  const days = daysUntil(next.date);
+  const what = occasionTitle(next, next.person.name, next.mine);
   const [big, line, sub] =
     days > 0
-      ? [String(days), `${days === 1 ? "day" : "days"} until Christmas`, shopping ? null : "Time to make your list."]
-      : days === 0
-        ? [<Icon key="i" name="gift" size={44} />, "Merry Christmas!", "Enjoy the day."]
-        : [<Icon key="i" name="gift" size={44} />, "Hope you had a good Christmas.", "Open your list to see who got you what."];
-  const shop = countdownHasShopping(shoppingSummary) ? shoppingSummary! : null;
+      ? [String(days), `${days === 1 ? "day" : "days"} until ${what}`, weekdayDate(next.date)]
+      : [<Icon key="i" name="gift" size={44} />, next.key === "christmas" ? "Merry Christmas!" : `Today is ${what}!`, weekdayDate(next.date)];
+  const shop = countdownHasShopping(home) ? home.shopping : null;
   const got = shop ? shop.gifts - shop.notBought : 0;
   return (
     <div className="countdown">

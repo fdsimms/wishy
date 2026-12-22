@@ -47,7 +47,7 @@ export function Connect({ query }: { query: Record<string, string> }) {
           <ul className="plainlist">
             <li>It can see your lists, the lists shared with you and your shopping.</li>
             <li>It can add to your list, change it, and mark gifts for you.</li>
-            <li>It still can't see what anyone is getting you before your reveal date.</li>
+            <li>It still can't see what anyone is getting you before the occasion it's for.</li>
           </ul>
           <p className="hint">
             You'll go back to {asking.host}. To disconnect it later, tap your name, then Advanced.

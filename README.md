@@ -1,8 +1,8 @@
 # Wishy
 
-Christmas wishlists for family and friends, at [frankiesimms.com/wishy](https://frankiesimms.com/wishy/).
+Wishlists for birthdays, Christmas and other occasions, for family and friends, at [frankiesimms.com/wishy](https://frankiesimms.com/wishy/).
 
-- Make a list, with links, prices, notes and how much you want each thing. Paste a link and tap
+- Keep one wishlist all year, with links, prices, notes and how much you want each thing. Paste a link and tap
   "Fill in" to take the name and price from the store's page (the Wishy server reads the page, so
   the store sees the server, not you; some stores, Amazon especially, refuse and you type it).
 - Add your own picture to an item ("Add a picture" in the item's sheet), from your photos or the camera. The
@@ -21,49 +21,45 @@ Christmas wishlists for family and friends, at [frankiesimms.com/wishy](https://
   on the list, not in the "x of y still available" counts, and trying to take it says what it says
   for an item that's been removed. Only you see who it's for. If you narrow an item someone had
   already said they're getting, they're emailed that it came off the list for them, and your screen
-  doesn't change, so it can't tell you they had. It stays kept for the same people on next year's list.
+  doesn't change, so it can't tell you they had.
 - Keep an idea as a draft while you're still deciding ("I'm still deciding" on an item, like a water
   bottle you want to research first). Only you see drafts: they're in their own "Drafts" section,
   not on the list for anyone else, not in the counts, and nobody can take one. "Add to my list" puts
   one on the list. Turning something already on your list back into a draft takes it off for whoever
   was getting it, who's emailed like for any removed item.
-- Hold gifts for more than one occasion on a single list, like Christmas and a birthday close to it
-  (Edit list, "Other occasions"). Each occasion has its own reveal date, and each item is marked for
-  one of them ("What is it for?"). Everyone else sees which occasion an item is for and can narrow the
-  list to one. The owner sees who got what for an occasion from its date, and for everything else from
-  the list's date. Gifts that weren't on the list and ideas follow the list's date. Next year's list
-  keeps the occasions, a year later.
-  An item can also be marked "Either day": whoever gives it picks the occasion when they take it (and
-  can change it later), and the owner sees that gift from the date of the day they picked.
+- Say the dates gifts are for (Edit list): your birthday (month and day, no year), Christmas (on unless you turn it
+  off) and others you add, once or every year (a wedding, a housewarming). Whoever takes a gift says what it's for
+  ("What's it for?"), or "Just because" and picks the day you see it, within a year. You see who got you what the day
+  after that occasion, and a wish you've had all of leaves your list for everyone. The date is kept on the gift when
+  it's taken, so changing your dates later never uncovers one. (`server/src/occasions.ts`,
+  `web/src/sheets/ForSheet.tsx`, `server/test/occasions.test.ts`.)
 - Add things one at a time, or tap "Add several" and paste a pile, one per line (`Wool socks $30`;
   a pasted link becomes the item's link). Prices are dollars only: the box takes digits and a
   decimal point, nothing else.
 - Make a list for someone who won't use Wishy themselves, like a young child or a grandparent ("Lists you
   look after" on the home screen, "Add someone"). You add to it and share it, and, unlike an owner, you see
   what's been bought for them, like everyone you share it with. They never get a sign-in email. Others can look
-  after it too (Edit list, "Who looks after"), it rolls over each Christmas like anyone's, and "Take them off
+  after it too (Edit list, "Who looks after"), and "Take them off
   Wishy" deletes it.
   Use it to plan gifts for someone who hasn't joined yet (what you're buying, ideas, comments); none of that
   reaches them. "Invite them to Wishy" (Edit list) emails them an offer, and nothing changes until they accept it
-  while signed in with that address. Then the list is theirs: for a Christmas they already have a list for, it's
-  folded into it. The people who looked after it stay on it as people it's shared with, so they keep their gifts
-  and comments but stop seeing what's been bought for the new owner until the reveal date, and ideas saved
+  while signed in with that address. Then the list is theirs, folded into the one they already have. The people who looked after it stay on it as people it's shared with, so they keep their gifts
+  and comments but stop seeing what's been bought for the new owner until each gift's occasion has passed, and ideas saved
   for them stay private to whoever saved them. (`acceptKept` in `server/src/actions.ts`, `server/test/takeover.test.ts`.) If the only person looking after it deletes their account, it goes too.
 - Give one gift to several people, like Mom and Dad, or the whole family. In "A gift not on the list", "Is it for
-  anyone else too?" picks the others (from the lists you can see for the same Christmas; "Pick everyone" picks them
+  anyone else too?" picks the others (from the lists you can see; "Pick everyone" picks them
   all). It shows on each of their lists, under each of them in Your shopping (counted once in the total, and split
-  evenly in each person's), and each of them sees it from their own reveal date. Any one of them can tick it off in
-  their thank-you notes. (`claim_also`, `addOffList` in `server/src/actions.ts`, `server/test/together.test.ts`.)
+  evenly in each person's), and each of them sees it after the occasion. Any one of them can check it off as
+  thanked. (`claim_also`, `addOffList` in `server/src/actions.ts`, `server/test/together.test.ts`.)
 - Keep a gift not on the list to yourself. "Who can see it?" in "A gift not on the list", or in its Details, picks
   "Everyone but" the people it's for, or "Only me": then nobody else giving to them sees it, not even whoever looks
-  after the list, and nobody can join it. The people it's for still see it from their reveal date. Anyone splitting it
+  after the list, and nobody can join it. The people it's for still see it after the occasion. Anyone splitting it
   sees it too. (`privateHiddenFrom` in `server/src/views.ts`, `server/test/visibility.test.ts`.)
 - Put an item on two lists with a partner. One of you asks someone you share lists with (Home, "Partner") and the other
   says yes. Then "Also put this on their list" in Edit item shows it on both lists, in a place of its own on each. It's
-  one item: whoever takes it, it's taken on both, and either of you can change it. Who sees it, drafts and other
-  occasions belong to the list it began on, so a shared item can't be a draft, kept for only some people or for another
-  occasion, and a list with other occasions can't share items. Taking it off your list leaves it on theirs, with its
-  gifts; removing the partner puts each item back on the list it began on. Next year's list brings shared items onto both lists again, once both lists for the new Christmas exist; whoever watches the second list is emailed when an item goes onto it. (`shareWithPartner`, `handOver` in
+  one item: whoever takes it, it's taken on both, and either of you can change it. Who sees it and drafts
+  belong to the list it began on, so a shared item can't be a draft or kept for only some people. Taking it off your list leaves it on theirs, with its
+  gifts; removing the partner puts each item back on the list it began on. Whoever watches the second list is emailed when an item goes onto it. (`shareWithPartner`, `handOver` in
   `server/src/actions.ts`, `server/test/together.test.ts`.)
 - Say your sizes (shirt, pants, shoes and so on), what you like and what not to get ("Your sizes and likes" on your list). Everyone who can
   see one of your lists sees it at the top of the list and on their "Your shopping". Whoever looks after
@@ -85,23 +81,25 @@ Christmas wishlists for family and friends, at [frankiesimms.com/wishy](https://
   everyone giving to them. Both kinds are together under "Ideas" on their list.
 - Gifters can leave comments on a list to plan together ("Should we all split the bike?"). The
   home screen shows how many are new.
-- Secret Santa: draw names in a group you made ("Secret Santa" on Home, or in Groups). Everyone gets one other person to buy for, with an
-  optional amount to spend, pairs who shouldn't draw each other (a couple), and anyone in the group left out of it. Each person is emailed whose
-  name they drew and sees it on their home screen. Nobody sees anyone else's, not even whoever ran it. Nobody
-  draws the same person as last year if it can be helped. It can be drawn again or called off. When someone joins the
-  group, leaves it or is left out after the draw, Home tells whoever runs it (and an email does, when someone leaves by
-  themselves), and "Fix the names" gives as few people as possible a new name and emails only them.
+- Draw names, like Secret Santa: in a group you made ("Draw names" on Home, or in Groups), for Christmas or another
+  occasion with its date. Everyone gets one other person to buy for, with an optional amount to spend, pairs who
+  shouldn't draw each other (a couple), and anyone in the group left out of it. Each person is emailed whose name they
+  drew and sees it on their home screen. Nobody sees anyone else's, not even whoever ran it. Nobody draws the same
+  person as last time if it can be helped. It can be drawn again or called off. When someone joins the group, leaves it
+  or is left out after the draw, Home tells whoever runs it (and an email does, when someone leaves by themselves), and
+  "Fix the names" gives as few people as possible a new name and emails only them.
   (`server/src/draws.ts`, `server/test/draws.test.ts`.)
-- See who you still need to shop for: once you've picked a first gift and before Christmas, Home lists the
-  people for this Christmas who have wishes still available and nobody you've picked a gift for ("Still to shop for",
-  `web/src/StillToShop.tsx`). Saying you're done buying for someone takes them off it.
+- Home counts down to whatever comes next, yours or for someone whose list you see, and "Coming up" lists their
+  birthdays and occasions with whether you've picked a gift (`web/src/ComingUp.tsx`). In the six weeks before
+  Christmas, once you've picked a first gift, "Still to shop for" lists the people who have wishes still available and
+  nobody you've picked a gift for (`web/src/StillToShop.tsx`). Saying you're done buying for someone takes them off it.
 - Check a wish's price before buying: on someone else's list, a wish with a link has "Check price now". The server reads
   the store's page again and says today's price next to the one on the list, and whether the store says it's in or out
   of stock. It changes nothing on the list, and it needs no new setup (`POST /api/items/:id/check`,
   `web/src/PriceCheckButton.tsx`, `server/test/pricecheck.test.ts`). Some stores refuse, and it then says to open the link.
 - Hear when a gift costs less. Once a day the server reads the store page of each wish someone said they're getting and
   hasn't bought, and emails them (and notifies, if that's on) when it's at least 5% and $1 below the price on the list or
-  the last drop they were told about. Only the people getting it are told, only until the list's reveal date, between 9 AM
+  the last drop they were told about. Only the people getting it are told, only until the gift's occasion, between 9 AM
   and 9 PM, and not for anyone who turned reminder emails off. At most 25 pages a sweep, so a busy day is spread over the
   hourly sweeps. Stores that refuse (Amazon) are tried again the next day. (`server/src/prices.ts`, `server/test/prices.test.ts`.)
 - Open Wishy with no signal, like in a store: a service worker (`web/public/sw.js`) keeps the app's own files, and the
@@ -133,22 +131,22 @@ Christmas wishlists for family and friends, at [frankiesimms.com/wishy](https://
   minutes, `index.ts`). No emails while you're done buying; turning "done" off starts them again from
   that moment. The owner never learns who is watching.
 - Give each item a category (Book, Clothing, Toy or game and so on, or your own, like "Records") when you add
-  or edit it. It's optional, and it comes along to next year's list. Lists, Your shopping and the home screen can then be sorted and narrowed
+  or edit it. It's optional. Lists, Your shopping and the home screen can then be sorted and narrowed
   down: a list by most wanted, price, name or category (gifters can also show just what's still available or
   what they're getting), Your shopping by how far along each gift is, category or person, and the lists shared
   with you by name, what's still available or new comments. A list can also be grouped by category, with a
   heading over each group; a long one (10 or more wishes, in 3 or more categories) starts that way
   (`groupsByDefault` in `web/src/viewing.ts`). This only changes what that person sees.
 - You can arrange your list so what you want most is at the top: drag the handle, or use the arrows.
-- **You never see any of that on your own list** until its reveal date (December 26 by default).
-  Everyone you shared with does.
-- Your shopping is for this Christmas only. Gifts you gave in earlier years move to "Gifts you gave before"
-  at the bottom, by person, so you don't give the same thing twice.
-- After the reveal date, your list has "Thank-you notes": every gift you were given, on the list or not, by
-  who gave it, with a box to tick once you've said thank you. Only you see it.
+- **You never see any of that on your own list** until after the occasion each gift is for. Everyone you shared
+  with does.
+- Then it's under "Gifts you got" on your list: a box to open for each new one, then every gift by who gave it, with a
+  box to check once you've said thank you. Only you see it.
+- Gifts you've given move to "Gifts you gave before" on Your shopping once their day has passed, by person, so you
+  don't give the same thing twice.
 - Your shopping: everything you're getting for everyone, what it all comes to, your share of each price, whether each
   gift is ordered, arrived or wrapped, and a budget per person that only you see.
-- Get around with the tab bar: Home, My list (your own list for this Christmas; Home when you have several) and
+- Get around with the tab bar: Home, My list (your own list; Home when you have several) and
   Shopping. It's at the bottom of a phone's screen and in the top bar on a wider one (`web/src/TabBar.tsx`).
 - Add a store's link from another app. On Android, Wishy is in the Share menu once it's on the home screen. An iPhone
   doesn't offer that to web apps, so your list has "Add a copied link": copy the link (Share, then Copy), open Wishy,
@@ -157,14 +155,8 @@ Christmas wishlists for family and friends, at [frankiesimms.com/wishy](https://
   in"), and the gift's total is what you all said. Everyone's share is an equal part of that, so "Settling up" on Your
   shopping says who owes whom ("Sam owes you $15"), and either of you taps "Mark as paid back". Only the people
   splitting a gift see any of it. (`server/src/settle.ts`, `server/test/settle.test.ts`.)
-- Everyone has a list for the current Christmas without making one: a blank "Christmas 2026" that
-  reveals on December 26 appears the first time they open the app. On December 26 it rolls over to
-  "Christmas 2027" by itself, with the same people and whatever nobody got them, even for people who
-  haven't opened the app (the server checks every hour). The old list stays, revealed. Nobody is
-  emailed about any of it.
-- "Start next year's list" (Edit list) does the same by hand. After the reveal date it copies the
-  people and whatever nobody got you; before it, it copies everything, so it can't tell what was
-  bought. If next year's list already exists, it opens that one.
+- Everyone has a list without making one: a blank "Wishlist" appears the first time they open the app. Nobody is
+  emailed about it.
 - Delete a list from Edit list. Anyone who had marked gifts on it gets an email listing them.
 - Delete your account from the menu on your name. Your lists go (with the same email to anyone who'd
   marked gifts on them), you come off everyone else's lists and groups, gifts only you were getting
@@ -194,15 +186,15 @@ Christmas wishlists for family and friends, at [frankiesimms.com/wishy](https://
   removing an item someone is getting emails them, as it does in the app. "Advanced" lists what's connected,
   with "Disconnect". (`server/src/mcp.ts` holds the tools, `server/src/oauth.ts` the sign-in,
   `server/test/mcp.test.ts` the tests.)
-- Reveal dates start at midnight New York time (`APP_TZ` in `fly.toml`).
+- Days start at midnight New York time (`APP_TZ` in `fly.toml`).
 
-Reminder emails go out in November and December: to someone whose shared list for this Christmas is
-still empty (at most twice), to gifters once a week with what's new on lists shared with them, and on
-December 15 to anyone with gifts they haven't marked as bought. The price-drop emails above follow the same switch. None ever says anything about someone's own
-gifts, and the weekly one leaves out lists you get "Email me about new things" emails for or are done buying
-for. Each has a link that turns them off without signing in, and the menu on your name turns them off or
-back on. The server checks every hour (`server/src/reminders.ts`). `fly.toml` keeps one machine
-running for that, since a suspended one runs no timers; the Wake workflow is only a backup.
+Reminder emails follow each person's dates: to someone whose shared list is still empty in the six weeks before their
+next occasion (at most twice), to gifters once a week with what's new on lists of people with something coming up, and
+11 days before a gift's day to anyone who hasn't marked it as bought. The price-drop emails above follow the same
+switch. None ever says anything about someone's own gifts, and the weekly one leaves out lists you get "Email me about
+new things" emails for or are done buying for. Each has a link that turns them off without signing in, and the menu on
+your name turns them off or back on. The server checks every hour (`server/src/reminders.ts`). `fly.toml` keeps one
+machine running for that, since a suspended one runs no timers; the Wake workflow is only a backup.
 
 Signing in is by email: a link, or a 6-digit code from the same email for when it's opened on
 another device. It's invite-only. Only the addresses in `ADMIN_EMAILS`, and people someone has
@@ -282,5 +274,5 @@ with `fly deploy --ha=false` by hand.
 **5.** Open [frankiesimms.com/wishy](https://frankiesimms.com/wishy/) and sign in with the address
 in `ADMIN_EMAILS`.
 
-Settings are in `fly.toml` (`[env]`): `WEB_URL`, `API_URL` (this server's own address, which the Claude connector names itself with), `APP_TZ` (the time zone a reveal date starts in),
+Settings are in `fly.toml` (`[env]`): `WEB_URL`, `API_URL` (this server's own address, which the Claude connector names itself with), `APP_TZ` (the time zone a day starts in),
 `MAIL_FROM`. Secrets: `ADMIN_EMAILS` (comma-separated), `RESEND_API_KEY`.

@@ -1,4 +1,4 @@
-import { CATEGORIES, categoryLabel, type Item, type MaybeCategory, type Occasion } from "../../shared/types.ts";
+import { CATEGORIES, categoryLabel, type Item, type MaybeCategory } from "../../shared/types.ts";
 
 // How a list is shown: sorted and narrowed down. None of this changes the list itself; the owner's order is
 // still the order everyone gets by default.
@@ -69,12 +69,3 @@ export function groupByCategory<T extends { it: Item }>(rows: T[]): { key: strin
   }));
   return groups.filter((g) => g.rows.length > 0);
 }
-
-/** The occasions a list's gifts are for, to choose between: the list's own ("" ) and each other one. Empty when there's only the list's own. */
-export function occasionOptions(listTitle: string, occasions: Occasion[]): { value: string; label: string }[] {
-  if (!occasions.length) return [];
-  return [{ value: "", label: "All occasions" }, { value: "own", label: listTitle }, ...occasions.map((o) => ({ value: o.id, label: o.name }))];
-}
-
-/** Does an item for this occasion pass the chosen filter? "" is every occasion and "own" is the list's own. An item left for the giver to place ("any") is for each of them. */
-export const inOccasion = (occasion: string, chosen: string) => !chosen || occasion === "any" || (chosen === "own" ? occasion === "" : occasion === chosen);

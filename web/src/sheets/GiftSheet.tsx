@@ -3,6 +3,7 @@ import { stageFor, type How, type ShoppingGift } from "../../../shared/types.ts"
 import { recipientsOf } from "../../../shared/shares.ts";
 import type { GiftRun } from "../GiftRow.tsx";
 import { SeenBySelect } from "./GiftSheets.tsx";
+import { ForField, pickBody, pickOf, pickProblem, useOccasions, type ForPick } from "./ForSheet.tsx";
 import { TaxHelper } from "../TaxHelper.tsx";
 import { GiftProgress, HOW_OPTIONS, Icon, PriceInput, Sheet, dollars, filledIn, joinNames, money, parsePrice, stepBody, stepOf, trackingUrl, useMe, type GiftStep } from "../ui.tsx";
 
@@ -24,6 +25,9 @@ export function GiftSheet({ gift: g, run, onClose }: { gift: ShoppingGift; run: 
   const [price, setPrice] = useState(dollars(g.listPriceCents));
   const [note, setNote] = useState(g.note);
   const [onlyMe, setOnlyMe] = useState(g.private);
+  // What it's for only changes while its person can't see it yet, which is every gift still to give.
+  const { choices } = useOccasions(g.listId);
+  const [changedPick, setPick] = useState<ForPick | null>(null);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
   const splitting = g.with.length > 0;
@@ -35,9 +39,11 @@ export function GiftSheet({ gift: g, run, onClose }: { gift: ShoppingGift; run: 
     const paidCents = parsePrice(paid);
     const priceCents = parsePrice(price);
     if (paidCents === undefined || (g.offList && priceCents === undefined)) return setError("That doesn't look like a price. Try 30 or 29.99.");
+    if (changedPick && pickProblem(changedPick)) return setError(pickProblem(changedPick));
     setSaving(true);
     setError("");
     const body = {
+      ...(changedPick ? pickBody(changedPick) : {}),
       how,
       ...stepBody(step),
       // What was paid and tracking only mean something once it's bought (and tracking, ordered online); the server clears them otherwise.
@@ -82,6 +88,7 @@ export function GiftSheet({ gift: g, run, onClose }: { gift: ShoppingGift; run: 
           <SeenBySelect id="gift-seen" recipients={recipientsOf(g)} splitting={splitting} onlyMe={onlyMe} onChange={setOnlyMe} />
         </>
       )}
+      {choices && <ForField id={`gift-for-${g.claimId}`} name={g.for.name} choices={choices} pick={changedPick ?? pickOf(choices, g)} onChange={setPick} />}
       <div className="field">
         <label htmlFor="gift-how">How are you getting it?</label>
         <select

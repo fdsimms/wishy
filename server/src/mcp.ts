@@ -26,7 +26,6 @@ import { ABOUT_FIELDS, type ListView } from "../../shared/types.ts";
 export interface McpDeps {
   db: DB;
   today: () => string;
-  ymdOf: (d: Date) => string;
   /** A list as this person sees it, or a 404 when they can't. */
   viewOf: (listId: string, userId: string) => ListView;
   /** Emails whoever is getting an item that was just changed or removed, as the app's routes do. */
@@ -34,10 +33,11 @@ export interface McpDeps {
   afterItemRemoved: (r: ReturnType<typeof act.removeItem>) => void;
 }
 
-export const INSTRUCTIONS = `Wishy is a Christmas wishlist app for one family and their friends. You act as the signed-in person: you see and change exactly what they can in the app.
+export const INSTRUCTIONS = `Wishy is a wishlist app for one family and their friends: birthdays, Christmas and other occasions. You act as the signed-in person: you see and change exactly what they can in the app.
 
 - Start with get_home: their own lists, the lists shared with them (with ids), and what they're getting people.
-- The surprise rule: nobody sees who is getting what on their own list until its reveal date. The results already leave it out, so never guess or hint at it, and don't use other tools to work it out.
+- Everyone keeps one list all year. get_list's occasions are the days coming up for its person (keys "birthday", "christmas" or an id).
+- The surprise rule: nobody sees who is getting what on their own list until the day after the occasion each gift is for. Then it shows under received ("Gifts you got"). The results already leave it out before that, so never guess or hint at it, and don't use other tools to work it out.
 - Prices in results are in cents (priceCents, paidCents). Tools that take a price take dollars (29.99).
 - Everything you change, other people see right away. Changing or removing an item someone has said they're getting emails them, so check with the person before you do that.
 - A "wish" is something on a list (the tools call it an item). A "gift" is a claim: someone saying they're getting a wish (or something not on the list). Its id is a claim id, from get_list (items[].claims, offList) or get_shopping (claimId).
@@ -66,10 +66,14 @@ const jointInput = {
   with_user_ids: z.array(z.string()).optional().describe("Other people giving this gift with you"),
   only_me: z.boolean().optional().describe("true to keep it to you (and anyone splitting it): nobody else giving to these people sees it"),
 };
+const occasionInput = {
+  occasion: z.string().optional().describe('What the gift is for: a key from the list\'s occasions ("birthday", "christmas" or an id), or "date" with on. Left out, the next one coming up'),
+  on: z.string().optional().describe('With occasion "date": the day they find out who got it, as YYYY-MM-DD, within a year'),
+};
 const PRICE = z.number().min(0).describe("Price in dollars, e.g. 29.99");
 
 export function mcpServer(deps: McpDeps, userId: string): McpServer {
-  const { db, today, ymdOf, viewOf } = deps;
+  const { db, today, viewOf } = deps;
   const server = new McpServer({ name: "wishy", version: "1.0.0" }, { instructions: INSTRUCTIONS });
   const read = { readOnlyHint: true, openWorldHint: false };
   const write = { readOnlyHint: false, destructiveHint: false, openWorldHint: false };
@@ -90,9 +94,9 @@ export function mcpServer(deps: McpDeps, userId: string): McpServer {
     { title: "Home", description: "Who you are, your own lists, the lists shared with you (with how much is still available), a count of your shopping, and any partner. Start here for list ids.", annotations: read },
     () =>
       run(() => {
-        act.ensureSeasonList(db, userId, today(), ymdOf);
+        act.ensureList(db, userId);
         const me = db.prepare("SELECT id, email, COALESCE(name, suggested_name, email) AS name FROM users WHERE id = ?").get(userId);
-        return json({ me, today: today(), ...homeView(db, userId, today(), ymdOf) });
+        return json({ me, today: today(), ...homeView(db, userId, today()) });
       }),
   );
 
@@ -101,7 +105,7 @@ export function mcpServer(deps: McpDeps, userId: string): McpServer {
     {
       title: "Read a list",
       description:
-        "One list as you see it in the app: its items (with ids, prices in cents, links, and who's getting each, where you may see that), gifts not on the list, ideas, comments between gifters, and the owner's sizes and likes. On your own list before its reveal date there is nothing about gifts.",
+        "One list as you see it in the app: its items (with ids, prices in cents, links, and who's getting each, where you may see that), gifts not on the list, ideas, comments between gifters, the owner's occasions, and their sizes and likes. On your own list there is nothing about gifts still to come; the ones you've had are under received.",
       inputSchema: { list_id: z.string() },
       annotations: read,
     },
@@ -112,13 +116,13 @@ export function mcpServer(deps: McpDeps, userId: string): McpServer {
     "get_shopping",
     {
       title: "Your shopping",
-      description: "Every gift you're getting this Christmas (claimId, who it's for, status, how you're getting it and its stage, your share of the price), gifts you gave in earlier years, your budgets per person, the ideas you're keeping just for yourself, and who owes whom for gifts you split (owed: cents > 0 they owe you, < 0 you owe them). doneFor: the ids of people whose list for this Christmas you said you're done buying for.",
+      description: "Every gift you're getting and haven't given yet (claimId, who it's for, what it's for, status, how you're getting it and its stage, your share of the price), gifts you gave before, your budgets per person, the ideas you're keeping just for yourself, and who owes whom for gifts you split (owed: cents > 0 they owe you, < 0 you owe them). doneFor: the ids of people you said you're done buying for, until their next occasion.",
       annotations: read,
     },
     () =>
       run(() => {
-        const all = shoppingView(db, userId, ymdOf);
-        return json({ gifts: all.filter((g) => isCurrentGift(g, today())), past: all.filter((g) => !isCurrentGift(g, today())), budgets: budgetsOf(db, userId), saved: savedIdeasOf(db, userId), owed: owedOf(db, userId), doneFor: doneBuyingFor(db, userId, today(), ymdOf) });
+        const all = shoppingView(db, userId);
+        return json({ gifts: all.filter((g) => isCurrentGift(g, today())), past: all.filter((g) => !isCurrentGift(g, today())), budgets: budgetsOf(db, userId), saved: savedIdeasOf(db, userId), owed: owedOf(db, userId), doneFor: doneBuyingFor(db, userId, today()) });
       }),
   );
 
@@ -170,7 +174,7 @@ export function mcpServer(deps: McpDeps, userId: string): McpServer {
           [...items].reverse().map((it, n) => {
             const i = items.length - 1 - n;
             try {
-              return act.addItem(db, userId, list_id, { ...it, price: undefined, priceCents: dollars(it.price), links: it.links?.map((url) => ({ url })) }, ymdOf);
+              return act.addItem(db, userId, list_id, { ...it, price: undefined, priceCents: dollars(it.price), links: it.links?.map((url) => ({ url })) });
             } catch (e) {
               if (e instanceof HttpError && items.length > 1) throw new HttpError(e.status, `Item ${i + 1}: ${e.message}`);
               throw e;
@@ -218,7 +222,7 @@ export function mcpServer(deps: McpDeps, userId: string): McpServer {
           emoji: item.emoji,
           draft: patch.draft,
         };
-        deps.afterItemChange(act.updateItem(db, userId, item_id, body, today(), ymdOf));
+        deps.afterItemChange(act.updateItem(db, userId, item_id, body, today()));
         return ok("Saved.");
       }),
   );
@@ -262,11 +266,11 @@ export function mcpServer(deps: McpDeps, userId: string): McpServer {
     {
       title: "I'll get this",
       description:
-        "Marks an item on someone else's list as one you're getting. For an item marked \"either day\", pass occasion: \"\" for the list's own day or an occasion id from get_list. Returns the gift's claim id.",
-      inputSchema: { item_id: z.string(), occasion: z.string().optional() },
+        "Marks an item on someone else's list as one you're getting. They find out who got it the day after the occasion it's for. Returns the gift's claim id.",
+      inputSchema: { item_id: z.string(), ...occasionInput },
       annotations: write,
     },
-    ({ item_id, occasion }) => run(() => ok("Marked as yours to get.", { claimId: act.claimItem(db, userId, item_id, { occasion }, today()) })),
+    ({ item_id, occasion, on }) => run(() => ok("Marked as yours to get.", { claimId: act.claimItem(db, userId, item_id, { occasion, on }, today()) })),
   );
 
   server.registerTool(
@@ -274,7 +278,7 @@ export function mcpServer(deps: McpDeps, userId: string): McpServer {
     {
       title: "Update a gift",
       description:
-        'Updates a gift you\'re giving: status "getting" or "bought"; how you\'re getting it ("online", "store" or "made", for something you\'re making yourself); once bought, its stage, what you paid in total (dollars) and, for a gift ordered online, a tracking number or link. Each way has its own stages: online "ordered", "arrived", "wrapped"; store "bought", "wrapped"; made "making", "made", "wrapped". Changing how moves the gift to the matching stage of the new way, and drops its tracking number unless it\'s online. For a gift not on the list, only_me true keeps it to you and anyone splitting it (nobody else giving sees it), false shows it to the others again.',
+        'Updates a gift you\'re giving: status "getting" or "bought"; how you\'re getting it ("online", "store" or "made", for something you\'re making yourself); once bought, its stage, what you paid in total (dollars) and, for a gift ordered online, a tracking number or link. Each way has its own stages: online "ordered", "arrived", "wrapped"; store "bought", "wrapped"; made "making", "made", "wrapped". Changing how moves the gift to the matching stage of the new way, and drops its tracking number unless it\'s online. For a gift not on the list, only_me true keeps it to you and anyone splitting it (nobody else giving sees it), false shows it to the others again. occasion changes what it\'s for, until that day has passed.',
       inputSchema: {
         claim_id: z.string(),
         status: z.enum(["getting", "bought"]).optional(),
@@ -283,12 +287,13 @@ export function mcpServer(deps: McpDeps, userId: string): McpServer {
         paid: PRICE.nullable().optional(),
         tracking: z.string().optional(),
         only_me: z.boolean().optional(),
+        ...occasionInput,
       },
       annotations: write,
     },
     ({ claim_id, paid, only_me, ...rest }) =>
       run(() => {
-        act.updateClaim(db, userId, claim_id, { ...rest, paidCents: dollars(paid), private: only_me });
+        act.updateClaim(db, userId, claim_id, { ...rest, paidCents: dollars(paid), private: only_me }, today());
         return ok("Saved.");
       }),
   );
@@ -312,19 +317,19 @@ export function mcpServer(deps: McpDeps, userId: string): McpServer {
     "add_gift_not_on_list",
     {
       title: "A gift not on the list",
-      description: `Records a gift for someone that isn't on their list. The other people giving to them see it (unless only_me); they don't, until the reveal date. ${JOINT}`,
-      inputSchema: { list_id: z.string(), title: z.string(), price: PRICE.optional(), note: z.string().optional(), bought: z.boolean().optional().describe("true if already bought or started (the default), false if you're still getting it"), how: z.enum(["online", "store", "made"]).optional().describe('How you\'re getting it: "online" (the default), "store", or "made" for something you\'re making yourself'), ...jointInput },
+      description: `Records a gift for someone that isn't on their list. The other people giving to them see it (unless only_me); they don't, until after the occasion it's for. ${JOINT}`,
+      inputSchema: { list_id: z.string(), title: z.string(), price: PRICE.optional(), note: z.string().optional(), bought: z.boolean().optional().describe("true if already bought or started (the default), false if you're still getting it"), how: z.enum(["online", "store", "made"]).optional().describe('How you\'re getting it: "online" (the default), "store", or "made" for something you\'re making yourself'), ...jointInput, ...occasionInput },
       annotations: write,
     },
-    ({ list_id, title, price, note, bought, how, also_list_ids, with_user_ids, only_me }) =>
-      run(() => ok("Added.", { claimId: act.addOffList(db, userId, list_id, { title, note, priceCents: dollars(price), how, alsoListIds: also_list_ids, withUserIds: with_user_ids, private: only_me }, bought === false ? "getting" : "bought") })),
+    ({ list_id, title, price, note, bought, how, also_list_ids, with_user_ids, only_me, occasion, on }) =>
+      run(() => ok("Added.", { claimId: act.addOffList(db, userId, list_id, { title, note, priceCents: dollars(price), how, alsoListIds: also_list_ids, withUserIds: with_user_ids, private: only_me, occasion, on }, today(), bought === false ? "getting" : "bought") })),
   );
 
   server.registerTool(
     "suggest_idea",
     {
       title: "Suggest an idea",
-      description: "Shares a gift idea on someone's list with the other people giving to them. The list's owner never sees it before the reveal date.",
+      description: "Shares a gift idea on someone's list with the other people giving to them. The list's owner never sees it.",
       inputSchema: { list_id: z.string(), title: z.string(), url: z.string().optional(), price: z.number().optional(), note: z.string().optional() },
       annotations: write,
     },
@@ -369,11 +374,11 @@ export function mcpServer(deps: McpDeps, userId: string): McpServer {
     {
       title: "I'll get a saved idea",
       description:
-        `Turns an idea you saved just for yourself into a gift you're getting, listed under \"Also bought\" on their newest list you can see (they don't see it before the reveal date). The idea is then gone. Refused if they haven't shared a list with you, since there's nowhere to put it. Returns the gift's claim id. ${JOINT}`,
-      inputSchema: { idea_id: z.string(), ...jointInput },
+        `Turns an idea you saved just for yourself into a gift you're getting, listed under \"Also bought\" on their newest list you can see (they don't see it until after the occasion it's for). The idea is then gone. Refused if they haven't shared a list with you, since there's nowhere to put it. Returns the gift's claim id. ${JOINT}`,
+      inputSchema: { idea_id: z.string(), ...jointInput, ...occasionInput },
       annotations: write,
     },
-    ({ idea_id, also_list_ids, with_user_ids, only_me }) => run(() => ok("Marked as yours to get.", { claimId: act.getSaved(db, userId, idea_id, { alsoListIds: also_list_ids, withUserIds: with_user_ids, private: only_me }) })),
+    ({ idea_id, also_list_ids, with_user_ids, only_me, occasion, on }) => run(() => ok("Marked as yours to get.", { claimId: act.getSaved(db, userId, idea_id, today(), { alsoListIds: also_list_ids, withUserIds: with_user_ids, private: only_me, occasion, on }) })),
   );
 
   server.registerTool(
@@ -417,7 +422,7 @@ export function mcpServer(deps: McpDeps, userId: string): McpServer {
     },
     ({ list_id, done, watching, mark_bought }) =>
       run(() => {
-        act.setBuying(db, userId, list_id, { done, watching, bought: mark_bought });
+        act.setBuying(db, userId, list_id, { done, watching, bought: mark_bought }, today());
         return ok("Saved.");
       }),
   );

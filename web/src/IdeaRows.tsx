@@ -1,5 +1,6 @@
-import type { Idea, SavedIdea } from "../../shared/types.ts";
+import type { Idea, OccasionChoice, SavedIdea } from "../../shared/types.ts";
 import type { GiftRun } from "./GiftRow.tsx";
+import { TakeButton } from "./sheets/ForSheet.tsx";
 import { Icon, confetti, money } from "./ui.tsx";
 
 /** An idea's name, a link to it when there is one. */
@@ -15,11 +16,12 @@ const Name = ({ title, url }: { title: string; url: string }) => (
   </div>
 );
 
-/** Runs a change, with confetti from where the button was once it's saved. The spot is taken first, since the row is gone by then. */
-const celebrate = (el: Element, change: Promise<boolean>) => {
-  const r = el.getBoundingClientRect();
-  change.then((ok) => ok && confetti(r.left + r.width / 2, r.top + r.height / 2));
-};
+/** Confetti from where the button was once the change is saved. The spot is taken first, since the row is gone by then. */
+const celebrate = (at: { x: number; y: number }, change: Promise<boolean>) =>
+  change.then((ok) => {
+    if (ok) confetti(at.x, at.y);
+    return ok;
+  });
 
 /**
  * An idea you're keeping just for yourself, the same on someone's list and on Your shopping. "I'll get
@@ -47,9 +49,7 @@ export function SavedIdeaRow({ idea: s, run, onEdit, labelled }: { idea: SavedId
       </div>
       <div className="actions">
         {s.listId && (
-          <button className="btn small soft" onClick={(e) => celebrate(e.currentTarget, run("POST", `/api/saved/${s.id}/get`, undefined, `You're getting this. Others giving to ${s.for.name} can see it under "Gifts not on the list".`))}>
-            I'll get this
-          </button>
+          <TakeButton label="I'll get this" title={s.title} name={s.for.name} listId={s.listId} onPick={(body, at) => celebrate(at, run("POST", `/api/saved/${s.id}/get`, body, `You're getting this. Others giving to ${s.for.name} can see it under "Gifts not on the list".`))} />
         )}
         <button className="btn ghost small" onClick={onEdit}>
           Edit
@@ -63,7 +63,7 @@ export function SavedIdeaRow({ idea: s, run, onEdit, labelled }: { idea: SavedId
 }
 
 /** An idea someone shared with everyone giving to the list's person. Its owner sees it, without the buttons, once the gifts show. */
-export function SharedIdeaRow({ idea: d, run, gifter }: { idea: Idea; run: GiftRun; gifter: boolean }) {
+export function SharedIdeaRow({ idea: d, run, gifter, name, listId, occasions }: { idea: Idea; run: GiftRun; gifter: boolean; name: string; listId: string; occasions: OccasionChoice[] }) {
   return (
     <div className="offlist">
       <div className={gifter ? "what gift-private" : "what"}>
@@ -82,9 +82,7 @@ export function SharedIdeaRow({ idea: d, run, gifter }: { idea: Idea; run: GiftR
       </div>
       {gifter && (
         <div className="actions">
-          <button className="btn small soft" onClick={(e) => celebrate(e.currentTarget, run("POST", `/api/ideas/${d.id}/take`, undefined, `You're getting this. It's under "Gifts not on the list" now.`))}>
-            I'll get this
-          </button>
+          <TakeButton label="I'll get this" title={d.title} name={name} listId={listId} choices={occasions} onPick={(body, at) => celebrate(at, run("POST", `/api/ideas/${d.id}/take`, body, `You're getting this. It's under "Gifts not on the list" now.`))} />
           {d.mine && (
             <button className="btn ghost small danger" onClick={() => run("DELETE", `/api/ideas/${d.id}`, undefined, "Idea removed")}>
               Remove

@@ -533,6 +533,67 @@ export const MIGRATIONS: (string | ((db: DB) => void))[] = [
     PRIMARY KEY (group_id, user_id)
   );
   `,
+  // Wishy stops being only about Christmas. Each person keeps one list, has occasions of their own, and each
+  // gift keeps the day its owner first sees it (reveal_on; null is never). Gifts already taken keep exactly
+  // the day they had. Lists for Christmases gone by are archived, with everything on them.
+  (db: DB) => {
+    db.exec(`
+      ALTER TABLE users ADD COLUMN birthday TEXT NOT NULL DEFAULT '';
+      ALTER TABLE users ADD COLUMN christmas INTEGER NOT NULL DEFAULT 1;
+      ALTER TABLE occasions ADD COLUMN on_date TEXT NOT NULL DEFAULT '';
+      ALTER TABLE occasions ADD COLUMN yearly INTEGER NOT NULL DEFAULT 0;
+      ALTER TABLE claims ADD COLUMN reveal_on TEXT;
+      ALTER TABLE claims ADD COLUMN for_name TEXT NOT NULL DEFAULT '';
+      ALTER TABLE lists ADD COLUMN archived INTEGER NOT NULL DEFAULT 0;
+      ALTER TABLE buying_status ADD COLUMN done_until TEXT;
+      ALTER TABLE draws ADD COLUMN name TEXT NOT NULL DEFAULT 'Christmas';
+      -- draws.season now holds the day the drawing is for, as the number YYYYMMDD.
+      UPDATE draws SET season = season * 10000 + 1225;
+      UPDATE occasions SET on_date = date(reveal_on, '-1 day');
+    `);
+    type List = { id: string; owner_id: string; title: string; reveal_on: string | null; created_at: string };
+    const lists = new Map((db.prepare("SELECT id, owner_id, title, reveal_on, created_at FROM lists").all() as unknown as List[]).map((l) => [l.id, l]));
+    const occasions = db.prepare("SELECT id, list_id, name, reveal_on FROM occasions").all() as { id: string; list_id: string; name: string; reveal_on: string }[];
+    // The last of several days, and never if any of them is never: nothing is told earlier than before.
+    const last = (days: (string | null)[]) => (days.some((d) => d == null) ? null : (days as string[]).sort().at(-1)!);
+    const own = (l: List) => ({ name: !l.reveal_on || l.reveal_on.endsWith("-12-26") ? "Christmas" : l.title, on: l.reveal_on });
+    const claims = db
+      .prepare(
+        `SELECT c.id, c.list_id, c.item_id, c.occasion_pick, i.either, i.occasion_id, i.list_id AS item_list, i.also_list_id
+         FROM claims c LEFT JOIN items i ON i.id = c.item_id`,
+      )
+      .all() as { id: string; list_id: string; item_id: string | null; occasion_pick: string | null; either: number | null; occasion_id: string | null; item_list: string | null; also_list_id: string | null }[];
+    for (const c of claims) {
+      const list = lists.get(c.list_id)!;
+      const mine = occasions.filter((o) => o.list_id === c.list_id);
+      let forName = own(list).name;
+      let on = own(list).on;
+      const chosen = mine.find((o) => o.id === (c.either ? c.occasion_pick : c.occasion_id));
+      if (chosen) {
+        forName = chosen.name;
+        on = chosen.reveal_on;
+      } else if (c.either && c.occasion_pick == null) {
+        on = last([list.reveal_on, ...mine.map((o) => o.reveal_on)]);
+      }
+      const others = (db.prepare("SELECT list_id FROM claim_also WHERE claim_id = ?").all(c.id) as { list_id: string }[]).map((r) => r.list_id);
+      if (c.also_list_id && c.item_list === c.list_id) others.push(c.also_list_id);
+      if (others.length) on = last([on, ...others.map((id) => lists.get(id)!.reveal_on)]);
+      db.prepare("UPDATE claims SET reveal_on = ?, for_name = ? WHERE id = ?").run(on, forName, c.id);
+    }
+    // A list is from a Christmas gone by when its owner has one for a later Christmas. Christmas 2026 is
+    // revealed on December 26, 2026, and a date from January to November belongs to the Christmas before it.
+    const season = (l: List) => {
+      const d = l.reveal_on ?? l.created_at.slice(0, 10);
+      const year = Number(d.slice(0, 4));
+      if (l.reveal_on) return d.slice(5, 7) === "12" ? year : year - 1;
+      return d.slice(5) >= "12-26" ? year + 1 : year;
+    };
+    for (const l of lists.values()) {
+      const newer = [...lists.values()].some((o) => o.owner_id === l.owner_id && season(o) > season(l));
+      if (newer) db.prepare("UPDATE lists SET archived = 1 WHERE id = ?").run(l.id);
+      else if (/^Christmas 20\d\d$/.test(l.title)) db.prepare("UPDATE lists SET title = 'Wishlist' WHERE id = ?").run(l.id);
+    }
+  },
 ];
 
 export function openDb(path: string): DB {

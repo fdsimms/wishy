@@ -1,3 +1,4 @@
+import { forText } from "./occasionDates.ts";
 import { useState, type ReactNode } from "react";
 import { recipientsOf } from "../../shared/shares.ts";
 import { STAGES, type ShoppingGift, type Stage } from "../../shared/types.ts";
@@ -85,7 +86,7 @@ export function GiftRow({ gift: g, run, personId, lastWrapped }: { gift: Shoppin
       {g.alsoFor && <span className="fact">Also for {joinNames(recipientsOf(g).filter((p) => p.id !== personId))}</span>}
       {g.private && <span className="fact">Only you{g.with.length ? " and the people splitting it" : ""} can see it</span>}
       {g.offList && <span className="fact">Not on the list</span>}
-      {g.occasion && <span className="fact">For {g.occasion}</span>}
+      {forText(g) && <span className="fact">{forText(g)}</span>}
       {g.paidCents != null && g.with.length > 0 && <span className="fact">Paid {money(g.paidCents)} altogether</span>}
       {g.removed && <span className="removed">{g.for.name} took this off their list</span>}
       <GiftSteps gift={g} run={run} lastWrapped={lastWrapped} details={false} />

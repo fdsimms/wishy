@@ -80,13 +80,4 @@ describe("drafts", () => {
     const add = await t.mum.call("POST", `/api/lists/${t.listId}/items`, { title: "Sneaky", draft: true });
     expect(add.status).toBe(403);
   });
-
-  it("come along to next year's list as drafts", async () => {
-    const t = await withDraft();
-    const { json } = await t.frankie.call("POST", `/api/lists/${t.listId}/next-year`);
-    const { json: next } = await t.frankie.call("GET", `/api/lists/${json.id}`);
-    expect(next.items.find((i: { title: string }) => i.title === "Water bottle").draft).toBe(true);
-    const { json: forMum } = await t.mum.call("GET", `/api/lists/${json.id}`);
-    expect(JSON.stringify(forMum)).not.toContain("Water bottle");
-  });
 });

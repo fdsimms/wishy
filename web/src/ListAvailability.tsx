@@ -1,18 +1,19 @@
+import { LIST_TITLE } from "../../shared/types.ts";
 import { money } from "./ui.tsx";
 
 // What a shared list's card says about it: the list's name, then how much is still available, then the bar.
 // Each is its own line, so a long name or a longer count never wraps in the middle of a sentence.
 // Home and the lists kept for someone else show the same thing, so they share this. The name is left
-// out (`title={false}`) where every list on the page has the same one and the page says it once.
+// out when it's the one every list starts with.
 
 /** "3 of 5 wishes available". Says what is being counted, and is no longer than "3 of 5 still available" was, so a tile still keeps it on one line. */
 export const availableText = (available: number, total: number) => `${available} of ${total} ${total === 1 ? "wish" : "wishes"} available`;
 
-export function ListAvailability({ list, title = true }: { list: { title: string; itemCount: number; availableCount: number; budgetCents?: number | null; spentCents?: number }; title?: boolean }) {
+export function ListAvailability({ list }: { list: { title: string; itemCount: number; availableCount: number; budgetCents?: number | null; spentCents?: number } }) {
   const { itemCount, availableCount, budgetCents, spentCents = 0 } = list;
   return (
     <>
-      {title && <span className="sub">{list.title}</span>}
+      {list.title !== LIST_TITLE && <span className="sub">{list.title}</span>}
       <span className="sub">
         {itemCount === 0 ? "Nothing on it yet" : availableCount === 0 ? "Someone is getting every wish" : availableText(availableCount, itemCount)}
       </span>
@@ -30,10 +31,4 @@ export function ListAvailability({ list, title = true }: { list: { title: string
       )}
     </>
   );
-}
-
-/** The one name every list here shares, or null when they differ (then each tile says its own). */
-export function commonTitle(lists: { title: string }[]): string | null {
-  const titles = new Set(lists.map((l) => l.title));
-  return titles.size === 1 ? [...titles][0] : null;
 }

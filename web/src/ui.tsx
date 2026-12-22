@@ -851,9 +851,3 @@ export function longDate(ymd: string): string {
   const [y, m, d] = ymd.split("-").map(Number);
   return new Date(y, m - 1, d).toLocaleDateString("en-US", { month: "long", day: "numeric" });
 }
-
-/** The next December 26: Christmas lists reveal the day after. */
-export function defaultRevealOn(now = new Date()): string {
-  const y = now.getMonth() === 11 && now.getDate() > 26 ? now.getFullYear() + 1 : now.getFullYear();
-  return `${y}-12-26`;
-}

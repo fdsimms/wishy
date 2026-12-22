@@ -8,13 +8,13 @@ import { Icon, PriorityBadge, Thumb, money } from "./ui.tsx";
  * (`onOpen`), where everything the row leaves out is: the store's links, Check price now, the rest of the
  * note and every other button. So the row only drops what the sheet shows.
  *
- * What changes what to buy stays on the row: how much they want it, the occasion, "Exact one only" and
+ * What changes what to buy stays on the row: how much they want it, "Exact one only" and
  * "More than one person can get this". The category is left off: the sheet shows it, and on a long list
  * (groupsByDefault) a group's heading names it.
  */
-export function WishRow({ item: it, showPriority, occasion, status, action, onOpen }: { item: Item; showPriority: boolean; occasion: string; status: ReactNode; action: ReactNode; onOpen: () => void }) {
+export function WishRow({ item: it, showPriority, status, action, onOpen }: { item: Item; showPriority: boolean; status: ReactNode; action: ReactNode; onOpen: () => void }) {
   const priority = showPriority && it.priority !== "like";
-  const eyebrow = priority || !!occasion || it.openEnded || it.exact;
+  const eyebrow = priority || it.openEnded || it.exact;
   return (
     <div className="wish">
       <Thumb src={it.image} size={64} secret />
@@ -22,7 +22,6 @@ export function WishRow({ item: it, showPriority, occasion, status, action, onOp
         {eyebrow && (
           <span className="eyebrow">
             {priority && <PriorityBadge priority={it.priority} />}
-            {occasion && <span className="pill">For {occasion}</span>}
             {it.openEnded && <span className="pill">More than one person can get this</span>}
             {it.exact && <span className="pill">Exact one only</span>}
           </span>

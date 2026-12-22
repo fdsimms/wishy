@@ -11,10 +11,10 @@ describe("comments between gifters", () => {
     const owner = await t.frankie.call("GET", `/api/lists/${t.listId}`);
     expect(owner.json.comments).toBeUndefined();
     expect(JSON.stringify(owner.json)).not.toContain("headphones");
-    // Not even once the reveal date has passed and the owner can see their gifts.
+    // Not even once the day has passed and the owner can see what they were given.
     t.clock.now = new Date(2026, 11, 27, 9);
     const after = await t.frankie.call("GET", `/api/lists/${t.listId}`);
-    expect(after.json.seesGifts).toBe(true);
+    expect(after.json.seesGifts).toBe(false);
     expect(JSON.stringify(after.json)).not.toContain("headphones");
   });
 

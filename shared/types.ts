@@ -96,18 +96,45 @@ export interface Claim {
   /** A tracking number or link. Only on your own gifts; empty on everyone else's. */
   tracking: string;
   mine: boolean;
-  /** For an item left for the giver to place (`occasion` "any"): the day they chose, "" for the list's own or an occasion's id. */
-  occasionPick?: string;
-  /** The list's owner has thanked whoever gave it. Only ever sent to the owner, once they see the gift. */
-  thanked?: boolean;
+  /** What it's for ("Birthday"), or "" for a day the giver picked. */
+  forName: string;
+  /** The first day the person it's for sees it, or null for never. */
+  revealOn: string | null;
 }
 
-/** Something besides the list's own occasion that gifts on it can be for, like a birthday. It reveals on its own date. */
+/** An occasion someone added besides their birthday and Christmas, like a wedding or an anniversary. */
 export interface Occasion {
   id: string;
   name: string;
-  /** YYYY-MM-DD: from this day the owner sees who got them what for this occasion. */
+  /** YYYY-MM-DD. For a yearly one, only the month and day matter. */
+  date: string;
+  yearly: boolean;
+}
+
+/** Something coming up that a gift can be for: "birthday", "christmas" or an occasion's id, and its next date. */
+export interface OccasionChoice {
+  key: string;
+  name: string;
+  date: string;
+}
+
+/** A person's dates as they edit them. birthday is "MM-DD", or "" when they haven't said. */
+export interface OccasionSettings {
+  birthday: string;
+  christmas: boolean;
+  custom: Occasion[];
+}
+
+/** A gift the list's owner has been given, once its date has come. */
+export interface ReceivedGift {
+  claimId: string;
+  title: string;
+  givers: Person[];
+  /** What it was for ("Birthday"), or "" for a day the giver picked. */
+  forName: string;
+  /** YYYY-MM-DD the owner could first see it. */
   revealOn: string;
+  thanked: boolean;
 }
 
 export interface Item {
@@ -118,8 +145,6 @@ export interface Item {
   priority: Priority;
   /** What kind of thing it is, or "" when the owner didn't say. */
   category: MaybeCategory;
-  /** The id of the occasion it's for, "" for the list's own, or "any" when whoever gives it chooses the day. */
-  occasion: string;
   qty: number;
   /** "Any book by this author": more than one person can get it, so it's never used up. */
   openEnded: boolean;
@@ -139,7 +164,7 @@ export interface Item {
    * and `hosted` is true when it began on this list, which is the one that can change who sees it.
    */
   shared?: { with: Person; hosted: boolean };
-  /** Absent, not empty, when the viewer may not see this item's gifts (see `itemSeesGifts` on the server). */
+  /** Gifts for it that haven't reached their date. Never present for the list's owner. */
   claims?: Claim[];
 }
 
@@ -161,10 +186,10 @@ export interface OffListGift {
   alsoFor?: Person[];
   /** Its givers keep it to themselves ("Only me"): nobody else giving to these people sees it. Only sent to its givers. */
   private?: true;
-  /** For an item left for the giver to place (`occasion` "any"): the day they chose, "" for the list's own or an occasion's id. */
-  occasionPick?: string;
-  /** The list's owner has thanked whoever gave it. Only ever sent to the owner, once they see it. */
-  thanked?: boolean;
+  /** What it's for ("Birthday"), or "" for a day the giver picked. */
+  forName: string;
+  /** The first day the person it's for sees it, or null for never. */
+  revealOn: string | null;
 }
 
 export interface Idea {
@@ -223,14 +248,16 @@ export interface BuyingStatus {
 export interface ListView {
   id: string;
   title: string;
-  /** YYYY-MM-DD, or null for never. */
-  revealOn: string | null;
   owner: Person;
   isOwner: boolean;
-  /** True when this viewer sees who's getting what for the list's own occasion, the gifts not on the list and the ideas. Always true for gifters. */
+  /** True for anyone but the list's owner: they see who's getting what, the gifts not on the list and the ideas. */
   seesGifts: boolean;
-  /** Other occasions on this list, like a birthday. An item with `occasion` "" is for the list itself. */
-  occasions: Occasion[];
+  /** What's coming up for the list's person, soonest first: what a gift can be for. */
+  occasions: OccasionChoice[];
+  /** For whoever changes the list: its person's birthday, Christmas and other occasions. */
+  dates?: OccasionSettings;
+  /** For the owner only: what they've been given, once each gift's day has come. Newest first. */
+  received?: ReceivedGift[];
   /** The list's person's sizes and likes, for anyone getting them a gift. */
   about: About;
   /** The list's person's pronouns. Shown in their sizes and likes sheet. */
@@ -276,8 +303,8 @@ export interface HomeView {
     itemCount: number;
     availableCount: number;
     newComments: number;
-    /** The Christmas it's for, by its year. */
-    season: number;
+    /** Their next occasion, if any. */
+    next?: OccasionChoice;
     /** You said you're done buying for them. */
     done: boolean;
     /** The names of the groups you and the list's owner are both in. Empty when there are none. */
@@ -292,6 +319,8 @@ export interface HomeView {
     spentCents: number;
   }[];
   shopping: { gifts: number; people: number; notBought: number; saved: number };
+  /** What's coming up for you and the people whose lists you can see, soonest first. */
+  upcoming: (OccasionChoice & { person: Person; listId: string; mine: boolean; myGifts: number })[];
   /** Lists someone has been keeping for you, waiting for you to take them over. */
   offers: { personId: string; name: string; from: string }[];
   /** The person whose lists share items with yours, or a request waiting on either of you. Absent when there is none. */
@@ -307,18 +336,17 @@ export interface Partner {
 export interface ShoppingGift {
   claimId: string;
   listId: string;
-  /** The Christmas it's for, by its year: the season of the list it's on. */
-  season: number;
+
   for: Person;
   /** For a gift for more than one person (a gift for both Mom and Dad, or the whole family): the others, besides `for`. */
   alsoFor?: Person[];
   title: string;
   /** The category the owner gave the item. "" for a gift that wasn't on the list. */
   category: MaybeCategory;
-  /** The name of the occasion it's for, or "" for the list's own and for gifts that weren't on the list. */
-  occasion: string;
-  /** The date of that occasion, or null for the list's own. */
-  occasionOn: string | null;
+  /** What it's for ("Birthday"), or "" for a day the giver picked. */
+  forName: string;
+  /** The first day the person it's for sees it, or null for never. */
+  revealOn: string | null;
   /** What you paid if you said, otherwise the price on the list. */
   priceCents: number | null;
   /** The price before anything was paid: the wish's price for as many as you're getting, or the price given for a gift not on the list. */
@@ -374,7 +402,7 @@ export interface Group {
 }
 
 /**
- * Drawing names in a group, for this Christmas. Everyone in the group sees whom they drew and nobody
+ * Drawing names in a group, for an occasion. Everyone in the group sees whom they drew and nobody
  * else's, not even whoever runs it.
  */
 export interface Draw {
@@ -383,8 +411,10 @@ export interface Draw {
   mine: boolean;
   /** Whoever made the group. */
   runBy: Person;
-  /** Names have been drawn this Christmas. */
+  /** Names are drawn for an occasion that hasn't passed. */
   drawn: boolean;
+  /** What it's for ("Christmas") and its date. Absent before the drawing. */
+  occasion?: { name: string; date: string };
   /** What to spend, in the drawer's own words ("About $50"). "" for nothing said. */
   budget: string;
   /** Who you're getting a gift for, and their newest list you can see (null if none). Absent before the drawing. */
@@ -419,9 +449,9 @@ export interface SavedIdea {
 }
 
 export interface ShoppingView {
-  /** This Christmas's gifts (and any for a later one). */
+  /** Gifts whose day hasn't come. */
   gifts: ShoppingGift[];
-  /** What you gave in earlier years, newest first: so you don't give the same thing twice. */
+  /** What you gave whose day has passed, newest first: so you don't give the same thing twice. */
   past: ShoppingGift[];
   budgets: Budget[];
   /** Ideas to buy, kept just for you. */
@@ -453,3 +483,6 @@ export interface Connection {
   connectedAt: string;
   lastUsedAt: string | null;
 }
+
+/** What a person's list is called until they rename it. A card doesn't say a list's name when it's this. */
+export const LIST_TITLE = "Wishlist";

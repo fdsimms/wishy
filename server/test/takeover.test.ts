@@ -65,7 +65,7 @@ describe("offering a kept list to the person it's for", () => {
     const { json: home } = await pop("GET", "/api/home");
     expect(home.offers).toEqual([]);
     expect(home.mine).toHaveLength(1);
-    expect(home.mine[0]).toMatchObject({ title: "Christmas 2026", itemCount: 1, viewerCount: 2 });
+    expect(home.mine[0]).toMatchObject({ title: "Wishlist", itemCount: 1, viewerCount: 2 });
     const { json: list } = await pop("GET", `/api/lists/${home.mine[0].id}`);
     expect(list).toMatchObject({ isOwner: true, seesGifts: false });
     expect(list.items.map((i: { title: string }) => i.title)).toEqual(["Wool socks"]);
@@ -88,10 +88,10 @@ describe("offering a kept list to the person it's for", () => {
     // The stand-in is gone.
     expect((await t.frankie.call("PATCH", `/api/kept/${t.popId}`, { name: "x" })).status).toBe(404);
 
-    // After the reveal date they see the gifts, but still never the gifters' comments.
+    // After the day they see what they were given, but still never the gifters' comments.
     t.clock.now = new Date(2026, 11, 27, 9);
     const after = await pop("GET", `/api/lists/${list.id}`);
-    expect(after.json.seesGifts).toBe(true);
+    expect(after.json.received.map((g: { title: string }) => g.title).sort()).toEqual(["Fishing rod", "Wool socks"]);
     expect(JSON.stringify(after.json)).not.toContain("chip in");
   });
 

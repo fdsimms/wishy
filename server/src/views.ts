@@ -1,15 +1,14 @@
 import type { DB } from "./db.ts";
 import { putInOf } from "./settle.ts";
-import { currentSeason, listSeason } from "./seasons.ts";
+import { addDays, settingsOf, upcomingOf } from "./occasions.ts";
 import { recipientsOf, shareOn } from "../../shared/shares.ts";
 import { asPronouns, type Pronouns } from "../../shared/pronouns.ts";
-import { ABOUT_FIELDS, type About, type Partner, type BuyingStatus, type Budget, type Claim, type Comment, type Group, type HomeView, type Idea, type Item, type Link, type ListView, type OffListGift, type Occasion, type Person, type Priority, type SavedIdea, type ShoppingGift, type Stage, type How, type ClaimStatus, type MaybeCategory } from "../../shared/types.ts";
+import { ABOUT_FIELDS, type About, type Partner, type BuyingStatus, type Budget, type Claim, type Comment, type Group, type HomeView, type Idea, type Item, type Link, type ListView, type OffListGift, type OccasionChoice, type ReceivedGift, type Person, type Priority, type SavedIdea, type ShoppingGift, type Stage, type How, type ClaimStatus, type MaybeCategory } from "../../shared/types.ts";
 
 export interface ListRow {
   id: string;
   owner_id: string;
   title: string;
-  reveal_on: string | null;
 }
 
 /** Today's date (YYYY-MM-DD) in the app's time zone, for comparing against a list's reveal date. */
@@ -18,64 +17,33 @@ export function todayIn(tz: string, now: Date): string {
 }
 
 /**
- * THE RULE: a list's owner never sees who's getting what, the gifts not on the list, or other
- * people's ideas, until the list's reveal date. Everyone else who can see the list sees all of it.
- * Every response that carries gift information goes through this; tests/visibility.test.ts checks
- * that an owner's responses don't contain any of it.
+ * THE RULE: nobody sees who is getting them something until that gift's day. Each gift keeps its own
+ * day (claims.reveal_on, null for never). The owner of a list is never sent a claim, an idea, a comment
+ * or a gift not on the list on it; once a gift's day comes it's in their "Gifts you got" (receivedOf)
+ * and its wish comes off the list. Everyone else who can see the list sees all of it.
+ * tests/visibility.test.ts checks that an owner's responses don't contain any of it.
  */
-export function seesGifts(list: ListRow, viewerId: string, today: string): boolean {
-  if (list.owner_id !== viewerId) return true;
-  return list.reveal_on != null && today >= list.reveal_on;
+export const revealed = (revealOn: string | null, today: string) => revealOn != null && today >= revealOn;
+
+/** How many of an item its owner has had: claims whose day has come. */
+export function receivedQty(db: DB, itemId: string, today: string): number {
+  const row = db.prepare("SELECT COALESCE(SUM(qty), 0) AS n FROM claims WHERE item_id = ? AND reveal_on IS NOT NULL AND reveal_on <= ?").get(itemId, today) as { n: number };
+  return row.n;
 }
 
-/**
- * The same rule for one item. An item for another occasion on the list ("Birthday") reveals on that
- * occasion's date; every other item goes by the list's own reveal date. Gifters always see.
- */
-export function itemSeesGifts(list: ListRow, occasionRevealOn: string | null, viewerId: string, today: string): boolean {
-  if (list.owner_id !== viewerId) return true;
-  const on = occasionRevealOn ?? list.reveal_on;
-  return on != null && today >= on;
-}
-
-/** What an item's occasion is when the owner leaves it to whoever gives it: Christmas or the birthday, the giver's choice. */
-export const ANY_OCCASION = "any";
-
-/**
- * The date from which a list's owner sees a gift that was left for the giver to place, going by the day the giver
- * picked ("" is the list's own occasion). Before they've picked, it waits for the last date, so nothing is told early.
- * Null means never: the list has no date set.
- */
-export function pickedRevealOn(list: ListRow, occasions: Occasion[], pick: string | null): string | null {
-  if (pick === "") return list.reveal_on;
-  const chosen = pick ? occasions.find((o) => o.id === pick) : undefined;
-  if (chosen) return chosen.revealOn;
-  const dates = [list.reveal_on, ...occasions.map((o) => o.revealOn)];
-  return dates.some((d) => d == null) ? null : (dates as string[]).sort().at(-1)!;
-}
-
-/** The same rule as `itemSeesGifts`, for one gift on an item that was left for the giver to place. */
-export function pickSeesGifts(list: ListRow, occasions: Occasion[], pick: string | null, viewerId: string, today: string): boolean {
-  if (list.owner_id !== viewerId) return true;
-  const on = pickedRevealOn(list, occasions, pick);
-  return on != null && today >= on;
-}
+/** True for a wish that's been given in full, which is no longer on the list. One more than one person can get never is. */
+export const isReceived = (db: DB, item: { id: string; qty: number; open_ended: number }, today: string) => !item.open_ended && receivedQty(db, item.id, today) >= item.qty;
 
 /** What this person has said about buying for this list. */
-export function buyingOf(db: DB, listId: string, userId: string): BuyingStatus {
-  const row = db.prepare("SELECT watching_since, done_at FROM buying_status WHERE list_id = ? AND user_id = ?").get(listId, userId) as
-    | { watching_since: string | null; done_at: string | null }
+export function buyingOf(db: DB, listId: string, userId: string, today: string): BuyingStatus {
+  const row = db.prepare("SELECT watching_since, done_at, done_until FROM buying_status WHERE list_id = ? AND user_id = ?").get(listId, userId) as
+    | { watching_since: string | null; done_at: string | null; done_until: string | null }
     | undefined;
-  return { watching: !!row?.watching_since, done: !!row?.done_at };
-}
-
-export function occasionsOf(db: DB, listId: string): Occasion[] {
-  const rows = db.prepare("SELECT id, name, reveal_on FROM occasions WHERE list_id = ? ORDER BY reveal_on, created_at, rowid").all(listId) as { id: string; name: string; reveal_on: string }[];
-  return rows.map((r) => ({ id: r.id, name: r.name, revealOn: r.reveal_on }));
+  return { watching: !!row?.watching_since, done: !!row?.done_at && (!row.done_until || today < row.done_until) };
 }
 
 export function getList(db: DB, id: string): ListRow | undefined {
-  return db.prepare("SELECT id, owner_id, title, reveal_on FROM lists WHERE id = ?").get(id) as ListRow | undefined;
+  return db.prepare("SELECT id, owner_id, title FROM lists WHERE id = ?").get(id) as ListRow | undefined;
 }
 
 /** A person's pronouns, for the words Wishy writes about them (shared/pronouns.ts). */
@@ -143,8 +111,6 @@ interface ItemRow {
   image: string;
   emoji: string;
   restricted: number;
-  occasion_id: string | null;
-  either: number;
   draft: number;
   list_id: string;
   also_list_id: string | null;
@@ -166,17 +132,16 @@ interface ClaimRow {
   how: How;
   tracking: string;
   thanked_at: string | null;
-  occasion_pick: string | null;
+  reveal_on: string | null;
+  for_name: string;
 }
 
 /**
  * A gift for more than one person, and an item on two lists, have several owners, and one of them is often looking at
- * another's list. True when the viewer owns that other list and its reveal date hasn't come: they see nothing of the gift.
+ * another's list. True when the viewer owns that other list: they're told nothing about the gift there.
  */
-export function ownGiftHidden(db: DB, otherListId: string | null, viewerId: string, today: string): boolean {
-  if (!otherListId) return false;
-  const other = getList(db, otherListId);
-  return !!other && !seesGifts(other, viewerId, today);
+export function ownsList(db: DB, listId: string | null, viewerId: string): boolean {
+  return !!listId && getList(db, listId)?.owner_id === viewerId;
 }
 
 /**
@@ -192,8 +157,8 @@ export function alsoListsOf(db: DB, claimId: string): string[] {
 }
 
 /**
- * A gift its givers keep to themselves ("Only me"): only they see it, and the people it's for, once their own list
- * shows them what they were given (the usual rule, which still applies on top of this). Nobody else giving to them
+ * A gift its givers keep to themselves ("Only me"): only they see it, and the people it's for, once its day has
+ * come. Nobody else giving to them
  * does, not even whoever looks after a list. `listIds` is every list the gift is for.
  */
 export function privateHiddenFrom(db: DB, claim: { id: string; private: number }, listIds: string[], viewerId: string): boolean {
@@ -218,8 +183,7 @@ export function listView(db: DB, list: ListRow, viewerId: string, today: string)
   // Someone who looks after the list for its owner changes it like an owner, and sees gifts like a gifter.
   const keeper = !isOwner && isKeeper(db, list.owner_id, viewerId);
   const edits = isOwner || keeper;
-  const gifts = seesGifts(list, viewerId, today);
-  const occasions = occasionsOf(db, list.id);
+  const gifts = !isOwner;
   const viewers = viewersOf(db, list.id);
   const people = edits
     ? viewers
@@ -230,7 +194,7 @@ export function listView(db: DB, list: ListRow, viewerId: string, today: string)
   // An item kept from some people is simply not there for anyone who isn't one of them: not in the list, not in any count.
   const itemRows = db
     .prepare(
-      `SELECT id, title, notes, price_cents, priority, category, qty, open_ended, exact, links, image, emoji, restricted, draft, occasion_id, either, list_id, also_list_id, was_also_list_id FROM items
+      `SELECT id, title, notes, price_cents, priority, category, qty, open_ended, exact, links, image, emoji, restricted, draft, list_id, also_list_id, was_also_list_id FROM items
        WHERE (list_id = ? OR also_list_id = ?) AND removed_at IS NULL ${edits ? "" : "AND draft = 0 AND (restricted = 0 OR id IN (SELECT item_id FROM item_audience WHERE user_id = ?))"}
        ORDER BY CASE WHEN list_id = ? THEN position ELSE also_position END, created_at, rowid`,
     )
@@ -240,19 +204,16 @@ export function listView(db: DB, list: ListRow, viewerId: string, today: string)
   // That includes gifts for several people and items on two lists, whose gifts are kept with the list they began on.
   const claimRows = db
     .prepare(
-      `SELECT id, item_id, list_id, private, title, price_cents, paid_cents, note, qty, status, stage, how, tracking, thanked_at, occasion_pick FROM claims
+      `SELECT id, item_id, list_id, private, title, price_cents, paid_cents, note, qty, status, stage, how, tracking, thanked_at, reveal_on, for_name FROM claims
        WHERE list_id = ? OR id IN (SELECT claim_id FROM claim_also WHERE list_id = ?) OR item_id IN (SELECT id FROM items WHERE also_list_id = ?) ORDER BY created_at, rowid`,
     )
     .all(list.id, list.id, list.id) as unknown as ClaimRow[];
-  // An item that began on the other list has no occasion here: sharing is only for a list's own occasion.
-  const eitherItems = new Set(itemRows.filter((r) => r.either && r.list_id === list.id).map((r) => r.id));
   const toClaim = (c: ClaimRow): Claim => {
     const givers = giversOf(db, c.id);
     const mine = givers.some((g) => g.id === viewerId);
     // Where a gift is (ordered, arrived, wrapped), and how it's being got, is the giver's own business.
     // What was paid is the same: only the people giving it see it, not the others on the list.
     // So is the tracking number.
-    // Whether it's been thanked for is the owner's own note. This only runs for a claim they can see.
     return {
       id: c.id,
       givers,
@@ -263,13 +224,14 @@ export function listView(db: DB, list: ListRow, viewerId: string, today: string)
       paidCents: mine ? c.paid_cents : null,
       tracking: mine ? c.tracking : "",
       mine,
-      ...(isOwner ? { thanked: !!c.thanked_at } : {}),
-      // The day the giver chose, for an item left for them to place. Only claims the viewer may see get here.
-      ...(c.item_id && eitherItems.has(c.item_id) && c.occasion_pick != null ? { occasionPick: c.occasion_pick } : {}),
+      forName: c.for_name,
+      revealOn: c.reveal_on,
     };
   };
 
-  const items: Item[] = itemRows.map((r) => {
+  // Gifts whose day has come are done with: they're counted out of the wish, and a wish given in full is gone.
+  const current = claimRows.filter((c) => !revealed(c.reveal_on, today));
+  const items: Item[] = itemRows.filter((r) => !isReceived(db, r, today)).map((r) => {
     const item: Item = {
       id: r.id,
       title: r.title,
@@ -277,8 +239,7 @@ export function listView(db: DB, list: ListRow, viewerId: string, today: string)
       priceCents: r.price_cents,
       priority: r.priority,
       category: r.category,
-      occasion: r.list_id !== list.id ? "" : r.either ? ANY_OCCASION : (r.occasion_id ?? ""),
-      qty: r.qty,
+      qty: r.open_ended ? r.qty : r.qty - receivedQty(db, r.id, today),
       openEnded: !!r.open_ended,
       exact: !!r.exact,
       links: JSON.parse(r.links) as Link[],
@@ -298,30 +259,18 @@ export function listView(db: DB, list: ListRow, viewerId: string, today: string)
         .all(list.id, r.id) as { id: string }[];
       item.onlyFor = ids.map((x) => person(db, x.id));
     }
-    // The viewer's own list holds this item too: it's theirs, so they see no gifts on it here either.
-    // The same goes for one that was on their list until they, or their partner, took it off one of the two.
-    if (ownGiftHidden(db, otherList ?? r.was_also_list_id, viewerId, today)) return item;
-    if (r.either && hosted) {
-      // Each gift on it reveals on the day its giver picked, so the owner sees some and not others.
-      const all = claimRows.filter((c) => c.item_id === r.id);
-      const seen = all.filter((c) => pickSeesGifts(list, occasions, c.occasion_pick, viewerId, today));
-      // Absent, not empty, until something is shown (or every date has come), so the owner can't tell a hidden gift from none.
-      if (seen.length || pickSeesGifts(list, occasions, null, viewerId, today)) item.claims = seen.map(toClaim);
-      return item;
-    }
-    const occasionRevealOn = hosted ? (occasions.find((o) => o.id === r.occasion_id)?.revealOn ?? null) : null;
-    if (itemSeesGifts(list, occasionRevealOn, viewerId, today)) item.claims = claimRows.filter((c) => c.item_id === r.id).map(toClaim);
+    // Never for the owner, nor for the owner of the other list it's on, or was on: it's theirs too.
+    if (!isOwner && !ownsList(db, otherList ?? r.was_also_list_id, viewerId)) item.claims = current.filter((c) => c.item_id === r.id).map(toClaim);
     return item;
   });
 
   const view: ListView = {
     id: list.id,
     title: list.title,
-    revealOn: list.reveal_on,
     owner: person(db, list.owner_id),
     isOwner,
     seesGifts: gifts,
-    occasions,
+    occasions: upcomingOf(db, list.owner_id, list.id, today),
     people,
     ownerGroups: isOwner ? [] : sharedGroupNames(db, viewerId, list.owner_id),
     items,
@@ -329,6 +278,7 @@ export function listView(db: DB, list: ListRow, viewerId: string, today: string)
     pronouns: pronounsOf(db, list.owner_id),
   };
   if (edits) {
+    view.dates = settingsOf(db, list.owner_id, list.id);
     const pair = partnerOf(db, list.owner_id);
     if (pair?.state === "linked") view.partner = pair.person;
   }
@@ -337,9 +287,10 @@ export function listView(db: DB, list: ListRow, viewerId: string, today: string)
     const offer = db.prepare("SELECT email FROM kept_invites WHERE person_id = ?").get(list.owner_id) as { email: string } | undefined;
     if (offer) view.offeredTo = offer.email;
   }
-  // Comments are the gifters' own: the owner never gets them, not even after the reveal date.
+  if (isOwner) view.received = receivedOf(db, viewerId, today);
+  // Comments are the gifters' own: the owner never gets them.
   if (!isOwner) {
-    view.buying = buyingOf(db, list.id, viewerId);
+    view.buying = buyingOf(db, list.id, viewerId, today);
     const rows = db
       .prepare("SELECT id, user_id, body, created_at FROM comments WHERE list_id = ? ORDER BY created_at, rowid")
       .all(list.id) as { id: string; user_id: string; body: string; created_at: string }[];
@@ -355,13 +306,13 @@ export function listView(db: DB, list: ListRow, viewerId: string, today: string)
     }));
   }
   if (gifts) {
-    view.offList = claimRows
+    view.offList = current
       .filter((c) => c.item_id == null)
       .flatMap((c): OffListGift[] => {
         // Everyone else a gift for several people is for. It's hidden from any of them who may be looking at this
         // list, until their own list shows them what they were given.
         const others = [c.list_id, ...alsoListsOf(db, c.id)].filter((id) => id !== list.id);
-        if (others.some((id) => ownGiftHidden(db, id, viewerId, today))) return [];
+        if (others.some((id) => ownsList(db, id, viewerId))) return [];
         if (privateHiddenFrom(db, c, [list.id, ...others], viewerId)) return [];
         const claim = toClaim(c);
         const alsoFor = others.map((id) => person(db, getList(db, id)!.owner_id));
@@ -379,7 +330,8 @@ export function listView(db: DB, list: ListRow, viewerId: string, today: string)
             mine: claim.mine,
             ...(alsoFor.length ? { alsoFor } : {}),
             ...(claim.mine && c.private ? { private: true as const } : {}),
-            ...(isOwner ? { thanked: !!c.thanked_at } : {}),
+            forName: claim.forName,
+            revealOn: claim.revealOn,
           },
         ];
       });
@@ -398,10 +350,10 @@ export function listView(db: DB, list: ListRow, viewerId: string, today: string)
     view.saved = savedIdeasOf(db, viewerId, list.owner_id);
     // What you're giving this person from this list, in Your shopping's own shape, so the list shows the same
     // gifts the same way (and a gift for several people, or an item on two lists, wherever it shows). Only your own
-    // claims: shoppingView reads nothing but the gifts you give. Its season isn't used here.
+    // claims: shoppingView reads nothing but the gifts you give.
     const here = new Set(claimRows.map((c) => c.id));
     // A wish taken off the list, or since kept from you, isn't there for you (Your shopping says it came off).
-    view.myGifts = shoppingView(db, viewerId, () => today).filter((g) => here.has(g.claimId) && !g.removed);
+    view.myGifts = shoppingView(db, viewerId).filter((g) => here.has(g.claimId) && !g.removed && isCurrentGift(g, today));
     view.budgetCents = budgetsOf(db, viewerId).find((b) => b.for.id === list.owner_id)?.cents ?? null;
   }
   return view;
@@ -449,44 +401,62 @@ export function keptOffers(db: DB, userId: string): { personId: string; name: st
 }
 
 /**
- * The people whose list for this Christmas you said you're done buying for, by their id. Your shopping
+ * The people you said you're done buying for, by their id, until their occasion has passed. Your shopping
  * folds them away. Only ever your own choice: nobody else's, and never shown to the people themselves.
  */
-export function doneBuyingFor(db: DB, userId: string, today: string, ymdOf: (d: Date) => string): string[] {
+export function doneBuyingFor(db: DB, userId: string, today: string): string[] {
   const rows = db
     .prepare(
-      `SELECT l.owner_id, l.reveal_on, l.created_at FROM buying_status b JOIN lists l ON l.id = b.list_id
+      `SELECT l.owner_id FROM buying_status b JOIN lists l ON l.id = b.list_id
        JOIN list_viewers v ON v.list_id = l.id AND v.user_id = b.user_id
-       WHERE b.user_id = ? AND b.done_at IS NOT NULL`,
+       WHERE b.user_id = ? AND l.archived = 0 AND b.done_at IS NOT NULL AND (b.done_until IS NULL OR b.done_until > ?)`,
     )
-    .all(userId) as { owner_id: string; reveal_on: string | null; created_at: string }[];
-  const season = currentSeason(today);
-  return [...new Set(rows.filter((r) => listSeason(r.reveal_on, ymdOf(new Date(r.created_at))) >= season).map((r) => r.owner_id))];
+    .all(userId, today) as { owner_id: string }[];
+  return [...new Set(rows.map((r) => r.owner_id))];
 }
 
-export function homeView(db: DB, userId: string, today: string, ymdOf: (d: Date) => string): HomeView {
-  const mine = db
+/** The owner's gifts whose day has come, newest first. Gifts for several people, or on two lists, show for each of them. */
+export function receivedOf(db: DB, userId: string, today: string): ReceivedGift[] {
+  const rows = db
+    .prepare(
+      `SELECT c.id, COALESCE(i.title, c.title) AS title, c.for_name, c.reveal_on, c.thanked_at FROM claims c LEFT JOIN items i ON i.id = c.item_id
+       WHERE c.reveal_on IS NOT NULL AND c.reveal_on <= ? AND (
+         c.list_id IN (SELECT id FROM lists WHERE owner_id = ?)
+         OR c.id IN (SELECT claim_id FROM claim_also WHERE list_id IN (SELECT id FROM lists WHERE owner_id = ?))
+         OR i.also_list_id IN (SELECT id FROM lists WHERE owner_id = ?))
+       ORDER BY c.reveal_on DESC, c.created_at, c.rowid`,
+    )
+    .all(today, userId, userId, userId) as { id: string; title: string; for_name: string; reveal_on: string; thanked_at: string | null }[];
+  return rows.map((r) => ({ claimId: r.id, title: r.title, givers: giversOf(db, r.id), forName: r.for_name, revealOn: r.reveal_on, thanked: !!r.thanked_at }));
+}
+
+export function homeView(db: DB, userId: string, today: string): HomeView {
+  const mineRows = db
     .prepare(
       `SELECT l.id, l.title,
          (SELECT COUNT(*) FROM items i WHERE (i.list_id = l.id OR i.also_list_id = l.id) AND i.removed_at IS NULL AND i.draft = 0) AS itemCount,
          (SELECT COUNT(*) FROM items i WHERE i.list_id = l.id AND i.removed_at IS NULL AND i.draft = 1) AS draftCount,
          (SELECT COUNT(*) FROM list_viewers v WHERE v.list_id = l.id) AS viewerCount
-       FROM lists l WHERE l.owner_id = ? ORDER BY l.created_at DESC, l.rowid DESC`,
+       FROM lists l WHERE l.owner_id = ? AND l.archived = 0 ORDER BY l.created_at DESC, l.rowid DESC`,
     )
     .all(userId) as HomeView["mine"];
+  // A wish given in full is off the list, so it isn't counted.
+  const mine = mineRows.map((l) => {
+    const rows = db.prepare("SELECT id, qty, open_ended FROM items WHERE (list_id = ? OR also_list_id = ?) AND removed_at IS NULL AND draft = 0").all(l.id, l.id) as { id: string; qty: number; open_ended: number }[];
+    return { ...l, itemCount: rows.filter((r) => !isReceived(db, r, today)).length };
+  });
 
   const sharedRows = db
     .prepare(
-      `SELECT l.id, l.title, l.owner_id, l.reveal_on, l.created_at FROM lists l JOIN list_viewers v ON v.list_id = l.id
-       WHERE v.user_id = ? ORDER BY l.created_at DESC, l.rowid DESC`,
+      `SELECT l.id, l.title, l.owner_id FROM lists l JOIN list_viewers v ON v.list_id = l.id
+       WHERE v.user_id = ? AND l.archived = 0 ORDER BY l.created_at DESC, l.rowid DESC`,
     )
-    .all(userId) as { id: string; title: string; owner_id: string; reveal_on: string | null; created_at: string }[];
-  // Only this Christmas's: gifts given in earlier years are done.
-  const gifts = shoppingView(db, userId, ymdOf).filter((g) => isCurrentGift(g, today));
+    .all(userId) as { id: string; title: string; owner_id: string }[];
+  // Gifts whose day has passed are done.
+  const gifts = shoppingView(db, userId).filter((g) => isCurrentGift(g, today));
   const budgets = budgetsOf(db, userId);
   const shared = sharedRows.map((l) => {
     const keeper = isKeeper(db, l.owner_id, userId);
-    const season = listSeason(l.reveal_on, ymdOf(new Date(l.created_at)));
     const items = db
       .prepare("SELECT id, qty, open_ended, list_id, also_list_id, was_also_list_id FROM items WHERE (list_id = ? OR also_list_id = ?) AND removed_at IS NULL AND draft = 0 AND (restricted = 0 OR ? OR id IN (SELECT item_id FROM item_audience WHERE user_id = ?))")
       .all(l.id, l.id, keeper ? 1 : 0, userId) as {
@@ -498,7 +468,8 @@ export function homeView(db: DB, userId: string, today: string, ymdOf: (d: Date)
       open_ended: number;
     }[];
     // An item that's also on this person's own list always counts, so the number can't tell them it was taken.
-    const availableCount = items.filter((i) => i.open_ended || takenQty(db, i.id) < i.qty || ownGiftHidden(db, (i.list_id === l.id ? i.also_list_id : i.list_id) ?? i.was_also_list_id, userId, today)).length;
+    const wanted = items.filter((i) => !isReceived(db, i, today));
+    const availableCount = wanted.filter((i) => i.open_ended || takenQty(db, i.id) < i.qty || ownsList(db, (i.list_id === l.id ? i.also_list_id : i.list_id) ?? i.was_also_list_id, userId)).length;
     const { n: newComments } = db
       .prepare(
         `SELECT COUNT(*) AS n FROM comments c WHERE c.list_id = ? AND c.user_id != ?
@@ -509,30 +480,45 @@ export function homeView(db: DB, userId: string, today: string, ymdOf: (d: Date)
       id: l.id,
       title: l.title,
       owner: person(db, l.owner_id),
-      itemCount: items.length,
+      itemCount: wanted.length,
       availableCount,
       newComments,
-      season,
+      ...(nextOf(db, l.owner_id, l.id, today) ? { next: nextOf(db, l.owner_id, l.id, today) } : {}),
       groups: sharedGroupNames(db, userId, l.owner_id),
-      done: buyingOf(db, l.id, userId).done,
+      done: buyingOf(db, l.id, userId, today).done,
       keeper,
       myGifts: (
         db
           .prepare(
             `SELECT COUNT(*) AS n FROM claims c JOIN claim_givers g ON g.claim_id = c.id LEFT JOIN items i ON i.id = c.item_id
-             WHERE g.user_id = ? AND (c.list_id = ? OR c.id IN (SELECT claim_id FROM claim_also WHERE list_id = ?) OR i.also_list_id = ?)`,
+             WHERE g.user_id = ? AND (c.list_id = ? OR c.id IN (SELECT claim_id FROM claim_also WHERE list_id = ?) OR i.also_list_id = ?)
+               AND (c.reveal_on IS NULL OR c.reveal_on > ?)`,
           )
-          .get(userId, l.id, l.id, l.id) as { n: number }
+          .get(userId, l.id, l.id, l.id, today) as { n: number }
       ).n,
-      // A budget is per person, so it only means something on this Christmas's list.
-      budgetCents: season >= currentSeason(today) ? (budgets.find((b) => b.for.id === l.owner_id)?.cents ?? null) : null,
+      budgetCents: budgets.find((b) => b.for.id === l.owner_id)?.cents ?? null,
       spentCents: gifts.reduce((n, g) => n + shareOn(g, l.owner_id), 0),
     };
   });
 
+  // Everything coming up for you and the people whose lists you see, once per person and occasion.
+  const upcoming: HomeView["upcoming"] = [];
+  const seen = new Set<string>();
+  for (const l of [...mine.map((m) => ({ id: m.id, owner: userId, myGifts: 0 })), ...shared.map((m) => ({ id: m.id, owner: m.owner.id, myGifts: m.myGifts }))]) {
+    if (seen.has(l.owner)) continue;
+    seen.add(l.owner);
+    for (const o of upcomingOf(db, l.owner, l.id, today)) {
+      // Christmas is everyone's on the same day, so it's said once, as your own.
+      if (o.key === "christmas" && l.owner !== userId && upcoming.some((u) => u.key === "christmas")) continue;
+      upcoming.push({ ...o, person: person(db, l.owner), listId: l.id, mine: l.owner === userId, myGifts: l.myGifts });
+    }
+  }
+  upcoming.sort((a, b) => a.date.localeCompare(b.date) || Number(b.mine) - Number(a.mine) || a.person.name.localeCompare(b.person.name));
+
   return {
     mine,
     shared,
+    upcoming: upcoming.filter((o) => o.date <= addDays(today, 366)),
     shopping: {
       gifts: gifts.length,
       people: new Set(gifts.flatMap((g) => recipientsOf(g).map((p) => p.id))).size,
@@ -544,18 +530,19 @@ export function homeView(db: DB, userId: string, today: string, ymdOf: (d: Date)
   };
 }
 
-/**
- * Whether a gift belongs with this Christmas's on Your shopping, or with the ones given before. A gift for another
- * occasion stays until its day, so one for a birthday in January isn't put away on December 26.
- */
-export const isCurrentGift = (g: ShoppingGift, today: string) => g.season >= currentSeason(today) || (g.occasionOn != null && g.occasionOn >= today);
+function nextOf(db: DB, personId: string, listId: string, today: string): OccasionChoice | undefined {
+  return upcomingOf(db, personId, listId, today)[0];
+}
+
+/** Whether a gift is still to be given, or belongs with the ones given before. */
+export const isCurrentGift = (g: ShoppingGift, today: string) => !revealed(g.revealOn, today);
 
 /** Everything this person is getting or has bought, for everyone. Only ever their own claims. */
-export function shoppingView(db: DB, userId: string, ymdOf: (d: Date) => string): ShoppingGift[] {
+export function shoppingView(db: DB, userId: string): ShoppingGift[] {
   const rows = db
     .prepare(
       `SELECT c.id, c.list_id, c.item_id, c.qty, c.status, c.stage, c.how, c.tracking, c.note, c.private,
-         COALESCE(i.title, c.title) AS title, COALESCE(i.category, '') AS category, COALESCE(o.name, '') AS occasion, o.reveal_on AS occasion_on,
+         COALESCE(i.title, c.title) AS title, COALESCE(i.category, '') AS category, c.for_name, c.reveal_on,
          CASE WHEN c.item_id IS NULL THEN c.price_cents ELSE i.price_cents * c.qty END AS price_cents, c.paid_cents,
          i.removed_at, i.restricted, i.draft,
          EXISTS (SELECT 1 FROM item_audience a WHERE a.item_id = i.id AND a.user_id = g.user_id)
@@ -564,7 +551,6 @@ export function shoppingView(db: DB, userId: string, ymdOf: (d: Date) => string)
        JOIN claims c ON c.id = g.claim_id
        JOIN lists l ON l.id = c.list_id
        LEFT JOIN items i ON i.id = c.item_id
-       LEFT JOIN occasions o ON o.id = CASE WHEN i.either = 1 THEN c.occasion_pick ELSE i.occasion_id END
        WHERE g.user_id = ?
        ORDER BY c.created_at, c.rowid`,
     )
@@ -580,8 +566,8 @@ export function shoppingView(db: DB, userId: string, ymdOf: (d: Date) => string)
     private: number;
     title: string;
     category: MaybeCategory;
-    occasion: string;
-    occasion_on: string | null;
+    for_name: string;
+    reveal_on: string | null;
     price_cents: number | null;
     paid_cents: number | null;
     removed_at: string | null;
@@ -591,24 +577,22 @@ export function shoppingView(db: DB, userId: string, ymdOf: (d: Date) => string)
   }[];
   return rows.map((r) => {
     // A gift on several lists is kept with the one it began on. Someone who doesn't see that one gets the first of
-    // the others they do see as its list, its person and its Christmas, so the link opens and a budget can be set.
+    // the others they do see as its list and its person, so the link opens and a budget can be set.
     const lists = [r.list_id, ...alsoListsOf(db, r.id)].map((id) => getList(db, id)!);
     const main = canView(db, lists[0], userId) ? lists[0] : (lists.find((l) => canView(db, l, userId)) ?? lists[0]);
     const others = lists.filter((l) => l !== main);
-    const { created_at } = db.prepare("SELECT created_at FROM lists WHERE id = ?").get(main.id) as { created_at: string };
     const givers = giversOf(db, r.id);
     // What was paid wins over the price on the list once it's been said.
     const total = r.paid_cents ?? r.price_cents;
     return {
       claimId: r.id,
       listId: main.id,
-      season: listSeason(main.reveal_on, ymdOf(new Date(created_at))),
       for: person(db, main.owner_id),
       ...(others.length ? { alsoFor: others.map((l) => person(db, l.owner_id)) } : {}),
       title: r.title,
       category: r.category,
-      occasion: r.occasion,
-      occasionOn: r.occasion_on,
+      forName: r.for_name,
+      revealOn: r.reveal_on,
       priceCents: total,
       listPriceCents: r.price_cents,
       paidCents: r.paid_cents,
@@ -669,7 +653,7 @@ export function groupsOf(db: DB, userId: string): Group[] {
 /** Only the budgets this person set. Nobody else ever sees them. */
 /** A list of this person's that the viewer can see, the newest first: where a gift for them can go. */
 export function giftableList(db: DB, viewerId: string, ownerId: string): string | null {
-  const lists = db.prepare("SELECT id, owner_id, title, reveal_on FROM lists WHERE owner_id = ? ORDER BY created_at DESC, rowid DESC").all(ownerId) as unknown as ListRow[];
+  const lists = db.prepare("SELECT id, owner_id, title FROM lists WHERE owner_id = ? AND archived = 0 ORDER BY created_at DESC, rowid DESC").all(ownerId) as unknown as ListRow[];
   return lists.find((l) => canView(db, l, viewerId))?.id ?? null;
 }
 

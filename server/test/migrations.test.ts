@@ -71,6 +71,7 @@ const SHIPPED = [
   "19c7913a41d7", // 36
   "b5207c533ea2", // 37
   "1b04af48e31a", // 38
+  "900e24371911", // 39
 ];
 
 describe("MIGRATIONS", () => {
@@ -129,16 +130,26 @@ describe("migrations", () => {
 
 describe("the migration that makes every item on a list with other occasions 'either day'", () => {
   it("keeps the day of gifts already taken and leaves lists without other occasions alone", async () => {
-    const { family } = await import("./helpers.ts");
-    const t = await family();
-    const { json } = await t.frankie.call("PATCH", `/api/lists/${t.listId}`, { occasions: [{ name: "Birthday", revealOn: "2026-12-12" }] });
-    const birthday = json.occasions[0].id as string;
-    const { json: view } = await t.frankie.call("POST", `/api/lists/${t.listId}/items`, { title: "Shoes", occasion: birthday });
-    const shoes = view.items.find((i: { title: string }) => i.title === "Shoes").id as string;
-    await t.mum.call("POST", `/api/items/${shoes}/claim`);
-    await t.mum.call("POST", `/api/items/${t.itemId}/claim`);
-    const other = (await t.frankie.call("POST", "/api/lists", { title: "Other", revealOn: "2026-12-26" })).json.id as string;
-    await t.frankie.call("POST", `/api/lists/${other}/items`, { title: "Plain" });
+    const { setup } = await import("./helpers.ts");
+    const t = setup();
+    const frankie = t.person("Frankie");
+    const mum = t.person("Mum");
+    const now = "2026-11-01T00:00:00.000Z";
+    // Rows as that version of the app wrote them.
+    const list = t.db.prepare("INSERT INTO lists (id, owner_id, title, reveal_on, created_at) VALUES (?, ?, ?, '2026-12-26', ?)");
+    list.run("main", frankie.id, "Christmas 2026", now);
+    list.run("other", frankie.id, "Other", now);
+    t.db.prepare("INSERT INTO occasions (id, list_id, name, reveal_on, created_at) VALUES ('bday', 'main', 'Birthday', '2026-12-12', ?)").run(now);
+    const item = t.db.prepare("INSERT INTO items (id, list_id, title, occasion_id, priority, position, created_at, updated_at) VALUES (?, ?, ?, ?, 'like', 0, ?, ?)");
+    item.run("shoes", "main", "Shoes", "bday", now, now);
+    item.run("press", "main", "AeroPress Go", null, now, now);
+    item.run("plain", "other", "Plain", null, now, now);
+    for (const id of ["shoes", "press"]) {
+      t.db.prepare("INSERT INTO claims (id, list_id, item_id, status, created_at) VALUES (?, 'main', ?, 'getting', ?)").run(`${id}-claim`, id, now);
+      t.db.prepare("INSERT INTO claim_givers (claim_id, user_id) VALUES (?, ?)").run(`${id}-claim`, mum.id);
+    }
+    const shoes = "shoes";
+    const birthday = "bday";
 
     // Run only that migration again, as a deploy would: the one after it is undone too.
     const { user_version } = t.db.prepare("PRAGMA user_version").get() as { user_version: number };
@@ -155,8 +166,8 @@ describe("the migration that makes every item on a list with other occasions 'ei
     const claims = (id: string) => again.prepare("SELECT occasion_pick FROM claims WHERE item_id = ?").get(id) as { occasion_pick: string };
     expect(again.prepare("SELECT either, occasion_id FROM items WHERE id = ?").get(shoes)).toMatchObject({ either: 1, occasion_id: null });
     expect(claims(shoes).occasion_pick).toBe(birthday);
-    expect(claims(t.itemId).occasion_pick).toBe("");
-    expect(again.prepare("SELECT either FROM items WHERE list_id = ?").get(other)).toMatchObject({ either: 0 });
+    expect(claims("press").occasion_pick).toBe("");
+    expect(again.prepare("SELECT either FROM items WHERE list_id = ?").get("other")).toMatchObject({ either: 0 });
     again.close();
     for (const f of [path, `${path}-wal`, `${path}-shm`]) rmSync(f, { force: true });
   });
@@ -183,6 +194,58 @@ describe("the migration for gifts for any number of people", () => {
       { id: "one", private: 0 },
     ]);
     expect((again.prepare("PRAGMA table_info(claims)").all() as { name: string }[]).map((c) => c.name)).not.toContain("also_list_id");
+    again.close();
+    for (const f of [path, `${path}-wal`, `${path}-shm`]) rmSync(f, { force: true });
+  });
+});
+
+describe("the migration from a list for each Christmas to one list each", () => {
+  it("keeps every gift hidden until the day it was going to show, and puts away older Christmas lists", async () => {
+    const { setup } = await import("./helpers.ts");
+    const t = setup();
+    const frankie = t.person("Frankie");
+    const mum = t.person("Mum");
+    const now = "2025-11-01T00:00:00.000Z";
+    const list = t.db.prepare("INSERT INTO lists (id, owner_id, title, reveal_on, created_at) VALUES (?, ?, ?, ?, ?)");
+    list.run("last", frankie.id, "Christmas 2025", "2025-12-26", now);
+    list.run("this", frankie.id, "Christmas 2026", "2026-12-26", now);
+    list.run("never", mum.id, "Someday", null, now);
+    t.db.prepare("INSERT INTO occasions (id, list_id, name, reveal_on, created_at) VALUES ('bday', 'this', 'Birthday', '2026-12-12', ?)").run(now);
+    const item = t.db.prepare("INSERT INTO items (id, list_id, title, occasion_id, either, priority, position, created_at, updated_at) VALUES (?, ?, ?, ?, ?, 'like', 0, ?, ?)");
+    item.run("old", "last", "Old", null, 0, now, now);
+    item.run("shoes", "this", "Shoes", "bday", 0, now, now);
+    item.run("press", "this", "Press", null, 0, now, now);
+    item.run("either", "this", "Either", null, 1, now, now);
+    item.run("kept", "never", "Kept", null, 0, now, now);
+    const claim = t.db.prepare("INSERT INTO claims (id, list_id, item_id, status, occasion_pick, created_at) VALUES (?, ?, ?, 'getting', ?, ?)");
+    claim.run("c-old", "last", "old", null, now);
+    claim.run("c-shoes", "this", "shoes", null, now);
+    claim.run("c-press", "this", "press", null, now);
+    claim.run("c-either", "this", "either", "bday", now);
+    claim.run("c-kept", "never", "kept", null, now);
+
+    const path = `${process.env.TMPDIR ?? "/tmp"}/wishy-onelist-${process.pid}.db`;
+    t.db.exec(`VACUUM INTO '${path}'`);
+    const old = new DatabaseSync(path);
+    old.exec(
+      "ALTER TABLE users DROP COLUMN birthday; ALTER TABLE users DROP COLUMN christmas; ALTER TABLE occasions DROP COLUMN on_date; ALTER TABLE occasions DROP COLUMN yearly; ALTER TABLE claims DROP COLUMN reveal_on; ALTER TABLE claims DROP COLUMN for_name; ALTER TABLE lists DROP COLUMN archived; ALTER TABLE buying_status DROP COLUMN done_until; ALTER TABLE draws DROP COLUMN name;",
+    );
+    old.exec(`PRAGMA user_version = ${MIGRATIONS.length - 1}`);
+    old.close();
+    const again = openDb(path);
+    expect(again.prepare("SELECT id, reveal_on, for_name FROM claims ORDER BY id").all()).toEqual([
+      { id: "c-either", reveal_on: "2026-12-12", for_name: "Birthday" },
+      { id: "c-kept", reveal_on: null, for_name: "Christmas" },
+      { id: "c-old", reveal_on: "2025-12-26", for_name: "Christmas" },
+      { id: "c-press", reveal_on: "2026-12-26", for_name: "Christmas" },
+      { id: "c-shoes", reveal_on: "2026-12-12", for_name: "Birthday" },
+    ]);
+    expect(again.prepare("SELECT id, title, archived FROM lists ORDER BY id").all()).toEqual([
+      { id: "last", title: "Christmas 2025", archived: 1 },
+      { id: "never", title: "Someday", archived: 0 },
+      { id: "this", title: "Wishlist", archived: 0 },
+    ]);
+    expect(again.prepare("SELECT on_date FROM occasions WHERE id = 'bday'").get()).toEqual({ on_date: "2026-12-11" });
     again.close();
     for (const f of [path, `${path}-wal`, `${path}-shm`]) rmSync(f, { force: true });
   });

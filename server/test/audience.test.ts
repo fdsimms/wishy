@@ -129,14 +129,7 @@ describe("an item kept for only some people", () => {
     expect(owner.items.find((i: { id: string }) => i.id === hiddenId).onlyFor).toEqual([]);
   });
 
-  it("is kept for the same people on next year's list", async () => {
-    const { t } = await withHiddenItem();
-    const next = (await t.frankie.call("POST", `/api/lists/${t.listId}/next-year`)).json;
-    expect((await t.mum.call("GET", `/api/lists/${next.id}`)).json.items.map((i: { title: string }) => i.title)).toContain("Bedroom wallpaper");
-    expect(JSON.stringify((await t.dad.call("GET", `/api/lists/${next.id}`)).json)).not.toMatch(/wallpaper/i);
-  });
-
-  it("is added in a pile with its audience, and shows its claims to the owner after the reveal date like any other item", async () => {
+  it("is added in a pile with its audience, and shows the owner what was given like any other wish", async () => {
     const t = await family();
     const added = await t.frankie.call("POST", `/api/lists/${t.listId}/items/bulk`, { items: [{ title: "Quiet one", audience: [t.mum.id] }, { title: "Loud one" }] });
     const quiet = added.json.view.items.find((i: { title: string }) => i.title === "Quiet one");
@@ -144,8 +137,7 @@ describe("an item kept for only some people", () => {
     await t.mum.call("POST", `/api/items/${quiet.id}/claim`);
     t.clock.now = new Date(2026, 11, 27, 9);
     const owner = (await t.frankie.call("GET", `/api/lists/${t.listId}`)).json;
-    expect(owner.seesGifts).toBe(true);
-    expect(owner.items.find((i: { id: string }) => i.id === quiet.id).claims[0].givers[0].name).toBe("Mum");
+    expect(owner.received).toMatchObject([{ title: "Quiet one", givers: [{ name: "Mum" }] }]);
     expect(JSON.stringify((await t.dad.call("GET", `/api/lists/${t.listId}`)).json)).not.toContain("Quiet one");
   });
 });

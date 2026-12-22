@@ -8,7 +8,7 @@ const at = (ymd: string) => new Date(`${ymd}T15:00:00Z`);
 const due = (t: { db: Parameters<typeof dueReminders>[0] }, ymd: string) => dueReminders(t.db, config, at(ymd));
 
 describe("reminder emails", () => {
-  it("tell someone their shared list is empty, at most once a week and twice a season", async () => {
+  it("tell someone their shared list is empty, at most once a week and twice an occasion", async () => {
     const t = setup(at("2026-11-20"));
     const frankie = t.person("Frankie");
     const { json } = await frankie.call("POST", "/api/lists", { title: "Christmas 2026", revealOn: "2026-12-26" });
@@ -16,11 +16,11 @@ describe("reminder emails", () => {
     await frankie.call("POST", `/api/lists/${json.id}/invite`, { email: "mum@example.com", name: "Mum" });
     const [mail, ...rest] = due(t, "2026-11-20");
     expect(rest).toEqual([]);
-    expect(mail).toMatchObject({ to: "frankie@example.com", subject: "Your Christmas list is empty" });
+    expect(mail).toMatchObject({ to: "frankie@example.com", subject: "Your wishlist is empty" });
     expect(mail.text).toContain('You\'ve shared your list "Christmas 2026" with Mum');
     expect(mail.text).toContain(`${WEB}#/stop-reminders/`);
     expect(due(t, "2026-11-23")).toEqual([]);
-    expect(due(t, "2026-11-27").map((m) => m.subject)).toEqual(["Your Christmas list is empty"]);
+    expect(due(t, "2026-11-27").map((m) => m.subject)).toEqual(["Your wishlist is empty"]);
     expect(due(t, "2026-12-05")).toEqual([]);
   });
 
@@ -49,7 +49,7 @@ describe("reminder emails", () => {
     expect(mails.map((m) => m.to)).toEqual(["mum@example.com"]);
     expect(mails[0].subject).toBe("1 gift you haven't bought yet");
     expect(mails[0].text).toContain("- AeroPress Go, for Frankie");
-    expect(mails[0].text).toContain("10 days until Christmas");
+    expect(mails[0].text).toContain("(Christmas, December 25)");
     expect(due(t, "2026-12-16").filter((m) => m.subject.includes("haven't bought"))).toEqual([]);
   });
 
@@ -71,7 +71,7 @@ describe("reminder emails", () => {
     for (const m of all.filter((m) => m.to === "frankie@example.com")) expect(m.text).not.toMatch(/AeroPress|Cascadia/);
   });
 
-  it("aren't sent early in the morning, outside November and December, or to people who turned them off", async () => {
+  it("aren't sent early in the morning, with nothing coming up, or to people who turned them off", async () => {
     const t = await family();
     expect(dueReminders(t.db, config, new Date("2026-12-01T12:00:00Z"))).toEqual([]); // 7 AM
     expect(due(t, "2026-10-20")).toEqual([]);
@@ -99,6 +99,25 @@ describe("reminder emails", () => {
     const { json } = await t.frankie.call("POST", "/api/kept", { name: "Lily" });
     await t.frankie.call("PUT", `/api/lists/${json.listId}/viewers`, { userIds: [t.mum.id] });
     expect(due(t, "2026-12-01").some((m) => m.to.endsWith("invalid"))).toBe(false);
+  });
+});
+
+describe("reminders follow each person's occasions", () => {
+  it("go out before a birthday at any time of year", async () => {
+    const t = setup(at("2027-03-01"));
+    const frankie = t.person("Frankie");
+    const mum = t.person("Mum");
+    const { json } = await frankie.call("POST", "/api/lists", { title: "Wishlist" });
+    await frankie.call("POST", `/api/lists/${json.id}/invite`, { email: "mum@example.com" });
+    expect(due(t, "2027-03-01")).toEqual([]);
+    await frankie.call("PATCH", `/api/lists/${json.id}`, { birthday: "04-02" });
+    expect(due(t, "2027-03-01").map((m) => [m.to, m.subject])).toEqual([["frankie@example.com", "Your wishlist is empty"]]);
+    const { json: view } = await frankie.call("POST", `/api/lists/${json.id}/items`, { title: "Kite" });
+    await mum.call("POST", `/api/items/${view.items[0].id}/claim`);
+    expect(due(t, "2027-03-20")).toEqual([]);
+    const [mail] = due(t, "2027-03-23");
+    expect(mail).toMatchObject({ to: "mum@example.com", subject: "1 gift you haven't bought yet" });
+    expect(mail.text).toContain("- Kite, for Frankie (Birthday, April 2)");
   });
 });
 

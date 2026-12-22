@@ -1,15 +1,13 @@
 import { useContext, useEffect, useState, useSyncExternalStore } from "react";
 import { GroupInvites } from "../sheets/GroupInvites.tsx";
-import type { Draw, Group, HomeView } from "../../../shared/types.ts";
+import { LIST_TITLE, type Draw, type Group, type HomeView } from "../../../shared/types.ts";
 import { api, errorText, useLastAnswer } from "../api.ts";
 import { AccountContext, Icon, Nothing, SlowNote, TopBar, ViewSelect, useMe, useTitle } from "../ui.tsx";
 import { ViewMenus } from "../ViewMenus.tsx";
 import { go } from "../route.ts";
 import { HomeListsSkeleton } from "../skeletons.tsx";
 import { canInstall } from "../install.ts";
-import { NewListSheet } from "../sheets/NewListSheet.tsx";
 import { GroupsSheet } from "../sheets/GroupsSheet.tsx";
-import { commonTitle } from "../ListAvailability.tsx";
 import { doneLast, ListTiles } from "../ListTiles.tsx";
 import { KeptLists, NewKeptSheet, OfferedLists } from "../sheets/KeptSheets.tsx";
 import { DrawCards, SecretSantaSheet } from "../sheets/DrawSheets.tsx";
@@ -19,7 +17,9 @@ import { MoreCard } from "../MoreCard.tsx";
 import { TourCard } from "../TourCard.tsx";
 import { useCollapsed } from "../collapse.ts";
 import { StillToShop } from "../StillToShop.tsx";
-import { Countdown, countdownHasShopping, daysUntilChristmas } from "../Countdown.tsx";
+import { Countdown, countdownHasShopping } from "../Countdown.tsx";
+import { ComingUp } from "../ComingUp.tsx";
+import { daysUntil } from "../occasionDates.ts";
 
 export function Home() {
   useTitle("");
@@ -27,14 +27,13 @@ export function Home() {
   const account = useContext(AccountContext);
   const [home, setHome] = useLastAnswer<HomeView>("/api/home");
   const [error, setError] = useState("");
-  const [creating, setCreating] = useState(false);
   const [addingKept, setAddingKept] = useState(false);
   const [groupsAnswer, setGroups] = useLastAnswer<Group[]>("/api/groups");
   const groups = groupsAnswer ?? [];
   const [draws, setDraws] = useLastAnswer<Draw[]>("/api/draws");
   /** The Groups sheet is open: true for all groups, or a group's id to show who is in it. */
   const [managing, setManaging] = useState<boolean | string>(false);
-  /** The Secret Santa sheet is open. */
+  /** The draw names sheet is open. */
   const [santa, setSanta] = useState(false);
   // How the lists shared with you are shown.
   const [listSort, setListSort] = useState<"newest" | "name" | "available">("newest");
@@ -50,7 +49,7 @@ export function Home() {
   };
   useEffect(load, []);
 
-  // A link sent from another app (sharedLink.ts) goes to your list for this Christmas, which opens
+  // A link sent from another app (sharedLink.ts) goes to your list, which opens
   // "Add something" with it.
   useEffect(() => {
     if (home?.mine[0] && hasSharedLink()) go(`list/${home.mine[0].id}`);
@@ -61,7 +60,7 @@ export function Home() {
 
   const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
-  // Who has shared with you comes first, since shopping is what December is for. Someone with
+  // Who has shared with you comes first, since shopping is what most visits are for. Someone with
   // nothing shared with them yet starts with their own list instead.
   const sharedFirst = !!home && (home.shared.length > 0 || home.shopping.gifts > 0);
 
@@ -121,20 +120,12 @@ export function Home() {
   // Lists that aren't in a group have nothing to be told apart from, so "Shared with you directly" is left out when they're all there is.
   const onlyDirect = byGroup.length === 1 && byGroup[0][0] == null;
 
-  // When every list here is for the same Christmas (the usual case), the section says its name once
-  // instead of every tile repeating it.
-  const sharedTitle = commonTitle(shared);
-
   const shopping = home?.shopping ?? { gifts: 0, saved: 0 };
   const sharedBlock = home && (
     <div className="section">
       <div className="sechead">
         <div>
-          <div className="row wrapok">
-            <h2>Lists shared with you</h2>
-            {/* Said only when it isn't the Christmas your own list is for, which goes without saying. */}
-            {sharedTitle && sharedTitle !== home?.mine[0]?.title && <span className="pill hint">{sharedTitle}</span>}
-          </div>
+          <h2>Lists shared with you</h2>
           {shopping.gifts === 0 && shopping.saved === 0 && shared.length > 0 && (
             <p className="hint">Open a list and tap "I'll get this" on a wish you plan to buy. Then nobody else buys it.</p>
           )}
@@ -186,7 +177,6 @@ export function Home() {
             </h3>}
             {(onlyDirect || !closedGroups.isClosed(name ?? "")) && <ListTiles
               lists={lists}
-              showTitle={!sharedTitle}
               extra={(l) => (
                 <>
                   {l.myGifts > 0 && !l.done && (
@@ -212,40 +202,44 @@ export function Home() {
     </div>
   );
 
-  // Someone new (or who hasn't started yet) is told what to do first: put things on their list, then
-  // share it. It's the newest of their lists, the one for this Christmas.
+  // Everyone has one list. Lists left over from before that, or made elsewhere, are the only reason for a
+  // section of your own lists here; otherwise "My list" is in the tab bar.
   const current = home?.mine[0];
-  // While the callout below says "Start your list", a card for that same empty list would say it twice.
-  const mineBlock = home && !(current?.itemCount === 0 && home.mine.length === 1) && (
+  const startList = async () => {
+    try {
+      const { id } = await api<{ id: string }>("POST", "/api/lists", { title: LIST_TITLE });
+      go(`list/${id}`);
+    } catch (e) {
+      setError(errorText(e));
+    }
+  };
+  const mineBlock = home && home.mine.length !== 1 && (
     <div className="section">
       <div className="sechead">
         <h2>Your lists</h2>
-        <button className="btn ghost small" onClick={() => setCreating(true)}>
-          New list
-        </button>
       </div>
       {home.mine.length ? (
         <div className="group">
-        {home.mine.map((l) => (
-          <a key={l.id} className="listcard" href={`#/list/${l.id}`}>
-            <span className="iconchip" aria-hidden="true">
-              <Icon name="gift" size={22} />
-            </span>
-            <span className="meta">
-              <h3>{l.title}</h3>
-              <span className="sub">{l.itemCount ? plural(l.itemCount, "wish", "wishes") : "Nothing on it yet"}</span>
-              {l.draftCount > 0 && <span className="sub">{plural(l.draftCount, "draft", "drafts")}</span>}
-              <span className="sub">{l.viewerCount ? `Shared with ${plural(l.viewerCount, "person", "people")}` : "Not shared yet"}</span>
-            </span>
-            <Icon name="chevron-right" className="chev" size={18} />
-          </a>
-        ))}
+          {home.mine.map((l) => (
+            <a key={l.id} className="listcard" href={`#/list/${l.id}`}>
+              <span className="iconchip" aria-hidden="true">
+                <Icon name="gift" size={22} />
+              </span>
+              <span className="meta">
+                <h3>{l.title}</h3>
+                <span className="sub">{l.itemCount ? plural(l.itemCount, "wish", "wishes") : "Nothing on it yet"}</span>
+                {l.draftCount > 0 && <span className="sub">{plural(l.draftCount, "draft", "drafts")}</span>}
+                <span className="sub">{l.viewerCount ? `Shared with ${plural(l.viewerCount, "person", "people")}` : "Not shared yet"}</span>
+              </span>
+              <Icon name="chevron-right" className="chev" size={18} />
+            </a>
+          ))}
         </div>
       ) : (
         <div className="group">
           <Nothing icon="gift">You don't have a list yet. Start one so everyone knows what you'd like.</Nothing>
-          <button className="btn primary full" onClick={() => setCreating(true)}>
-            New list
+          <button className="btn primary full" onClick={startList}>
+            Start my list
           </button>
         </div>
       )}
@@ -263,7 +257,7 @@ export function Home() {
     (current.itemCount === 0 ? (
       <div className="card callout">
         <h3>Start your list</h3>
-        <p className="hint">Add the things you'd like for {current.title}. Then share it, so your family knows what to get you.</p>
+        <p className="hint">Add the things you'd like. Then share it, so your family knows what to get you.</p>
         <div className="row">
           <button className="btn primary start" onClick={() => go(`list/${current.id}/add`)}>
             Add something
@@ -274,7 +268,7 @@ export function Home() {
     ) : current.viewerCount === 0 ? (
       <div className="card callout">
         <h3>Share your list</h3>
-        <p className="hint">Nobody can see {current.title} yet. Share it so your family knows what to get you.</p>
+        <p className="hint">Nobody can see it yet. Share it so your family knows what to get you.</p>
         <div className="row">
           <button className="btn primary start" onClick={() => go(`list/${current.id}/share`)}>
             Share my list
@@ -289,7 +283,10 @@ export function Home() {
   const quiet = !!home && !kept.length && !home.partner && !groups.length;
   const shoppingEmpty = shopping.gifts === 0 && shopping.saved === 0;
   // Once a gift is picked, the countdown says how far along shopping is, so its own card isn't shown too.
-  const merged = countdownHasShopping(home?.shopping);
+  const merged = countdownHasShopping(home);
+  // Christmas is the one day everyone shops for at once, so in the weeks before it Home says who is left.
+  const christmas = home?.upcoming.find((o) => o.key === "christmas");
+  const christmasSoon = !!christmas && daysUntil(christmas.date) <= 42;
   const keptBlock = home && !quiet && <KeptLists lists={kept} onAdd={() => setAddingKept(true)} />;
 
   const groupsBlock = home && (
@@ -323,8 +320,8 @@ export function Home() {
             <Icon name="gift" size={16} />
           </span>
           <span className="meta">
-            <span className="rowtitle">Secret Santa</span>
-            <span className="sub">Draw names, so everyone buys for one person</span>
+            <span className="rowtitle">Draw names</span>
+            <span className="sub">Like Secret Santa: everyone buys for one person</span>
           </span>
           <Icon name="chevron-right" className="chev" size={18} />
         </button>
@@ -353,9 +350,7 @@ export function Home() {
         <h1 className="greeting">Hi {me.name}!</h1>
       </div>
       <div className="home-grid">
-        <div className="home-count">
-          <Countdown shopping={!!home?.shared.length} shoppingSummary={home?.shopping} />
-        </div>
+        <div className="home-count">{home && <Countdown home={home} />}</div>
         <div className="home-main">
           {error && (
             <div className="section">
@@ -381,8 +376,9 @@ export function Home() {
             <>
               {/* With nothing picked yet, the lists to pick from come first. */}
               {!wide && !shoppingEmpty && !merged && shoppingBlock}
-              {/* Only once shopping has started, and only before Christmas: until then the lists below say it. */}
-              {!shoppingEmpty && daysUntilChristmas() > 0 && <StillToShop lists={shared} />}
+              <ComingUp home={home} />
+              {/* Only once shopping has started: until then the lists below say it. */}
+              {!shoppingEmpty && christmasSoon && <StillToShop lists={shared} />}
               {sharedBlock}
               {!wide && shoppingEmpty && shoppingBlock}
               {mineBlock}
@@ -410,7 +406,6 @@ export function Home() {
           </div>
         )}
       </div>
-      {creating && <NewListSheet onClose={() => setCreating(false)} />}
       {addingKept && <NewKeptSheet onClose={() => setAddingKept(false)} />}
       {santa && (
         <SecretSantaSheet
