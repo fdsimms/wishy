@@ -165,7 +165,9 @@ body:has(.tabbar-bottom) .wrap { padding-bottom: calc(var(--s-7) + 56px + env(sa
 .menu-sep { margin: var(--s-1) 0; border: 0; border-top: 1px solid var(--line); }
 .menu [role="menuitem"].danger { color: var(--berry); }
 /* A card's "More for <name>" (MoreMenu.tsx): the menu drops from the button's left edge. */
-.moremenu { position: relative; display: inline-flex; }
+.moremenu { position: relative; display: inline-flex; max-width: 100%; min-width: 0; }
+.moremenu > .btn { min-width: 0; white-space: normal; padding-block: var(--s-1); overflow-wrap: anywhere; text-align: left; }
+.moremenu > .btn .icon { flex: none; }
 .moremenu .menu { left: 0; right: auto; }
 .menu a[role="menuitem"] { text-decoration: none; }
 .menu [role="menuitem"].danger .icon { color: var(--berry); }
@@ -282,7 +284,7 @@ body:has(.tabbar-bottom) .wrap { padding-bottom: calc(var(--s-7) + 56px + env(sa
 /* Something new to look at: a small filled tag. */
 .badge { display: inline-flex; align-items: center; gap: var(--s-1); align-self: flex-start; margin-right: var(--s-2); padding: 0 var(--s-2); border-radius: var(--r-sm); background: var(--pine); color: var(--pine-ink); font-size: var(--fs-xs); font-weight: 600; line-height: 1.6; }
 .buying { display: flex; flex-direction: column; gap: var(--s-3); }
-.badge.mine { background: transparent; color: var(--ribbon); border: 1px solid var(--ribbon); }
+.badge.mine { background: transparent; color: var(--berry); border: 1px solid var(--berry); }
 .groupchips, .chips { display: flex; flex-wrap: wrap; gap: var(--s-2); }
 .chip { display: inline-flex; align-items: center; gap: var(--s-2); min-height: 44px; padding: 0 var(--s-3); border: 1px solid var(--line); background: var(--surface); border-radius: var(--r-sm); color: var(--ink); font-size: var(--fs-sm); }
 .chip:hover { background: var(--surface-2); }
@@ -301,7 +303,7 @@ body:has(.tabbar-bottom) .wrap { padding-bottom: calc(var(--s-7) + 56px + env(sa
 .btn:hover { background: var(--surface-2); }
 .btn.primary { background: var(--pine); border-color: var(--pine); color: var(--pine-ink); }
 .btn.primary:hover { background: var(--pine-hover); border-color: var(--pine-hover); }
-.btn.soft { background: color-mix(in srgb, var(--pine) 12%, var(--surface)); border-color: transparent; color: var(--pine); }
+.btn.soft { background: color-mix(in srgb, var(--pine) 12%, var(--surface)); border-color: transparent; color: color-mix(in srgb, var(--pine) 90%, var(--ink)); }
 .btn.soft:hover { background: color-mix(in srgb, var(--pine) 20%, var(--surface)); }
 .btn.small { padding: 0 var(--s-3); }
 .btn.ghost { color: var(--ink); }

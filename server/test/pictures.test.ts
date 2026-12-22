@@ -79,3 +79,17 @@ describe("pictures", () => {
     expect((await t.asRaw(t.frankie, "GET", t.image)).status).toBe(404);
   });
 });
+
+describe("a picture on a draft of a list two people look after", () => {
+  it("shows to both of them, and to nobody else", async () => {
+    const t = await family();
+    const kept = (await t.frankie.call("POST", "/api/kept", { name: "Lily" })).json;
+    await t.frankie.call("PUT", `/api/kept/${kept.personId}/keepers`, { userIds: [t.frankie.id, t.mum.id] });
+    await t.frankie.call("POST", `/api/lists/${kept.listId}/invite`, { email: "dad@example.com" });
+    const up = await t.app.request("/api/pictures", { method: "POST", headers: { Cookie: t.frankie.cookie, Origin: ORIGIN }, body: JPEG });
+    const { image } = (await up.json()) as { image: string };
+    await t.frankie.call("POST", `/api/lists/${kept.listId}/items`, { title: "Toy", image, draft: true });
+    const status = async (p: { cookie: string }) => (await t.app.request(image, { headers: { Cookie: p.cookie } })).status;
+    expect([await status(t.mum), await status(t.dad)]).toEqual([200, 404]);
+  });
+});

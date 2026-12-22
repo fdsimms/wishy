@@ -3,6 +3,8 @@ on:
   pull_request:
   push:
     branches: [main]
+  # The API and Web workflows run it first, so nothing is deployed with a failing test.
+  workflow_call:
 jobs:
   test:
     runs-on: ubuntu-latest

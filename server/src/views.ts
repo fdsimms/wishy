@@ -482,7 +482,7 @@ export function homeView(db: DB, userId: string, today: string, ymdOf: (d: Date)
     )
     .all(userId) as { id: string; title: string; owner_id: string; reveal_on: string | null; created_at: string }[];
   // Only this Christmas's: gifts given in earlier years are done.
-  const gifts = shoppingView(db, userId, ymdOf).filter((g) => g.season >= currentSeason(today));
+  const gifts = shoppingView(db, userId, ymdOf).filter((g) => isCurrentGift(g, today));
   const budgets = budgetsOf(db, userId);
   const shared = sharedRows.map((l) => {
     const keeper = isKeeper(db, l.owner_id, userId);
@@ -544,12 +544,18 @@ export function homeView(db: DB, userId: string, today: string, ymdOf: (d: Date)
   };
 }
 
+/**
+ * Whether a gift belongs with this Christmas's on Your shopping, or with the ones given before. A gift for another
+ * occasion stays until its day, so one for a birthday in January isn't put away on December 26.
+ */
+export const isCurrentGift = (g: ShoppingGift, today: string) => g.season >= currentSeason(today) || (g.occasionOn != null && g.occasionOn >= today);
+
 /** Everything this person is getting or has bought, for everyone. Only ever their own claims. */
 export function shoppingView(db: DB, userId: string, ymdOf: (d: Date) => string): ShoppingGift[] {
   const rows = db
     .prepare(
       `SELECT c.id, c.list_id, c.item_id, c.qty, c.status, c.stage, c.how, c.tracking, c.note, c.private,
-         COALESCE(i.title, c.title) AS title, COALESCE(i.category, '') AS category, COALESCE(o.name, '') AS occasion,
+         COALESCE(i.title, c.title) AS title, COALESCE(i.category, '') AS category, COALESCE(o.name, '') AS occasion, o.reveal_on AS occasion_on,
          CASE WHEN c.item_id IS NULL THEN c.price_cents ELSE i.price_cents * c.qty END AS price_cents, c.paid_cents,
          i.removed_at, i.restricted, i.draft,
          EXISTS (SELECT 1 FROM item_audience a WHERE a.item_id = i.id AND a.user_id = g.user_id)
@@ -575,6 +581,7 @@ export function shoppingView(db: DB, userId: string, ymdOf: (d: Date) => string)
     title: string;
     category: MaybeCategory;
     occasion: string;
+    occasion_on: string | null;
     price_cents: number | null;
     paid_cents: number | null;
     removed_at: string | null;
@@ -601,6 +608,7 @@ export function shoppingView(db: DB, userId: string, ymdOf: (d: Date) => string)
       title: r.title,
       category: r.category,
       occasion: r.occasion,
+      occasionOn: r.occasion_on,
       priceCents: total,
       listPriceCents: r.price_cents,
       paidCents: r.paid_cents,
@@ -683,6 +691,12 @@ export function itemVisibleTo(db: DB, itemId: string, viewerId: string, ownerId:
   if (isKeeper(db, ownerId, viewerId)) return true;
   return !!db.prepare("SELECT 1 FROM item_audience WHERE item_id = ? AND user_id = ?").get(itemId, viewerId);
 }
+
+/**
+ * Whether an item is on this person's screen at all. Like `itemVisibleTo`, plus drafts for whoever looks after the
+ * list, who can change a draft but, as with everyone else, can't be getting it.
+ */
+export const itemShownTo = (db: DB, itemId: string, viewerId: string, list: ListRow): boolean => canEdit(db, list, viewerId) || itemVisibleTo(db, itemId, viewerId, list.owner_id);
 
 export function budgetsOf(db: DB, userId: string): Budget[] {
   const rows = db.prepare("SELECT for_user_id, cents FROM budgets WHERE user_id = ?").all(userId) as { for_user_id: string; cents: number }[];

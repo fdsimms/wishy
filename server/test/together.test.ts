@@ -473,3 +473,21 @@ describe("an item on both lists, when things change around it", () => {
     expect((await cousin.call("GET", `/api/lists/${gift.listId}`)).status).toBe(200);
   });
 });
+
+describe("deleting a list that a gift for two people was marked on", () => {
+  it("leaves the gift on the other person's list and in Your shopping, whichever list goes", async () => {
+    for (const [gone, left] of [["momList", "dadList"], ["dadList", "momList"]] as const) {
+      const t = await couple();
+      const lists = { momList: t.momList, dadList: t.dadList };
+      await t.kid.call("POST", `/api/lists/${t.momList}/offlist`, { title: "Weekend away", alsoListIds: [t.dadList] });
+      t.mailer.sent.length = 0;
+      expect((await (gone === "momList" ? t.mom : t.dad).call("DELETE", `/api/lists/${lists[gone]}`)).status).toBe(200);
+      const { gifts } = (await t.kid.call("GET", "/api/shopping")).json;
+      expect(gifts.map((g: { title: string; listId: string; alsoFor?: unknown }) => [g.title, g.listId, g.alsoFor])).toEqual([["Weekend away", lists[left], undefined]]);
+      expect((await t.kid.call("GET", `/api/lists/${lists[left]}`)).json.offList.map((g: { title: string }) => g.title)).toEqual(["Weekend away"]);
+      // Still a gift, so nobody is told it's gone; and still a surprise for the one it's left for.
+      expect(t.mailer.sent).toEqual([]);
+      expect(JSON.stringify((await (gone === "momList" ? t.dad : t.mom).call("GET", `/api/lists/${lists[left]}`)).json)).not.toContain("Weekend away");
+    }
+  });
+});

@@ -2,9 +2,9 @@ import { type DB, newId, tx } from "./db.ts";
 import { HttpError } from "./errors.ts";
 import { withoutTracking } from "./tracking.ts";
 import { PICTURE_PATH } from "./pictures.ts";
-import { type ListRow, alsoListsOf, canEdit, canView, getList, giftableList, isKeeper, ANY_OCCASION, itemSeesGifts, itemVisibleTo, occasionsOf, ownGiftHidden, seesGifts, partnerOf, peopleOf, person, pickSeesGifts, takenQty } from "./views.ts";
+import { type ListRow, alsoListsOf, canEdit, canView, getList, giftableList, isKeeper, ANY_OCCASION, itemSeesGifts, itemShownTo, itemVisibleTo, occasionsOf, ownGiftHidden, seesGifts, partnerOf, peopleOf, person, pickSeesGifts, takenQty } from "./views.ts";
 import { announceItem } from "./watching.ts";
-import { setPutIn, totalFromPutIn } from "./settle.ts";
+import { setPutIn, dropPutIn } from "./settle.ts";
 import { currentSeason, listSeason, revealOnForSeason, seasonRevealOn, seasonTitle, titleForSeason } from "./seasons.ts";
 import { asPronouns } from "../../shared/pronouns.ts";
 import { ABOUT_FIELDS, CATEGORIES, CATEGORY_MAX, type ClaimStatus, type How, type Link, type MaybeCategory, type Priority, type Stage, HOWS, STAGES, stageFor } from "../../shared/types.ts";
@@ -425,14 +425,28 @@ export function addItems(db: DB, userId: string, listId: string, items: unknown)
   return fields.length;
 }
 
-/** Who has claimed an item, for telling them it changed. */
-export function claimersOf(db: DB, itemId: string) {
-  return db
-    .prepare("SELECT DISTINCT u.id, u.email FROM claims c JOIN claim_givers g ON g.claim_id = c.id JOIN users u ON u.id = g.user_id WHERE c.item_id = ?")
-    .all(itemId) as { id: string; email: string }[];
+/**
+ * Who to tell that an item changed: everyone getting it, apart from whoever made the change (someone who looks
+ * after a list can be getting things on it) and gifts already given, where "check the size" and "you may want to
+ * return it" would only alarm people. A gift counts as given once everyone it's for may see it.
+ */
+function claimersToTell(db: DB, itemId: string, editorId: string, today: string) {
+  const item = db.prepare("SELECT list_id, also_list_id, occasion_id, either FROM items WHERE id = ?").get(itemId) as { list_id: string; also_list_id: string | null; occasion_id: string | null; either: number };
+  const list = getList(db, item.list_id)!;
+  const also = item.also_list_id ? getList(db, item.also_list_id) : undefined;
+  const occasions = occasionsOf(db, list.id);
+  const given = (pick: string | null) =>
+    (item.either
+      ? pickSeesGifts(list, occasions, pick, list.owner_id, today)
+      : itemSeesGifts(list, occasions.find((o) => o.id === item.occasion_id)?.revealOn ?? null, list.owner_id, today)) &&
+    (!also || seesGifts(also, also.owner_id, today));
+  const rows = db
+    .prepare("SELECT u.id, u.email, c.occasion_pick FROM claims c JOIN claim_givers g ON g.claim_id = c.id JOIN users u ON u.id = g.user_id WHERE c.item_id = ? AND u.id != ? ORDER BY c.created_at, c.rowid")
+    .all(itemId, editorId) as { id: string; email: string; occasion_pick: string | null }[];
+  return [...new Map(rows.filter((r) => !given(r.occasion_pick)).map((r) => [r.id, { id: r.id, email: r.email }])).values()];
 }
 
-export function updateItem(db: DB, userId: string, itemId: string, body: Record<string, unknown>, ymdOf: YmdOf) {
+export function updateItem(db: DB, userId: string, itemId: string, body: Record<string, unknown>, today: string, ymdOf: YmdOf) {
   const item = itemRow(db, itemId);
   const { list, hosted } = editorList(db, item, userId);
   // Accepted even when it leaves more claimed than wanted: refusing would tell the owner that
@@ -470,7 +484,7 @@ export function updateItem(db: DB, userId: string, itemId: string, body: Record<
     // An idea put on the list is a new thing for anyone watching it.
     if (wasDraft && draft === 0) announceItem(db, item.list_id, itemId, now());
   });
-  const claimers = claimersOf(db, itemId);
+  const claimers = claimersToTell(db, itemId, userId, today);
   // Taking it off a partner's list doesn't change it for anyone who is getting it.
   // Anyone who'd said they're getting it and is no longer someone it's for hears that it came off the list for them,
   // the same as if the owner had removed it. The owner's own answer is the same either way.
@@ -480,7 +494,7 @@ export function updateItem(db: DB, userId: string, itemId: string, body: Record<
 }
 
 /** Hides the item but keeps it, so whoever bought it still sees it in their shopping. */
-export function removeItem(db: DB, userId: string, itemId: string) {
+export function removeItem(db: DB, userId: string, itemId: string, today: string) {
   const item = itemRow(db, itemId);
   const { list, hosted } = editorList(db, item, userId);
   // On two lists, taking it off yours leaves it on the other one, so nobody who is getting it is told it went.
@@ -489,7 +503,7 @@ export function removeItem(db: DB, userId: string, itemId: string) {
     return { item, claimers: [] as { id: string; email: string }[], listId: list.id };
   }
   db.prepare("UPDATE items SET removed_at = ? WHERE id = ?").run(now(), itemId);
-  return { item, claimers: claimersOf(db, itemId), listId: list.id };
+  return { item, claimers: claimersToTell(db, itemId, userId, today), listId: list.id };
 }
 
 // ===== items on two lists (partners) =====
@@ -652,7 +666,7 @@ export function checkableLink(db: DB, userId: string, itemId: string): string {
   const item = itemRow(db, itemId);
   const lists = [item.list_id, item.also_list_id].filter((id): id is string => !!id).map((id) => getList(db, id)!);
   const list = lists.find((l) => canView(db, l, userId));
-  if (!list || !itemVisibleTo(db, itemId, userId, list.owner_id)) throw new HttpError(404, "That wish isn't on the list anymore.");
+  if (!list || !itemShownTo(db, itemId, userId, list)) throw new HttpError(404, "That wish isn't on the list anymore.");
   const { links } = db.prepare("SELECT links FROM items WHERE id = ?").get(itemId) as { links: string };
   const url = (JSON.parse(links) as { url: string }[])[0]?.url;
   if (!url) throw new HttpError(400, "This wish doesn't have a link to check.");
@@ -714,15 +728,18 @@ export function leaveClaim(db: DB, userId: string, claimId: string) {
     claimRow(db, claimId);
     if (!isGiver(db, claimId, userId)) throw new HttpError(403, "This isn't one of your gifts.");
     db.prepare("DELETE FROM claim_givers WHERE claim_id = ? AND user_id = ?").run(claimId, userId);
-    // What they said they put in goes with them; the gift's total is then what the others said.
-    db.prepare("DELETE FROM claim_put_in WHERE claim_id = ? AND user_id = ?").run(claimId, userId);
-    totalFromPutIn(db, claimId);
+    dropPutIn(db, userId, claimId);
     const { n } = db.prepare("SELECT COUNT(*) AS n FROM claim_givers WHERE claim_id = ?").get(claimId) as { n: number };
     if (n === 0) db.prepare("DELETE FROM claims WHERE id = ?").run(claimId);
   });
 }
 
+/** Changes a gift. All of it or none: a later field that's refused undoes the ones before it. */
 export function updateClaim(db: DB, userId: string, claimId: string, body: Record<string, unknown>) {
+  tx(db, () => changeClaim(db, userId, claimId, body));
+}
+
+function changeClaim(db: DB, userId: string, claimId: string, body: Record<string, unknown>) {
   const c = claimRow(db, claimId);
   if (!isGiver(db, claimId, userId)) throw new HttpError(403, "This isn't one of your gifts.");
   const status = body.status !== undefined ? oneOf<ClaimStatus>(body.status, ["getting", "bought"], "Status") : c.status;
@@ -1217,7 +1234,14 @@ export function ensureSeasonList(db: DB, userId: string, today: string, ymdOf: (
 export function ensureAllSeasons(db: DB, today: string, ymdOf: (d: Date) => string): number {
   const users = db.prepare("SELECT id FROM users WHERE name IS NOT NULL").all() as { id: string }[];
   let made = 0;
-  for (const u of users) if (ensureSeasonList(db, u.id, today, ymdOf)) made++;
+  for (const u of users) {
+    // One person's list that can't be made mustn't stop everyone else's.
+    try {
+      if (ensureSeasonList(db, u.id, today, ymdOf)) made++;
+    } catch (e) {
+      console.error(`Couldn't make this Christmas's list for ${u.id}:`, e);
+    }
+  }
   return made;
 }
 
@@ -1237,6 +1261,14 @@ export function deleteList(db: DB, userId: string, listId: string) {
   return tx(db, () => {
     // An item that's also on a partner's list stays there, with its gifts, like when it's taken off this one.
     for (const { id } of db.prepare("SELECT id FROM items WHERE list_id = ? AND also_list_id IS NOT NULL AND removed_at IS NULL").all(listId) as { id: string }[]) handOver(db, id);
+    // So does a gift not on the list that's for other people too: it moves to the first of their lists.
+    const shared = db
+      .prepare("SELECT id, (SELECT list_id FROM claim_also WHERE claim_id = c.id ORDER BY rowid LIMIT 1) AS next FROM claims c WHERE list_id = ? AND id IN (SELECT claim_id FROM claim_also)")
+      .all(listId) as { id: string; next: string }[];
+    for (const c of shared) {
+      db.prepare("UPDATE claims SET list_id = ? WHERE id = ?").run(c.next, c.id);
+      db.prepare("DELETE FROM claim_also WHERE claim_id = ? AND list_id = ?").run(c.id, c.next);
+    }
     const rows = db
       .prepare(
         `SELECT u.email, COALESCE(i.title, c.title) AS title FROM claims c
@@ -1281,6 +1313,7 @@ export function deleteAccount(db: DB, userId: string) {
       `DELETE FROM claims WHERE id IN (SELECT claim_id FROM claim_givers WHERE user_id = ?)
          AND NOT EXISTS (SELECT 1 FROM claim_givers g WHERE g.claim_id = claims.id AND g.user_id != ?)`,
     ).run(userId, userId);
+    for (const { claim_id } of db.prepare("SELECT claim_id FROM claim_put_in WHERE user_id = ?").all(userId) as { claim_id: string }[]) dropPutIn(db, userId, claim_id);
     db.prepare("UPDATE users SET invited_by = NULL WHERE invited_by = ?").run(userId);
     db.prepare("DELETE FROM users WHERE id = ?").run(userId);
     syncGroups(db);

@@ -119,7 +119,7 @@ export function SignIn({ token, listId, next, onSignedIn }: { token?: string; li
   if (step === "linking")
     return (
       <div className="welcome" role="status">
-        <Hero title="Wishy" line="Opening your invite…" />
+        <Hero title="Wishy" line={listId ? "Opening your invite…" : "Signing you in…"} />
         <SlowNote />
       </div>
     );

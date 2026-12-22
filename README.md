@@ -262,7 +262,7 @@ fly secrets set --app wishy-api VAPID_PUBLIC_KEY=... VAPID_PRIVATE_KEY=... VAPID
 Without them the server says so at startup and the app doesn't offer notifications.
 
 The server also copies the database once a day to `backups/` beside it on the volume (`server/src/backups.ts`),
-keeping the newest 14 (`BACKUP_KEEP` changes that). Those cover a bad migration, a mistaken delete or a damaged
+keeping the newest 14 (`BACKUP_KEEP` changes that), or fewer when the volume is short of room: it always leaves 100 MB free, so copies can't stop the app from saving. Those cover a bad migration, a mistaken delete or a damaged
 file, and `fly ssh sftp get /data/backups/wishy-YYYY-MM-DD.db` fetches one. They are on the same volume, so
 they don't help if the volume itself is lost.
 

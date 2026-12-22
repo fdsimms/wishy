@@ -1,9 +1,9 @@
-import { mkdtempSync, readdirSync, writeFileSync, existsSync } from "node:fs";
+import { mkdtempSync, readdirSync, writeFileSync, existsSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { describe, expect, it } from "vitest";
-import { backUp } from "../src/backups.ts";
+import { backUp, ROOM } from "../src/backups.ts";
 import { openDb } from "../src/db.ts";
 
 // A daily copy of the database on the same volume.
@@ -44,5 +44,21 @@ describe("backUp", () => {
     backUp(db, dir, "2026-12-09", 0);
     expect(existsSync(join(dir, "wishy-2026-12-09.db"))).toBe(true);
     expect(readdirSync(dir).some((f) => f.endsWith(".partial"))).toBe(false);
+  });
+
+  it("deletes the oldest copies to make room, and never the newest", () => {
+    const { dir, db } = setup();
+    for (const day of ["2026-12-01", "2026-12-02", "2026-12-03"]) backUp(db, dir, day);
+    const size = statSync(join(dir, "wishy-2026-12-01.db")).size;
+    // One byte short of what a copy needs, so one old copy has to go.
+    expect(backUp(db, dir, "2026-12-04", 14, () => size + ROOM - 1)).not.toBeNull();
+    expect(readdirSync(dir).sort()).toEqual(["wishy-2026-12-02.db", "wishy-2026-12-03.db", "wishy-2026-12-04.db"]);
+  });
+
+  it("makes no copy, and deletes none, when there'd be no room even then", () => {
+    const { dir, db } = setup();
+    for (const day of ["2026-12-01", "2026-12-02"]) backUp(db, dir, day);
+    expect(() => backUp(db, dir, "2026-12-03", 14, () => 0)).toThrow("enough room");
+    expect(readdirSync(dir).sort()).toEqual(["wishy-2026-12-01.db", "wishy-2026-12-02.db"]);
   });
 });

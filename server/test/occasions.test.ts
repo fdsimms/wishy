@@ -102,3 +102,26 @@ describe("occasions on a list", () => {
     expect(JSON.stringify(json.items)).not.toMatch(/Mum|claims/);
   });
 });
+
+describe("a birthday in January", () => {
+  it("keeps its gifts with this year's on Your shopping until the day, and its emails too", async () => {
+    const t = await family();
+    const { json } = await t.frankie.call("PATCH", `/api/lists/${t.listId}`, { occasions: [{ name: "Birthday", revealOn: "2027-01-10" }] });
+    const { json: view } = await t.frankie.call("POST", `/api/lists/${t.listId}/items`, { title: "Watch", occasion: json.occasions[0].id });
+    const watch = view.items.find((i: { title: string }) => i.title === "Watch").id;
+    await t.mum.call("POST", `/api/items/${watch}/claim`);
+    await t.mum.call("POST", `/api/items/${t.itemId}/claim`);
+    const shown = async () => {
+      const s = (await t.mum.call("GET", "/api/shopping")).json;
+      return [s.gifts, s.past].map((l: { title: string }[]) => l.map((g) => g.title));
+    };
+    t.clock.now = new Date(2026, 11, 27, 12);
+    expect(await shown()).toEqual([["Watch"], ["AeroPress Go"]]);
+    expect((await t.mum.call("GET", "/api/home")).json.shopping).toMatchObject({ gifts: 1, notBought: 1 });
+    t.mailer.sent.length = 0;
+    await t.frankie.call("PATCH", `/api/items/${watch}`, { title: "Wrist watch" });
+    expect(t.mailer.sent.map((m) => m.to)).toEqual(["mum@example.com"]);
+    t.clock.now = new Date(2027, 0, 11, 12);
+    expect((await shown())[0]).toEqual([]);
+  });
+});

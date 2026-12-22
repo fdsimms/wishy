@@ -317,6 +317,8 @@ export interface ShoppingGift {
   category: MaybeCategory;
   /** The name of the occasion it's for, or "" for the list's own and for gifts that weren't on the list. */
   occasion: string;
+  /** The date of that occasion, or null for the list's own. */
+  occasionOn: string | null;
   /** What you paid if you said, otherwise the price on the list. */
   priceCents: number | null;
   /** The price before anything was paid: the wish's price for as many as you're getting, or the price given for a gift not on the list. */
