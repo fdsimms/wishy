@@ -525,6 +525,14 @@ export const MIGRATIONS: (string | ((db: DB) => void))[] = [
   ALTER TABLE users ADD COLUMN password_failures INTEGER NOT NULL DEFAULT 0;
   ALTER TABLE users ADD COLUMN password_blocked_until TEXT NOT NULL DEFAULT '';
   `,
+  // People in a group who aren't taking part when it draws names, kept from year to year like draw_rules.
+  `
+  CREATE TABLE draw_out (
+    group_id TEXT NOT NULL REFERENCES groups(id) ON DELETE CASCADE,
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    PRIMARY KEY (group_id, user_id)
+  );
+  `,
 ];
 
 export function openDb(path: string): DB {

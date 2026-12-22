@@ -93,7 +93,7 @@ export function GroupsSheet({ onClose, openId = null }: { onClose: () => void; o
                   Edit group
                 </button>
                 <button className="btn small" aria-expanded={drawing === g.id} onClick={() => setDrawing(drawing === g.id ? null : g.id)}>
-                  Draw names
+                  Secret Santa: draw names
                 </button>
                 <button className="btn ghost small danger" onClick={() => setConfirmDelete(g.id)}>
                   Delete

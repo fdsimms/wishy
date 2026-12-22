@@ -5,7 +5,7 @@ import { getCookie, setCookie, deleteCookie } from "hono/cookie";
 import type { DB } from "./db.ts";
 import { HttpError } from "./errors.ts";
 import { NoPush, notifyComment, subscribe as pushSubscribe, unsubscribe as pushUnsubscribe, type PushSender } from "./push.ts";
-import { type Mailer, drawEmail, accountDeletedEmail, groupInviteEmail, inviteEmail, itemChangedEmail, listDeletedEmail, signInEmail, takeoverEmail } from "./mail.ts";
+import { type Mailer, drawBrokenEmail, drawDroppedEmail, drawEmail, accountDeletedEmail, groupInviteEmail, inviteEmail, itemChangedEmail, listDeletedEmail, signInEmail, takeoverEmail } from "./mail.ts";
 import * as auth from "./auth.ts";
 import * as act from "./actions.ts";
 import { aboutsFor, alsoListsOf, giftableList, getList, canView, budgetsOf, doneBuyingFor, isCurrentGift, groupsOf, homeView, listView, partnerOf, peopleOf, person, pronounsOf, savedIdeasOf, shoppingView, todayIn } from "./views.ts";
@@ -13,7 +13,7 @@ import { owedOf, settleUp } from "./settle.ts";
 import { fetchPreview } from "./preview.ts";
 import { MAX_PICTURE_BYTES, addPicture, pictureFor } from "./pictures.ts";
 import { currentSeason } from "./seasons.ts";
-import { cancelDraw, drawsOf, runDraw } from "./draws.ts";
+import { cancelDraw, drawsOf, drawsWith, needsMending, runDraw } from "./draws.ts";
 import { OAuthError, checkAuthorize, connectionsOf, denyRedirect, disconnect, issueCode } from "./oauth.ts";
 import { mountConnect } from "./connect.ts";
 import type { Me, PriceCheck, ShoppingView } from "../../shared/types.ts";
@@ -219,7 +219,9 @@ export function createApp(db: DB, mailer: Mailer, config: Config) {
     const u = me(c);
     const name = u.name || u.email.split("@")[0];
     const pronouns = pronounsOf(db, u.id);
+    const draws = drawsWith(db, u.id, currentSeason(today()));
     const told = act.deleteAccount(db, u.id);
+    tellRunners(draws, name);
     for (const [email, lists] of told) sendQuietly(accountDeletedEmail(email, name, lists, linkTo("shopping"), false, pronouns));
     deleteCookie(c, COOKIE, { path: "/", secure: config.secureCookies });
     // Says nothing about whether anyone had marked gifts on their lists.
@@ -278,19 +280,40 @@ export function createApp(db: DB, mailer: Mailer, config: Config) {
   });
   // Drawing names in a group. Every answer is only the asker's own name drawn.
   app.get("/api/draws", (c) => c.json(drawsOf(db, me(c).id, currentSeason(today()))));
-  app.put("/api/groups/:id/draw", async (c) => {
+  const draw = async (c: Context<Env>, mend: boolean) => {
     const u = me(c);
     const season = currentSeason(today());
-    const again = drawsOf(db, u.id, season).some((d) => d.group.id === c.req.param("id") && d.drawn);
-    const { group, budget, pairs } = runDraw(db, u.id, c.req.param("id"), await body(c), season, now().toISOString());
-    for (const [giver, receiver] of pairs) {
-      const to = db.prepare("SELECT email, kept FROM users WHERE id = ?").get(giver) as { email: string; kept: number };
-      if (to.kept) continue;
+    const ownerName = u.name || u.email.split("@")[0];
+    const { group, budget, named, dropped, hadName } = runDraw(db, u.id, c.req.param("id")!, await body(c), season, now().toISOString(), mend);
+    const emailOf = (id: string) => {
+      const to = db.prepare("SELECT email, kept FROM users WHERE id = ?").get(id) as { email: string; kept: number };
+      return to.kept ? null : to.email;
+    };
+    const replyTo = (id: string) => (id === u.id ? undefined : u.email);
+    for (const [giver, receiver] of named) {
+      const to = emailOf(giver);
+      if (!to) continue;
       const listId = giftableListFor(giver, receiver);
-      sendQuietly(drawEmail(to.email, u.name || u.email.split("@")[0], group.name, person(db, receiver).name, budget, listId ? linkTo(`list/${listId}`) : config.webUrl, again, giver === u.id ? undefined : u.email));
+      const kind = !hadName.has(giver) ? "first" : mend ? "changed" : "again";
+      sendQuietly(drawEmail(to, ownerName, group.name, person(db, receiver).name, budget, listId ? linkTo(`list/${listId}`) : config.webUrl, kind, replyTo(giver)));
+    }
+    for (const [giver, receiver] of dropped) {
+      const to = emailOf(giver);
+      if (to) sendQuietly(drawDroppedEmail(to, ownerName, group.name, person(db, receiver).name, replyTo(giver)));
     }
     return c.json(drawsOf(db, u.id, season));
-  });
+  };
+  // PUT gives everyone a new name. POST mends a drawing after people came or went, changing as few names as it can.
+  app.put("/api/groups/:id/draw", (c) => draw(c, false));
+  app.post("/api/groups/:id/draw", (c) => draw(c, true));
+  /** Emails whoever runs each of these drawings that someone in it has gone, if that left anyone without a name. */
+  const tellRunners = (draws: ReturnType<typeof drawsWith>, leaver: string) => {
+    for (const d of draws) {
+      if (!needsMending(db, d.groupId, currentSeason(today()))) continue;
+      const { email } = db.prepare("SELECT email FROM users WHERE id = ?").get(d.owner) as { email: string };
+      sendQuietly(drawBrokenEmail(email, leaver, d.group, config.webUrl));
+    }
+  };
   app.delete("/api/groups/:id/draw", (c) => {
     cancelDraw(db, me(c).id, c.req.param("id"), currentSeason(today()));
     return c.json(drawsOf(db, me(c).id, currentSeason(today())));
@@ -301,7 +324,10 @@ export function createApp(db: DB, mailer: Mailer, config: Config) {
     return c.json(groupsOf(db, me(c).id));
   });
   app.post("/api/groups/:id/leave", (c) => {
-    act.leaveGroup(db, me(c).id, c.req.param("id"));
+    const u = me(c);
+    const draws = drawsWith(db, u.id, currentSeason(today())).filter((d) => d.groupId === c.req.param("id"));
+    act.leaveGroup(db, u.id, c.req.param("id"));
+    tellRunners(draws, u.name || u.email.split("@")[0]);
     return c.json(groupsOf(db, me(c).id));
   });
   app.delete("/api/groups/:id", (c) => {
