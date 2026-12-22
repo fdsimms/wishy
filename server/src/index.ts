@@ -3,7 +3,7 @@ import { mkdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { openDb } from "./db.ts";
 import { createApp } from "./app.ts";
-import { ensureAllSeasons } from "./actions.ts";
+import { ensureAllLists } from "./actions.ts";
 import { todayIn } from "./views.ts";
 import { sendNewItemNotices } from "./watching.ts";
 import { LogMailer, ResendMailer, type Mailer } from "./mail.ts";
@@ -47,8 +47,7 @@ const app = createApp(db, mailer, {
   push,
 });
 
-// Everyone gets a list for the current Christmas, and on December 26 each one rolls over to the next
-// year's, even for people who haven't opened the app. Reminder emails go out from here too. Checked now,
+// Everyone has a list, even people who haven't opened the app. Reminder emails go out from here too. Checked now,
 // every hour, and on any request when the last check was over an hour ago: fly.toml
 // keeps this machine running, but if it's ever suspended it runs no timers. The Wake workflow requests
 // /health as a backup, though GitHub skips most of its runs.
@@ -57,10 +56,10 @@ let lastSweep = 0;
 const sweep = () => {
   lastSweep = Date.now();
   try {
-    const made = ensureAllSeasons(db, ymdOf(new Date()), ymdOf);
-    if (made) console.log(`Made ${made} list${made === 1 ? "" : "s"} for the current Christmas.`);
+    const made = ensureAllLists(db);
+    if (made) console.log(`Made ${made} list${made === 1 ? "" : "s"}.`);
   } catch (e) {
-    console.error("Couldn't make this Christmas's lists:", e);
+    console.error("Couldn't make missing lists:", e);
   }
   try {
     sweepPictures(db, new Date());

@@ -14,10 +14,10 @@ async function withLily() {
 }
 
 describe("a list looked after for someone else", () => {
-  it("starts with this Christmas's list, which whoever looks after it can change", async () => {
+  it("starts with a list, which whoever looks after it can change", async () => {
     const t = await withLily();
     const { json: view } = await t.frankie.call("GET", `/api/lists/${t.lilyList}`);
-    expect(view).toMatchObject({ title: "Christmas 2026", revealOn: "2026-12-26", owner: { name: "Lily" }, isOwner: false, keeper: true, seesGifts: true });
+    expect(view).toMatchObject({ title: "Wishlist", owner: { name: "Lily" }, isOwner: false, keeper: true, seesGifts: true });
     const { status, json } = await t.frankie.call("POST", `/api/lists/${t.lilyList}/items`, { title: "Board books" });
     expect(status).toBe(200);
     expect(json.items[0]).toMatchObject({ title: "Board books", claims: [] });
@@ -82,13 +82,6 @@ describe("a list looked after for someone else", () => {
     expect((await t.frankie.call("PUT", `/api/budgets/${t.lilyId}`, { cents: 5000 })).status).toBe(200);
     const people = (await t.frankie.call("GET", "/api/people")).json;
     expect(people.find((p: { id: string }) => p.id === t.lilyId)).toMatchObject({ name: "Lily", kept: true });
-  });
-
-  it("starts next year's list as hers, not as the keeper's", async () => {
-    const t = await withLily();
-    const { json } = await t.frankie.call("POST", `/api/lists/${t.lilyList}/next-year`);
-    const { json: next } = await t.frankie.call("GET", `/api/lists/${json.id}`);
-    expect(next).toMatchObject({ title: "Christmas 2027", owner: { name: "Lily" }, keeper: true });
   });
 
   it("emails gifters when it's taken off Wishy, and goes when its only keeper leaves", async () => {

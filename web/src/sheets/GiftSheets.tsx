@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import type { HomeView, How, ListView, Person } from "../../../shared/types.ts";
 import { api, errorText } from "../api.ts";
+import { ForField, pickBody, pickProblem, startPick, type ForPick } from "./ForSheet.tsx";
 import { HOW_OPTIONS, PeoplePicker, PriceInput, Sheet, filledIn, joinNames, parsePrice, useToast } from "../ui.tsx";
 
 /** Who a gift not on the list is shown to: everyone else giving to the people it's for, or only its givers. */
@@ -32,14 +33,14 @@ export function OffListSheet({ view, onSaved, onClose }: { view: ListView; onSav
   const [withIds, setWithIds] = useState<string[]>([]);
   const [onlyMe, setOnlyMe] = useState(false);
   // A gift can be for more than one person, like Mom and Dad, or the whole family. The others are picked from the
-  // lists you can see for the same Christmas, one per person.
+  // lists you can see, one per person.
   const [lists, setLists] = useState<HomeView["shared"]>([]);
   const [alsoIds, setAlsoIds] = useState<string[]>([]);
   useEffect(() => {
     api<HomeView>("GET", "/api/home").then((h) => setLists(h.shared), () => {});
   }, []);
-  const season = lists.find((l) => l.id === view.id)?.season;
-  const others = [...new Map(lists.filter((l) => l.season === season && l.owner.id !== view.owner.id).map((l) => [l.owner.id, l])).values()];
+  const others = [...new Map(lists.filter((l) => l.owner.id !== view.owner.id).map((l) => [l.owner.id, l])).values()];
+  const [pick, setPick] = useState<ForPick>(() => startPick(view.occasions));
   const also = others.filter((l) => alsoIds.includes(l.id));
   const recipients = [view.owner, ...also.map((l) => l.owner)];
   const isRecipient = (id: string) => recipients.some((p) => p.id === id);
@@ -50,8 +51,9 @@ export function OffListSheet({ view, onSaved, onClose }: { view: ListView; onSav
     if (!filledIn(title, "off-title", "Say what you got first.", setError)) return;
     const priceCents = parsePrice(price);
     if (priceCents === undefined) return setError("That doesn't look like a price. Try 30 or 29.99.");
+    if (pickProblem(pick)) return setError(pickProblem(pick));
     try {
-      onSaved(await api<ListView>("POST", `/api/lists/${view.id}/offlist`, { title, priceCents, note, how, withUserIds: splitters, alsoListIds: also.map((l) => l.id), private: onlyMe }));
+      onSaved(await api<ListView>("POST", `/api/lists/${view.id}/offlist`, { title, priceCents, note, how, withUserIds: splitters, alsoListIds: also.map((l) => l.id), private: onlyMe, ...pickBody(pick) }));
       toast(onlyMe ? `Added. Only you${splitters.length ? " and the people splitting it" : ""} can see it.` : "Added. Everyone else can see it now.");
       onClose();
     } catch (e) {
@@ -78,6 +80,7 @@ export function OffListSheet({ view, onSaved, onClose }: { view: ListView; onSav
         <label htmlFor="off-price">Price (optional)</label>
         <PriceInput id="off-price" value={price} onChange={setPrice} placeholder="e.g. 30.00" />
       </div>
+      <ForField id="off-for" name={view.owner.name} choices={view.occasions} pick={pick} onChange={setPick} />
       <div className="field">
         <label htmlFor="off-how">How are you getting it?</label>
         <select id="off-how" value={how} onChange={(e) => setHow(e.target.value as How)}>

@@ -2,11 +2,15 @@ import { useEffect, useState } from "react";
 import type { Draw, Group, Person } from "../../../shared/types.ts";
 import { api, errorText } from "../api.ts";
 import { go } from "../route.ts";
-import { Avatar, Icon, PeoplePicker, Sheet, useMe, useToast } from "../ui.tsx";
+import { dayFromNow } from "../occasionDates.ts";
+import { Avatar, Icon, PeoplePicker, Sheet, longDate, useMe, useToast } from "../ui.tsx";
 
-// Secret Santa: drawing names in a group, so each person gets one other person to buy a gift for. Whoever made
+// Drawing names (Secret Santa at Christmas) in a group, so each person gets one other person to buy a gift for. Whoever made
 // the group runs it, from the Secret Santa sheet or from Groups. Everyone sees their own name on the home
 // screen, and nobody else's.
+
+/** "Secret Santa" at Christmas, and a name draw for anything else. */
+const drawTitle = (d: Draw) => (!d.occasion || d.occasion.name === "Christmas" ? "Secret Santa" : `${d.occasion.name} name draw`);
 
 /** On Home: a drawing you run that needs mending, and whose name you drew in each group that has drawn names. */
 export function DrawCards({ draws, onFix }: { draws: Draw[]; onFix: () => void }) {
@@ -15,7 +19,7 @@ export function DrawCards({ draws, onFix }: { draws: Draw[]; onFix: () => void }
       {draws.map((d) =>
         d.missing ? (
           <div key={`fix-${d.group.id}`} className="card callout">
-            <h3>Your Secret Santa needs fixing</h3>
+            <h3>Your {drawTitle(d)} needs fixing</h3>
             <p className="hint">{missingText(d)}</p>
             <button className="btn primary start" onClick={onFix}>
               Fix the names
@@ -29,7 +33,9 @@ export function DrawCards({ draws, onFix }: { draws: Draw[]; onFix: () => void }
             <div className="row">
               <Avatar person={d.drew} size={38} />
               <div className="spacer">
-                <p className="hint">Secret Santa for {d.group.name}: you drew</p>
+                <p className="hint">
+                  {drawTitle(d)} for {d.group.name}: you drew
+                </p>
                 <h3>{d.drew.name}</h3>
               </div>
             </div>
@@ -44,7 +50,9 @@ export function DrawCards({ draws, onFix }: { draws: Draw[]; onFix: () => void }
           </div>
         ) : d.noName && !d.mine ? (
           <div key={d.group.id} className="card callout">
-            <h3>Secret Santa for {d.group.name}</h3>
+            <h3>
+              {drawTitle(d)} for {d.group.name}
+            </h3>
             <p className="hint">
               You don't have anyone to buy for right now. If you drew a name before, that person isn't taking part anymore. {d.runBy.name} can give you a new name, and you'll get an email.
             </p>
@@ -73,7 +81,7 @@ export function SecretSantaSheet({ onGroups, onClose }: { onGroups: (groupId?: s
 
   return (
     <Sheet
-      title="Secret Santa"
+      title="Draw names"
       onClose={onClose}
       closeLabel="Close"
       action={
@@ -128,6 +136,10 @@ export function DrawForm({ group, onAddPeople }: { group: Group; onAddPeople?: (
   const [confirm, setConfirm] = useState<"again" | "off" | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  // What a new drawing is for: Christmas, or an occasion typed here with its date.
+  const [other, setOther] = useState(false);
+  const [occasionName, setOccasionName] = useState("");
+  const [date, setDate] = useState("");
 
   const take = (all: Draw[]) => {
     const d = all.find((x) => x.group.id === group.id) ?? null;
@@ -160,10 +172,11 @@ export function DrawForm({ group, onAddPeople }: { group: Group; onAddPeople?: (
 
   /** PUT draws everyone a name, POST mends the drawing there is, DELETE calls it off. */
   const run = async (method: "PUT" | "POST" | "DELETE") => {
+    if (method === "PUT" && other && (!occasionName.trim() || !date)) return setError("Say what the names are for, and pick its date.");
     setBusy(true);
     setError("");
     try {
-      take(await api<Draw[]>(method, `/api/groups/${group.id}/draw`, method === "DELETE" ? undefined : { budget, out, rules: rules.map(([x, y]) => [x.id, y.id]) }));
+      take(await api<Draw[]>(method, `/api/groups/${group.id}/draw`, method === "DELETE" ? undefined : { budget, out, rules: rules.map(([x, y]) => [x.id, y.id]), ...(method === "PUT" && other ? { occasionName, date } : {}) }));
       setConfirm(null);
       toast(
         method === "PUT"
@@ -201,7 +214,9 @@ export function DrawForm({ group, onAddPeople }: { group: Group; onAddPeople?: (
       {draw.drawn && (
         <div className="inline-confirm">
           <p>
-            <b>Names are drawn for this Christmas.</b>
+            <b>
+              Names are drawn for {draw.occasion?.name}, {draw.occasion && longDate(draw.occasion.date)}.
+            </b>
             {draw.drew ? ` You drew ${draw.drew.name}.` : ""}
           </p>
           {!!draw.missing && (
@@ -214,6 +229,25 @@ export function DrawForm({ group, onAddPeople }: { group: Group; onAddPeople?: (
             </>
           )}
         </div>
+      )}
+      <div className="field">
+        <label htmlFor={`draw-for-${group.id}`}>{draw.drawn ? "If you draw again, what is it for?" : "What is it for?"}</label>
+        <select id={`draw-for-${group.id}`} value={other ? "other" : "christmas"} onChange={(e) => setOther(e.target.value === "other")}>
+          <option value="christmas">Christmas</option>
+          <option value="other">Something else</option>
+        </select>
+      </div>
+      {other && (
+        <>
+          <div className="field">
+            <label htmlFor={`draw-name-${group.id}`}>Name of the occasion</label>
+            <input id={`draw-name-${group.id}`} value={occasionName} maxLength={40} onChange={(e) => setOccasionName(e.target.value)} placeholder="e.g. Friendsgiving" />
+          </div>
+          <div className="field">
+            <label htmlFor={`draw-date-${group.id}`}>Date</label>
+            <input id={`draw-date-${group.id}`} type="date" value={date} min={dayFromNow()} max={dayFromNow(365)} onChange={(e) => setDate(e.target.value)} />
+          </div>
+        </>
       )}
       <div className="field">
         <span className="fieldlabel">Who's taking part?</span>

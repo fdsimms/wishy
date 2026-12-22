@@ -22,14 +22,14 @@ describe("thank-you notes", () => {
   it("are ticked off by the owner after the reveal date, for gifts on and off the list", async () => {
     const t = await given();
     t.clock.now = new Date("2026-12-26T12:00:00Z");
+    const thanked = (json: { received: { claimId: string; thanked: boolean }[] }) => Object.fromEntries(json.received.map((g) => [g.claimId, g.thanked]));
     const before = (await t.frankie.call("GET", `/api/lists/${t.listId}`)).json;
-    expect(before.items[0].claims[0].thanked).toBe(false);
+    expect(thanked(before)).toEqual({ [t.claimId]: false, [t.scarfId]: false });
     await t.frankie.call("PUT", `/api/claims/${t.claimId}/thanked`, { thanked: true });
     const { json } = await t.frankie.call("PUT", `/api/claims/${t.scarfId}/thanked`, { thanked: true });
-    expect(json.items[0].claims[0].thanked).toBe(true);
-    expect(json.offList[0].thanked).toBe(true);
+    expect(thanked(json)).toEqual({ [t.claimId]: true, [t.scarfId]: true });
     const undone = (await t.frankie.call("PUT", `/api/claims/${t.scarfId}/thanked`, { thanked: false })).json;
-    expect(undone.offList[0].thanked).toBe(false);
+    expect(thanked(undone)).toEqual({ [t.claimId]: true, [t.scarfId]: false });
   });
 
   it("are the owner's alone", async () => {

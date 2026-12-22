@@ -1,3 +1,4 @@
+import { addDays, nextAnnual, realDate } from "./occasions.ts";
 import { randomInt } from "node:crypto";
 import { type DB, newId, tx } from "./db.ts";
 import { HttpError } from "./errors.ts";
@@ -104,12 +105,19 @@ function ownedGroupRow(db: DB, userId: string, groupId: string) {
   return g;
 }
 
-/** A drawing as it's stored, pairs of people who have since left included. */
-function drawRow(db: DB, groupId: string, season: number) {
-  const draw = db.prepare("SELECT id, budget FROM draws WHERE group_id = ? AND season = ?").get(groupId, season) as { id: string; budget: string } | undefined;
+/** A day as the number a drawing is filed under (draws.season): "2026-12-25" is 20261225. */
+const dayNumber = (ymd: string) => Number(ymd.replaceAll("-", ""));
+const dayText = (n: number) => String(n).replace(/^(\d{4})(\d{2})(\d{2})$/, "$1-$2-$3");
+
+/** The group's drawing that hasn't passed (`from` today), or the latest before a day (`before`). Pairs of people who have since left included. */
+function drawRow(db: DB, groupId: string, when: { from: string } | { before: string }) {
+  const from = "from" in when;
+  const draw = db
+    .prepare(`SELECT id, name, season, budget FROM draws WHERE group_id = ? AND season ${from ? ">=" : "<"} ? ORDER BY season DESC LIMIT 1`)
+    .get(groupId, dayNumber("from" in when ? when.from : when.before)) as { id: string; name: string; season: number; budget: string } | undefined;
   if (!draw) return null;
   const rows = db.prepare("SELECT giver_id, receiver_id FROM draw_pairs WHERE draw_id = ?").all(draw.id) as { giver_id: string; receiver_id: string }[];
-  return { ...draw, pairs: new Map(rows.map((r) => [r.giver_id, r.receiver_id])) };
+  return { ...draw, occasion: { name: draw.name, date: dayText(draw.season) }, pairs: new Map(rows.map((r) => [r.giver_id, r.receiver_id])) };
 }
 
 /** The people in the group who aren't taking part. */
@@ -123,33 +131,44 @@ function withoutName(people: string[], pairs: Map<string, string>): number {
 }
 
 /** The drawings this person has a name in, in groups other people run: whoever runs one may need to mend it if they go. */
-export function drawsWith(db: DB, userId: string, season: number): { groupId: string; group: string; owner: string }[] {
+export function drawsWith(db: DB, userId: string, today: string): { groupId: string; group: string; owner: string; occasion: string }[] {
   return db
     .prepare(
-      `SELECT g.id AS groupId, g.name AS "group", g.owner_id AS owner FROM groups g JOIN draws d ON d.group_id = g.id AND d.season = ?
+      `SELECT g.id AS groupId, g.name AS "group", g.owner_id AS owner, d.name AS occasion FROM groups g JOIN draws d ON d.group_id = g.id AND d.season >= ?
        JOIN draw_pairs p ON p.draw_id = d.id AND p.giver_id = ? JOIN group_members m ON m.group_id = g.id AND m.user_id = p.giver_id
        WHERE g.owner_id != ?`,
     )
-    .all(season, userId, userId) as { groupId: string; group: string; owner: string }[];
+    .all(dayNumber(today), userId, userId) as { groupId: string; group: string; owner: string; occasion: string }[];
 }
 
 /** Whether a group's drawing has someone without a name. */
-export function needsMending(db: DB, groupId: string, season: number): boolean {
-  const draw = drawRow(db, groupId, season);
+export function needsMending(db: DB, groupId: string, today: string): boolean {
+  const draw = drawRow(db, groupId, { from: today });
   const out = outOf(db, groupId);
   return !!draw && withoutName(membersOf(db, groupId).filter((id) => !out.has(id)), draw.pairs) > 0;
 }
 
 /**
- * Draws names in a group for this Christmas. `mend` changes a drawing already made as little as possible;
+ * What a new drawing is for: `occasionName` and `date`, or Christmas when neither is said.
+ */
+function drawOccasion(body: Record<string, unknown>, today: string): { name: string; date: string } {
+  if (body.date === undefined && body.occasionName === undefined) return { name: "Christmas", date: nextAnnual("12-25", today) };
+  const name = text(body.occasionName, "The occasion's name", 40, true);
+  const date = typeof body.date === "string" ? realDate(body.date) : null;
+  if (!date || date < today || date > addDays(today, 366)) throw new HttpError(400, "Pick a date from today to a year from now.");
+  return { name, date };
+}
+
+/**
+ * Draws names in a group for an occasion. `mend` changes a drawing already made as little as possible;
  * otherwise everyone gets a new name. `rules` replaces the pairs who shouldn't draw each other, and `out`
  * the people not taking part (left as they were when it isn't sent). Returns, for the emails, everyone whose
  * name is new and everyone who had a name and isn't taking part anymore.
  */
-export function runDraw(db: DB, userId: string, groupId: string, body: Record<string, unknown>, season: number, now: string, mend = false) {
+export function runDraw(db: DB, userId: string, groupId: string, body: Record<string, unknown>, today: string, now: string, mend = false) {
   const g = ownedGroupRow(db, userId, groupId);
   const members = membersOf(db, groupId);
-  const before = drawRow(db, groupId, season);
+  const before = drawRow(db, groupId, { from: today });
   if (mend && !before) throw new HttpError(400, "Names haven't been drawn yet.");
   const out = Array.isArray(body.out) ? new Set(body.out.map(String)) : outOf(db, groupId);
   const people = members.filter((id) => !out.has(id));
@@ -163,7 +182,9 @@ export function runDraw(db: DB, userId: string, groupId: string, body: Record<st
     rules.push(a < b ? [a, b] : [b, a]);
   }
   const apart = new Set(rules.map(([a, b]) => pairKey(a, b)));
-  const last = drawRow(db, groupId, season - 1)?.pairs;
+  // Mending keeps what the drawing was for.
+  const occasion = mend ? before!.occasion : drawOccasion(body, today);
+  const last = drawRow(db, groupId, { before: before && before.occasion.date < occasion.date ? before.occasion.date : occasion.date })?.pairs;
   const pairs = mend ? mendNames(people, apart, before!.pairs, last) : drawNames(people, apart, last);
   if (!pairs) throw new HttpError(400, "There's no way to draw names with those pairs. Take one or two pairs off and try again.");
   return tx(db, () => {
@@ -171,12 +192,13 @@ export function runDraw(db: DB, userId: string, groupId: string, body: Record<st
     for (const [a, b] of rules) db.prepare("INSERT OR IGNORE INTO draw_rules (group_id, a_id, b_id) VALUES (?, ?, ?)").run(groupId, a, b);
     db.prepare("DELETE FROM draw_out WHERE group_id = ?").run(groupId);
     for (const id of members) if (out.has(id)) db.prepare("INSERT INTO draw_out (group_id, user_id) VALUES (?, ?)").run(groupId, id);
-    db.prepare("DELETE FROM draws WHERE group_id = ? AND season = ?").run(groupId, season);
+    db.prepare("DELETE FROM draws WHERE group_id = ? AND season >= ?").run(groupId, dayNumber(today));
     const id = newId();
-    db.prepare("INSERT INTO draws (id, group_id, season, budget, created_at) VALUES (?, ?, ?, ?, ?)").run(id, groupId, season, budget, now);
+    db.prepare("INSERT INTO draws (id, group_id, season, name, budget, created_at) VALUES (?, ?, ?, ?, ?, ?)").run(id, groupId, dayNumber(occasion.date), occasion.name, budget, now);
     for (const [giver, receiver] of pairs) db.prepare("INSERT INTO draw_pairs (draw_id, giver_id, receiver_id) VALUES (?, ?, ?)").run(id, giver, receiver);
     return {
       group: g,
+      occasion,
       budget,
       named: [...pairs].filter(([giver, receiver]) => !mend || before!.pairs.get(giver) !== receiver),
       dropped: [...(before?.pairs ?? [])].filter(([giver]) => !pairs.has(giver)),
@@ -185,13 +207,13 @@ export function runDraw(db: DB, userId: string, groupId: string, body: Record<st
   });
 }
 
-export function cancelDraw(db: DB, userId: string, groupId: string, season: number) {
+export function cancelDraw(db: DB, userId: string, groupId: string, today: string) {
   ownedGroupRow(db, userId, groupId);
-  db.prepare("DELETE FROM draws WHERE group_id = ? AND season = ?").run(groupId, season);
+  db.prepare("DELETE FROM draws WHERE group_id = ? AND season >= ?").run(groupId, dayNumber(today));
 }
 
-/** This Christmas's drawings in the groups this person is in, and in the ones they made (which they can run). */
-export function drawsOf(db: DB, userId: string, season: number): Draw[] {
+/** The drawings still to come in the groups this person is in, and in the ones they made (which they can run). */
+export function drawsOf(db: DB, userId: string, today: string): Draw[] {
   const groups = db
     .prepare(
       `SELECT g.id, g.name, g.owner_id FROM groups g
@@ -201,12 +223,12 @@ export function drawsOf(db: DB, userId: string, season: number): Draw[] {
   const out: Draw[] = [];
   for (const g of groups) {
     const mine = g.owner_id === userId;
-    const draw = drawRow(db, g.id, season);
+    const draw = drawRow(db, g.id, { from: today });
     if (!draw && !mine) continue;
     const members = membersOf(db, g.id);
     const sitting = outOf(db, g.id);
     const taking = members.filter((id) => !sitting.has(id));
-    const d: Draw = { group: { id: g.id, name: g.name }, mine, runBy: person(db, g.owner_id), drawn: !!draw, budget: draw?.budget ?? "", people: taking.map((id) => person(db, id)) };
+    const d: Draw = { group: { id: g.id, name: g.name }, mine, runBy: person(db, g.owner_id), drawn: !!draw, ...(draw ? { occasion: draw.occasion } : {}), budget: draw?.budget ?? "", people: taking.map((id) => person(db, id)) };
     if (draw && taking.includes(userId)) {
       // Only the asker's own name, and only while that person is still taking part.
       const drew = draw.pairs.get(userId);

@@ -12,7 +12,6 @@ import { aboutsFor, alsoListsOf, giftableList, getList, canView, budgetsOf, done
 import { owedOf, settleUp } from "./settle.ts";
 import { fetchPreview } from "./preview.ts";
 import { MAX_PICTURE_BYTES, addPicture, pictureFor } from "./pictures.ts";
-import { currentSeason } from "./seasons.ts";
 import { cancelDraw, drawsOf, drawsWith, needsMending, runDraw } from "./draws.ts";
 import { OAuthError, checkAuthorize, connectionsOf, denyRedirect, disconnect, issueCode } from "./oauth.ts";
 import { mountConnect } from "./connect.ts";
@@ -175,7 +174,6 @@ export function createApp(db: DB, mailer: Mailer, config: Config) {
 
   const me = (c: Context<Env>) => c.get("user");
   const today = () => todayIn(config.tz, now());
-  const ymdOf = (d: Date) => todayIn(config.tz, d);
   const viewOf = (listId: string, userId: string) => {
     const list = getList(db, listId);
     if (!list || !canView(db, list, userId)) throw new HttpError(404, "This list doesn't exist, or it hasn't been shared with you.");
@@ -185,7 +183,7 @@ export function createApp(db: DB, mailer: Mailer, config: Config) {
   app.get("/api/me", (c) => {
     const u = me(c);
     const out: Me = { id: u.id, email: u.email, name: u.name || u.suggested_name || u.email.split("@")[0], named: !!u.name, suggestedName: u.suggested_name ?? undefined, tourSeen: !!u.tour_seen_at, reminders: u.reminders !== 0, hasPassword: !!u.has_password };
-    const myList = act.currentListOf(db, u.id, today(), ymdOf);
+    const myList = act.onlyListOf(db, u.id);
     if (myList) out.myList = myList;
     return c.json(out);
   });
@@ -212,14 +210,13 @@ export function createApp(db: DB, mailer: Mailer, config: Config) {
     return c.json({ ok: true });
   });
 
-  // Everyone has a list for the current Christmas; opening the app is when a new person gets theirs.
   // Deleting your own account. The body must say so ({ confirm: true }), so nothing deletes one by accident.
   app.delete("/api/me", async (c) => {
     if ((await body(c)).confirm !== true) throw new HttpError(400, "Confirm that you want to delete your account.");
     const u = me(c);
     const name = u.name || u.email.split("@")[0];
     const pronouns = pronounsOf(db, u.id);
-    const draws = drawsWith(db, u.id, currentSeason(today()));
+    const draws = drawsWith(db, u.id, today());
     const told = act.deleteAccount(db, u.id);
     tellRunners(draws, name);
     for (const [email, lists] of told) sendQuietly(accountDeletedEmail(email, name, lists, linkTo("shopping"), false, pronouns));
@@ -229,13 +226,14 @@ export function createApp(db: DB, mailer: Mailer, config: Config) {
   });
 
   app.get("/api/home", (c) => {
-    act.ensureSeasonList(db, me(c).id, today(), ymdOf);
-    return c.json(homeView(db, me(c).id, today(), ymdOf));
+    // Everyone has a list; opening the app is when a new person gets theirs.
+    act.ensureList(db, me(c).id);
+    return c.json(homeView(db, me(c).id, today()));
   });
   app.get("/api/shopping", (c) => {
-    // This Christmas's gifts, and what you gave in earlier years, kept apart.
-    const all = shoppingView(db, me(c).id, ymdOf);
-    const out: ShoppingView = { gifts: all.filter((g) => isCurrentGift(g, today())), past: all.filter((g) => !isCurrentGift(g, today())).sort((a, b) => b.season - a.season), budgets: budgetsOf(db, me(c).id), saved: savedIdeasOf(db, me(c).id), about: aboutsFor(db, me(c).id), owed: owedOf(db, me(c).id), doneFor: doneBuyingFor(db, me(c).id, today(), ymdOf) };
+    // Gifts still to give, and what you gave before, kept apart.
+    const all = shoppingView(db, me(c).id);
+    const out: ShoppingView = { gifts: all.filter((g) => isCurrentGift(g, today())), past: all.filter((g) => !isCurrentGift(g, today())).sort((a, b) => (b.revealOn ?? "").localeCompare(a.revealOn ?? "")), budgets: budgetsOf(db, me(c).id), saved: savedIdeasOf(db, me(c).id), about: aboutsFor(db, me(c).id), owed: owedOf(db, me(c).id), doneFor: doneBuyingFor(db, me(c).id, today()) };
     return c.json(out);
   });
   // "Mark as paid back" on Your shopping: whatever is owed between you and this person is settled.
@@ -279,12 +277,11 @@ export function createApp(db: DB, mailer: Mailer, config: Config) {
     return c.json(groupsOf(db, owner.id));
   });
   // Drawing names in a group. Every answer is only the asker's own name drawn.
-  app.get("/api/draws", (c) => c.json(drawsOf(db, me(c).id, currentSeason(today()))));
+  app.get("/api/draws", (c) => c.json(drawsOf(db, me(c).id, today())));
   const draw = async (c: Context<Env>, mend: boolean) => {
     const u = me(c);
-    const season = currentSeason(today());
     const ownerName = u.name || u.email.split("@")[0];
-    const { group, budget, named, dropped, hadName } = runDraw(db, u.id, c.req.param("id")!, await body(c), season, now().toISOString(), mend);
+    const { group, occasion, budget, named, dropped, hadName } = runDraw(db, u.id, c.req.param("id")!, await body(c), today(), now().toISOString(), mend);
     const emailOf = (id: string) => {
       const to = db.prepare("SELECT email, kept FROM users WHERE id = ?").get(id) as { email: string; kept: number };
       return to.kept ? null : to.email;
@@ -295,13 +292,13 @@ export function createApp(db: DB, mailer: Mailer, config: Config) {
       if (!to) continue;
       const listId = giftableListFor(giver, receiver);
       const kind = !hadName.has(giver) ? "first" : mend ? "changed" : "again";
-      sendQuietly(drawEmail(to, ownerName, group.name, person(db, receiver).name, budget, listId ? linkTo(`list/${listId}`) : config.webUrl, kind, replyTo(giver)));
+      sendQuietly(drawEmail(to, ownerName, group.name, occasion.name, person(db, receiver).name, budget, listId ? linkTo(`list/${listId}`) : config.webUrl, kind, replyTo(giver)));
     }
     for (const [giver, receiver] of dropped) {
       const to = emailOf(giver);
-      if (to) sendQuietly(drawDroppedEmail(to, ownerName, group.name, person(db, receiver).name, replyTo(giver)));
+      if (to) sendQuietly(drawDroppedEmail(to, ownerName, group.name, occasion.name, person(db, receiver).name, replyTo(giver)));
     }
-    return c.json(drawsOf(db, u.id, season));
+    return c.json(drawsOf(db, u.id, today()));
   };
   // PUT gives everyone a new name. POST mends a drawing after people came or went, changing as few names as it can.
   app.put("/api/groups/:id/draw", (c) => draw(c, false));
@@ -309,14 +306,14 @@ export function createApp(db: DB, mailer: Mailer, config: Config) {
   /** Emails whoever runs each of these drawings that someone in it has gone, if that left anyone without a name. */
   const tellRunners = (draws: ReturnType<typeof drawsWith>, leaver: string) => {
     for (const d of draws) {
-      if (!needsMending(db, d.groupId, currentSeason(today()))) continue;
+      if (!needsMending(db, d.groupId, today())) continue;
       const { email } = db.prepare("SELECT email FROM users WHERE id = ?").get(d.owner) as { email: string };
-      sendQuietly(drawBrokenEmail(email, leaver, d.group, config.webUrl));
+      sendQuietly(drawBrokenEmail(email, leaver, d.group, d.occasion, config.webUrl));
     }
   };
   app.delete("/api/groups/:id/draw", (c) => {
-    cancelDraw(db, me(c).id, c.req.param("id"), currentSeason(today()));
-    return c.json(drawsOf(db, me(c).id, currentSeason(today())));
+    cancelDraw(db, me(c).id, c.req.param("id"), today());
+    return c.json(drawsOf(db, me(c).id, today()));
   });
 
   app.post("/api/groups/:id/join", (c) => {
@@ -325,7 +322,7 @@ export function createApp(db: DB, mailer: Mailer, config: Config) {
   });
   app.post("/api/groups/:id/leave", (c) => {
     const u = me(c);
-    const draws = drawsWith(db, u.id, currentSeason(today())).filter((d) => d.groupId === c.req.param("id"));
+    const draws = drawsWith(db, u.id, today()).filter((d) => d.groupId === c.req.param("id"));
     act.leaveGroup(db, u.id, c.req.param("id"));
     tellRunners(draws, u.name || u.email.split("@")[0]);
     return c.json(groupsOf(db, me(c).id));
@@ -381,7 +378,7 @@ export function createApp(db: DB, mailer: Mailer, config: Config) {
     return c.json(view);
   });
   app.put("/api/lists/:id/order", async (c) => {
-    act.reorderItems(db, me(c).id, c.req.param("id"), (await body(c)).itemIds);
+    act.reorderItems(db, me(c).id, c.req.param("id"), (await body(c)).itemIds, today());
     return c.json(viewOf(c.req.param("id"), me(c).id));
   });
   app.post("/api/lists/:id/comments", async (c) => {
@@ -396,13 +393,6 @@ export function createApp(db: DB, mailer: Mailer, config: Config) {
   app.patch("/api/lists/:id", async (c) => {
     act.updateList(db, me(c).id, c.req.param("id"), await body(c));
     return c.json(viewOf(c.req.param("id"), me(c).id));
-  });
-  app.post("/api/lists/:id/next-year", (c) => {
-    const list = act.ownedList(db, c.req.param("id"), me(c).id);
-    // Once a list has rolled over by itself (or was started already), this goes to it instead of making a second.
-    const existing = act.existingNextList(db, list.owner_id, list.id, ymdOf);
-    if (existing) return c.json({ id: existing, copied: 0, left: 0, existing: true });
-    return c.json(act.carryOver(db, me(c).id, list.id, today(), ymdOf));
   });
   app.delete("/api/lists/:id", (c) => {
     const { list, giftsByEmail } = act.deleteList(db, me(c).id, c.req.param("id"));
@@ -451,7 +441,7 @@ export function createApp(db: DB, mailer: Mailer, config: Config) {
 
   // ===== people whose lists others look after =====
 
-  app.post("/api/kept", async (c) => c.json(act.addKept(db, me(c).id, await body(c), today(), ymdOf)));
+  app.post("/api/kept", async (c) => c.json(act.addKept(db, me(c).id, await body(c))));
   app.patch("/api/kept/:id", async (c) => {
     act.renameKept(db, me(c).id, c.req.param("id"), await body(c));
     return c.json({ ok: true });
@@ -480,7 +470,7 @@ export function createApp(db: DB, mailer: Mailer, config: Config) {
     return c.json({ ok: true });
   });
   app.post("/api/offers/:id/accept", (c) => {
-    act.acceptKept(db, me(c).id, c.req.param("id"), today(), ymdOf);
+    act.acceptKept(db, me(c).id, c.req.param("id"));
     return c.json({ ok: true });
   });
   app.post("/api/offers/:id/decline", (c) => {
@@ -496,7 +486,7 @@ export function createApp(db: DB, mailer: Mailer, config: Config) {
   // ===== items =====
 
   app.post("/api/lists/:id/items", async (c) => {
-    act.addItem(db, me(c).id, c.req.param("id"), await body(c), ymdOf);
+    act.addItem(db, me(c).id, c.req.param("id"), await body(c));
     return c.json(viewOf(c.req.param("id"), me(c).id));
   });
 
@@ -522,7 +512,7 @@ export function createApp(db: DB, mailer: Mailer, config: Config) {
   };
 
   app.patch("/api/items/:id", async (c) => {
-    const result = act.updateItem(db, me(c).id, c.req.param("id"), await body(c), today(), ymdOf);
+    const result = act.updateItem(db, me(c).id, c.req.param("id"), await body(c), today());
     afterItemChange(result);
     return c.json(viewOf(result.listId, me(c).id));
   });
@@ -564,7 +554,7 @@ export function createApp(db: DB, mailer: Mailer, config: Config) {
   });
 
   app.patch("/api/claims/:id", async (c) => {
-    act.updateClaim(db, me(c).id, c.req.param("id"), await body(c));
+    act.updateClaim(db, me(c).id, c.req.param("id"), await body(c), today());
     return c.json(viewOf(claimList(c.req.param("id"), me(c).id)!, me(c).id));
   });
 
@@ -584,12 +574,12 @@ export function createApp(db: DB, mailer: Mailer, config: Config) {
 
   // Your own choices about a list: emails about new things, and being done buying. Never visible to anyone else.
   app.put("/api/lists/:id/buying", async (c) => {
-    act.setBuying(db, me(c).id, c.req.param("id"), await body(c));
+    act.setBuying(db, me(c).id, c.req.param("id"), await body(c), today());
     return c.json(viewOf(c.req.param("id"), me(c).id));
   });
 
   app.post("/api/lists/:id/offlist", async (c) => {
-    act.addOffList(db, me(c).id, c.req.param("id"), await body(c));
+    act.addOffList(db, me(c).id, c.req.param("id"), await body(c), today());
     return c.json(viewOf(c.req.param("id"), me(c).id));
   });
 
@@ -606,8 +596,8 @@ export function createApp(db: DB, mailer: Mailer, config: Config) {
     act.removeSaved(db, me(c).id, c.req.param("id"));
     return c.json(savedIdeasOf(db, me(c).id));
   });
-  app.post("/api/saved/:id/get", (c) => {
-    act.getSaved(db, me(c).id, c.req.param("id"));
+  app.post("/api/saved/:id/get", async (c) => {
+    act.getSaved(db, me(c).id, c.req.param("id"), today(), await body(c));
     return c.json(savedIdeasOf(db, me(c).id));
   });
   app.post("/api/lists/:id/ideas", async (c) => {
@@ -627,9 +617,9 @@ export function createApp(db: DB, mailer: Mailer, config: Config) {
     return c.json(viewOf(listId, me(c).id));
   });
 
-  app.post("/api/ideas/:id/take", (c) => {
+  app.post("/api/ideas/:id/take", async (c) => {
     const listId = ideaList(c.req.param("id"));
-    act.takeIdea(db, me(c).id, c.req.param("id"));
+    act.takeIdea(db, me(c).id, c.req.param("id"), today(), await body(c));
     return c.json(viewOf(listId, me(c).id));
   });
 
@@ -650,7 +640,7 @@ export function createApp(db: DB, mailer: Mailer, config: Config) {
     return c.json(connectionsOf(db, me(c).id));
   });
 
-  mountConnect(app, db, { apiUrl: config.apiUrl, webUrl: config.webUrl, now, deps: { db, today, ymdOf, viewOf, afterItemChange, afterItemRemoved } });
+  mountConnect(app, db, { apiUrl: config.apiUrl, webUrl: config.webUrl, now, deps: { db, today, viewOf, afterItemChange, afterItemRemoved } });
 
   return app;
 }

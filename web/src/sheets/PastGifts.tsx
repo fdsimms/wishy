@@ -1,14 +1,14 @@
 import type { Person, ShoppingGift } from "../../../shared/types.ts";
 import { Avatar, joinNames } from "../ui.tsx";
 
-/** On Your shopping: what you gave each person in earlier years, so you don't give the same thing twice. */
+/** On Your shopping: what you gave each person before, so you don't give the same thing twice. */
 export function PastGifts({ past }: { past: ShoppingGift[] }) {
   if (!past.length) return null;
   const people = [...new Map(past.map((g) => [g.for.id, g.for] as const)).values()].sort((a: Person, b: Person) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" }));
   return (
     <div className="section">
       <h2>Gifts you gave before</h2>
-      <p className="hint">What you gave in earlier years, so you don't give the same thing twice. Only you see this.</p>
+      <p className="hint">What you gave before, so you don't give the same thing twice. Only you see this.</p>
       <div className="stack">
         {people.map((p) => (
           <div key={p.id} className="card budget">
@@ -22,9 +22,7 @@ export function PastGifts({ past }: { past: ShoppingGift[] }) {
                 <div key={g.claimId} className="gift">
                   <div className="what gift-private">
                     <div>{g.title}</div>
-                    <div className="hint">
-                      Christmas {g.season}
-                    </div>
+                    <div className="hint">{[g.forName, g.revealOn?.slice(0, 4)].filter(Boolean).join(" ")}</div>
                     {g.with.length > 0 && <div className="hint">With {joinNames(g.with)}</div>}
                   </div>
                 </div>

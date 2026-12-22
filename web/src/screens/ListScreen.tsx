@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from "react";
-import { categoryLabel, type Claim, type Comment, type Item, type ListView, type OffListGift, type Person, type SavedIdea, type ShoppingGift } from "../../../shared/types.ts";
+import { LIST_TITLE, categoryLabel, type Claim, type Comment, type Item, type ListView, type OccasionChoice, type OffListGift, type Person, type SavedIdea, type ShoppingGift } from "../../../shared/types.ts";
 import { PriceCheckButton } from "../PriceCheckButton.tsx";
 import { ApiError, api, errorText, useLastAnswer } from "../api.ts";
 import { ListSkeleton } from "../skeletons.tsx";
-import { Avatar, Bow, Icon, Nothing, PriorityBadge, Thumb, SlowNote, TopBar, confetti, useTitle, filledIn, joinNames, longDate, money, stepLabel, stepOf, useMe, useToast, ViewSelect } from "../ui.tsx";
-import { ITEM_SORT_LABEL, categoryOptions, groupByCategory, groupsByDefault, inCategory, inOccasion, occasionOptions, sortItems, type ItemSort } from "../viewing.ts";
+import { Avatar, Bow, Icon, Nothing, PriorityBadge, Thumb, SlowNote, TopBar, confetti, useTitle, filledIn, joinNames, money, stepLabel, stepOf, useMe, useToast, ViewSelect } from "../ui.tsx";
+import { ITEM_SORT_LABEL, categoryOptions, groupByCategory, groupsByDefault, inCategory, sortItems, type ItemSort } from "../viewing.ts";
 import { BuyingCard } from "../BuyingCard.tsx";
 import { DoneBuyingNote } from "../DoneBuyingNote.tsx";
 import { SavedIdeaRow, SharedIdeaRow } from "../IdeaRows.tsx";
@@ -23,8 +23,10 @@ import { ListSettingsSheet } from "../sheets/ListSettingsSheet.tsx";
 import { SavedIdeaSheet } from "../sheets/SavedIdeaSheet.tsx";
 import { KeeperBanner } from "../sheets/KeptSheets.tsx";
 import { AboutCard, AboutSheet, saysAnything } from "../sheets/AboutSheet.tsx";
-import { ThankYous } from "../sheets/ThankYous.tsx";
-import { ChangeDayButton, TakeButton, dayLabel, type Day } from "../sheets/DaySheet.tsx";
+import { GiftsGot } from "../sheets/GiftsGot.tsx";
+import { TakeButton } from "../sheets/ForSheet.tsx";
+import { OccasionRows } from "../OccasionRows.tsx";
+import { forText } from "../occasionDates.ts";
 import { WishRow } from "../WishRow.tsx";
 import { ViewMenus } from "../ViewMenus.tsx";
 import { CopiedLinkButton } from "../CopiedLinkButton.tsx";
@@ -69,7 +71,6 @@ export function ListScreen({ id, opens, tab: startTab }: { id: string; opens?: "
   // How the list is shown. The owner's order is the default; these only change what this person sees.
   const [sort, setSort] = useState<ItemSort>("order");
   const [category, setCategory] = useState("");
-  const [occasion, setOccasion] = useState("");
   const [show, setShow] = useState<"all" | "available" | "mine">("all");
   // null until the person chooses: then the list decides (groupsByDefault).
   const [grouped, setGrouped] = useState<boolean | null>(null);
@@ -77,7 +78,6 @@ export function ListScreen({ id, opens, tab: startTab }: { id: string; opens?: "
     setGrouped(null);
     setSort("order");
     setCategory("");
-    setOccasion("");
     setShow("all");
   }, [id]);
   // A gifter's tab (ListTabs). It's kept in the address, without a new history entry, so a link can open one.
@@ -92,10 +92,8 @@ export function ListScreen({ id, opens, tab: startTab }: { id: string; opens?: "
     const bar = document.querySelector(".listtabs");
     if (bar && bar.getBoundingClientRect().top < 0) bar.scrollIntoView({ block: "start" });
   };
-  // On and after the reveal date, the owner's list opens as boxes to unwrap; this shows it as usual.
-  const [plainView, setPlainView] = useState(false);
   const busy = useRef(false);
-  useTitle(view ? (view.isOwner ? "Your wishlist" : `${view.owner.name}'s list`) : "A wishlist");
+  useTitle(view ? (view.isOwner ? "My list" : `${view.owner.name}'s list`) : "A wishlist");
 
   const [failedStatus, setFailedStatus] = useState(0);
   const load = () => {
@@ -250,13 +248,6 @@ export function ListScreen({ id, opens, tab: startTab }: { id: string; opens?: "
 
   const owner = view.isOwner;
   const ownerName = view.owner.name;
-  const revealing = owner && view.seesGifts && !plainView;
-  // Other occasions on the list whose date hasn't come yet, for the owner's banner.
-  const todayYmd = new Date().toLocaleDateString("en-CA");
-  const waiting = view.occasions
-    .filter((o) => o.revealOn > todayYmd)
-    .map((o) => ` For ${o.name}, you'll see it from ${longDate(o.revealOn)}.`)
-    .join("");
   const gifter = !owner;
   // Someone who looks after the list for its person changes it like an owner, and gives gifts like everyone else.
   const editor = owner || !!view.keeper;
@@ -279,17 +270,14 @@ export function ListScreen({ id, opens, tab: startTab }: { id: string; opens?: "
   const categories = categoryOptions(listed.map((i) => i.category));
   const groupedNow = grouped ?? groupsByDefault(listed.map((i) => i.category));
   const chosenCategory = categories.some((c) => c.value === category) ? category : "";
-  const occasions = occasionOptions(view.title, view.occasions);
-  const chosenOccasion = occasions.some((o) => o.value === occasion) ? occasion : "";
-  const days: Day[] = [{ value: "", label: view.title }, ...view.occasions.map((o) => ({ value: o.id, label: o.name }))];
   const chosenShow = gifter ? show : "all";
   const narrowed = arranging
     ? order
     : sortItems(
-        order.filter(({ it }) => inCategory(it.category, chosenCategory) && inOccasion(it.occasion, chosenOccasion) && (chosenShow === "all" || (chosenShow === "available" ? !isTaken(it) : !!it.claims?.some((c) => c.mine)))),
+        order.filter(({ it }) => inCategory(it.category, chosenCategory) && (chosenShow === "all" || (chosenShow === "available" ? !isTaken(it) : !!it.claims?.some((c) => c.mine)))),
         sort,
       );
-  const narrowing = !arranging && (chosenCategory !== "" || chosenOccasion !== "" || chosenShow !== "all");
+  const narrowing = !arranging && (chosenCategory !== "" || chosenShow !== "all");
   const open = narrowed.filter(({ it }) => !doneByOthers(it));
   const done = narrowed.filter(({ it }) => doneByOthers(it));
   // Done buying for them: your own gifts stay, and what's still available folds under them. Not while
@@ -298,7 +286,7 @@ export function ListScreen({ id, opens, tab: startTab }: { id: string; opens?: "
   const shownOpen = stillOpen.length ? open.filter((row) => !stillOpen.includes(row)) : open;
   // Sorting and narrowing earn their place on a list long enough to scroll; a shorter one is read at a glance. They
   // stay while something is narrowed or sorted, so it can be put back.
-  const showControls = !revealing && !arranging && (listed.length >= 6 || narrowing || sort !== "order");
+  const showControls = !arranging && (listed.length >= 6 || narrowing || sort !== "order");
   const available = listed.filter((i) => !isTaken(i)).length;
   const newComments = view.comments?.filter((c) => newIds.has(c.id)).length ?? 0;
   // Gifts not on the list that someone else is giving. Your own are in "Your gifts".
@@ -309,7 +297,7 @@ export function ListScreen({ id, opens, tab: startTab }: { id: string; opens?: "
       {gifter && <p className="hint">{ownerName} can't see these.</p>}
       {(view.ideas?.length ?? 0) + (gifter ? (view.saved?.length ?? 0) : 0) > 0 && (
         <div className="card">
-          {view.ideas?.map((d) => <SharedIdeaRow key={d.id} idea={d} run={run} gifter={gifter} />)}
+          {view.ideas?.map((d) => <SharedIdeaRow key={d.id} idea={d} run={run} gifter={gifter} name={ownerName} listId={view.id} occasions={view.occasions} />)}
           {gifter && view.saved?.map((s) => <SavedIdeaRow key={s.id} idea={s} run={runThenLoad} onEdit={() => setSheet({ kind: "editIdea", idea: s })} labelled />)}
         </div>
       )}
@@ -327,14 +315,13 @@ export function ListScreen({ id, opens, tab: startTab }: { id: string; opens?: "
     const mine = !!it.claims?.some((c) => c.mine);
     const editable = editor && !arranging;
     const cls = ["item", mine ? "wrapped" : "", doneByOthers(it) ? "taken" : "", editable ? "tappable" : "", drag?.from === i ? "dragging" : "", drag && drag.to !== drag.from && drag.to === i ? (drag.to > drag.from ? "drop-below" : "drop-above") : ""];
-    const occasionName = view.occasions.length ? (it.occasion === "any" ? "" : (view.occasions.find((o) => o.id === it.occasion)?.name ?? view.title)) : "";
-    const gifterActions = (main?: boolean) => <GifterActions item={it} run={run} ownerName={ownerName} days={days} gift={view.myGifts?.find((g) => it.claims?.some((c) => c.mine && c.id === g.claimId))} lastWrapped={(g) => lastWrappedText(view.myGifts!, g, ownerName)} main={main} />;
+    const gifterActions = (main?: boolean) => <GifterActions item={it} run={run} ownerName={ownerName} listId={view.id} occasions={view.occasions} gift={view.myGifts?.find((g) => it.claims?.some((c) => c.mine && c.id === g.claimId))} lastWrapped={(g) => lastWrappedText(view.myGifts!, g, ownerName)} main={main} />;
     // Someone else's list is short rows, each opening the whole wish in a sheet (WishRow.tsx). Not for whoever looks after it: they edit wishes from there.
     if (!editor && !whole)
       return (
         <div key={it.id} className={cls.filter(Boolean).join(" ")}>
           {mine && <Bow />}
-          <WishRow item={it} showPriority={mixedPriorities} occasion={occasionName} status={<ClaimTags item={it} meId={me.id} owner={false} days={days} />} action={gifterActions(true)} onOpen={() => setSheet({ kind: "wish", itemId: it.id })} />
+          <WishRow item={it} showPriority={mixedPriorities} status={<ClaimTags item={it} meId={me.id} />} action={gifterActions(true)} onOpen={() => setSheet({ kind: "wish", itemId: it.id })} />
         </div>
       );
     return (
@@ -348,8 +335,8 @@ export function ListScreen({ id, opens, tab: startTab }: { id: string; opens?: "
       >
         {/* A gift you're getting is wrapped, with a bow (styles.css, "Wrapped gifts"). */}
         {mine && <Bow />}
-        <ItemBody item={it} showPriority={mixedPriorities && !isDraft} showCategory={!inCategoryGroup} secret={gifter} picture={!whole} occasion={occasionName} onOpen={editable ? () => setSheet({ kind: "item", item: it }) : undefined} />
-        {it.claims && !isDraft && <ClaimTags item={it} meId={me.id} owner={owner} days={days} />}
+        <ItemBody item={it} showPriority={mixedPriorities && !isDraft} showCategory={!inCategoryGroup} secret={gifter} picture={!whole} onOpen={editable ? () => setSheet({ kind: "item", item: it }) : undefined} />
+        {it.claims && !isDraft && <ClaimTags item={it} meId={me.id} />}
         {isDraft ? (
           <div className="actions">
             <button className="btn small" onClick={() => run("PATCH", `/api/items/${it.id}`, publishBody(it), owner ? "Added to your list" : "Added to the list")}>
@@ -400,21 +387,21 @@ export function ListScreen({ id, opens, tab: startTab }: { id: string; opens?: "
 
   return (
     <div className="listpage">
-      <PrintSheet view={view} status={gifter ? (it) => <ClaimTags item={it} meId={me.id} owner={false} days={days} /> : undefined} />
+      <PrintSheet view={view} status={gifter ? (it) => <ClaimTags item={it} meId={me.id} /> : undefined} />
       <TopBar back />
       {owner ? (
         <div className="pagehead more">
           <div className="grow">
-            <h1>Your wishlist</h1>
-            <p className="hint">{view.title}</p>
+            <h1>My list</h1>
+            {view.title !== LIST_TITLE && <p className="hint">{view.title}</p>}
             {listed.length > 0 && <p className="hint">{listed.length === 1 ? "1 wish" : `${listed.length} wishes`}</p>}
           </div>
-          {/* Everything but adding a wish: Add several and Arrange only where the buttons below would be (not while arranging or on a reveal). */}
+          {/* Everything but adding a wish: Add several and Arrange only where the buttons below would be (not while arranging). */}
           <MoreMenu
             label="More"
             items={[
               { label: "Edit list", icon: "pencil", onClick: () => setSheet({ kind: "settings" }) },
-              ...(editor && !arranging && !revealing && onWishes
+              ...(editor && !arranging && onWishes
                 ? [
                     { label: "Add several", icon: "plus-square" as const, onClick: () => setSheet({ kind: "bulk" }) },
                     ...(listed.length > 1 ? [{ label: "Arrange", icon: "grip" as const, onClick: () => setArranging(true) }] : []),
@@ -430,7 +417,7 @@ export function ListScreen({ id, opens, tab: startTab }: { id: string; opens?: "
             <Avatar person={view.owner} size={56} />
             <div>
               <h1>{ownerName}'s list</h1>
-              <p className="hint">{view.title}</p>
+              {view.title !== LIST_TITLE && <p className="hint">{view.title}</p>}
               {view.ownerGroups.length > 0 && (
                 <p className="hint groupline">
                   <Icon name="users" size={13} /> {view.ownerGroups.join(", ")}
@@ -452,15 +439,17 @@ export function ListScreen({ id, opens, tab: startTab }: { id: string; opens?: "
 
       <div className="stack page-body">
         {/* An empty list leads with adding the first wish, ahead of who can see it and sizes, which can wait. */}
-        {editor && !arranging && !revealing && onWishes && listed.length === 0 && (
+        {editor && !arranging && onWishes && listed.length === 0 && (
           <div className="card">
             <Nothing icon="gift">{owner ? "Nothing on your list yet. Add the first thing you'd like." : `Nothing on ${ownerName}'s list yet. Add the first thing for them.`}</Nothing>
             {addButtons}
           </div>
         )}
+        {owner && !arranging && <OccasionRows occasions={view.occasions} hasBirthday={!!view.dates?.birthday} onEdit={() => setSheet({ kind: "settings" })} />}
+
         {owner ? (
           <div className="banner owner">
-            <Icon name={view.seesGifts ? "gift" : "eye-off"} className="em" size={20} />
+            <Icon name="eye-off" className="em" size={20} />
             <div className="banner-text">
               {!view.people.length && (
                 <p>
@@ -468,15 +457,7 @@ export function ListScreen({ id, opens, tab: startTab }: { id: string; opens?: "
                 </p>
               )}
               <p className={view.people.length ? undefined : "hint"}>
-                {view.seesGifts ? (
-                  <>
-                    <b>You can now see who got you what.</b>{waiting}
-                  </>
-                ) : (
-                  <>
-                    <b>{view.revealOn ? `You won't see what's been bought until ${longDate(view.revealOn)}.` : "You won't see what's been bought."}</b> Everyone you share with can.{waiting}
-                  </>
-                )}
+                <b>Gifts stay a surprise until after the occasion they're for.</b>
               </p>
               {view.people.length > 0 && <p className="hint">Shared with {joinNames(view.people)}</p>}
               <div>
@@ -499,7 +480,7 @@ export function ListScreen({ id, opens, tab: startTab }: { id: string; opens?: "
         {!editor && onWishes && <AboutCard about={view.about} name={ownerName} own={false} editable={false} onEdit={() => {}} />}
         {/* Not filled in yet: asked for at the top, where it's seen, once there's a wish (until then, adding one comes
             first). Once it says something, it's under the list. */}
-        {editor && !arranging && !revealing && onWishes && listed.length > 0 && !saysAnything(view.about) && <AboutCard about={view.about} name={ownerName} own={owner} editable onEdit={() => setSheet({ kind: "about" })} />}
+        {editor && !arranging && onWishes && listed.length > 0 && !saysAnything(view.about) && <AboutCard about={view.about} name={ownerName} own={owner} editable onEdit={() => setSheet({ kind: "about" })} />}
 
         {/* What you're giving them: the same card as on Your shopping. */}
         {tabbed && tab === "gifts" && (
@@ -525,9 +506,7 @@ export function ListScreen({ id, opens, tab: startTab }: { id: string; opens?: "
           </div>
         )}
 
-        {revealing && <Reveal view={view} meId={me.id} onPlain={() => setPlainView(true)} />}
-
-        {editor && !arranging && !revealing && onWishes && listed.length > 0 && addButtons}
+        {editor && !arranging && onWishes && listed.length > 0 && addButtons}
         {editor && arranging && (
           <div className="row">
             <span className="hint spacer">Use Drag, Up or Down to put what you want most at the top. Everyone sees this order.</span>
@@ -537,7 +516,7 @@ export function ListScreen({ id, opens, tab: startTab }: { id: string; opens?: "
           </div>
         )}
 
-        {!editor && !revealing && onWishes && listed.length === 0 && (
+        {!editor && onWishes && listed.length === 0 && (
           <div className="card">
             <Nothing icon="clock">{`${ownerName} hasn't added anything yet. Check back soon.`}</Nothing>
           </div>
@@ -552,7 +531,6 @@ export function ListScreen({ id, opens, tab: startTab }: { id: string; opens?: "
                 onChange={(v) => setSort(v as ItemSort)}
                 options={[{ value: "order", label: owner ? "My order" : `${ownerName}'s order` }, ...Object.entries(ITEM_SORT_LABEL).map(([value, label]) => ({ value, label }))]}
               />
-              {occasions.length > 0 && <ViewSelect label="For" value={chosenOccasion} onChange={setOccasion} options={occasions} />}
               {categories.length > 0 && <ViewSelect label="Category" value={chosenCategory} onChange={setCategory} options={categories} />}
               {categories.length > 0 && <ViewSelect label="Group by" value={groupedNow ? "category" : ""} onChange={(v) => setGrouped(v === "category")} options={[{ value: "", label: "No grouping" }, { value: "category", label: "Category" }]} />}
               {gifter && (
@@ -575,8 +553,7 @@ export function ListScreen({ id, opens, tab: startTab }: { id: string; opens?: "
                   className="btn small start"
                   onClick={() => {
                     setCategory("");
-                    setOccasion("");
-                    setShow("all");
+                                    setShow("all");
                   }}
                 >
                   Show everything
@@ -586,22 +563,26 @@ export function ListScreen({ id, opens, tab: startTab }: { id: string; opens?: "
           </div>
         )}
 
-        {!revealing && onWishes && listed.length > 0 && narrowed.length === 0 && (
+        {onWishes && listed.length > 0 && narrowed.length === 0 && (
           <div className="card">
-            <Nothing icon="gift">Nothing here matches. Choose "Everything", "All categories" and "All occasions" to see the whole list.</Nothing>
+            <Nothing icon="gift">Nothing here matches. Choose "Everything" and "All categories" to see the whole list.</Nothing>
           </div>
         )}
 
-        {!revealing && onWishes && gifter && view.buying?.done && <DoneBuyingNote ownerName={ownerName} onStillBuying={() => run("PUT", `/api/lists/${view.id}/buying`, { done: false })} />}
-        {!revealing && onWishes && shownOpen.length > 0 && (groupedNow && categories.length > 0 && !arranging ? <CategoryGroups scope={id} groups={groupByCategory(shownOpen)} card={(row) => card(row, true)} onAdd={editor ? (key) => setSheet({ kind: "item", category: key }) : undefined} /> : <div className={`items${arranging ? " arranging" : ""}`}>{shownOpen.map((row) => card(row))}</div>)}
-        {!revealing && onWishes && stillOpen.length > 0 && (
+        {onWishes && gifter && view.buying?.done && <DoneBuyingNote ownerName={ownerName} onStillBuying={() => run("PUT", `/api/lists/${view.id}/buying`, { done: false })} />}
+        {onWishes && shownOpen.length > 0 && (groupedNow && categories.length > 0 && !arranging ? <CategoryGroups scope={id} groups={groupByCategory(shownOpen)} card={(row) => card(row, true)} onAdd={editor ? (key) => setSheet({ kind: "item", category: key }) : undefined} /> : <div className={`items${arranging ? " arranging" : ""}`}>{shownOpen.map((row) => card(row))}</div>)}
+        {onWishes && stillOpen.length > 0 && (
           <Fold title="Still available" count={stillOpen.length}>
             <div className="items">{stillOpen.map((row) => card(row))}</div>
           </Fold>
         )}
       </div>
 
-      {owner && !arranging && <ThankYous view={view} meId={me.id} run={run} />}
+      {owner && !arranging && (
+        <div className="section">
+          <GiftsGot view={view} run={run} />
+        </div>
+      )}
 
       {editor && !arranging && saysAnything(view.about) && (
         <div className="section">
@@ -609,7 +590,7 @@ export function ListScreen({ id, opens, tab: startTab }: { id: string; opens?: "
         </div>
       )}
 
-      {editor && !arranging && !revealing && onWishes && drafts.length > 0 && (
+      {editor && !arranging && onWishes && drafts.length > 0 && (
         <div className="section">
           <h2>Drafts</h2>
           <p className="hint">{owner ? "Only you can see these. Add one to your list when you've decided." : "Only the people who look after this list can see these."}</p>
@@ -618,14 +599,14 @@ export function ListScreen({ id, opens, tab: startTab }: { id: string; opens?: "
       )}
 
       {/* What someone else is giving is done: it's folded away under the wishes still to choose from. */}
-      {!revealing && onWishes && (done.length > 0 || othersOff.length > 0) && (
+      {onWishes && (done.length > 0 || othersOff.length > 0) && (
         <div className="section">
           <Fold title="Someone is already getting these" count={done.length + othersOff.length}>
             {done.length > 0 && <div className="items">{done.map((row) => card(row))}</div>}
             {othersOff.length > 0 && (
               <div className="card">
                 {othersOff.map((o) => (
-                  <OffListRow key={o.id} gift={o} meId={me.id} owner={false} />
+                  <OffListRow key={o.id} gift={o} meId={me.id} />
                 ))}
               </div>
             )}
@@ -633,35 +614,16 @@ export function ListScreen({ id, opens, tab: startTab }: { id: string; opens?: "
         </div>
       )}
 
-      {/* Gifts that weren't wishes, for the owner once the gifts show. A gifter has their own in Your gifts and everyone else's with what's taken. */}
-      {owner && view.seesGifts && !revealing && (view.offList?.length ?? 0) > 0 && (
-        <div className="section">
-          <h2>Gifts not on the list</h2>
-          <div className="card">
-            {view.offList!.map((o) => (
-              <OffListRow key={o.id} gift={o} meId={me.id} owner />
-            ))}
-          </div>
-        </div>
-      )}
-
       {/* Ideas, shared with the other gifters or kept just for you, together in one place. A gifter's are folded under the wishes. */}
-      {view.seesGifts && !revealing && onWishes && (gifter || (view.ideas?.length ?? 0) > 0) && (
+      {gifter && view.seesGifts && onWishes && (
         <div className="section">
-          {gifter ? (
-            <Fold title="Ideas" count={(view.ideas?.length ?? 0) + (view.saved?.length ?? 0)}>
-              {ideas}
-            </Fold>
-          ) : (
-            <>
-              <h2>Ideas</h2>
-              {ideas}
-            </>
-          )}
+          <Fold title="Ideas" count={(view.ideas?.length ?? 0) + (view.saved?.length ?? 0)}>
+            {ideas}
+          </Fold>
         </div>
       )}
 
-      {!owner && !revealing && onWishes && listed.length > 0 && <PrintButton />}
+      {!owner && onWishes && listed.length > 0 && <PrintButton />}
 
       {/* Under your gifts: it's a choice you make once, and the gifts are what you came for. */}
       {tabbed && tab === "gifts" && !view.keeper && view.buying && (
@@ -673,7 +635,7 @@ export function ListScreen({ id, opens, tab: startTab }: { id: string; opens?: "
 
       {tabbed && tab === "comments" && view.comments && <Comments comments={view.comments} newIds={newIds} ownerName={ownerName} run={run} listId={view.id} />}
 
-      {sheet?.kind === "item" && <ItemSheet listId={view.id} listTitle={view.title} occasions={view.occasions} item={sheet.item} link={sheet.link} category={sheet.category} people={view.people} partner={view.partner} usedCategories={view.items.map((i) => i.category)} forName={view.keeper ? ownerName : undefined} onSaved={setView} onClose={() => setSheet(null)} />}
+      {sheet?.kind === "item" && <ItemSheet listId={view.id} item={sheet.item} link={sheet.link} category={sheet.category} people={view.people} partner={view.partner} usedCategories={view.items.map((i) => i.category)} forName={view.keeper ? ownerName : undefined} onSaved={setView} onClose={() => setSheet(null)} />}
       {sheet?.kind === "about" && <AboutSheet personId={view.owner.id} name={ownerName} own={owner} about={view.about} pronouns={view.pronouns} onSaved={load} onClose={() => setSheet(null)} />}
       {sheet?.kind === "bulk" && <BulkSheet listId={view.id} onSaved={setView} onClose={() => setSheet(null)} />}
       {sheet?.kind === "share" && <ShareSheet view={view} onChanged={setView} onClose={() => setSheet(null)} />}
@@ -686,17 +648,18 @@ export function ListScreen({ id, opens, tab: startTab }: { id: string; opens?: "
   );
 }
 
-/** A gift that isn't on the list, someone else's (to a gifter) or one given to the owner. */
-function OffListRow({ gift: o, meId, owner }: { gift: OffListGift; meId: string; owner: boolean }) {
+/** A gift that isn't on the list, someone else's. */
+function OffListRow({ gift: o, meId }: { gift: OffListGift; meId: string }) {
   return (
     <div className="offlist">
-      <div className={owner ? "what" : "what gift-private"}>
+      <div className="what gift-private">
         <div className="ideaname">{o.title}</div>
         <div className="fact">
           <Icon name="gift" size={16} />
-          <span>{offListStatus(o, meId, owner)}</span>
+          <span>{offListStatus(o, meId)}</span>
         </div>
-        {!owner && <div className="fact">Not on the list</div>}
+        <div className="fact">Not on the list</div>
+        {forText(o) && <div className="fact">{forText(o)}</div>}
         {o.alsoFor && (
           <div className="fact">
             <Icon name="users" size={16} />
@@ -715,9 +678,7 @@ function OffListRow({ gift: o, meId, owner }: { gift: OffListGift; meId: string;
 }
 
 /** Who is giving a gift that isn't on the list, and how far along it is, said for whoever is looking. */
-function offListStatus(o: OffListGift, meId: string, owner: boolean): string {
-  // The owner, once past the reveal date, was given it.
-  if (owner) return `From ${joinNames(o.givers)}`;
+function offListStatus(o: OffListGift, meId: string): string {
   const others: Person[] = o.givers.filter((g) => g.id !== meId);
   if (o.mine) {
     const who = others.length ? `You and ${joinNames(others)}` : "You";
@@ -749,11 +710,11 @@ const isTaken = (it: Item) => !it.openEnded && taken(it) >= it.qty;
  * What's on an item's card. For the owner the whole card opens it to edit: the title is the button,
  * stretched over the card (styles.css, ".tappable"), so links inside still work on their own.
  */
-function ItemBody({ item: it, showPriority, showCategory, secret, picture = true, occasion, onOpen }: { item: Item; showPriority: boolean; showCategory: boolean; secret?: boolean; picture?: boolean; occasion: string; onOpen?: () => void }) {
+function ItemBody({ item: it, showPriority, showCategory, secret, picture = true, onOpen }: { item: Item; showPriority: boolean; showCategory: boolean; secret?: boolean; picture?: boolean; onOpen?: () => void }) {
   // "Would like" is the usual amount, so only the other two are called out.
   const priority = showPriority && it.priority !== "like";
   const category = showCategory && !!it.category;
-  const eyebrow = priority || it.openEnded || it.exact || category || !!occasion;
+  const eyebrow = priority || it.openEnded || it.exact || category;
   // On someone else's list, what the item is can be hidden (account menu, "Hide gift details").
   const hide = secret ? "gift-private" : undefined;
   return (
@@ -763,7 +724,6 @@ function ItemBody({ item: it, showPriority, showCategory, secret, picture = true
         {eyebrow && (
           <span className="eyebrow">
             {priority && <PriorityBadge priority={it.priority} />}
-            {occasion && <span className="pill">For {occasion}</span>}
             {category && <span className={hide ? `pill ${hide}` : "pill"}>{categoryLabel(it.category)}</span>}
             {it.openEnded && <span className="pill">More than one person can get this</span>}
             {it.exact && <span className="pill">Exact one only</span>}
@@ -821,43 +781,33 @@ function ItemBody({ item: it, showPriority, showCategory, secret, picture = true
   );
 }
 
-function ClaimTags({ item: it, meId, owner, days }: { item: Item; meId: string; owner: boolean; days: Day[] }) {
+function ClaimTags({ item: it, meId }: { item: Item; meId: string }) {
   const claims = it.claims ?? [];
-  // The owner, once past the reveal date, was given these: "From Mom", not "Mom is getting this".
-  if (owner) {
-    const givers = [...new Map(claims.flatMap((c) => c.givers).map((g) => [g.id, g])).values()];
-    return (
-      <div className="tags">
-        {givers.length ? <span className="status given">From {joinNames(givers, meId)}</span> : <span className="status none">Nobody got this one</span>}
-        {it.qty > 1 && !it.openEnded && givers.length > 0 && (
-          <span className="hint">
-            {taken(it)} of the {it.qty} you wanted
-          </span>
-        )}
-      </div>
-    );
-  }
   const several = it.qty > 1 && !it.openEnded;
   const tag = (c: Claim) => {
     // "one" for an open-ended item (anyone can get one), the number when they wanted several.
     const what = it.openEnded ? "one" : several ? String(c.qty) : "this";
-    // For an item left for the giver to place, the day they chose.
-    const day = it.occasion === "any" && dayLabel(days, c.occasionPick) ? ` for ${dayLabel(days, c.occasionPick)}` : "";
     if (c.mine) {
       const others = c.givers.filter((g) => g.id !== meId);
       const text = others.length ? `You're splitting ${what} with ${joinNames(others)}` : c.status === "bought" ? (c.how === "made" ? (c.stage === "making" ? `You're making ${what}` : `You made ${what}`) : `You bought ${what}`) : `You're getting ${what}`;
       return (
         <span key={c.id} className="tags">
-          <span className="status mine gift-private">{text + day}</span>
+          <span className="status mine gift-private">{text}</span>
+          {forText(c) && <span className="hint">{forText(c)}</span>}
            {c.status === "bought" && c.how && c.stage !== "making" && <span className="hint">{stepLabel(c.how, stepOf(c.status, c.stage, c.how))}</span>}
         </span>
       );
     }
-    if (c.givers.length > 1)
-      return <span key={c.id} className="status other gift-private">{`${joinNames(c.givers)} ${c.status === "bought" ? `got ${what} together` : `are splitting ${what}`}${day}`}</span>;
+    const theirs =
+      c.givers.length > 1
+        ? `${joinNames(c.givers)} ${c.status === "bought" ? `got ${what} together` : `are splitting ${what}`}`
+        : c.status === "bought"
+          ? `${c.givers[0]?.name} got ${what}`
+          : `${c.givers[0]?.name} is getting ${what}`;
     return (
-      <span key={c.id} className="status other gift-private">
-        {(c.status === "bought" ? `${c.givers[0]?.name} got ${what}` : `${c.givers[0]?.name} is getting ${what}`) + day}
+      <span key={c.id} className="tags">
+        <span className="status other gift-private">{theirs}</span>
+        {forText(c) && <span className="hint">{forText(c)}</span>}
       </span>
     );
   };
@@ -875,7 +825,7 @@ function ClaimTags({ item: it, meId, owner, days }: { item: Item; meId: string; 
 }
 
 /** A gifter's buttons for a wish. `main` is just the first of them, for a wish's row (WishRow): the rest are in its sheet. */
-function GifterActions({ item: it, run, ownerName, days, gift, lastWrapped, main }: { item: Item; run: GiftRun; ownerName: string; days: Day[]; gift?: ShoppingGift; lastWrapped: (g: ShoppingGift) => string | undefined; main?: boolean }) {
+function GifterActions({ item: it, run, ownerName, listId, occasions, gift, lastWrapped, main }: { item: Item; run: GiftRun; ownerName: string; listId: string; occasions: OccasionChoice[]; gift?: ShoppingGift; lastWrapped: (g: ShoppingGift) => string | undefined; main?: boolean }) {
   const mine = it.claims?.find((c) => c.mine);
   const full = isTaken(it);
   const buttons = [];
@@ -887,7 +837,7 @@ function GifterActions({ item: it, run, ownerName, days, gift, lastWrapped, main
   };
   const gettingMessage = () => `You're getting this. ${ownerName} can't see it.`;
   // A gift you're getting moves along from the wish too (its next step and Details, as in the Your gifts
-  // tab), beside what belongs to the wish (another of it, the day it's for).
+  // tab), beside what belongs to the wish (another of it).
   if (mine) {
     if (main) return gift ? <GiftSteps gift={gift} run={run} lastWrapped={lastWrapped(gift)} details={false} /> : null;
     if (!full && !it.openEnded && it.qty > 1)
@@ -896,8 +846,6 @@ function GifterActions({ item: it, run, ownerName, days, gift, lastWrapped, main
           I'll get another
         </button>,
       );
-    if (it.occasion === "any")
-      buttons.push(<ChangeDayButton key="day" days={days} current={mine.occasionPick ?? ""} title={it.title} save={(occasion) => run("PATCH", `/api/claims/${mine.id}`, { occasion }, "Saved.")} />);
     if (gift)
       return (
         <GiftSteps gift={gift} run={run} lastWrapped={lastWrapped(gift)}>
@@ -907,21 +855,21 @@ function GifterActions({ item: it, run, ownerName, days, gift, lastWrapped, main
     return buttons.length ? <div className="actions">{buttons}</div> : null;
   }
   const takeLabel = it.openEnded && it.claims?.length ? "I'll get one too" : it.qty > 1 && !it.openEnded ? "I'll get one" : "I'll get this";
-  if (!full && it.occasion === "any")
+  if (!full)
     buttons.push(
       <TakeButton
         key="c"
-        days={days}
         label={takeLabel}
         title={it.title}
-        onPick={(occasion, at) => run("POST", `/api/items/${it.id}/claim`, { occasion }, gettingMessage()).then((ok) => ok && confetti(at.x, at.y))}
+        name={ownerName}
+        listId={listId}
+        choices={occasions}
+        onPick={async (body, at) => {
+          const ok = await run("POST", `/api/items/${it.id}/claim`, body, gettingMessage());
+          if (ok) confetti(at.x, at.y);
+          return ok;
+        }}
       />,
-    );
-  else if (!full)
-    buttons.push(
-      <button key="c" className="btn small soft" onClick={(e) => celebrate(e.currentTarget, () => run("POST", `/api/items/${it.id}/claim`, undefined, gettingMessage()))}>
-        {takeLabel}
-      </button>,
     );
   const group = it.claims?.find((c) => c.status === "getting");
   if (group && !it.openEnded)
@@ -980,118 +928,5 @@ function Comments({ comments, newIds, ownerName, listId, run }: { comments: Comm
         </button>
       </form>
     </div>
-  );
-}
-
-/**
- * Reveal day: every gift is a box to open, "From Mom" inside. The boxes are all the same size and
- * show nothing until opened, so none gives away what's in it. Items nobody got aren't boxes (nobody
- * should open a box to find nothing): they're listed underneath, to bring along to next year's list.
- * Which boxes are open is remembered on this phone only, as a convenience.
- */
-function Reveal({ view, meId, onPlain }: { view: ListView; meId: string; onPlain: () => void }) {
-  const key = `wishy-unwrapped-${view.id}`;
-  const [open, setOpen] = useState<Set<string>>(() => {
-    try {
-      return new Set(JSON.parse(localStorage.getItem(key) ?? "[]") as string[]);
-    } catch {
-      return new Set();
-    }
-  });
-  const [opening, setOpening] = useState<string | null>(null);
-  const save = (next: Set<string>) => {
-    setOpen(next);
-    try {
-      localStorage.setItem(key, JSON.stringify([...next]));
-    } catch {
-      // Private browsing: the boxes just close again next time.
-    }
-  };
-  const unwrap = (id: string, e: React.MouseEvent) => {
-    const r = e.currentTarget.getBoundingClientRect();
-    confetti(r.left + r.width / 2, r.top + r.height / 2);
-    setOpening(id);
-    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    setTimeout(() => {
-      setOpening(null);
-      save(new Set([...open, id]));
-    }, still ? 0 : 550);
-  };
-  const giversOf = (it: Item) => [...new Map((it.claims ?? []).flatMap((c) => c.givers).map((g) => [g.id, g])).values()];
-  const given = view.items.filter((it) => !it.draft).filter((it) => giversOf(it).length > 0);
-  const notGiven = view.items.filter((it) => !it.draft).filter((it) => giversOf(it).length === 0);
-  const boxes: { id: string; inside: React.ReactNode }[] = [
-    ...given.map((it) => ({
-      id: it.id,
-      inside: (
-        <div className="itembody">
-          <Thumb src={it.image} />
-          <div className="itext">
-            <div className="from">From {joinNames(giversOf(it), meId)}</div>
-            <h3>{it.title}</h3>
-            {it.qty > 1 && !it.openEnded && <div className="hint">{taken(it)} of the {it.qty} you wanted</div>}
-          </div>
-        </div>
-      ),
-    })),
-    ...(view.offList ?? []).map((o: OffListGift) => ({
-      id: o.id,
-      inside: (
-        <div className="itext">
-          <div className="from">From {joinNames(o.givers, meId)}</div>
-          <h3>{o.title}</h3>
-          <div className="hint">This wasn't on your list.</div>
-        </div>
-      ),
-    })),
-  ];
-  const allOpen = boxes.every((b) => open.has(b.id));
-  return (
-    <>
-      {boxes.length > 0 && !allOpen && (
-        <button
-          className="btn start"
-          onClick={() => {
-            confetti(innerWidth / 2, innerHeight / 3);
-            save(new Set(boxes.map((b) => b.id)));
-          }}
-        >
-          Open them all
-        </button>
-      )}
-      {boxes.length > 0 && (
-        <div className="boxes">
-          {boxes.map((b, n) =>
-            open.has(b.id) ? (
-              <div key={b.id} className="unwrap opened">
-                {b.inside}
-              </div>
-            ) : (
-              <button key={b.id} className={`unwrap lid${opening === b.id ? " opening" : ""}`} onClick={(e) => unwrap(b.id, e)} aria-label={`Open gift ${n + 1} of ${boxes.length}`}>
-                <Bow />
-                <span className="lidlabel">Open</span>
-              </button>
-            ),
-          )}
-        </div>
-      )}
-      {notGiven.length > 0 && (
-        <div className="section">
-          <h2>Still on your list</h2>
-          <div className="card">
-            {notGiven.map((it) => (
-              <div key={it.id} className="offlist">
-                <div className="what">{it.title}</div>
-                <span className="price">{money(it.priceCents)}</span>
-              </div>
-            ))}
-          </div>
-          <p className="hint">Nobody got these, so Wishy puts them on your list for next Christmas too.</p>
-        </div>
-      )}
-      <button className="btn ghost start" onClick={onPlain}>
-        Show my list as usual
-      </button>
-    </>
   );
 }

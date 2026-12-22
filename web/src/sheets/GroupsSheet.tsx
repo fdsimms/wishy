@@ -93,7 +93,7 @@ export function GroupsSheet({ onClose, openId = null }: { onClose: () => void; o
                   Edit group
                 </button>
                 <button className="btn small" aria-expanded={drawing === g.id} onClick={() => setDrawing(drawing === g.id ? null : g.id)}>
-                  Secret Santa: draw names
+                  Draw names
                 </button>
                 <button className="btn ghost small danger" onClick={() => setConfirmDelete(g.id)}>
                   Delete
@@ -178,7 +178,7 @@ function InviteForm({ group, onInvited }: { group: Group; onInvited: (g: Group[]
         {group.autoShare ? " They'll see everyone's lists in the group, and everyone will see theirs." : ""}
       </span>
       {error && <p className="error">{error}</p>}
-      {sent && <SendItYourself who={sent.who} message={`I've added you to my group "${group.name}" on Wishy, for sharing Christmas wishlists. Go to ${homeAddress()} and sign in with ${sent.email}.`} />}
+      {sent && <SendItYourself who={sent.who} message={`I've added you to my group "${group.name}" on Wishy, for sharing wishlists. Go to ${homeAddress()} and sign in with ${sent.email}.`} />}
     </form>
   );
 }

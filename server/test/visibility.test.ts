@@ -3,7 +3,7 @@ import { connectClaude, family, setup } from "./helpers.ts";
 import { watchPrices } from "../src/prices.ts";
 
 // The rule the whole app is built around: a list's owner never learns what's been bought for them
-// (or by whom, or what's been suggested) before the reveal date. These check the raw responses,
+// (or by whom) until the day after the occasion it's for, and never what's been suggested. These check the raw responses,
 // not just the fields the screen happens to read.
 
 async function giftEverything() {
@@ -88,33 +88,32 @@ describe("what a list's owner sees", () => {
     expect((await t.frankie.call("POST", `/api/lists/${t.listId}/ideas`, { title: "x" })).status).toBe(403);
   });
 
-  it("shows everything from the reveal date, in the app's time zone", async () => {
+  it("shows what was given from the day after the occasion, in the app's time zone", async () => {
     const t = await giftEverything();
     // 11 PM on Dec 25 in New York is already Dec 26 in UTC: still hidden.
     t.clock.now = new Date("2026-12-26T04:00:00Z");
-    expect((await t.frankie.call("GET", `/api/lists/${t.listId}`)).json.seesGifts).toBe(false);
+    let { json } = await t.frankie.call("GET", `/api/lists/${t.listId}`);
+    expect(json.received).toEqual([]);
+    expect(json.items.map((i: { title: string }) => i.title)).toEqual(["AeroPress Go"]);
     t.clock.now = new Date("2026-12-26T05:30:00Z");
-    const { json } = await t.frankie.call("GET", `/api/lists/${t.listId}`);
-    expect(json.seesGifts).toBe(true);
-    expect(json.items[0].claims[0].givers.map((g: { name: string }) => g.name).sort()).toEqual(["Dad", "Mum"]);
-    expect(json.offList[0].title).toBe("Cascadia board game");
+    ({ json } = await t.frankie.call("GET", `/api/lists/${t.listId}`));
+    expect(json.received.map((g: { title: string }) => g.title).sort()).toEqual(["AeroPress Go", "Cascadia board game"]);
+    const aeropress = json.received.find((g: { title: string }) => g.title === "AeroPress Go");
+    expect(aeropress).toMatchObject({ forName: "Christmas", revealOn: "2026-12-26", thanked: false });
+    expect(aeropress.givers.map((g: { name: string }) => g.name).sort()).toEqual(["Dad", "Mum"]);
+    // The wish has been given, so it's off the list, and ideas never reach the owner.
+    expect(json.items).toEqual([]);
+    expect(json.seesGifts).toBe(false);
+    expect(JSON.stringify(json)).not.toMatch(/Bike lights|Wrapped already/);
   });
 
-  it("never tells the owner what a gift cost, even after the reveal date", async () => {
+  it("never tells the owner what a gift cost, even once they can see it", async () => {
     const t = await giftEverything();
     await t.dad.call("POST", `/api/lists/${t.listId}/offlist`, { title: "Pottery class", priceCents: 8765 });
     t.clock.now = new Date(2026, 11, 27, 9);
     const { json } = await t.frankie.call("GET", `/api/lists/${t.listId}`);
-    expect(json.seesGifts).toBe(true);
-    expect(json.offList.map((o: { title: string }) => o.title)).toContain("Pottery class");
-    for (const o of json.offList) expect(o.priceCents).toBeNull();
-    expect(JSON.stringify(json)).not.toMatch(/8765|4217/);
-    // Only the people giving it see it, not the other people on the list.
-    const { json: other } = await t.mum.call("GET", `/api/lists/${t.listId}`);
-    expect(other.offList.find((o: { title: string }) => o.title === "Pottery class").priceCents).toBeNull();
-    expect(JSON.stringify(other)).not.toContain("8765");
-    const { json: seen } = await t.dad.call("GET", `/api/lists/${t.listId}`);
-    expect(seen.offList.find((o: { title: string }) => o.title === "Pottery class").priceCents).toBe(8765);
+    expect(json.received.map((g: { title: string }) => g.title)).toContain("Pottery class");
+    expect(JSON.stringify(json)).not.toMatch(/8765|4217|priceCents":4000|1Z999AA10123456784|arrived/);
   });
 
   it("shows where a gift not on the list is only to the people giving it", async () => {
@@ -125,24 +124,27 @@ describe("what a list's owner sees", () => {
     // The giver gets it on the list itself, to move along from there.
     const { json: seen } = await t.dad.call("GET", `/api/lists/${t.listId}`);
     expect(seen.offList.find((o: { id: string }) => o.id === claimId)).toMatchObject({ stage: "ordered", how: "online", tracking: "9400111899223197428490" });
-    // Nobody else does: not the other gifters, and not the owner after the reveal date.
+    // Nobody else does: not the other gifters, and not the owner once it's been given.
     const { json: other } = await t.mum.call("GET", `/api/lists/${t.listId}`);
     const theirs = other.offList.find((o: { id: string }) => o.id === claimId);
     expect(theirs).not.toHaveProperty("stage");
     expect(theirs).not.toHaveProperty("tracking");
     t.clock.now = new Date(2026, 11, 27, 9);
     const { json: owner } = await t.frankie.call("GET", `/api/lists/${t.listId}`);
-    const given = owner.offList.find((o: { id: string }) => o.id === claimId);
+    const given = owner.received.find((o: { claimId: string }) => o.claimId === claimId);
     expect(given).toMatchObject({ title: "Pottery class" });
     for (const key of ["stage", "how", "tracking"]) expect(given).not.toHaveProperty(key);
     expect(JSON.stringify(owner)).not.toMatch(/ordered|9400111899223197428490/);
   });
 
-  it("never shows a list with no reveal date", async () => {
+  it("keeps each gift's own day when the dates are changed afterwards", async () => {
     const t = await giftEverything();
-    await t.frankie.call("PATCH", `/api/lists/${t.listId}`, { revealOn: null });
-    t.clock.now = new Date(2027, 2, 1);
-    expect((await t.frankie.call("GET", `/api/lists/${t.listId}`)).json.seesGifts).toBe(false);
+    // Turning Christmas off, or setting a birthday for tomorrow, uncovers nothing already taken.
+    await t.frankie.call("PATCH", `/api/lists/${t.listId}`, { christmas: false, birthday: "12-01" });
+    t.clock.now = new Date(2026, 11, 20, 9);
+    expect((await t.frankie.call("GET", `/api/lists/${t.listId}`)).json.received).toEqual([]);
+    t.clock.now = new Date(2026, 11, 26, 9);
+    expect((await t.frankie.call("GET", `/api/lists/${t.listId}`)).json.received).not.toEqual([]);
   });
 });
 
@@ -178,7 +180,7 @@ describe("what everyone else sees", () => {
     const grandma = t.person("Grandma");
     await t.frankie.call("POST", `/api/lists/${t.listId}/invite`, { email: "grandma@example.com" });
     expect(await hows(grandma)).toEqual([null]);
-    expect(JSON.stringify((await t.frankie.call("GET", `/api/lists/${t.listId}`)).json)).not.toContain("made");
+    expect(JSON.stringify((await t.frankie.call("GET", `/api/lists/${t.listId}`)).json)).not.toContain('"made"');
   });
 
   it("shows what each person put into a split gift, and who owes whom, only to the people giving it", async () => {
@@ -289,53 +291,65 @@ describe("an item kept for only some of the people a list is shared with", () =>
 });
 
 
-describe("a list with another occasion", () => {
-  it("tells the owner nothing about a birthday item's gifts before the birthday, or any item's after it but before the list's date", async () => {
+describe("gifts for different occasions", () => {
+  async function withBirthday() {
     const t = await giftEverything();
-    const { json: edited } = await t.frankie.call("PATCH", `/api/lists/${t.listId}`, { occasions: [{ name: "Birthday", revealOn: "2026-12-12" }] });
-    const birthday = edited.occasions[0].id as string;
-    const { json: view } = await t.frankie.call("POST", `/api/lists/${t.listId}/items`, { title: "Climbing shoes", occasion: birthday });
+    await t.frankie.call("PATCH", `/api/lists/${t.listId}`, { birthday: "12-12" });
+    const { json: view } = await t.frankie.call("POST", `/api/lists/${t.listId}/items`, { title: "Climbing shoes" });
     const shoes = view.items.find((i: { title: string }) => i.title === "Climbing shoes").id as string;
-    await t.mum.call("POST", `/api/items/${shoes}/claim`);
+    // The birthday comes first, so it's what a gift is for when nothing is said.
+    expect((await t.mum.call("POST", `/api/items/${shoes}/claim`)).status).toBe(200);
+    return { ...t, shoes };
+  }
 
-    // Before the birthday every response is as clean as ever, including the ones that change occasions.
-    const before = [
-      await t.frankie.call("GET", `/api/lists/${t.listId}`),
-      await t.frankie.call("PATCH", `/api/items/${shoes}`, { title: "Climbing shoes", occasion: birthday }),
-      await t.frankie.call("PATCH", `/api/lists/${t.listId}`, { occasions: [{ id: birthday, name: "My birthday", revealOn: "2026-12-12" }] }),
-    ];
-    for (const r of before) {
-      const raw = JSON.stringify(r.json);
-      for (const s of SECRETS) expect(raw).not.toContain(s);
+  it("shows the owner only the gifts whose own day has come, and nothing that says there are others", async () => {
+    const t = await withBirthday();
+    for (const r of [await t.frankie.call("GET", `/api/lists/${t.listId}`), await t.frankie.call("PATCH", `/api/items/${t.shoes}`, { title: "Climbing shoes" })]) {
+      for (const s of SECRETS) expect(JSON.stringify(r.json)).not.toContain(s);
     }
-
-    // After the birthday, the list's own items and everything not tied to an item are still hidden.
     t.clock.now = new Date(2026, 11, 13, 12);
     const { json } = await t.frankie.call("GET", `/api/lists/${t.listId}`);
-    const aeropress = json.items.find((i: { title: string }) => i.title === "AeroPress Go");
-    expect(aeropress).not.toHaveProperty("claims");
-    expect(JSON.stringify(aeropress)).not.toMatch(/Mum|Dad|bought|getting/);
+    expect(json.received.map((g: { title: string }) => g.title)).toEqual(["Climbing shoes"]);
+    expect(json.received[0]).toMatchObject({ forName: "Birthday", revealOn: "2026-12-13" });
+    expect(json.items.map((i: { title: string }) => i.title)).toEqual(["AeroPress Go"]);
+    expect(json.items[0]).not.toHaveProperty("claims");
     for (const s of ["Cascadia", "Wrapped already", "Bike lights", "offList", "ideas"]) expect(JSON.stringify(json)).not.toContain(s);
   });
-  it("tells the owner nothing about an item left for the giver to place until the day its giver chose", async () => {
-    const t = await giftEverything();
-    const { json: edited } = await t.frankie.call("PATCH", `/api/lists/${t.listId}`, { occasions: [{ name: "Birthday", revealOn: "2026-12-12" }] });
-    const birthday = edited.occasions[0].id as string;
-    const { json: view } = await t.frankie.call("POST", `/api/lists/${t.listId}/items`, { title: "Climbing shoes", occasion: "any" });
-    const shoes = view.items.find((i: { title: string }) => i.title === "Climbing shoes").id as string;
-    // The day is asked for, and saying it gives the owner nothing back.
-    expect((await t.mum.call("POST", `/api/items/${shoes}/claim`)).status).toBe(400);
-    await t.mum.call("POST", `/api/items/${shoes}/claim`, { occasion: "" });
-    const before = [await t.frankie.call("GET", `/api/lists/${t.listId}`), await t.frankie.call("PATCH", `/api/items/${shoes}`, { title: "Climbing shoes", occasion: "any" })];
-    for (const r of before) for (const s of SECRETS) expect(JSON.stringify(r.json)).not.toContain(s);
 
-    // After the birthday, a gift for Christmas is still hidden.
-    t.clock.now = new Date(2026, 11, 13, 12);
-    const { json } = await t.frankie.call("GET", `/api/lists/${t.listId}`);
-    const item = json.items.find((i: { title: string }) => i.title === "Climbing shoes");
-    expect(item).not.toHaveProperty("claims");
-    expect(JSON.stringify(item)).not.toMatch(/Mum|Dad|bought|getting|occasionPick/);
-    expect(birthday).toBeTruthy();
+  it("lets a giver pick the day the owner finds out, within a year", async () => {
+    const t = await family();
+    const claim = (body: object) => t.mum.call("POST", `/api/items/${t.itemId}/claim`, body);
+    expect((await claim({ occasion: "date" })).status).toBe(400);
+    expect((await claim({ occasion: "date", on: "2026-12-01" })).status).toBe(400);
+    expect((await claim({ occasion: "date", on: "2028-01-01" })).status).toBe(400);
+    expect((await claim({ occasion: "nope" })).status).toBe(400);
+    expect((await claim({ occasion: "date", on: "2026-12-05" })).status).toBe(200);
+    expect((await t.frankie.call("GET", `/api/lists/${t.listId}`)).json.received).toEqual([]);
+    t.clock.now = new Date(2026, 11, 5, 9);
+    expect((await t.frankie.call("GET", `/api/lists/${t.listId}`)).json.received).toMatchObject([{ title: "AeroPress Go", forName: "" }]);
+  });
+
+  it("won't let what a gift is for change once the owner has seen it", async () => {
+    const t = await family();
+    const { json } = await t.mum.call("POST", `/api/items/${t.itemId}/claim`, { occasion: "date", on: "2026-12-05" });
+    const claimId = json.items[0].claims[0].id;
+    t.clock.now = new Date(2026, 11, 6, 9);
+    expect((await t.mum.call("PATCH", `/api/claims/${claimId}`, { occasion: "christmas" })).status).toBe(400);
+  });
+
+  it("keeps counting down what's left of a wish for more than one", async () => {
+    const t = await family();
+    const { json } = await t.frankie.call("POST", `/api/lists/${t.listId}/items`, { title: "Socks", qty: 3 });
+    const socks = json.items.find((i: { title: string }) => i.title === "Socks").id;
+    await t.mum.call("POST", `/api/items/${socks}/claim`, { occasion: "date", on: "2026-12-05" });
+    t.clock.now = new Date(2026, 11, 6, 9);
+    const owner = (await t.frankie.call("GET", `/api/lists/${t.listId}`)).json;
+    expect(owner.items.find((i: { id: string }) => i.id === socks).qty).toBe(2);
+    // Editing what's shown keeps the one already given counted.
+    const edited = (await t.frankie.call("PATCH", `/api/items/${socks}`, { title: "Wool socks", qty: 2 })).json;
+    expect(edited.items.find((i: { id: string }) => i.id === socks).qty).toBe(2);
+    const dads = (await t.dad.call("GET", `/api/lists/${t.listId}`)).json.items.find((i: { id: string }) => i.id === socks);
+    expect(dads).toMatchObject({ qty: 2, claims: [] });
   });
 });
 
@@ -362,7 +376,7 @@ describe("the second owner of a shared gift, looking at the other list", () => {
     // Kid still sees it there.
     expect((await t.kid.call("GET", `/api/lists/${t.momList}`)).json.offList).toHaveLength(1);
     t.clock.now = new Date(2026, 11, 27, 12);
-    expect((await t.dad.call("GET", `/api/lists/${t.momList}`)).json.offList[0]).toMatchObject({ title: "Spa day" });
+    expect((await t.dad.call("GET", `/api/lists/${t.dadList}`)).json.received).toMatchObject([{ title: "Spa day" }]);
   });
 
   it("doesn't show who is getting an item that's on both partners' lists, or count it as taken", async () => {
@@ -381,7 +395,12 @@ describe("the second owner of a shared gift, looking at the other list", () => {
     // Kid, who isn't getting the couch as a gift, sees the claim.
     expect((await t.kid.call("GET", `/api/lists/${t.momList}`)).json.items[0].claims).toHaveLength(1);
     t.clock.now = new Date(2026, 11, 27, 12);
-    expect((await t.dad.call("GET", `/api/lists/${t.momList}`)).json.items[0].claims).toHaveLength(1);
+    // Given: it's off both lists, and each of them finds it under what they got.
+    for (const [who, list] of [[t.mom, t.momList], [t.dad, t.dadList]] as const) {
+      const { json } = await who.call("GET", `/api/lists/${list}`);
+      expect(json.items).toEqual([]);
+      expect(json.received).toMatchObject([{ title: "Couch", givers: [{ name: "Kid" }] }]);
+    }
   });
 });
 
@@ -401,8 +420,8 @@ describe("a gift kept to its givers (Only me)", () => {
     expect(JSON.stringify((await t.frankie.call("GET", `/api/lists/${t.listId}`)).json)).not.toMatch(/Family photo book/);
     t.clock.now = new Date(2026, 11, 27, 12);
     const frankies = (await t.frankie.call("GET", `/api/lists/${t.listId}`)).json;
-    expect(frankies.offList[0]).toMatchObject({ title: "Family photo book", givers: [{ name: "Mum" }] });
-    expect(frankies.offList[0]).not.toHaveProperty("private");
+    expect(frankies.received[0]).toMatchObject({ title: "Family photo book", givers: [{ name: "Mum" }] });
+    expect(frankies.received[0]).not.toHaveProperty("private");
     expect((await t.dad.call("GET", `/api/lists/${t.listId}`)).json.offList).toEqual([]);
   });
 
@@ -455,7 +474,7 @@ describe("a gift kept to its givers (Only me)", () => {
     expect((await kid.call("GET", `/api/lists/${dadList}`)).json.offList[0]).toMatchObject({ title: "Cabin weekend", private: true, alsoFor: [{ name: "Mom" }, { name: "Sis" }] });
     t.clock.now = new Date(2026, 11, 27, 12);
     for (const [who, list] of [[mom, momList], [dad, dadList], [sis, sisList]] as const) {
-      expect((await who.call("GET", `/api/lists/${list}`)).json.offList[0]).toMatchObject({ title: "Cabin weekend" });
+      expect((await who.call("GET", `/api/lists/${list}`)).json.received).toMatchObject([{ title: "Cabin weekend" }]);
     }
   });
 });

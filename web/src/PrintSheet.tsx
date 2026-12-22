@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { ABOUT_FIELDS, type Item, type ListView } from "../../shared/types.ts";
-import { longDate, money } from "./ui.tsx";
+import { money } from "./ui.tsx";
 import { groupByCategory } from "./viewing.ts";
 
 /**
@@ -15,10 +15,8 @@ export function PrintSheet({ view, status }: { view: ListView; status?: (item: I
   const groups = groupByCategory(items.map((it) => ({ it })));
   const named = groups.some((g) => g.key !== "");
   const about = ABOUT_FIELDS.filter((f) => view.about[f.key]);
-  const occasionName = (it: Item) => (it.occasion === "any" ? "" : view.occasions.find((o) => o.id === it.occasion)?.name ?? "");
 
   const row = (it: Item) => {
-    const occasion = occasionName(it);
     return (
       <li key={it.id} className="ps-item">
         <span className="ps-box" aria-hidden="true" />
@@ -32,7 +30,6 @@ export function PrintSheet({ view, status }: { view: ListView; status?: (item: I
               </span>
             )}
           </div>
-          {occasion && <div className="ps-line">For {occasion}</div>}
           {it.notes && <div className="ps-line gift-private">{it.notes}</div>}
           {it.exact && <div className="ps-line">Exact one only</div>}
           {it.openEnded && <div className="ps-line">More than one person can get this</div>}
@@ -51,7 +48,6 @@ export function PrintSheet({ view, status }: { view: ListView; status?: (item: I
     <div className="print-sheet">
       <h1>{view.isOwner ? "Your wishlist" : `${view.owner.name}'s list`}</h1>
       <div className="ps-sub">{view.title}</div>
-      {view.revealOn && view.isOwner && <div className="ps-sub">Gifts are revealed on {longDate(view.revealOn)}</div>}
       <div className="ps-sub">{items.length === 1 ? "1 wish" : `${items.length} wishes`}</div>
 
       {about.length > 0 && (

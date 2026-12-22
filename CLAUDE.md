@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-Wishy: Christmas wishlists for the owner's family and friends. README.md says how it's built and
+Wishy: wishlists for birthdays, Christmas and other occasions, for the owner's family and friends. README.md says how it's built and
 deployed.
 
 ## Commands
@@ -45,13 +45,14 @@ Several branches change this app at once, and they keep colliding in the same fe
 
 ## Rules
 
-- **A list's owner never sees gift information before the reveal date**: claims, who's getting
+- **A list's owner never sees gift information before the gift's day** (`claims.reveal_on`, the day after the
+  occasion it's for, set when it's taken: `server/src/occasions.ts`): claims, who's getting
   what, gifts not on the list, ideas. Anything new that carries gift information goes through
   `seesGifts` (`server/src/views.ts`) and gets a case in `server/test/visibility.test.ts`. That
   includes indirect leaks: an error the owner can trigger must not reveal that something was bought
   (`updateItem` accepts a lower quantity rather than refusing for that reason), and emails must
   never tell an owner about their own gifts. Comments between gifters are stricter still: the owner
-  never gets them, even after the reveal date (`listView`, `server/test/comments.test.ts`).
+  never gets them, even after it (`listView`, `server/test/comments.test.ts`).
   When a feature gives an item or gift a second owner or recipient, that person is an owner too: add
   cases for them on every view they reach as a gifter (the other person's list, Home's counts, Your
   shopping, emails), not only their own list (`ownGiftHidden`).
@@ -72,7 +73,7 @@ Several branches change this app at once, and they keep colliding in the same fe
   for", "the sleigh is empty", "Shh!"); use the plain word ("available"). Buttons and labels say exactly
   what they do ("Mark as bought", "I'm not getting it"). A field marked optional says "(optional)" in
   its label; its placeholder or hint holds only an example ("e.g. 30.00") or what it's for. A little warmth is fine ("Merry Christmas!").
-  The festive visuals (confetti, snow, the wrapped-gift cards, the reveal-day boxes) aren't copy, and
+  The festive visuals (confetti, snow, the wrapped-gift cards, the boxes around new gifts) aren't copy, and
   they stop for anyone with reduced motion turned on.
 - **American English** in everything a person reads, including examples and placeholders: "Mom",
   not "Mum"; "days until Christmas", not "sleeps". No em dashes. Same for commit messages and PR
@@ -93,7 +94,7 @@ Several branches change this app at once, and they keep colliding in the same fe
   underlined (`ListTabs`); a filled segment (`.seg`) is for picking a value. A card's less-used actions go behind one labeled
   `MoreMenu` ("More for Mom") rather than a row of buttons. A sheet has one action, pinned at its bottom
   (`Sheet`); people are picked with `PeoplePicker`; where a gift is goes through `GiftProgress`.
-  A bar's length always matches the number next to it. The festive parts (wrapped gifts, reveal day, confetti, snow) are
+  A bar's length always matches the number next to it. The festive parts (wrapped gifts, boxes to open, confetti, snow) are
   moments, so don't add more wallpaper: in the Christmas look the top bar stays plain, and the lights
   are on Home's countdown and the sign-in hero only. Type and spacing come from the scales at the top of
   `web/src/styles.css` (six sizes `--fs-*`, three weights, a 4px grid `--s-*`); use them instead of new values.

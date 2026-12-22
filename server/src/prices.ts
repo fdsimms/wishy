@@ -7,7 +7,7 @@ import { getList, itemVisibleTo, person } from "./views.ts";
 // Watching prices. Once a day, the server reads the store page of each wish someone said they're getting and hasn't
 // bought yet (the same read as "Check price now", through fetchPreview's guard), and tells each of them when it costs
 // less than they last knew: the price on the list, or the last drop they were told about. Only the people getting
-// a wish hear about it, never its owner, and only while its list hasn't been revealed. A store that refuses (Amazon
+// a wish hear about it, never its owner, and only until the day of the gift they're getting. A store that refuses (Amazon
 // does) is tried again the next day. People who turned Wishy's reminders off get none of these.
 
 const DAY = 86400_000;
@@ -40,7 +40,7 @@ export async function watchPrices(db: DB, opts: PriceWatchOptions): Promise<Emai
        JOIN lists l ON l.id = i.list_id
        LEFT JOIN price_checks p ON p.item_id = i.id
        WHERE i.removed_at IS NULL AND i.draft = 0 AND i.price_cents IS NOT NULL AND i.links != '[]'
-         AND l.reveal_on IS NOT NULL AND l.reveal_on > ?
+         AND c.reveal_on IS NOT NULL AND c.reveal_on > ?
          AND (p.checked_at IS NULL OR p.checked_at <= ?)
        ORDER BY p.checked_at IS NOT NULL, p.checked_at
        LIMIT ?`,
@@ -68,9 +68,9 @@ export async function watchPrices(db: DB, opts: PriceWatchOptions): Promise<Emai
     const givers = db
       .prepare(
         `SELECT DISTINCT u.id, u.email FROM claims c JOIN claim_givers g ON g.claim_id = c.id JOIN users u ON u.id = g.user_id
-         WHERE c.item_id = ? AND c.status = 'getting' AND u.reminders = 1 AND u.kept = 0 AND u.name IS NOT NULL`,
+         WHERE c.item_id = ? AND c.status = 'getting' AND c.reveal_on > ? AND u.reminders = 1 AND u.kept = 0 AND u.name IS NOT NULL`,
       )
-      .all(item.id) as { id: string; email: string }[];
+      .all(item.id, today) as { id: string; email: string }[];
     for (const g of givers) {
       // Someone the wish has since been kept from (or who now owns it, through a partner) hears nothing.
       if (g.id === list.owner_id || g.id === partner || !itemVisibleTo(db, item.id, g.id, list.owner_id)) continue;

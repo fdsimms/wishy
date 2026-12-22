@@ -63,14 +63,6 @@ describe("item categories", () => {
     expect(categoryOf(res.json.view, "Socks")).toBe("");
   });
 
-  it("come along to next year's list", async () => {
-    const t = await family();
-    await t.frankie.call("PATCH", `/api/items/${t.itemId}`, { title: "AeroPress Go", category: "kitchen" });
-    const next = await t.frankie.call("POST", `/api/lists/${t.listId}/next-year`);
-    const view = await t.frankie.call("GET", `/api/lists/${next.json.id}`);
-    expect(categoryOf(view.json, "AeroPress Go")).toBe("kitchen");
-  });
-
   it("show on Your shopping, and are empty for a gift that wasn't on the list", async () => {
     const t = await family();
     await t.frankie.call("PATCH", `/api/items/${t.itemId}`, { title: "AeroPress Go", category: "kitchen" });

@@ -78,7 +78,7 @@ export function KeptLists({ lists, onAdd }: { lists: HomeView["shared"]; onAdd: 
         </button>
       </div>
       {lists.length ? (
-        <ListTiles lists={lists} showTitle />
+        <ListTiles lists={lists} />
       ) : (
         <p className="hint">Make a list for someone who won't use Wishy themselves, like a young child or a grandparent.</p>
       )}

@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import { family } from "./helpers.ts";
-import { nextYearTitle } from "../src/actions.ts";
 
 describe("groups", () => {
   it("saves people you know as a group, and only those", async () => {
@@ -62,41 +61,6 @@ describe("budgets", () => {
   });
 });
 
-describe("next year's list", () => {
-  it("names it for the next year", () => {
-    expect(nextYearTitle("Christmas 2026")).toBe("Christmas 2027");
-    expect(nextYearTitle("Birthday")).toBe("Birthday (next year)");
-  });
-
-  it("after the reveal date, brings over only what nobody got, to the same people", async () => {
-    const t = await family();
-    const { json } = await t.frankie.call("POST", `/api/lists/${t.listId}/items`, { title: "Socks", qty: 3 });
-    const socks = json.items.find((i: { title: string }) => i.title === "Socks").id;
-    await t.mum.call("POST", `/api/items/${t.itemId}/claim`);
-    await t.dad.call("POST", `/api/items/${socks}/claim`);
-    t.clock.now = new Date(2026, 11, 27, 9);
-    const { json: next } = await t.frankie.call("POST", `/api/lists/${t.listId}/next-year`);
-    expect(next).toMatchObject({ copied: 1, left: 1 });
-    const { json: view } = await t.frankie.call("GET", `/api/lists/${next.id}`);
-    expect(view).toMatchObject({ title: "Christmas 2027", revealOn: "2027-12-26", seesGifts: false });
-    expect(view.items.map((i: { title: string; qty: number }) => [i.title, i.qty])).toEqual([["Socks", 2]]);
-    expect(view.people.map((p: { name: string }) => p.name).sort()).toEqual(["Dad", "Mum"]);
-  });
-
-  it("before the reveal date, brings over everything and says nothing about gifts", async () => {
-    const t = await family();
-    await t.mum.call("POST", `/api/items/${t.itemId}/claim`);
-    const res = await t.frankie.call("POST", `/api/lists/${t.listId}/next-year`);
-    expect(res.json).toMatchObject({ copied: 1, left: 0 });
-    expect((await t.frankie.call("GET", `/api/lists/${res.json.id}`)).json.items).toHaveLength(1);
-  });
-
-  it("is only for the list's owner", async () => {
-    const t = await family();
-    expect((await t.mum.call("POST", `/api/lists/${t.listId}/next-year`)).status).toBe(403);
-  });
-});
-
 describe("deleting a list", () => {
   it("removes it for everyone, tells each gifter what they'd marked, and tells the owner nothing", async () => {
     const t = await family();
@@ -112,7 +76,7 @@ describe("deleting a list", () => {
     expect(sent[0].text).toContain("- AeroPress Go\n- Scarf");
     expect((await t.mum.call("GET", `/api/lists/${t.listId}`)).status).toBe(404);
     expect((await t.mum.call("GET", "/api/shopping")).json.gifts).toEqual([]);
-    // Everyone has a list for the current Christmas, so Frankie gets a fresh blank one, not the deleted one.
+    // Everyone has a list, so Frankie gets a fresh blank one, not the deleted one.
     const mine = (await t.frankie.call("GET", "/api/home")).json.mine;
     expect(mine).toHaveLength(1);
     expect(mine[0].id).not.toBe(t.listId);

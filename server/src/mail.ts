@@ -86,7 +86,7 @@ type Block =
 
 const C = { bg: "#f8f5ef", card: "#ffffff", ink: "#1d2420", muted: "#5e665f", line: "#e4ded2", pine: "#1d5a40", berry: "#a8283b", soft: "#f1ede4" };
 const FONT = "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif";
-const FOOTER = "Wishy: Christmas wishlists for family and friends, with gifts kept a surprise.";
+const FOOTER = "Wishy: wishlists for family and friends, with gifts kept a surprise.";
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
@@ -184,7 +184,7 @@ export function takeoverEmail(to: string, fromName: string, link: string, home: 
       `${fromName} started a wishlist for you on Wishy`,
       `${fromName} started a wishlist for you`,
       [
-        { p: `${fromName} started a Christmas wishlist for you on Wishy, so your family knows what you'd like. Open it to see it and make it yours.` },
+        { p: `${fromName} started a wishlist for you on Wishy, so your family knows what you'd like. Open it to see it and make it yours.` },
         { button: "Open my list", href: link },
         { p: `You can change anything on it, and you choose who sees it.` },
         { note: `The link signs you in and works once, in the next ${INVITE_DAYS} days. After that, go to ${home} and sign in with this email address.${fromEmail ? ` To reach ${fromName}, reply to this email.` : ""}` },
@@ -203,7 +203,7 @@ export function groupInviteEmail(to: string, fromName: string, groupName: string
       `${fromName} added you to "${groupName}" on Wishy`,
       `${fromName} added you to "${groupName}"`,
       [
-        { p: `${fromName} added you to ${PRONOUN_WORDS[pronouns].possessive} group "${groupName}" on Wishy, for sharing Christmas wishlists.` },
+        { p: `${fromName} added you to ${PRONOUN_WORDS[pronouns].possessive} group "${groupName}" on Wishy, for sharing wishlists.` },
         ...(autoShare ? [{ p: "Everyone in the group can see each other's lists. You'll see theirs right away. They'll see yours once you tap \"Join and share my lists\" on the home screen." }] : []),
         { button: "Open Wishy", href: link },
         { p: "When you mark something as bought on someone's list, only the other people buying for them can see it, never the person it's for." },
@@ -240,17 +240,20 @@ export function accountDeletedEmail(to: string, ownerName: string, lists: { list
 }
 
 /** `kind`: their first name, a new one because everyone's was drawn again, or a new one because someone came or went. */
-export function drawEmail(to: string, ownerName: string, groupName: string, receiver: string, budget: string, link: string, kind: "first" | "again" | "changed", fromEmail?: string): Email {
+/** "Secret Santa" at Christmas, and "name draw" the rest of the year. */
+export const drawName = (occasion: string) => (occasion === "Christmas" ? "Secret Santa" : `${occasion} name draw`);
+
+export function drawEmail(to: string, ownerName: string, groupName: string, occasion: string, receiver: string, budget: string, link: string, kind: "first" | "again" | "changed", fromEmail?: string): Email {
   return {
     ...compose(
       to,
-      kind === "changed" ? `Your Secret Santa name for "${groupName}" changed` : `Secret Santa: ${ownerName} drew names for "${groupName}"`,
+      kind === "changed" ? `Your ${drawName(occasion)} name for "${groupName}" changed` : `${drawName(occasion)}: ${ownerName} drew names for "${groupName}"`,
       `You're getting a gift for ${receiver}`,
       [
         {
           p:
             kind === "changed"
-              ? `${ownerName} changed who's in the Secret Santa for "${groupName}" on Wishy, so you have a new name. You're getting a gift for ${receiver}. This replaces the name you had before.`
+              ? `${ownerName} changed who's in the ${drawName(occasion)} for "${groupName}" on Wishy, so you have a new name. You're getting a gift for ${receiver}. This replaces the name you had before.`
               : `${ownerName} ${kind === "again" ? "drew names again" : "drew names"} for "${groupName}" on Wishy. You're getting a gift for ${receiver}.${kind === "again" ? " This replaces the name you had before." : ""}`,
         },
         ...(budget ? [{ p: `What to spend: ${budget}` }] : []),
@@ -265,13 +268,13 @@ export function drawEmail(to: string, ownerName: string, groupName: string, rece
 }
 
 /** To someone who had drawn a name and isn't taking part anymore, so they don't buy a gift nobody expects. */
-export function drawDroppedEmail(to: string, ownerName: string, groupName: string, receiver: string, fromEmail?: string): Email {
+export function drawDroppedEmail(to: string, ownerName: string, groupName: string, occasion: string, receiver: string, fromEmail?: string): Email {
   return {
     ...compose(
       to,
-      `You're not in the Secret Santa for "${groupName}" anymore`,
+      `You're not in the ${drawName(occasion)} for "${groupName}" anymore`,
       `You don't need to get a gift for ${receiver}`,
-      [{ p: `You're not taking part in ${ownerName}'s Secret Santa for "${groupName}" on Wishy anymore. You had drawn ${receiver}. Someone else has that name now, or ${receiver} isn't taking part either.` }],
+      [{ p: `You're not taking part in ${ownerName}'s ${drawName(occasion)} for "${groupName}" on Wishy anymore. You had drawn ${receiver}. Someone else has that name now, or ${receiver} isn't taking part either.` }],
       true,
     ),
     fromName: ownerName,
@@ -280,20 +283,20 @@ export function drawDroppedEmail(to: string, ownerName: string, groupName: strin
 }
 
 /** To whoever runs a drawing, when someone in it left the group or Wishy and that left people without a name. */
-export function drawBrokenEmail(to: string, leaver: string, groupName: string, link: string): Email {
-  return compose(to, `Your Secret Santa for "${groupName}" needs fixing`, `${leaver} isn't in "${groupName}" anymore`, [
+export function drawBrokenEmail(to: string, leaver: string, groupName: string, occasion: string, link: string): Email {
+  return compose(to, `Your ${drawName(occasion)} for "${groupName}" needs fixing`, `${leaver} isn't in "${groupName}" anymore`, [
     { p: `You drew names for "${groupName}", and ${leaver} has left since then. Someone in the group now has nobody to buy for, and someone has nobody buying for them.` },
     { p: `Open Wishy and tap "Fix the names" at the top of your home screen. As few people as possible get a new name, and only they are emailed.` },
     { button: "Open Wishy", href: link },
   ]);
 }
 
-// ===== Reminders (November and December, and each can be turned off) =====
+// ===== Reminders (before an occasion, and each can be turned off) =====
 
-const stopNote = (stop: string) => ({ note: `You get a few of these reminders in November and December. To stop them, open this link: ${stop}` });
+const stopNote = (stop: string) => ({ note: `You get a few of these reminders before birthdays, Christmas and other occasions. To stop them, open this link: ${stop}` });
 
 export function emptyListEmail(to: string, listTitle: string, sharedWith: string, link: string, stop: string): Email {
-  return compose(to, "Your Christmas list is empty", "Your list is empty", [
+  return compose(to, "Your wishlist is empty", "Your list is empty", [
     { p: `You've shared your list "${listTitle}" with ${sharedWith}, but there's nothing on it yet. Add a few things you'd like, so they know what to get you.` },
     { button: "Add to my list", href: link },
     stopNote(stop),
@@ -309,15 +312,17 @@ export function weeklyNewEmail(to: string, lists: { owner: string; items: string
   ]);
 }
 
-export function notBoughtEmail(to: string, gifts: { title: string; for: string; made?: boolean }[], days: number, link: string, stop: string): Email {
+export function notBoughtEmail(to: string, gifts: { title: string; for: string; forName: string; date: string; made?: boolean }[], link: string, stop: string): Email {
   const n = gifts.length;
   // A gift the giver is making is started, not bought.
   const made = gifts.filter((g) => g.made).length;
   const done = made === 0 ? "bought" : made === n ? "started" : "bought or started";
   const it = n === 1 ? "it" : "them";
-  return compose(to, `${n} ${n === 1 ? "gift" : "gifts"} you haven't ${done} yet`, `${days} ${days === 1 ? "day" : "days"} until Christmas`, [
+  const day = (ymd: string) => new Date(`${ymd}T00:00:00Z`).toLocaleDateString("en-US", { month: "long", day: "numeric", timeZone: "UTC" });
+  return compose(to, `${n} ${n === 1 ? "gift" : "gifts"} you haven't ${done} yet`, "Coming up soon", [
     { p: `You said you're getting ${n === 1 ? "this gift" : "these gifts"}, but ${n === 1 ? "it isn't" : "they aren't"} marked as ${done} yet:` },
-    { items: gifts.map((g) => `${g.title}, for ${g.for}`) },
+    // A day the giver picked has no name, and is the day the person finds out rather than the occasion.
+    { items: gifts.map((g) => `${g.title}, for ${g.for}${g.forName ? ` (${g.forName}, ${day(g.date)})` : ""}`) },
     { p: `If you've ${done} ${it} already, mark ${it} as ${done} in "Your shopping" so you can keep track.` },
     { button: "Open Your shopping", href: link },
     stopNote(stop),

@@ -9,14 +9,13 @@ type Shared = HomeView["shared"][number];
 const SHOWN = 4;
 
 /**
- * The people whose list for this Christmas has wishes still available and nobody you've picked a gift
- * for yet. Lists you've said you're done buying for, lists you look after (they have their own
- * section) and last year's lists are left out, so saying you're done buying for someone takes them off.
+ * Before Christmas: the people with wishes still available and nobody you've picked a gift for yet. Lists
+ * you've said you're done buying for and lists you look after (they have their own section) are left out,
+ * so saying you're done buying for someone takes them off.
  */
 export function stillToShop(lists: Shared[]): Shared[] {
-  const season = Math.max(0, ...lists.map((l) => l.season));
   return lists
-    .filter((l) => !l.keeper && !l.done && l.season === season && l.myGifts === 0 && l.availableCount > 0)
+    .filter((l) => !l.keeper && !l.done && l.myGifts === 0 && l.availableCount > 0)
     .sort((a, b) => a.owner.name.localeCompare(b.owner.name, undefined, { sensitivity: "base" }));
 }
 
