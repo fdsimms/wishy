@@ -25,7 +25,7 @@ function swallowTap() {
 }
 
 /**
- * What a small pop-up menu does, for the menu on your name (AccountMenu in ui.tsx) and a card's "More"
+ * What a small pop-up menu does, for the account menu (AccountMenu in ui.tsx) and "More"
  * (MoreMenu.tsx): opening puts focus on its first item; arrow keys, Home and End move through the items;
  * Escape closes it and returns to the button; Tab or a tap anywhere else closes it, and that tap does
  * nothing else. `wrap` goes on the

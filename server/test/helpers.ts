@@ -16,8 +16,8 @@ export const UNDO_GIFTS_FOR_MANY =
  * older migrations again starts from a database that hasn't run them. AFTER_GIFTS_FOR_MANY is how many there are:
  * add a new migration's undo here, and count it, and every such test keeps working.
  */
-export const UNDO_AFTER_GIFTS_FOR_MANY = "ALTER TABLE users DROP COLUMN birthday; ALTER TABLE users DROP COLUMN christmas; ALTER TABLE occasions DROP COLUMN on_date; ALTER TABLE occasions DROP COLUMN yearly; ALTER TABLE claims DROP COLUMN reveal_on; ALTER TABLE claims DROP COLUMN for_name; ALTER TABLE lists DROP COLUMN archived; ALTER TABLE buying_status DROP COLUMN done_until; ALTER TABLE draws DROP COLUMN name; DROP TABLE draw_out; ALTER TABLE users DROP COLUMN password_hash; ALTER TABLE users DROP COLUMN password_failures; ALTER TABLE users DROP COLUMN password_blocked_until; DROP TABLE price_drops_told; DROP TABLE price_checks; DROP TABLE settlements; DROP TABLE claim_put_in;";
-export const AFTER_GIFTS_FOR_MANY = 5;
+export const UNDO_AFTER_GIFTS_FOR_MANY = "ALTER TABLE users DROP COLUMN birthday; ALTER TABLE users DROP COLUMN christmas; ALTER TABLE occasions DROP COLUMN on_date; ALTER TABLE occasions DROP COLUMN yearly; ALTER TABLE claims DROP COLUMN reveal_on; ALTER TABLE claims DROP COLUMN for_name; ALTER TABLE lists DROP COLUMN archived; ALTER TABLE buying_status DROP COLUMN done_until; ALTER TABLE draws DROP COLUMN name; DROP TABLE draw_out; ALTER TABLE users DROP COLUMN password_hash; ALTER TABLE users DROP COLUMN password_failures; ALTER TABLE users DROP COLUMN password_blocked_until; DROP TABLE price_drops_told; DROP TABLE price_checks; DROP TABLE settlements; DROP TABLE claim_put_in; ALTER TABLE users DROP COLUMN paper; ALTER TABLE users DROP COLUMN ribbon;";
+export const AFTER_GIFTS_FOR_MANY = 6;
 
 export const WEB = "https://frankiesimms.com/wishy/";
 export const ORIGIN = "https://frankiesimms.com";

@@ -4,7 +4,7 @@ import { useMenu } from "./menu.ts";
 export type MoreItem = { label: string; icon: IconName; onClick?: () => void; href?: string };
 
 /**
- * A card's less-used actions behind one button, so the card shows one or two buttons instead of a row
+ * Less-used actions behind one button, so a page or a person's gifts show one or two buttons instead of a row
  * of them. The button says what it's for in words ("More for Mom"), not three dots alone, so it's found
  * by people who don't use many apps. A link (`href`) opens a page; anything else runs `onClick`.
  */

@@ -39,7 +39,7 @@ export function Connect({ query }: { query: Record<string, string> }) {
   };
 
   return (
-    <div className="center stack">
+    <div className="center">
       <Logo size={36} />
       {asking ? (
         <>
@@ -50,7 +50,7 @@ export function Connect({ query }: { query: Record<string, string> }) {
             <li>It still can't see what anyone is getting you before the occasion it's for.</li>
           </ul>
           <p className="hint">
-            You'll go back to {asking.host}. To disconnect it later, tap your name, then Advanced.
+            You'll go back to {asking.host}. To disconnect it later, tap the circle with your wrapping paper at the top of Home, then Advanced.
           </p>
           <div className="row">
             <button className="btn primary" onClick={() => answer(true)} disabled={leaving}>

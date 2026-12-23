@@ -1,135 +1,183 @@
 import { useEffect, useState } from "react";
 import type { Group, Person } from "../../../shared/types.ts";
 import { api, errorText } from "../api.ts";
-import { DrawForm } from "./DrawSheets.tsx";
-import { Icon, PeoplePicker,SendItYourself, Sheet, filledIn, homeAddress, joinNames, useToast } from "../ui.tsx";
+import { Avatar } from "../papers.tsx";
+import { PeoplePicker, SendItYourself, Sheet, filledIn, useMe, homeAddress, useToast } from "../ui.tsx";
 
-/** Your groups, and the ones you're in. A group can share everyone's lists with each other automatically. */
-export function GroupsSheet({ onClose, openId = null }: { onClose: () => void; openId?: string | null }) {
+/** What being in a group means, in a line. */
+const about = (g: Group) =>
+  g.asked
+    ? "You see the lists of the people in it. They'll see yours once you join."
+    : g.autoShare
+      ? "Everyone in it sees each other's lists."
+      : "A shortcut for sharing your list. Nothing is shared automatically.";
+
+/** A group on Groups and sharing: what it does, and everyone in it by their paper. Whoever made it can change it, and anyone else can leave. */
+export function GroupBlock({ group: g, onEdit, onChanged }: { group: Group; onEdit: () => void; onChanged: (groups: Group[]) => void }) {
+  const me = useMe();
   const toast = useToast();
-  const [showing, setShowing] = useState<string | null>(openId);
-  const [groups, setGroups] = useState<Group[] | null>(null);
-  const [people, setPeople] = useState<Person[]>([]);
-  const [editing, setEditing] = useState<string | "new" | null>(null);
-  const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
-  const [inviting, setInviting] = useState<string | null>(null);
-  const [drawing, setDrawing] = useState<string | null>(null);
   const [error, setError] = useState("");
-
-  useEffect(() => {
-    api<Group[]>("GET", "/api/groups").then(setGroups, (e) => setError(errorText(e)));
-    // Someone whose list others look after can't be in a group.
-    api<Person[]>("GET", "/api/people").then((ps) => setPeople(ps.filter((p) => !p.kept)), (e) => setError(errorText(e)));
-  }, []);
-
-  const act = async (method: string, path: string, done: string) => {
+  const [leaving, setLeaving] = useState(false);
+  const act = async (what: "join" | "leave", done: string) => {
     try {
-      setGroups(await api<Group[]>(method, path));
-      setConfirmDelete(null);
+      onChanged(await api<Group[]>("POST", `/api/groups/${g.id}/${what}`));
       toast(done);
     } catch (e) {
       setError(errorText(e));
     }
   };
+  return (
+    <section className="groupblock first">
+      <div className="row">
+        <div className="spacer">
+          <h2>{g.name}</h2>
+          <p className="lede">{about(g)}</p>
+          {!g.mine && <p className="hint">{g.owner.name} made this group.</p>}
+        </div>
+        {g.mine && (
+          <button className="btn small" onClick={onEdit} aria-label={`Edit ${g.name}`}>
+            Edit
+          </button>
+        )}
+      </div>
+      <div className="members">
+        {[g.owner, ...g.members].map((p) => (
+          <span key={p.id} className="member">
+            <Avatar person={p} size={50} />
+            {p.id === me.id ? "You" : p.name}
+          </span>
+        ))}
+      </div>
+      {g.mine && !g.members.length && <p className="hint">It's just you so far. Choose Edit to add people.</p>}
+      {g.asked && (
+        <button className="btn primary small start" onClick={() => act("join", `You joined ${g.name}. Everyone in it can see your lists now.`)}>
+          Join and share my lists
+        </button>
+      )}
+      {!g.mine &&
+        (leaving ? (
+          <div className="inline-confirm">
+            Leave {g.name}? {g.autoShare ? "You and the people in it stop seeing each other's lists, unless you shared them yourselves too." : "Nobody is taken off any list."}
+            <div className="actions">
+              <button className="btn small danger" onClick={() => act("leave", `You left ${g.name}`)}>
+                Leave group
+              </button>
+              <button className="btn small" onClick={() => setLeaving(false)}>
+                Stay in it
+              </button>
+            </div>
+          </div>
+        ) : (
+          <button className="btn ghost small start" onClick={() => setLeaving(true)}>
+            Leave this group
+          </button>
+        ))}
+      {error && <p className="error">{error}</p>}
+    </section>
+  );
+}
+
+/** Makes a group, or changes one you made: its name, who's in it, inviting someone by email, drawing names, and deleting it. */
+export function GroupSheet({ group, onChanged, onDraw, onClose }: { group?: Group; onChanged: (groups: Group[]) => void; onDraw: () => void; onClose: () => void }) {
+  const toast = useToast();
+  const [people, setPeople] = useState<Person[]>([]);
+  const [name, setName] = useState(group?.name ?? "");
+  const [ids, setIds] = useState<string[]>(group?.members.map((m) => m.id) ?? []);
+  const [autoShare, setAutoShare] = useState(group?.autoShare ?? true);
+  const [deleting, setDeleting] = useState(false);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    // Someone whose list others look after can't be in a group.
+    api<Person[]>("GET", "/api/people").then((ps) => setPeople(ps.filter((p) => !p.kept)), (e) => setError(errorText(e)));
+  }, []);
+  // Someone invited from this sheet is in the group now: a save after that mustn't take them back out.
+  const members = group?.members.map((m) => m.id).join() ?? "";
+  useEffect(() => setIds((prev) => [...new Set([...prev, ...members.split(",").filter(Boolean)])]), [members]);
+
+  const save = async () => {
+    if (!filledIn(name, "group-name", "Type a name for the group first, e.g. Family.", setError)) return;
+    try {
+      onChanged(await api<Group[]>(group ? "PUT" : "POST", group ? `/api/groups/${group.id}` : "/api/groups", { name, userIds: ids, autoShare }));
+      toast(group ? `Saved ${name.trim()}` : `You made the group ${name.trim()}`);
+      onClose();
+    } catch (err) {
+      setError(errorText(err));
+    }
+  };
+  const remove = async () => {
+    try {
+      onChanged(await api<Group[]>("DELETE", `/api/groups/${group!.id}`));
+      toast(`Deleted ${group!.name}`);
+      onClose();
+    } catch (err) {
+      setError(errorText(err));
+    }
+  };
+  // People already in the group come first, then everyone else you know.
+  const pickable = [...(group?.members ?? []), ...people.filter((p) => !group?.members.some((m) => m.id === p.id))];
 
   return (
     <Sheet
-      title="Groups"
+      title={group ? group.name : "Make a group"}
       onClose={onClose}
-      closeLabel="Close"
       action={
-        <button className="btn primary" onClick={onClose}>
-          Done
+        <button className="btn primary" onClick={save}>
+          {group ? "Save" : "Make this group"}
         </button>
       }
     >
-      <p className="hint">
-        A group is a set of people. Turn on automatic sharing and everyone in it sees everyone else's lists, including new ones. Nobody sees what's been bought on their own list.
-      </p>
-      {groups?.map((g) =>
-        editing === g.id ? (
-          <GroupForm key={g.id} group={g} people={people} onSaved={(gs) => { setGroups(gs); setEditing(null); toast(`Saved ${g.name}`); }} onCancel={() => setEditing(null)} />
+      <div className="field">
+        <label htmlFor="group-name">Group name</label>
+        <input id="group-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Family" />
+      </div>
+      <div className="field">
+        <span className="fieldlabel">Who's in it?</span>
+        {pickable.length ? (
+          <PeoplePicker label="Who's in it" people={pickable} chosen={ids} onToggle={(id, on) => setIds(on ? [...ids, id] : ids.filter((x) => x !== id))} />
         ) : (
-          <div key={g.id} className="card stack">
-            <div>
-              <b>{g.name}</b>
-              <div className="hint">
-                {g.mine ? (g.members.length ? `You, ${joinNames(g.members)}` : "Just you so far") : `${g.owner.name}'s group: ${joinNames(g.members)}`}
-              </div>
-              <div className="hint">{g.asked ? "You see the lists of the people in it. They'll see yours once you join." : g.autoShare ? "Everyone in it sees each other's lists." : "Just a shortcut for sharing your list. Nothing is shared automatically."}</div>
-            </div>
-            <button className="btn ghost small" aria-expanded={showing === g.id} onClick={() => setShowing(showing === g.id ? null : g.id)}>
-              <Icon name="users" size={15} /> {showing === g.id ? "Hide members" : "Show members"}
+          <span className="hint">Nobody to pick yet. Make the group, then choose Edit to invite people by email.</span>
+        )}
+      </div>
+      <label className="check">
+        <input type="checkbox" checked={autoShare} onChange={(e) => setAutoShare(e.target.checked)} /> Share everyone's lists with each other
+      </label>
+      <p className="hint">New lists are shared too. Nobody sees what's been bought on their own list.</p>
+      {error && <p className="error">{error}</p>}
+      {group && (
+        <>
+          <div className="settings-block">
+            <h3>Invite someone by email</h3>
+            <InviteForm group={group} onInvited={onChanged} />
+          </div>
+          <div className="settings-block">
+            <h3>Draw names</h3>
+            <p className="hint">Like Secret Santa: everyone buys for one person.</p>
+            <button className="btn start" onClick={onDraw}>
+              Draw names
             </button>
-            {showing === g.id && (
-              <ul className="memberlist">
-                <li>
-                  {g.owner.name}
-                  {g.mine ? " (you)" : " (made the group)"}
-                </li>
-                {g.members.map((m) => (
-                  <li key={m.id}>{m.name}</li>
-                ))}
-              </ul>
-            )}
-            {g.mine && confirmDelete === g.id ? (
+          </div>
+          <div className="settings-block">
+            {deleting ? (
               <div className="inline-confirm">
-                Delete {g.name}?{g.autoShare ? " Lists it shared stop being shared, unless you shared them yourself too." : " Nobody is taken off any list."}
+                Delete {group.name}? {group.autoShare ? "Lists it shared stop being shared, unless you shared them yourself too." : "Nobody is taken off any list."}
                 <div className="actions">
-                  <button className="btn small danger" onClick={() => act("DELETE", `/api/groups/${g.id}`, `Deleted ${g.name}`)}>
+                  <button className="btn small danger" onClick={remove}>
                     Delete group
                   </button>
-                  <button className="btn small" onClick={() => setConfirmDelete(null)}>
+                  <button className="btn small" onClick={() => setDeleting(false)}>
                     Keep it
                   </button>
                 </div>
               </div>
-            ) : g.mine ? (
-              <div className="actions">
-                <button className="btn small" onClick={() => setInviting(inviting === g.id ? null : g.id)}>
-                  Invite by email
-                </button>
-                <button className="btn small" onClick={() => setEditing(g.id)}>
-                  Edit group
-                </button>
-                <button className="btn small" aria-expanded={drawing === g.id} onClick={() => setDrawing(drawing === g.id ? null : g.id)}>
-                  Draw names
-                </button>
-                <button className="btn ghost small danger" onClick={() => setConfirmDelete(g.id)}>
-                  Delete
-                </button>
-              </div>
             ) : (
-              <div className="actions">
-                {g.asked && (
-                  <button className="btn small" onClick={() => act("POST", `/api/groups/${g.id}/join`, `You joined ${g.name}. Everyone in it can see your lists now.`)}>
-                    Join and share my lists
-                  </button>
-                )}
-                <button className="btn small" onClick={() => act("POST", `/api/groups/${g.id}/leave`, `You left ${g.name}`)}>
-                  Leave group
-                </button>
-              </div>
-            )}
-            {g.mine && drawing === g.id && <DrawForm group={g} />}
-            {g.mine && inviting === g.id && (
-              <InviteForm
-                group={g}
-                onInvited={(gs) => setGroups(gs)}
-              />
+              <button className="btn ghost danger start" onClick={() => setDeleting(true)}>
+                Delete this group
+              </button>
             )}
           </div>
-        ),
+        </>
       )}
-      {groups && !groups.length && editing !== "new" && <p className="empty">No groups yet. Make one for the people you shop for together.</p>}
-      {editing === "new" ? (
-        <GroupForm people={people} onSaved={(gs) => { setGroups(gs); setEditing(null); toast("Group made"); }} onCancel={() => setEditing(null)} />
-      ) : (
-        <button className="btn start" onClick={() => setEditing("new")}>
-          New group
-        </button>
-      )}
-      {error && <p className="error">{error}</p>}
     </Sheet>
   );
 }
@@ -179,51 +227,6 @@ function InviteForm({ group, onInvited }: { group: Group; onInvited: (g: Group[]
       </span>
       {error && <p className="error">{error}</p>}
       {sent && <SendItYourself who={sent.who} message={`I've added you to my group "${group.name}" on Wishy, for sharing wishlists. Go to ${homeAddress()} and sign in with ${sent.email}.`} />}
-    </form>
-  );
-}
-
-function GroupForm({ group, people, onSaved, onCancel }: { group?: Group; people: Person[]; onSaved: (g: Group[]) => void; onCancel: () => void }) {
-  const [name, setName] = useState(group?.name ?? "");
-  const [ids, setIds] = useState<string[]>(group?.members.map((m) => m.id) ?? []);
-  const [autoShare, setAutoShare] = useState(group?.autoShare ?? true);
-  const [error, setError] = useState("");
-  const inputId = `group-form-name-${group?.id ?? "new"}`;
-
-  const save = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!filledIn(name, inputId, "Type a name for the group first, e.g. Family.", setError)) return;
-    try {
-      onSaved(await api<Group[]>(group ? "PUT" : "POST", group ? `/api/groups/${group.id}` : "/api/groups", { name, userIds: ids, autoShare }));
-    } catch (err) {
-      setError(errorText(err));
-    }
-  };
-
-  return (
-    <form className="card stack" onSubmit={save}>
-      <div className="field">
-        <label htmlFor={inputId}>Group name</label>
-        <input id={inputId} value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Family" />
-      </div>
-      <div className="field">
-        <span className="fieldlabel">Who's in it?</span>
-        {people.length ? (
-          <PeoplePicker label="Who's in it" people={people} chosen={ids} onToggle={(id, on) => setIds(on ? [...ids, id] : ids.filter((x) => x !== id))} />
-        ) : (
-          <span className="hint">Nobody to pick yet. Make the group, then invite people by email.</span>
-        )}
-      </div>
-      <label className="check">
-        <input type="checkbox" checked={autoShare} onChange={(e) => setAutoShare(e.target.checked)} /> Share everyone's lists with each other automatically
-      </label>
-      {error && <p className="error">{error}</p>}
-      <div className="actions">
-        <button className="btn small">{group ? "Save group" : "Make group"}</button>
-        <button type="button" className="btn ghost small" onClick={onCancel}>
-          Cancel
-        </button>
-      </div>
     </form>
   );
 }

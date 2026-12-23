@@ -5,8 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="robots" content="noindex" />
     <meta name="description" content="Wishlists for birthdays, Christmas and more, with gifts kept a surprise." />
-    <meta name="theme-color" content="#f8f5ef" media="(prefers-color-scheme: light)" />
-    <meta name="theme-color" content="#0f1713" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#131418" media="(prefers-color-scheme: dark)" />
     <meta name="color-scheme" content="light dark" />
     <title>Wishy</title>
     <!-- What a link to Wishy shows in Messages, email and chat apps: the invite people are sent, and the
@@ -20,7 +20,7 @@
     <meta property="og:image" content="https://frankiesimms.com/wishy/og-image.png" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt" content="A wrapped gift beside the word Wishy, on green." />
+    <meta property="og:image:alt" content="Pink wrapping paper with a gift tag that says Wishy." />
     <meta name="twitter:card" content="summary_large_image" />
     <!-- The same gift as the icon on a phone's home screen (icon-192.png). -->
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
@@ -34,44 +34,41 @@
     </script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,800&family=Inter:wght@400;600&display=swap" />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400;600;700;800&display=swap" />
   </head>
   <body>
-    <div class="stripe" aria-hidden="true"></div>
-    <main class="wrap">
+    <main>
       <!-- Shown until the app starts, so there's never a blank page. The app replaces it. -->
-      <!-- It's HomeSkeleton (src/skeletons.tsx) written out, so nothing moves when the app takes over. -->
+      <!-- It's ShellBar and HomeSkeleton (src/ui.tsx, src/skeletons.tsx) written out, so nothing moves when the app takes over. -->
       <div id="root">
-        <div class="boot" aria-hidden="true">
+        <div id="boot-page" aria-hidden="true">
           <div class="topbar">
-            <span class="brand">
-              <svg width="22" height="22" viewBox="0 0 24 24" class="logo">
-                <path d="M4 11.5h16V19a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z" fill="currentColor" />
-                <rect x="3" y="7.5" width="18" height="3.25" rx="1" fill="currentColor" />
-                <rect x="11" y="7.5" width="2" height="13.5" fill="var(--bg)" />
-                <path d="M12 7.5C12 7.5 9.5 7.5 8.3 6.4 7.2 5.4 7.4 3.6 8.8 3.4 10.4 3.2 11.6 5.4 12 7.5z" fill="currentColor" />
-                <path d="M12 7.5C12 7.5 14.5 7.5 15.7 6.4 16.8 5.4 16.6 3.6 15.2 3.4 13.6 3.2 12.4 5.4 12 7.5z" fill="currentColor" />
-              </svg>
-              Wishy
-            </span>
-            <div class="skeleton" style="height: 28px; width: 88px; border-radius: 14px"></div>
+            <span class="brand">Wishy</span>
+            <div class="skeleton" style="height: 34px; width: 34px; border-radius: 17px"></div>
           </div>
-          <div class="home" id="boot-page">
-            <div class="greeting"><div class="skeleton" style="height: 33px; width: 45%"></div></div>
-            <div class="home-grid">
-              <div class="home-count"><div class="skeleton" style="height: 104px"></div></div>
+          <div class="page">
+            <div class="home">
+              <div class="hero">
+                <div>
+                  <div class="skeleton-line" style="height: 40px; width: 80%"><div class="skeleton"></div></div>
+                  <div class="skeleton-line" style="height: 40px; width: 50%"><div class="skeleton"></div></div>
+                </div>
+                <div class="herolink">
+                  <div class="skeleton" style="height: 38px; width: 210px"></div>
+                  <div class="skeleton-line" style="height: 23px; width: 55%"><div class="skeleton"></div></div>
+                </div>
+              </div>
               <div class="home-main">
-                <div class="section">
-                  <div class="skeleton" style="height: 21px; width: 30%"></div>
-                  <div class="skeleton" style="height: 72px"></div>
-                  <div class="skeleton" style="height: 72px"></div>
+                <div class="people">
+                  <div class="person"><div class="skeleton" style="height: 104px; border-radius: 6px"></div></div>
+                  <div class="person"><div class="skeleton" style="height: 104px; border-radius: 6px"></div></div>
                 </div>
               </div>
             </div>
           </div>
           <script>
-            // Opening a list or Your shopping: just the bar for now. The app draws the page's own
-            // placeholder when it starts.
+            // Opening a list or Shopping: nothing for now, since those pages start with something else. The app
+            // draws the page's own placeholder when it starts.
             (function (page, hash) {
               if (/^#\/?[a-z]/.test(hash)) page.remove();
             })(document.getElementById("boot-page"), location.hash);

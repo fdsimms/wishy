@@ -2,7 +2,8 @@ import { useRef, useState, type ReactNode } from "react";
 import type { Budget, Person, ShoppingGift } from "../../shared/types.ts";
 import { shareOn } from "../../shared/shares.ts";
 import { api, errorText } from "./api.ts";
-import { GiftRow, type GiftRun } from "./GiftRow.tsx";
+import { GiftRow } from "./GiftRow.tsx";
+import type { GiftRun } from "./giftSteps.ts";
 import { PriceInput, dollars, money, parsePrice, useToast } from "./ui.tsx";
 import { MoreMenu, type MoreItem } from "./MoreMenu.tsx";
 
@@ -27,12 +28,12 @@ function keptOrder(before: string[], gifts: ShoppingGift[]): string[] {
 }
 
 /**
- * What you're giving one person: what it comes to against your budget for them, how many you've got,
- * each gift (GiftRow), and what you can do for them. The same on their list (its Your gifts tab) and
- * on Your shopping, where it's one per person. The gifts not bought yet come first and wrapped ones
- * last, as of when the gifts were first shown: a gift changed on the page stays where it is (keptOrder). `shown` is the gifts to list when the page is narrowed down; the totals always count them all. `children` goes after the gifts (Your shopping's ideas), and
- * `actions` before the budget button. With `more`, those actions and the budget's are in one "More for <name>"
- * menu instead (Your shopping, where a card per person with three buttons each made the page a wall of them).
+ * What you're giving one person: each gift (GiftRow), and what you can do for them. The same on their list (its
+ * Your gifts tab) and on Shopping, where it's one per person. The gifts not bought yet come first and wrapped
+ * ones last, as of when the gifts were first shown: a gift changed on the page stays where it is (keptOrder).
+ * `shown` is the gifts to list when the page is narrowed down. `children` goes after the gifts (Shopping's
+ * ideas). `summary` says what it comes to against your budget (Shopping says that under their name instead),
+ * and `actions` go before the budget button, or in one "More for <name>" menu with it (`more`).
  */
 export function GiftsFor({
   person,
@@ -41,7 +42,9 @@ export function GiftsFor({
   budget,
   run,
   onBudget,
+  onWish,
   empty,
+  summary,
   children,
   actions,
   more,
@@ -52,7 +55,9 @@ export function GiftsFor({
   budget: number | null;
   run: GiftRun;
   onBudget: (budgets: Budget[]) => void;
+  onWish?: (itemId: string) => void;
   empty: ReactNode;
+  summary?: boolean;
   children?: ReactNode;
   actions?: ReactNode;
   more?: MoreItem[];
@@ -63,9 +68,6 @@ export function GiftsFor({
   order.current = keptOrder(order.current, gifts);
   const place = new Map(order.current.map((id, i) => [id, i]));
   const total = gifts.reduce((n, g) => n + shareOn(g, person.id), 0);
-  const got = gifts.filter((g) => g.status === "bought").length;
-  const wrapped = gifts.filter(isWrapped).length;
-  const allWrapped = gifts.length > 0 && wrapped === gifts.length;
 
   const saveBudget = async (text: string) => {
     const cents = parsePrice(text);
@@ -80,14 +82,11 @@ export function GiftsFor({
 
   return (
     <div className="giftsfor">
-      {(gifts.length > 0 || budget != null) && (
+      {summary && (gifts.length > 0 || budget != null) && (
         <div className="giftsum">
           <div className="sumline">
-            <span>{budget != null ? "Spent" : "Altogether"}</span>
-            <span className="price">
-              {money(total) || "$0"}
-              {budget != null && <span className="hint"> of {money(budget)}</span>}
-            </span>
+            <span>{leftToDo(gifts)}</span>
+            <span>{budget != null ? `${money(total) || "$0"} of ${money(budget)}` : money(total)}</span>
           </div>
           {budget != null && (
             <div className={`bar ${total > budget ? "over" : ""}`} role="img" aria-label={`${money(total) || "$0"} of a ${money(budget)} budget`}>
@@ -95,22 +94,15 @@ export function GiftsFor({
             </div>
           )}
           {budget != null && total > budget && <span className="removed">{money(total - budget)} over your budget</span>}
-          {allWrapped && <span className="allwrapped">Everything for {person.name} is wrapped.</span>}
-          {gifts.length > 0 && !allWrapped && <span className="hint">Got {got} of {gifts.length}</span>}
-          {wrapped > 0 && !allWrapped && <span className="hint">{wrapped} wrapped</span>}
         </div>
       )}
-      {gifts.length === 0 && <p className="hint">{empty}</p>}
-      {[...shown].sort((a, b) => place.get(a.claimId)! - place.get(b.claimId)!).map((g) => (
-        <GiftRow
-          key={g.claimId}
-          gift={g}
-          run={run}
-          personId={person.id}
-          lastWrapped={lastWrappedText(gifts, g, person.name)}
-        />
-      ))}
-      {children}
+      {gifts.length === 0 && empty && <p className="hint nogifts">{empty}</p>}
+      <div className="items">
+        {[...shown].sort((a, b) => place.get(a.claimId)! - place.get(b.claimId)!).map((g) => (
+          <GiftRow key={g.claimId} gift={g} run={run} personId={person.id} lastWrapped={lastWrappedText(gifts, g, person.name)} onWish={onWish} />
+        ))}
+        {children}
+      </div>
       {editing ? (
         <BudgetForm initial={dollars(budget)} onSave={saveBudget} onCancel={() => setEditing(false)} />
       ) : more ? (
@@ -120,13 +112,21 @@ export function GiftsFor({
       ) : (
         <div className="actions person-actions no-print">
           {actions}
-          <button className="btn ghost small" onClick={() => setEditing(true)}>
+          <button className="btn small" onClick={() => setEditing(true)}>
             {budget == null ? "Set a budget" : "Change budget"}
           </button>
         </div>
       )}
     </div>
   );
+}
+
+/** What's left to do for someone, in a few words: "1 left to buy", "Everything's bought", "Everything's wrapped". */
+export function leftToDo(gifts: ShoppingGift[]): string {
+  const toBuy = gifts.filter((g) => g.status === "getting").length;
+  if (!gifts.length) return "Nothing picked yet";
+  if (toBuy) return `${toBuy} left to buy`;
+  return gifts.every(isWrapped) ? "Everything's wrapped" : "Everything's bought";
 }
 
 export function BudgetForm({ initial, onSave, onCancel }: { initial: string; onSave: (v: string) => void; onCancel: () => void }) {

@@ -7,7 +7,7 @@ import { Sheet, useToast } from "../ui.tsx";
 const day = (iso: string) => new Date(iso).toLocaleDateString("en-US", { month: "long", day: "numeric" });
 
 /**
- * Advanced, from the menu on your name: using Wishy with an AI assistant (Claude, Gemini CLI, anything
+ * Advanced, from the account menu: using Wishy with an AI assistant (Claude, Gemini CLI, anything
  * that takes a remote MCP server with OAuth). It gives the address to add as a connector, and lists
  * what's connected so it can be disconnected. Connecting happens in the assistant, which sends you to
  * the Connect page (screens/Connect.tsx).

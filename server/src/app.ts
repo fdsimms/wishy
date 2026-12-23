@@ -160,7 +160,7 @@ export function createApp(db: DB, mailer: Mailer, config: Config) {
   app.post("/api/stop-reminders", async (c) => {
     const token = String((await body(c)).token ?? "");
     const { changes } = db.prepare("UPDATE users SET reminders = 0 WHERE reminder_token = ? AND reminder_token != ''").run(token);
-    if (!changes) throw new HttpError(404, "This link doesn't work. To stop reminder emails, sign in to Wishy, tap your name and choose \"Stop reminder emails\".");
+    if (!changes) throw new HttpError(404, "This link doesn't work. To stop reminder emails, sign in to Wishy, tap the circle with your wrapping paper at the top of Home and choose \"Stop reminder emails\".");
     return c.json({ ok: true });
   });
 
@@ -182,7 +182,7 @@ export function createApp(db: DB, mailer: Mailer, config: Config) {
 
   app.get("/api/me", (c) => {
     const u = me(c);
-    const out: Me = { id: u.id, email: u.email, name: u.name || u.suggested_name || u.email.split("@")[0], named: !!u.name, suggestedName: u.suggested_name ?? undefined, tourSeen: !!u.tour_seen_at, reminders: u.reminders !== 0, hasPassword: !!u.has_password };
+    const out: Me = { ...person(db, u.id), email: u.email, named: !!u.name, suggestedName: u.suggested_name ?? undefined, tourSeen: !!u.tour_seen_at, reminders: u.reminders !== 0, hasPassword: !!u.has_password };
     const myList = act.onlyListOf(db, u.id);
     if (myList) out.myList = myList;
     return c.json(out);
@@ -236,7 +236,7 @@ export function createApp(db: DB, mailer: Mailer, config: Config) {
     const out: ShoppingView = { gifts: all.filter((g) => isCurrentGift(g, today())), past: all.filter((g) => !isCurrentGift(g, today())).sort((a, b) => (b.revealOn ?? "").localeCompare(a.revealOn ?? "")), budgets: budgetsOf(db, me(c).id), saved: savedIdeasOf(db, me(c).id), about: aboutsFor(db, me(c).id), owed: owedOf(db, me(c).id), doneFor: doneBuyingFor(db, me(c).id, today()) };
     return c.json(out);
   });
-  // "Mark as paid back" on Your shopping: whatever is owed between you and this person is settled.
+  // "Paid back" on Shopping: whatever is owed between you and this person is settled.
   app.post("/api/settle/:personId", (c) => {
     settleUp(db, me(c).id, c.req.param("personId"), now());
     return c.json(owedOf(db, me(c).id));
@@ -436,6 +436,12 @@ export function createApp(db: DB, mailer: Mailer, config: Config) {
   // Sizes and likes: your own, or those of someone whose list you look after.
   app.put("/api/people/:id/about", async (c) => {
     act.setAbout(db, me(c).id, c.req.param("id"), await body(c));
+    return c.json({ ok: true });
+  });
+
+  // Wrapping paper: your own, or that of someone whose list you look after.
+  app.put("/api/people/:id/paper", async (c) => {
+    act.setPaper(db, me(c).id, c.req.param("id"), await body(c));
     return c.json({ ok: true });
   });
 

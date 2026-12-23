@@ -1,5 +1,6 @@
 // The shapes the API returns, shared by the server and the web app.
 
+import type { PaperId, RibbonId } from "./papers.ts";
 import type { Pronouns } from "./pronouns.ts";
 
 export type Priority = "really" | "like" | "idea";
@@ -57,6 +58,9 @@ export const categoryLabel = (category: MaybeCategory) => CATEGORY_LABEL[categor
 export interface Person {
   id: string;
   name: string;
+  /** Their wrapping paper, and its ribbon when they've picked one. Read with `wrappingOf` (papers.ts), which covers an answer saved before there were any. */
+  paper?: PaperId;
+  ribbon?: RibbonId;
   /** Someone who doesn't use Wishy themselves; others look after their list. Only set in /api/people. */
   kept?: true;
 }
@@ -129,6 +133,9 @@ export interface OccasionSettings {
 export interface ReceivedGift {
   claimId: string;
   title: string;
+  /** From the wish it was, for its picture. Both "" for a gift that wasn't on the list. */
+  category: MaybeCategory;
+  image: string;
   givers: Person[];
   /** What it was for ("Birthday"), or "" for a day the giver picked. */
   forName: string;
@@ -313,12 +320,15 @@ export interface HomeView {
     keeper: boolean;
     /** How many gifts you're giving from this list. */
     myGifts: number;
+    /** How many of those gifts you haven't bought yet. */
+    notBought: number;
     /** Your own budget for this list's person, null for none (and for a list from an earlier Christmas). Only you see it. */
     budgetCents: number | null;
     /** What this Christmas's gifts for this person come to, your share only. */
     spentCents: number;
   }[];
-  shopping: { gifts: number; people: number; notBought: number; saved: number };
+  /** Your own gifts. `parcels` is each of them: who it's for and how far along it is. */
+  shopping: { gifts: number; people: number; notBought: number; saved: number; parcels: { for: Person; step: "picked" | "bought" | "wrapped" }[] };
   /** What's coming up for you and the people whose lists you can see, soonest first. */
   upcoming: (OccasionChoice & { person: Person; listId: string; mine: boolean; myGifts: number })[];
   /** Lists someone has been keeping for you, waiting for you to take them over. */
@@ -336,13 +346,16 @@ export interface Partner {
 export interface ShoppingGift {
   claimId: string;
   listId: string;
-
+  /** The wish it's for. Absent for a gift not on the list, and for a wish that isn't on it (or isn't shown to you) anymore. */
+  itemId?: string;
   for: Person;
   /** For a gift for more than one person (a gift for both Mom and Dad, or the whole family): the others, besides `for`. */
   alsoFor?: Person[];
   title: string;
   /** The category the owner gave the item. "" for a gift that wasn't on the list. */
   category: MaybeCategory;
+  /** The wish's picture, or "" for none. */
+  image: string;
   /** What it's for ("Birthday"), or "" for a day the giver picked. */
   forName: string;
   /** The first day the person it's for sees it, or null for never. */

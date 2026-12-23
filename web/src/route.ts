@@ -1,24 +1,26 @@
 import { useEffect, useState } from "react";
 
 // GitHub Pages can't send every path to index.html, so the app routes on the hash:
-// #/ (home), #/list/<id>[/share, /add, /gifts or /comments], #/shopping, #/signin/<token>[/<listId> or /connect?<request>]. "/share" opens the list
-// with its sharing sheet up, for Home's "Share my list", and "/add" with the "Add something" form up, for Home's "Add something". "/gifts" and "/comments" open a gifter's list on that tab. #/connect?<OAuth request> is where the
+// #/ (home), #/list/<id>[/share, /add, /gifts, /comments or /wish/<wish id>], #/shopping, #/groups, #/signin/<token>[/<listId> or /connect?<request>]. "/share" opens the list
+// with its sharing sheet up, for Home's "Share my list", and "/add" with the "Add a wish" form up, for Home's "Add a wish". "/gifts" and "/comments" open a gifter's list on that tab, and "/wish/<id>" with that wish open. #/connect?<OAuth request> is where the
 // server's /oauth/authorize sends someone connecting Claude: they sign in if they have to, then Allow or Cancel. #/add?url=<link> isn't a page: sharedLink.ts
-// takes the link before the app starts, and your list opens with "Add something" filled in.
+// takes the link before the app starts, and your list opens with "Add a wish" filled in.
 export type Route =
   | { name: "home" }
-  | { name: "list"; id: string; open?: "share" | "add"; tab?: "gifts" | "comments" }
+  | { name: "list"; id: string; open?: "share" | "add"; tab?: "gifts" | "comments"; wish?: string }
   | { name: "shopping" }
+  | { name: "groups" }
   | { name: "signin"; token: string; listId?: string; next?: string }
   | { name: "stop-reminders"; token: string }
   | { name: "connect"; query: Record<string, string> };
 
 export function parse(hash: string): Route {
   const [path, search = ""] = hash.replace(/^#\/?/, "").split("?");
-  const [name, a, b] = path.split("/");
+  const [name, a, b, c] = path.split("/");
   if (name === "connect") return { name: "connect", query: Object.fromEntries(new URLSearchParams(search)) };
-  if (name === "list" && a) return { name: "list", id: a, open: b === "share" || b === "add" ? b : undefined, tab: b === "gifts" || b === "comments" ? b : undefined };
+  if (name === "list" && a) return { name: "list", id: a, open: b === "share" || b === "add" ? b : undefined, tab: b === "gifts" || b === "comments" ? b : undefined, wish: b === "wish" && c ? c : undefined };
   if (name === "shopping") return { name: "shopping" };
+  if (name === "groups") return { name: "groups" };
   // A sign-in link sent from the Connect page goes back to it: #/signin/<token>/connect?<request>.
   if (name === "signin" && a && b === "connect") return { name: "signin", token: a, next: `connect?${search}` };
   if (name === "signin" && a) return { name: "signin", token: a, listId: b || undefined };

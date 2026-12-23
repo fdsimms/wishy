@@ -72,6 +72,7 @@ const SHIPPED = [
   "b5207c533ea2", // 37
   "1b04af48e31a", // 38
   "900e24371911", // 39
+  "f34514de86a9", // 40
 ];
 
 describe("MIGRATIONS", () => {
@@ -228,9 +229,9 @@ describe("the migration from a list for each Christmas to one list each", () => 
     t.db.exec(`VACUUM INTO '${path}'`);
     const old = new DatabaseSync(path);
     old.exec(
-      "ALTER TABLE users DROP COLUMN birthday; ALTER TABLE users DROP COLUMN christmas; ALTER TABLE occasions DROP COLUMN on_date; ALTER TABLE occasions DROP COLUMN yearly; ALTER TABLE claims DROP COLUMN reveal_on; ALTER TABLE claims DROP COLUMN for_name; ALTER TABLE lists DROP COLUMN archived; ALTER TABLE buying_status DROP COLUMN done_until; ALTER TABLE draws DROP COLUMN name;",
+      "ALTER TABLE users DROP COLUMN birthday; ALTER TABLE users DROP COLUMN christmas; ALTER TABLE occasions DROP COLUMN on_date; ALTER TABLE occasions DROP COLUMN yearly; ALTER TABLE claims DROP COLUMN reveal_on; ALTER TABLE claims DROP COLUMN for_name; ALTER TABLE lists DROP COLUMN archived; ALTER TABLE buying_status DROP COLUMN done_until; ALTER TABLE draws DROP COLUMN name; ALTER TABLE users DROP COLUMN paper; ALTER TABLE users DROP COLUMN ribbon;",
     );
-    old.exec(`PRAGMA user_version = ${MIGRATIONS.length - 1}`);
+    old.exec(`PRAGMA user_version = ${MIGRATIONS.length - 2}`);
     old.close();
     const again = openDb(path);
     expect(again.prepare("SELECT id, reveal_on, for_name FROM claims ORDER BY id").all()).toEqual([

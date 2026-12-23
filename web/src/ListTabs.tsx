@@ -5,26 +5,19 @@ export type ListTab = "wishes" | "gifts" | "comments";
 
 /**
  * A gifter's view of someone's list in three tabs, one for each thing they come to it for: picking a wish
- * (Wishes), moving their gifts along (Your gifts) and talking with the others (Comments). A count says
- * where something is waiting: gifts not bought yet, comments not read yet.
+ * (Wishes), moving their gifts along (Your gifts) and talking with the others (Comments, with how many there are).
  */
-export function ListTabs({ tab, onTab, toBuy, newComments }: { tab: ListTab; onTab: (t: ListTab) => void; toBuy: number; newComments: number }) {
-  const tabs: { id: ListTab; label: string; count: number; what: string }[] = [
-    { id: "wishes", label: "Wishes", count: 0, what: "" },
-    { id: "gifts", label: "Your gifts", count: toBuy, what: "not bought yet" },
-    { id: "comments", label: "Comments", count: newComments, what: "new" },
+export function ListTabs({ tab, onTab, comments, newComments }: { tab: ListTab; onTab: (t: ListTab) => void; comments: number; newComments: number }) {
+  const tabs: { id: ListTab; label: string }[] = [
+    { id: "wishes", label: "Wishes" },
+    { id: "gifts", label: "Your gifts" },
+    { id: "comments", label: newComments ? `Comments (${newComments} new)` : comments ? `Comments (${comments})` : "Comments" },
   ];
   return (
     <div className="listtabs no-print" role="tablist" aria-label="This list">
       {tabs.map((t) => (
-        <button key={t.id} role="tab" aria-selected={tab === t.id} className={tab === t.id ? "on" : ""} onClick={() => onTab(t.id)}>
+        <button key={t.id} role="tab" aria-selected={tab === t.id} className={tab === t.id ? "on" : ""} data-label={t.label} onClick={() => onTab(t.id)}>
           {t.label}
-          {t.count > 0 && (
-            <span className="tabcount">
-              {t.count}
-              <span className="sr-only"> {t.what}</span>
-            </span>
-          )}
         </button>
       ))}
     </div>
@@ -32,7 +25,7 @@ export function ListTabs({ tab, onTab, toBuy, newComments }: { tab: ListTab; onT
 }
 
 /** A section folded to one row, for what you look at now and then (what others are getting, ideas). */
-export function Fold({ title, count, children }: { title: string; count: number; children: ReactNode }) {
+export function Fold({ title, count = 0, children }: { title: string; count?: number; children: ReactNode }) {
   const [open, setOpen] = useState(false);
   const id = useId();
   return (
@@ -41,7 +34,7 @@ export function Fold({ title, count, children }: { title: string; count: number;
         <span>{title}</span>
         <span className="foldside">
           {count > 0 && <span className="hint">{count}</span>}
-          <Icon name={open ? "chevron-down" : "chevron-right"} size={18} />
+          <Icon name={open ? "chevron-down" : "chevron-right"} className="chev" />
         </span>
       </button>
       {open && (

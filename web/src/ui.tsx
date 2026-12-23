@@ -1,81 +1,24 @@
 import { PushMenuItem } from "./PushMenuItem.tsx";
 import { TabBar } from "./TabBar.tsx";
+import { ICON_PATHS, type IconName } from "./icons.ts";
+import { Avatar } from "./papers.tsx";
 import { useRoute } from "./route.ts";
 import { useMenu } from "./menu.ts";
 import { createContext, useContext, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { STAGES, type ClaimStatus, type How, type Me, type Person, type Priority, type Stage } from "../../shared/types.ts";
-import { BASE, isBusy, subscribeBusy } from "./api.ts";
+import { isBusy, subscribeBusy } from "./api.ts";
 import { canInstall } from "./install.ts";
 import { useBackCloses, usePullDown, useSlideAway } from "./sheetMotion.ts";
-import { setChristmasLook, setTheme, useChristmasLook, useTheme } from "./season.ts";
+import { setTheme, useTheme } from "./theme.ts";
+
+export type { IconName };
 
 export const PRIORITY_LABEL: Record<Priority, string> = { really: "Really want", like: "Would like", idea: "Just an idea" };
 
-
-const ICON_PATHS: Record<string, string[]> = {
-  eye: ["M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7z", "M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0z"],
-  "eye-off": ["M9.88 9.88a3 3 0 1 0 4.24 4.24", "M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68", "M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61", "m2 2 20 20"],
-  printer: ["M6 9V2h12v7", "M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2", "M6 14h12v8H6z"],
-  lock: ["M5 11h14v10H5z", "M8 11V7a4 4 0 0 1 8 0v4"],
-  gift: ["M20 12v10H4V12", "M2 7h20v5H2z", "M12 22V7", "M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7z", "M12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z"],
-  message: ["M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"],
-  lightbulb: ["M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5", "M9 18h6", "M10 22h4"],
-  inbox: ["M22 12h-6l-2 3h-4l-2-3H2", "M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"],
-  bag: ["M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z", "M3 6h18", "M16 10a4 4 0 0 1-8 0"],
-  heart: ["M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7z"],
-  package: ["m7.5 4.27 9 5.15", "M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z", "m3.3 7 8.7 5 8.7-5", "M12 22V12"],
-  home: ["m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z", "M9 22V12h6v10"],
-  check: ["M20 6 9 17l-5-5"],
-  bell: ["M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9", "M10.3 21a1.94 1.94 0 0 0 3.4 0"],
-  "arrow-up-right": ["M7 7h10v10", "M7 17 17 7"],
-  "arrow-up": ["m5 12 7-7 7 7", "M12 19V5"],
-  "arrow-down": ["M12 5v14", "m19 12-7 7-7-7"],
-  "chevron-right": ["m9 18 6-6-6-6"],
-  "chevron-left": ["m15 18-6-6 6-6"],
-  "chevron-down": ["m6 9 6 6 6-6"],
-  trash: ["M3 6h18", "M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6", "M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2", "M10 11v6", "M14 11v6"],
-  "log-out": ["M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4", "m16 17 5-5-5-5", "M21 12H9"],
-  grip: ["M9 5h.01", "M9 12h.01", "M9 19h.01", "M15 5h.01", "M15 12h.01", "M15 19h.01"],
-  gamepad: ["M6 12h4", "M8 10v4", "M15 13h.01", "M18 11h.01", "M17.32 5H6.68a4 4 0 0 0-3.98 3.59L2 14.5A3 3 0 0 0 5 18c1 0 1.5-.5 2-1l1.4-1.4A2 2 0 0 1 9.8 15h4.4a2 2 0 0 1 1.4.6L17 17c.5.5 1 1 2 1a3 3 0 0 0 3-3.5l-.7-5.9A4 4 0 0 0 17.32 5z"],
-  book: ["M4 19.5A2.5 2.5 0 0 1 6.5 17H20", "M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"],
-  shirt: ["M20.38 3.46 16 2a4 4 0 0 1-8 0L3.62 3.46a2 2 0 0 0-1.34 2.23l.58 3.47a1 1 0 0 0 .99.84H6v10c0 1.1.9 2 2 2h8a2 2 0 0 0 2-2V10h2.15a1 1 0 0 0 .99-.84l.58-3.47a2 2 0 0 0-1.34-2.23z"],
-  sock: ["M8 3h7v9l5 4.5a2.5 2.5 0 0 1-1.7 4.3H9.5A3.5 3.5 0 0 1 6 17.3V3", "M8 7h7"],
-  headphones: ["M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3"],
-  phone: ["M7 2h10a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z", "M12 18h.01"],
-  coffee: ["M10 2v2", "M14 2v2", "M6 2v2", "M16 8a1 1 0 0 1 1 1v8a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V9a1 1 0 0 1 1-1h14a4 4 0 1 1 0 8h-1"],
-  utensils: ["M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2", "M7 2v20", "M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3zm0 0v7"],
-  sun: ["M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0z", "M12 2v2", "M12 20v2", "m4.93 4.93 1.41 1.41", "m17.66 17.66 1.41 1.41", "M2 12h2", "M20 12h2", "m6.34 17.66-1.41 1.41", "m19.07 4.93-1.41 1.41"],
-  moon: ["M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9z"],
-  star: ["M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"],
-  palette: ["M12 22a1 1 0 0 1 0-20 10 9 0 0 1 10 9 5 5 0 0 1-5 5h-2.25a1.75 1.75 0 0 0-1.4 2.8l.3.4A1.75 1.75 0 0 1 12 22z", "M13.5 6.5h.01", "M17.5 10.5h.01", "M6.5 12.5h.01", "M8.5 7.5h.01"],
-  ball: ["M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0z", "M4.9 4.9c3.5 3.5 3.5 10.7 0 14.2", "M19.1 4.9c-3.5 3.5-3.5 10.7 0 14.2", "M2 12h20"],
-  mountain: ["m8 3 4 8 5-5 5 15H2L8 3z"],
-  sparkle: ["M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z", "M19 16v4", "M17 18h4"],
-  sprout: ["M7 20h10", "M10 20c5.5-2.5.8-6.4 3-10", "M9.5 9.4c1.1.8 1.8 2.2 2.3 3.7-2 .4-3.5.4-4.8-.3-1.2-.6-2.3-1.9-3-4.2 2.8-.5 4.4 0 5.5.8z", "M14.1 6a7 7 0 0 0-1.1 4c1.9-.1 3.3-.6 4.3-1.4 1-1 1.6-2.3 1.7-4.6-2.7.1-4 1-4.9 2z"],
-  music: ["M9 18V5l12-2v13", "M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0z", "M21 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z"],
-  gem: ["M6 3h12l4 6-10 13L2 9z", "M11 3 8 9l4 13 4-13-3-6", "M2 9h20"],
-  armchair: ["M19 9V6a2 2 0 0 0-2-2H7a2 2 0 0 0-2 2v3", "M3 16a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-5a2 2 0 0 0-4 0v1.5a.5.5 0 0 1-.5.5h-9a.5.5 0 0 1-.5-.5V11a2 2 0 0 0-4 0z", "M5 18v2", "M19 18v2"],
-  pencil: ["M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z", "m15 5 4 4"],
-  clock: ["M12 6v6l4 2", "M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0z"],
-  help: ["M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0z", "M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3", "M12 17h.01"],
-  settings: [
-    "M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z",
-    "M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0z",
-  ],
-  share: ["M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8", "m16 6-4-4-4 4", "M12 2v13"],
-  "more-vertical": ["M12 5h.01", "M12 12h.01", "M12 19h.01"],
-  "plus-square": ["M3 5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z", "M8 12h8", "M12 8v8"],
-  copy: ["M20 9h-9a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2v-9a2 2 0 0 0-2-2z", "M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"],
-  bookmark: ["m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"],
-  sliders: ["M21 4h-7", "M10 4H3", "M21 12h-9", "M8 12H3", "M21 20h-5", "M12 20H3", "M14 2v4", "M8 10v4", "M16 18v4"],
-  users: ["M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2", "M13 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0z", "M22 21v-2a4 4 0 0 0-3-3.87", "M16 3.13a4 4 0 0 1 0 7.75"],
-};
-export type IconName = keyof typeof ICON_PATHS;
-
 /** A small line icon in the current text color. Decorative: the words next to it say what it means. */
-export function Icon({ name, size = 20, className = "", fill = false }: { name: IconName; size?: number; className?: string; fill?: boolean }) {
+export function Icon({ name, size = 20, className = "", fill = false, weight = 1.9 }: { name: IconName; size?: number; className?: string; fill?: boolean; weight?: number }) {
   return (
-    <svg className={`icon ${className}`} width={size} height={size} viewBox="0 0 24 24" fill={fill ? "currentColor" : "none"} stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <svg className={`icon ${className}`} width={size} height={size} viewBox="0 0 24 24" fill={fill ? "currentColor" : "none"} stroke="currentColor" strokeWidth={weight} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       {ICON_PATHS[name].map((d, i) => (
         <path key={i} d={d} />
       ))}
@@ -83,15 +26,20 @@ export function Icon({ name, size = 20, className = "", fill = false }: { name: 
   );
 }
 
-/** How much someone wants something, as a badge: a heart for the ones they really want. The words stay, so it never relies on color. */
-export function PriorityBadge({ priority }: { priority: Priority }) {
-  return (
-    <span className={`pill prio-pill ${priority}`}>
-      {priority === "really" && <Icon name="heart" size={13} fill />}
-      {PRIORITY_LABEL[priority]}
-    </span>
-  );
-}
+/** The red heart after the name of something they really want. The words are read out, so it never relies on being seen. */
+export const WantHeart = () => (
+  <>
+    {"\u00a0"}
+    <Heart label="(really wanted)" />
+  </>
+);
+
+/** The heart by itself, beside words that say it. */
+export const Heart = ({ label }: { label?: string }) => (
+  <svg className="wantheart" width="15" height="15" viewBox="0 0 24 24" role={label && "img"} aria-label={label} aria-hidden={!label}>
+    <path d="M12 20.5C5 16 2.5 12.5 2.5 9A5 5 0 0 1 12 6.5 5 5 0 0 1 21.5 9c0 3.5-2.5 7-9.5 11.5z" />
+  </svg>
+);
 
 /** One labeled drop-down for sorting or narrowing down what's on a page. */
 export function ViewSelect({ label, value, onChange, options }: { label: string; value: string; onChange: (v: string) => void; options: { value: string; label: string }[] }) {
@@ -109,47 +57,15 @@ export function ViewSelect({ label, value, onChange, options }: { label: string;
   );
 }
 
-/** What a list says when there's nothing on it yet: a little picture and a friendly line, not a gray sentence. */
-export function Nothing({ icon = "gift", children }: { icon?: IconName; children: ReactNode }) {
+/** What an empty page or list says, with the way to do it (`action`) under it when there is one. */
+export function Nothing({ action, children }: { action?: ReactNode; children: ReactNode }) {
   return (
     <div className="nothing">
-      <Icon name={icon} size={28} className="nothing-icon" />
       <p>{children}</p>
+      {action}
     </div>
   );
 }
-
-/**
- * An item's picture, when it has a real one (from its store's page). Nothing otherwise: a gray tile
- * with a guessed icon was the biggest thing on a card and said nothing the title didn't. Sized in rem
- * so it grows with the text for anyone who has made their text bigger. One that won't load disappears.
- */
-export function Thumb({ src, size = 72, secret }: { src: string; size?: number; secret?: boolean }) {
-  const [broken, setBroken] = useState(false);
-  const [big, setBig] = useState(false);
-  useEffect(() => setBroken(false), [src]);
-  if (!src || broken) return null;
-  const style = { "--t": `${size / 16}rem` } as React.CSSProperties;
-  const url = pictureUrl(src);
-  const img = <img className={secret ? "thumb gift-private" : "thumb"} style={secret ? style : undefined} src={url} alt="" width={size} height={size} loading="lazy" referrerPolicy="no-referrer" onError={() => setBroken(true)} />;
-  // With "Hide gift details" on, the picture stays hidden, so there's nothing to enlarge.
-  if (secret) return img;
-  return (
-    <>
-      <button type="button" className="thumbbtn" style={style} onClick={() => setBig(true)} aria-label="Enlarge picture">
-        {img}
-      </button>
-      {big && (
-        <Sheet title="Picture" onClose={() => setBig(false)} closeLabel="Close">
-          <img className="bigpic" src={url} alt="" referrerPolicy="no-referrer" />
-        </Sheet>
-      )}
-    </>
-  );
-}
-
-/** Where a picture loads from: one added in Wishy is on its server ("/api/pictures/..."), one from a store's page is its own address. */
-export const pictureUrl = (src: string) => (src.startsWith("/") ? BASE + src : src);
 
 export function money(cents: number | null | undefined): string {
   if (cents == null) return "";
@@ -224,7 +140,8 @@ export const MeContext = createContext<Me>(null as unknown as Me);
 export const useMe = () => useContext(MeContext);
 
 /** What the account menu in the top bar can do. The app owns all of it, so it works from any screen. */
-export const AccountContext = createContext<{ rename: () => void; password: () => void; tour: () => void; dismissTour: () => void; install: () => void; reminders: (on: boolean) => void; signOut: () => void; remove: () => void; advanced: () => void; hideGifts: boolean; setHideGifts: (on: boolean) => void }>({
+export const AccountContext = createContext<{ paper: () => void; rename: () => void; password: () => void; tour: () => void; dismissTour: () => void; install: () => void; reminders: (on: boolean) => void; signOut: () => void; remove: () => void; advanced: () => void; hideGifts: boolean; setHideGifts: (on: boolean) => void }>({
+  paper: () => {},
   rename: () => {},
   password: () => {},
   advanced: () => {},
@@ -238,24 +155,9 @@ export const AccountContext = createContext<{ rename: () => void; password: () =
   setHideGifts: () => {},
 });
 
-// Seven hues that are easy to tell apart, none of them the app's green or red (those mean "do this"
-// and "yours") and none a plain gray (which looks switched off), each dark enough for white text.
-const COLORS = ["#3f5f9a", "#9a5a0f", "#6b4fa0", "#1f6f78", "#8a4378", "#51657a", "#4a4fa3"];
-/** A person: their initial on a flat circle, in a color that's theirs wherever they appear. */
-export function Avatar({ person, size = 38 }: { person: Person; size?: number }) {
-  // FNV-1a: it spreads similar ids across the colors better than a plain running sum does.
-  let h = 2166136261;
-  for (const ch of person.id) h = Math.imul(h ^ ch.charCodeAt(0), 16777619) >>> 0;
-  return (
-    <span className="avatar" aria-hidden="true" style={{ "--c": COLORS[h % COLORS.length], "--s": `${size / 16}rem` } as React.CSSProperties}>
-      {person.name.charAt(0).toUpperCase()}
-    </span>
-  );
-}
-
 const STILL = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-/** A burst of festive confetti from a point on the screen. Nothing for anyone with reduced motion on. */
+/** A burst of confetti from a point on the screen, for the few big moments: a gift opened, the last one wrapped. Nothing for anyone with reduced motion on. */
 export function confetti(x: number, y: number) {
   if (STILL()) return;
   const cv = document.createElement("canvas");
@@ -264,7 +166,7 @@ export function confetti(x: number, y: number) {
   cv.height = innerHeight;
   document.body.appendChild(cv);
   const ctx = cv.getContext("2d")!;
-  const colors = document.documentElement.dataset.season === "christmas" ? ["#c8323f", "#1d5a40", "#e9b949", "#ffffff", "#3f9a6e"] : ["#c8323f", "#1d5a40", "#3f9a6e", "#ffffff", "#bdb6a6"];
+  const colors = ["#0e5a4a", "#f8b92f", "#db4322", "#f9b8c4", "#1b5fa0", "#cdbbf0"];
   const bits = Array.from({ length: 90 }, () => ({
     x,
     y,
@@ -296,66 +198,9 @@ export function confetti(x: number, y: number) {
   requestAnimationFrame(tick);
 }
 
-/** Confetti from the middle of whatever was tapped. */
-export const confettiFrom = (el: Element | null) => {
-  if (!el) return;
-  const r = el.getBoundingClientRect();
-  confetti(r.left + r.width / 2, r.top + r.height / 2);
-};
-
-/** Falling snow on a canvas, for the countdown. Only while the Christmas look is on. Still flakes for anyone with reduced motion on. */
-export function useSnow(ref: React.RefObject<HTMLCanvasElement | null>) {
-  const on = useChristmasLook();
-  useEffect(() => {
-    const cv = ref.current;
-    if (!cv || !on) return;
-    const ctx = cv.getContext("2d")!;
-    cv.width = cv.clientWidth * 2;
-    cv.height = cv.clientHeight * 2;
-    const flakes = Array.from({ length: 55 }, () => ({ x: Math.random() * cv.width, y: Math.random() * cv.height, r: Math.random() * 2 + 1.2, v: Math.random() * 0.6 + 0.3, w: Math.random() * 6 }));
-    let raf = 0;
-    const still = STILL();
-    const draw = (t: number) => {
-      ctx.clearRect(0, 0, cv.width, cv.height);
-      ctx.fillStyle = "rgba(255,255,255,.6)";
-      for (const f of flakes) {
-        if (!still) {
-          f.y += f.v;
-          f.x += Math.sin(t / 1200 + f.w) * 0.3;
-          if (f.y > cv.height) f.y = -4;
-        }
-        ctx.beginPath();
-        ctx.arc(f.x, f.y, f.r, 0, 7);
-        ctx.fill();
-      }
-      if (!still) raf = requestAnimationFrame(draw);
-    };
-    draw(0);
-    return () => cancelAnimationFrame(raf);
-  }, [ref, on]);
-}
-
-/** The bow on a gift you're getting (styles.css, "Wrapped gifts"). */
-export const Bow = () => (
-  <svg className="bow" viewBox="0 0 54 34" aria-hidden="true">
-    <path d="M27 17 C15 2 2 4 6 15 C9 24 20 21 27 17Z" fill="var(--ribbon)" />
-    <path d="M27 17 C39 2 52 4 48 15 C45 24 34 21 27 17Z" fill="var(--ribbon)" />
-    <path d="M27 17 L18 33 L23 33 L27 24 L31 33 L36 33Z" fill="var(--ribbon-dark)" />
-    <circle cx="27" cy="17" r="5" fill="var(--bow-knot, var(--ribbon-dark))" />
-  </svg>
-);
-
-/** The logo: a small wrapped box. */
+/** The logo: the gift on Wishy's icon. */
 export function Logo({ size = 22 }: { size?: number }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" className="logo">
-      <path d="M4 11.5h16V19a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z" fill="currentColor" />
-      <rect x="3" y="7.5" width="18" height="3.25" rx="1" fill="currentColor" />
-      <rect x="11" y="7.5" width="2" height="13.5" fill="var(--bg)" />
-      <path d="M12 7.5C12 7.5 9.5 7.5 8.3 6.4 7.2 5.4 7.4 3.6 8.8 3.4 10.4 3.2 11.6 5.4 12 7.5z" fill="currentColor" />
-      <path d="M12 7.5C12 7.5 14.5 7.5 15.7 6.4 16.8 5.4 16.6 3.6 15.2 3.4 13.6 3.2 12.4 5.4 12 7.5z" fill="currentColor" />
-    </svg>
-  );
+  return <img src={`${import.meta.env.BASE_URL}favicon.svg`} width={size} height={size} alt="" className="logo" />;
 }
 
 /** True once `active` has stayed true for `ms`, so a note or a bar shows only when something is slow. */
@@ -419,40 +264,27 @@ export function NetworkBar() {
   return busy && show ? <div className="netbar" role="progressbar" aria-label="Working" /> : null;
 }
 
-/** The header before we know who you are: the name, and a gray block where you'll be. */
-export function ShellBar({ back }: { back?: boolean }) {
+/** The header before we know who you are: the name, and a gray circle where you'll be. */
+export function ShellBar({ phone }: { phone?: boolean }) {
   return (
-    <>
-      <header className="topbar">
-        <span className="brand">
-          <Logo />
-          Wishy
-        </span>
-        <Skeleton h={28} w={88} r={14} />
-      </header>
-      {back && <BackLink />}
-    </>
+    <header className={phone ? "topbar" : "topbar wideonly"}>
+      <span className="brand">Wishy</span>
+      <Skeleton h={34} w={34} r={17} />
+    </header>
   );
 }
 
-const BackLink = () => (
-  <a className="back" href="#/">
-    <Icon name="chevron-left" size={18} /> All lists
-  </a>
-);
-
-export function TopBar({ back }: { back?: boolean }) {
+/**
+ * The bar across the top. A phone has it on Home only (`phone`), since every other page starts with its own
+ * paper or its own title, and the tab bar at the bottom moves between them. On anything wider it's on every page.
+ */
+export function TopBar({ phone }: { phone?: boolean }) {
   const { hideGifts, setHideGifts } = useContext(AccountContext);
   const route = useRoute();
-  const me = useMe();
-  // A page the tab bar goes to (your own list, Your shopping) is one of the places, not somewhere you
-  // went into, so it has no way "back": the tab bar is how you move between them.
-  const isTab = route.name === "shopping" || (route.name === "list" && route.id === me.myList);
   return (
     <>
-      <header className="topbar">
+      <header className={phone ? "topbar" : "topbar wideonly"}>
         <a className="brand" href="#/">
-          <Logo />
           Wishy
         </a>
         <TabBar route={route} place="top" />
@@ -460,42 +292,51 @@ export function TopBar({ back }: { back?: boolean }) {
       </header>
       {hideGifts && (
         <div className="hidenote" role="status">
-          <Icon name="eye-off" size={18} />
+          <Icon name="eye-off" size={20} />
           <span className="spacer">Gift details are hidden on this device.</span>
-          <button className="btn ghost small" onClick={() => setHideGifts(false)}>
-            Show gift details
+          <button className="btn ghost" onClick={() => setHideGifts(false)}>
+            Show them
           </button>
         </div>
       )}
-      {back && !isTab && <BackLink />}
     </>
   );
 }
 
+/** The top of a page you went into from Home: a way back, and its title. */
+export function BackHead({ title }: { title: string }) {
+  return (
+    <div className="backhead">
+      <a className="backbtn" href="#/" aria-label="Back to Home">
+        <Icon name="chevron-left" size={28} weight={2.2} />
+      </a>
+      <h1>{title}</h1>
+    </div>
+  );
+}
+
 /**
- * Your picture and name in the top bar. Tapping it opens a small menu: who you're signed in as,
- * Change name, Set a password, How Wishy works (the tour), light or dark mode, the Christmas look on or off, Advanced (connecting Claude), Sign out and, set apart at the bottom, Delete my account. It works like every menu here (useMenu, menu.ts).
+ * Your wrapping paper in the top bar. Tapping it opens a small menu: who you're signed in as, How Wishy works
+ * (the tour), your paper, name and password, reminders, light or dark mode, Advanced (connecting Claude), Sign out and, set
+ * apart at the bottom, Delete my account. It works like every menu here (useMenu, menu.ts).
  */
 function AccountMenu() {
   const me = useMe();
   const account = useContext(AccountContext);
-  const christmas = useChristmasLook();
   const theme = useTheme();
   const { open, setOpen, wrap, trigger, key, choose } = useMenu();
 
   return (
     <div className="account" ref={wrap} onKeyDown={key}>
-      <button ref={trigger} className="who" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>
-        <Avatar person={me} size={28} />
-        <span className="who-name">{me.name}</span>
-        <Icon name="chevron-down" size={16} />
+      <button ref={trigger} className="who" aria-label={`Your account, ${me.name}`} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <Avatar person={me} size={34} round />
       </button>
       {open && (
         <div className="menu" role="menu" aria-label="Your account">
           <p className="menu-who">
-            Signed in as
+            <b>{me.name}</b>
             <br />
-            <b>{me.email}</b>
+            {me.email}
           </p>
           {/* Help first, then what you can change, grouped so ten rows read as four. */}
           <button role="menuitem" tabIndex={-1} onClick={() => choose(account.tour)}>
@@ -507,6 +348,9 @@ function AccountMenu() {
             </button>
           )}
           <hr className="menu-sep" />
+          <button role="menuitem" tabIndex={-1} onClick={() => choose(account.paper)}>
+            <Icon name="gift" size={18} /> Your wrapping paper
+          </button>
           <button role="menuitem" tabIndex={-1} onClick={() => choose(account.rename)}>
             <Icon name="pencil" size={18} /> Change name
           </button>
@@ -529,9 +373,6 @@ function AccountMenu() {
               <Icon name="phone" size={18} /> Match my device's setting
             </button>
           )}
-          <button role="menuitem" tabIndex={-1} onClick={() => choose(() => setChristmasLook(!christmas))}>
-            <Icon name="star" size={18} /> {christmas ? "Turn off Christmas look" : "Turn on Christmas look"}
-          </button>
           <button role="menuitem" tabIndex={-1} onClick={() => choose(account.advanced)}>
             <Icon name="settings" size={18} /> Advanced
           </button>
@@ -563,12 +404,14 @@ export function useTitle(title: string) {
  * Save (or Done) button, as it does in any form.
  *
  * Its one action (Save, Done) sits at the bottom and stays there while the rest scrolls, so it's
- * never off screen and never shown twice. `closeLabel` is the button at the top that closes it:
+ * never off screen and never shown twice. `closeLabel` is what the X at the top is called when it's read out:
  * Cancel for a form, which closes without saving, and Close for a sheet with nothing to save or
  * whose changes are saved as they're made (Cancel there would suggest they could be undone).
  * The back gesture, pulling the top bar down and a tap on the dimmed page close it too (sheetMotion.ts).
+ *
+ * `art` is the big picture a wish or a gift opens with (GiftArt), in place of the title at the top.
  */
-export function Sheet({ title, onClose, action, closeLabel = "Cancel", children }: { title: string; onClose: () => void; action?: ReactNode; closeLabel?: "Cancel" | "Close"; children: ReactNode }) {
+export function Sheet({ title, onClose, action, closeLabel = "Cancel", art, children }: { title: string; onClose: () => void; action?: ReactNode; closeLabel?: "Cancel" | "Close"; art?: ReactNode; children: ReactNode }) {
   const box = useRef<HTMLDivElement>(null);
   const scrim = useRef<HTMLDivElement>(null);
   const close = useRef(onClose);
@@ -670,15 +513,17 @@ export function Sheet({ title, onClose, action, closeLabel = "Cancel", children 
         pressedBackdrop.current = false;
       }}
     >
-      <div className="sheet" role="dialog" aria-modal="true" aria-label={title} ref={box} tabIndex={-1} onKeyDown={enter}>
+      <div className={art ? "sheet hasart" : "sheet"} role="dialog" aria-modal="true" aria-label={title} ref={box} tabIndex={-1} onKeyDown={enter}>
         <div className="bar-top" {...pull}>
-          <span className="grabber" aria-hidden="true" />
-          <button className="btn ghost small" onClick={onClose}>
-            {closeLabel}
+          {!art && <h2>{title}</h2>}
+          <button className="sheet-x" aria-label={closeLabel} onClick={onClose}>
+            <Icon name="close" size={26} weight={2.1} />
           </button>
-          <h3>{title}</h3>
         </div>
-        <div className="sheet-body">{children}</div>
+        <div className="sheet-body">
+          {art}
+          {children}
+        </div>
         {action && <div className="sheet-foot">{action}</div>}
       </div>
     </div>
@@ -694,7 +539,7 @@ export function PeoplePicker({ people, chosen, onToggle, label }: { people: (Per
   return (
     <div className="group picker" role="group" aria-label={label}>
       {people.map((p) => (
-        <PickRow key={p.id} lead={<Avatar person={p} size={28} />} name={p.name} note={p.note} checked={picked.has(p.id)} disabled={p.locked} onChange={(on) => onToggle(p.id, on)} />
+        <PickRow key={p.id} lead={<Avatar person={p} size={36} />} name={p.name} note={p.note} checked={picked.has(p.id)} disabled={p.locked} onChange={(on) => onToggle(p.id, on)} />
       ))}
     </div>
   );
@@ -716,10 +561,7 @@ export function PickRow({ lead, name, note, checked, disabled, onChange }: { lea
 
 /** Where a gift you're getting is: not bought (or not started) yet, then the steps of the way you're getting it (STAGES). */
 export type GiftStep = "none" | Stage;
-const STEP_LABELS: Record<Stage, string> = { ordered: "Ordered", arrived: "Arrived", bought: "Bought", making: "Making it", made: "Made", wrapped: "Wrapped" };
-/** What a step is called, for a gift's status shown on its own without the tracker. */
-export const stepLabel = (how: How, step: GiftStep) => (step === "none" ? (how === "made" ? "Not started" : "Not bought") : STEP_LABELS[step]);
-const stepsOf = (how: How): GiftStep[] => ["none", ...STAGES[how]];
+const STEP_LABELS: Record<Stage, string> = { ordered: "Bought", arrived: "Arrived", bought: "Bought", making: "Started", made: "Made", wrapped: "Wrapped" };
 export const stepOf = (status: ClaimStatus, stage: Stage | null, how: How): GiftStep => (status === "getting" ? "none" : stage ?? STAGES[how][0]);
 /** The ways of getting a gift, as the "How you're getting it" drop-down on a gift says them. */
 export const HOW_OPTIONS: { value: How; label: string }[] = [
@@ -745,23 +587,19 @@ export function trackingUrl(tracking: string): string {
 export const stepBody = (step: GiftStep) => (step === "none" ? { status: "getting" } : { status: "bought", stage: step });
 
 /**
- * One control for where a gift is, in place of separate "Mark as bought" and "Not bought yet"
- * buttons. Equal parts, one per step of the way it's being got, that wrap their words rather than
- * run off a narrow screen.
+ * Where a gift is: a bar for each step of the way it's being got, filled as far as it has come. Each one is
+ * a button, so any step can be tapped; the sheet's own button is the next one, and "Go back a step" undoes one.
  */
-export function GiftProgress({ status, stage, how, onPick, title }: { status: ClaimStatus; stage: Stage | null; how: How; onPick: (step: GiftStep, from: Element) => void; title: string }) {
-  const steps = stepsOf(how);
-  const now = stepOf(status, stage, how);
-  const at = steps.indexOf(now);
+export function GiftProgress({ status, stage, how, onPick, title }: { status: ClaimStatus; stage: Stage | null; how: How; onPick: (step: GiftStep) => void; title: string }) {
+  const steps = STAGES[how];
+  const at = steps.indexOf(stepOf(status, stage, how) as Stage);
   return (
-    <div className="steps-box">
-      <div className={`steps n${steps.length}`} role="group" aria-label={`Where ${title} is`}>
-        {steps.map((s, i) => (
-          <button key={s} type="button" className={`${s === now ? "on" : ""}${i < at ? " done" : ""}`} aria-pressed={s === now} onClick={(e) => s !== now && onPick(s, e.currentTarget)}>
-            {stepLabel(how, s)}
-          </button>
-        ))}
-      </div>
+    <div className="steps" role="group" aria-label={`Where ${title} is`}>
+      {steps.map((s, i) => (
+        <button key={s} type="button" className={i <= at ? "done" : undefined} aria-pressed={i === at} onClick={() => i !== at && onPick(s)}>
+          {STEP_LABELS[s]}
+        </button>
+      ))}
     </div>
   );
 }

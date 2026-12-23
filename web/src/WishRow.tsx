@@ -1,46 +1,72 @@
-import type { ReactNode } from "react";
-import type { Item } from "../../shared/types.ts";
-import { Icon, PriorityBadge, Thumb, money } from "./ui.tsx";
+import type { CSSProperties, ReactNode, Ref } from "react";
+import { WantHeart } from "./ui.tsx";
 
 /**
- * A wish on someone else's list, as one short row: its picture, name and price, the first line of its
- * note, who's getting it, and one button. A tap anywhere else on the row opens the whole wish in a sheet
- * (`onOpen`), where everything the row leaves out is: the store's links, Check price now, the rest of the
- * note and every other button. So the row only drops what the sheet shows.
- *
- * What changes what to buy stays on the row: how much they want it, "Exact one only" and
- * "More than one person can get this". The category is left off: the sheet shows it, and on a long list
- * (groupsByDefault) a group's heading names it.
+ * A wish, a gift or an idea as one row, everywhere they're listed: its picture (GiftPic, which says how far along
+ * it is), its name, a few short facts, and one button or what's at the end (`end`). A tap anywhere else opens it
+ * (`onOpen`), so the row only leaves out what opening it shows. `secret` is blurred by "Hide gift details".
  */
-export function WishRow({ item: it, showPriority, status, action, onOpen }: { item: Item; showPriority: boolean; status: ReactNode; action: ReactNode; onOpen: () => void }) {
-  const priority = showPriority && it.priority !== "like";
-  const eyebrow = priority || it.openEnded || it.exact;
+export function WishRow({
+  pic,
+  title,
+  wants,
+  note,
+  facts = [],
+  end,
+  onOpen,
+  openLabel,
+  secret,
+  className = "",
+  rowRef,
+  style,
+  children,
+}: {
+  pic: ReactNode;
+  title: string;
+  /** They really want it. */
+  wants?: boolean;
+  note?: string;
+  /** One fact per line. The empty ones are left out. */
+  facts?: ReactNode[];
+  end?: ReactNode;
+  onOpen?: () => void;
+  openLabel?: string;
+  secret?: boolean;
+  className?: string;
+  rowRef?: Ref<HTMLDivElement>;
+  style?: CSSProperties;
+  /** Under the row, across its width (the buttons for arranging). */
+  children?: ReactNode;
+}) {
+  // The heart stays beside the last word, rather than going to a line of its own.
+  const last = title.split(" ").at(-1) ?? title;
   return (
-    <div className="wish">
-      <Thumb src={it.image} size={64} secret />
-      <div className="wtext">
-        {eyebrow && (
-          <span className="eyebrow">
-            {priority && <PriorityBadge priority={it.priority} />}
-            {it.openEnded && <span className="pill">More than one person can get this</span>}
-            {it.exact && <span className="pill">Exact one only</span>}
+    <div className={`wish ${className}`} ref={rowRef} style={style}>
+      {pic}
+      <div className={secret ? "wish-t gift-private" : "wish-t"}>
+        <h3 className="title">
+          {wants ? (
+            <>
+              {title.slice(0, -last.length)}
+              <span className={last.length < 20 ? "nowrap" : undefined}>
+                {last}
+                <WantHeart />
+              </span>
+            </>
+          ) : (
+            title
+          )}
+        </h3>
+        {note && <span className="wnote sub">{note}</span>}
+        {facts.filter(Boolean).map((f, i) => (
+          <span key={i} className="sub">
+            {f}
           </span>
-        )}
-        <div className="head">
-          <h3 className="title gift-private">{it.title}</h3>
-          <span className="price">
-            {money(it.priceCents)}
-            {it.qty > 1 && <span className="hint"> × {it.qty}</span>}
-            <Icon name="chevron-right" className="chev" size={16} />
-          </span>
-        </div>
-        {it.notes && <div className="wnote gift-private">{it.notes}</div>}
-        <div className="wfoot">
-          {status}
-          {action}
-        </div>
+        ))}
       </div>
-      <button className="wopen" onClick={onOpen} aria-label={`More about ${it.title}`} />
+      {onOpen && <button className="wopen" onClick={onOpen} aria-label={openLabel ?? `More about ${title}`} />}
+      {end}
+      {children}
     </div>
   );
 }

@@ -9,14 +9,14 @@ import { AccountContext } from "./ui.tsx";
 export function TourCard() {
   const account = useContext(AccountContext);
   return (
-    <div className="card callout">
-      <h3>New to Wishy?</h3>
+    <div className="callout">
+      <h2>New to Wishy?</h2>
       <p className="hint">Take a short tour to see how to make your list, share it and pick gifts.</p>
-      <div className="row">
-        <button className="btn primary start" onClick={account.tour}>
+      <div className="actions">
+        <button className="btn primary" onClick={account.tour}>
           Take the tour
         </button>
-        <button className="btn ghost start" onClick={account.dismissTour}>
+        <button className="btn ghost" onClick={account.dismissTour}>
           Not now
         </button>
       </div>

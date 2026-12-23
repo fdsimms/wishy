@@ -1,45 +1,41 @@
-import { useContext, useEffect, useState, useSyncExternalStore } from "react";
+import { useContext, useEffect, useState } from "react";
 import { GroupInvites } from "../sheets/GroupInvites.tsx";
 import { LIST_TITLE, type Draw, type Group, type HomeView } from "../../../shared/types.ts";
 import { api, errorText, useLastAnswer } from "../api.ts";
-import { AccountContext, Icon, Nothing, SlowNote, TopBar, ViewSelect, useMe, useTitle } from "../ui.tsx";
+import { AccountContext, Icon, Nothing, SlowNote, ViewSelect, useMe, useTitle } from "../ui.tsx";
 import { ViewMenus } from "../ViewMenus.tsx";
 import { go } from "../route.ts";
-import { HomeListsSkeleton } from "../skeletons.tsx";
+import { HeroSkeleton, PeopleSkeleton } from "../skeletons.tsx";
 import { canInstall } from "../install.ts";
-import { GroupsSheet } from "../sheets/GroupsSheet.tsx";
-import { doneLast, ListTiles } from "../ListTiles.tsx";
-import { KeptLists, NewKeptSheet, OfferedLists } from "../sheets/KeptSheets.tsx";
+import { Hero } from "../Hero.tsx";
+import { PeopleGrid, peopleByGroup, sortPeople, type PeopleSort } from "../People.tsx";
+import { OfferedLists } from "../sheets/KeptSheets.tsx";
 import { DrawCards, SecretSantaSheet } from "../sheets/DrawSheets.tsx";
 import { hasSharedLink } from "../sharedLink.ts";
-import { PartnerBlock, PartnerRequest } from "../sheets/PartnerSheet.tsx";
-import { MoreCard } from "../MoreCard.tsx";
+import { PartnerRequest } from "../sheets/PartnerSheet.tsx";
 import { TourCard } from "../TourCard.tsx";
 import { useCollapsed } from "../collapse.ts";
-import { StillToShop } from "../StillToShop.tsx";
-import { Countdown, countdownHasShopping } from "../Countdown.tsx";
-import { ComingUp } from "../ComingUp.tsx";
-import { daysUntil } from "../occasionDates.ts";
 
+/** From this many people the menus that sort and narrow them are worth their room. */
+const MANY = 8;
+
+/**
+ * Home: how long until the next occasion and how your gifts are coming along, anything waiting for an answer, and
+ * the people whose lists you see. Everything about groups, a partner and lists you look after is on Groups and sharing.
+ */
 export function Home() {
   useTitle("");
-  const me = useMe();
   const account = useContext(AccountContext);
   const [home, setHome] = useLastAnswer<HomeView>("/api/home");
   const [error, setError] = useState("");
-  const [addingKept, setAddingKept] = useState(false);
-  const [groupsAnswer, setGroups] = useLastAnswer<Group[]>("/api/groups");
-  const groups = groupsAnswer ?? [];
+  const [groups, setGroups] = useLastAnswer<Group[]>("/api/groups");
   const [draws, setDraws] = useLastAnswer<Draw[]>("/api/draws");
-  /** The Groups sheet is open: true for all groups, or a group's id to show who is in it. */
-  const [managing, setManaging] = useState<boolean | string>(false);
   /** The draw names sheet is open. */
   const [santa, setSanta] = useState(false);
-  // How the lists shared with you are shown.
-  const [listSort, setListSort] = useState<"newest" | "name" | "available">("newest");
-  const [listShow, setListShow] = useState<"all" | "available" | "comments" | "buying">("all");
-  // Groups of shared lists the person has collapsed, remembered on this device.
-  const closedGroups = useCollapsed("home");
+  const [sort, setSort] = useState<PeopleSort>("todo");
+  const [show, setShow] = useState<"all" | "available" | "comments" | "buying">("all");
+  // Groups of people the person has collapsed, remembered on this device.
+  const closed = useCollapsed("home");
 
   const load = () => {
     setError("");
@@ -49,411 +45,184 @@ export function Home() {
   };
   useEffect(load, []);
 
-  // A link sent from another app (sharedLink.ts) goes to your list, which opens
-  // "Add something" with it.
+  // A link sent from another app (sharedLink.ts) goes to your list, which opens "Add a wish" with it.
   useEffect(() => {
     if (home?.mine[0] && hasSharedLink()) go(`list/${home.mine[0].id}`);
   }, [home]);
 
-  // On a wide screen, Your shopping sits in the right-hand column, under the countdown.
-  const wide = useWide();
+  const people = home?.shared ?? [];
+  const shown = home
+    ? sortPeople(
+        people.filter((l) => show === "all" || (show === "available" ? l.availableCount > 0 : show === "buying" ? !l.done : l.newComments > 0)),
+        sort,
+        home.upcoming,
+      )
+    : [];
 
-  const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
-
-  // Who has shared with you comes first, since shopping is what most visits are for. Someone with
-  // nothing shared with them yet starts with their own list instead.
-  const sharedFirst = !!home && (home.shared.length > 0 || home.shopping.gifts > 0);
-
-  const shoppingBlock = home && (
-    <div className="section">
-      <div className="sechead">
-        <h2>Your shopping</h2>
-      </div>
-      <div className="group featured">
-      <a className="listcard" href="#/shopping">
-        <span className="iconchip" aria-hidden="true">
-          <Icon name="bag" size={22} />
-        </span>
-        <span className="meta">
-          {home.shopping.gifts ? (
-            <>
-              <h3>
-                {plural(home.shopping.gifts, "gift", "gifts")} for {plural(home.shopping.people, "person", "people")}
-              </h3>
-              {/* The words and the bar say the same thing: how much you've got (bought, or started making). */}
-              <span className="sub">
-                {home.shopping.notBought ? `Got ${home.shopping.gifts - home.shopping.notBought} of ${home.shopping.gifts}` : "You've got everything."}
-              </span>
-              {home.shopping.saved > 0 && <span className="sub">{plural(home.shopping.saved, "idea", "ideas")} to buy</span>}
-              <div className="bar" role="img" aria-label={`Got ${home.shopping.gifts - home.shopping.notBought} of ${home.shopping.gifts}`}>
-                <i style={{ width: `${((home.shopping.gifts - home.shopping.notBought) / home.shopping.gifts) * 100}%` }} />
-              </div>
-            </>
-          ) : home.shopping.saved > 0 ? (
-            <>
-              <h3>{plural(home.shopping.saved, "idea", "ideas")} to buy</h3>
-              <span className="sub">No gifts picked yet. Open someone's list and tap "I'll get this" to pick one.</span>
-            </>
-          ) : (
-            <>
-              <h3>No gifts yet</h3>
-              <span className="sub">Gifts you pick show up here.</span>
-            </>
-          )}
-        </span>
-        <Icon name="chevron-right" className="chev" size={18} />
-      </a>
-      </div>
-    </div>
-  );
-
-  // Sorting and narrowing down apply inside each group. The server's order (newest first) is the default.
-  // Lists you look after for someone have their own section, so they aren't among the ones shared with you.
-  const shared = home?.shared.filter((l) => !l.keeper) ?? [];
-  const kept = home?.shared.filter((l) => l.keeper) ?? [];
-  const shownLists = shared
-    .filter((l) => listShow === "all" || (listShow === "available" ? l.availableCount > 0 : listShow === "buying" ? !l.done : l.newComments > 0))
-    .sort((a, b) => (listSort === "name" ? a.owner.name.localeCompare(b.owner.name, undefined, { sensitivity: "base" }) : listSort === "available" ? b.availableCount - a.availableCount : 0));
-  // Lists you're done buying for go last in each group, after the people you're still shopping for.
-  const ordered = doneLast(shownLists);
-  const byGroup = sharedByGroup(ordered);
-  // Lists that aren't in a group have nothing to be told apart from, so "Shared with you directly" is left out when they're all there is.
-  const onlyDirect = byGroup.length === 1 && byGroup[0][0] == null;
-
-  const shopping = home?.shopping ?? { gifts: 0, saved: 0 };
-  const sharedBlock = home && (
-    <div className="section">
-      <div className="sechead">
-        <div>
-          <h2>Lists shared with you</h2>
-          {shopping.gifts === 0 && shopping.saved === 0 && shared.length > 0 && (
-            <p className="hint">Open a list and tap "I'll get this" on a wish you plan to buy. Then nobody else buys it.</p>
-          )}
-        </div>
-      </div>
-      {shared.length >= 4 && (
-        <ViewMenus narrowed={listShow !== "all"}>
-          <ViewSelect
-            label="Sort by"
-            value={listSort}
-            onChange={(v) => setListSort(v as typeof listSort)}
-            options={[
-              { value: "newest", label: "Newest first" },
-              { value: "name", label: "Name, A to Z" },
-              { value: "available", label: "Most still available" },
-            ]}
-          />
-          <ViewSelect
-            label="Show"
-            value={listShow}
-            onChange={(v) => setListShow(v as typeof listShow)}
-            options={[
-              { value: "all", label: "All lists" },
-              { value: "available", label: "Wishes still available" },
-              { value: "comments", label: "New comments" },
-              { value: "buying", label: "Not done buying" },
-            ]}
-          />
-        </ViewMenus>
-      )}
-      {shared.length > 0 && shownLists.length === 0 ? (
-        <div className="group">
-          <Nothing icon="inbox">No lists match. Choose "All lists" to see them all.</Nothing>
-        </div>
-      ) : shared.length ? (
-        byGroup.map(([name, lists]) => (
-          <div key={name ?? ""} className="sharedgroup">
-            {!onlyDirect && <h3 className={closedGroups.isClosed(name ?? "") ? "grouplabel closed" : "grouplabel"}>
-              <button className="grouptoggle" aria-expanded={!closedGroups.isClosed(name ?? "")} onClick={() => closedGroups.toggle(name ?? "")}>
-                <Icon name={closedGroups.isClosed(name ?? "") ? "chevron-right" : "chevron-down"} size={16} />
-                <Icon name="users" size={15} /> {name ?? "Shared with you directly"} <span className="catcount">({lists.length})</span>
-              </button>
-              {/* Collapsed, a group still says when something in it needs a look. */}
-              {closedGroups.isClosed(name ?? "") && lists.some((l) => l.newComments > 0) && (
-                <span className="badge">
-                  <Icon name="message" size={13} /> New comments
-                </span>
-              )}
-            </h3>}
-            {(onlyDirect || !closedGroups.isClosed(name ?? "")) && <ListTiles
-              lists={lists}
-              extra={(l) => (
-                <>
-                  {l.myGifts > 0 && !l.done && (
-                    <span className="badge mine">
-                      <Icon name="gift" size={13} /> You're getting {l.myGifts}
-                    </span>
-                  )}
-                  {l.newComments > 0 && (
-                    <span className="badge">
-                      <Icon name="message" size={13} /> {l.newComments} new {l.newComments === 1 ? "comment" : "comments"}
-                    </span>
-                  )}
-                </>
-              )}
-            />}
+  return (
+    <div className="home">
+      {home ? <Hero home={home} /> : <HeroSkeleton />}
+      <div className="home-main">
+        {error && (
+          <div className="stack">
+            <p className="error">{error}</p>
+            <button className="btn start" onClick={load}>
+              Try again
+            </button>
           </div>
-        ))
-      ) : (
-        <div className="group">
-          <Nothing icon="inbox">Nothing shared with you yet. When someone shares their list, it shows up here.</Nothing>
-        </div>
+        )}
+        {!home && !error && (
+          <>
+            <PeopleSkeleton />
+            <SlowNote onRetry={load} />
+          </>
+        )}
+        {home && (
+          <>
+            <Start home={home} />
+            <OfferedLists offers={home.offers} onChanged={load} />
+            <GroupInvites groups={groups ?? []} onChanged={(gs) => { setGroups(gs); load(); }} />
+            <PartnerRequest partner={home.partner} onChanged={load} />
+            <DrawCards draws={draws ?? []} onFix={() => setSanta(true)} />
+            <YourLists home={home} onError={setError} />
+            {people.length >= MANY && (
+              <ViewMenus narrowed={show !== "all"}>
+                <ViewSelect
+                  label="Sort by"
+                  value={sort}
+                  onChange={(v) => setSort(v as PeopleSort)}
+                  options={[
+                    { value: "todo", label: "Left to do first" },
+                    { value: "newest", label: "Newest first" },
+                    { value: "name", label: "Name, A to Z" },
+                    { value: "available", label: "Most still available" },
+                  ]}
+                />
+                <ViewSelect
+                  label="Show"
+                  value={show}
+                  onChange={(v) => setShow(v as typeof show)}
+                  options={[
+                    { value: "all", label: "Everyone" },
+                    { value: "available", label: "Wishes still available" },
+                    { value: "comments", label: "New comments" },
+                    { value: "buying", label: "Not done buying" },
+                  ]}
+                />
+              </ViewMenus>
+            )}
+            {!people.length ? (
+              <Nothing>Nobody has shared their list with you yet. When someone does, you'll see them here.</Nothing>
+            ) : !shown.length ? (
+              <Nothing>Nobody matches. Choose "Everyone" to see them all.</Nothing>
+            ) : (
+              peopleByGroup(shown).map(([name, lists], i, all) => {
+                if (all.length === 1) return <PeopleGrid key="" lists={lists} upcoming={home.upcoming} />;
+                const isClosed = closed.isClosed(name ?? "");
+                return (
+                  <section key={name ?? ""} className="peoplegroup">
+                    <h2>
+                      <button className="grouptoggle" aria-expanded={!isClosed} onClick={() => closed.toggle(name ?? "")}>
+                        {name ?? "Everyone else"}
+                        <Icon name="chevron-down" size={20} className={isClosed ? "" : "flip"} />
+                      </button>
+                    </h2>
+                    {!isClosed && <PeopleGrid lists={lists} upcoming={home.upcoming} />}
+                    {/* Collapsed, a group still says when something in it needs a look. */}
+                    {isClosed && lists.some((l) => l.newComments > 0) && <b>New comments</b>}
+                  </section>
+                );
+              })
+            )}
+            <div className="home-links">
+              <a className="listcard" href="#/groups">
+                <span className="meta rowtitle">Groups and sharing</span>
+                <Icon name="chevron-right" className="chev" />
+              </a>
+              {canInstall() && (
+                <button className="listcard" onClick={account.install}>
+                  <span className="meta rowtitle">Add Wishy to your home screen</span>
+                  <Icon name="chevron-right" className="chev" />
+                </button>
+              )}
+            </div>
+          </>
+        )}
+      </div>
+      {santa && (
+        <SecretSantaSheet
+          onGroups={() => go("groups")}
+          onClose={() => {
+            setSanta(false);
+            load();
+          }}
+        />
       )}
     </div>
   );
+}
 
-  // Everyone has one list. Lists left over from before that, or made elsewhere, are the only reason for a
-  // section of your own lists here; otherwise "My list" is in the tab bar.
-  const current = home?.mine[0];
-  const startList = async () => {
+/** The next thing for someone new to do: put something on their list, then share it. Or the tour, once both are done and they haven't seen it. */
+function Start({ home }: { home: HomeView }) {
+  const me = useMe();
+  const account = useContext(AccountContext);
+  const mine = home.mine[0];
+  const empty = mine?.itemCount === 0;
+  if (!mine || (!empty && mine.viewerCount > 0)) return me.tourSeen ? null : <TourCard />;
+  return (
+    <div className="callout">
+      <h2>{empty ? "Start your list" : "Share your list"}</h2>
+      <p className="hint">{empty ? "Add the things you'd like. Then share it, so your family knows what to get you." : "Nobody can see it yet. Share it so your family knows what to get you."}</p>
+      <div className="actions">
+        <button className="btn primary" onClick={() => go(`list/${mine.id}/${empty ? "add" : "share"}`)}>
+          {empty ? "Add a wish" : "Share my list"}
+        </button>
+        {/* Someone who hasn't seen the tour is offered it here too, rather than in a second box above this one. */}
+        {!me.tourSeen && (
+          <button className="btn ghost" onClick={account.tour}>
+            Take the tour
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** Everyone has one list, and it's in the tab bar. Someone with none, or with one left over from an earlier year, sees them here. */
+function YourLists({ home, onError }: { home: HomeView; onError: (m: string) => void }) {
+  if (home.mine.length === 1) return null;
+  const start = async () => {
     try {
       const { id } = await api<{ id: string }>("POST", "/api/lists", { title: LIST_TITLE });
       go(`list/${id}`);
     } catch (e) {
-      setError(errorText(e));
+      onError(errorText(e));
     }
   };
-  const mineBlock = home && home.mine.length !== 1 && (
-    <div className="section">
-      <div className="sechead">
-        <h2>Your lists</h2>
-      </div>
-      {home.mine.length ? (
-        <div className="group">
-          {home.mine.map((l) => (
-            <a key={l.id} className="listcard" href={`#/list/${l.id}`}>
-              <span className="iconchip" aria-hidden="true">
-                <Icon name="gift" size={22} />
-              </span>
-              <span className="meta">
-                <h3>{l.title}</h3>
-                <span className="sub">{l.itemCount ? plural(l.itemCount, "wish", "wishes") : "Nothing on it yet"}</span>
-                {l.draftCount > 0 && <span className="sub">{plural(l.draftCount, "draft", "drafts")}</span>}
-                <span className="sub">{l.viewerCount ? `Shared with ${plural(l.viewerCount, "person", "people")}` : "Not shared yet"}</span>
-              </span>
-              <Icon name="chevron-right" className="chev" size={18} />
-            </a>
-          ))}
-        </div>
-      ) : (
-        <div className="group">
-          <Nothing icon="gift">You don't have a list yet. Start one so everyone knows what you'd like.</Nothing>
-          <button className="btn primary full" onClick={startList}>
-            Start my list
-          </button>
-        </div>
-      )}
-    </div>
-  );
-
-  // Someone who hasn't seen the tour is offered it here too, rather than in a second card above this one.
-  const tourButton = !me.tourSeen && (
-    <button className="btn ghost start" onClick={account.tour}>
-      Take the tour
-    </button>
-  );
-  const nudge =
-    current &&
-    (current.itemCount === 0 ? (
-      <div className="card callout">
-        <h3>Start your list</h3>
-        <p className="hint">Add the things you'd like. Then share it, so your family knows what to get you.</p>
-        <div className="row">
-          <button className="btn primary start" onClick={() => go(`list/${current.id}/add`)}>
-            Add something
-          </button>
-          {tourButton}
-        </div>
-      </div>
-    ) : current.viewerCount === 0 ? (
-      <div className="card callout">
-        <h3>Share your list</h3>
-        <p className="hint">Nobody can see it yet. Share it so your family knows what to get you.</p>
-        <div className="row">
-          <button className="btn primary start" onClick={() => go(`list/${current.id}/share`)}>
-            Share my list
-          </button>
-          {tourButton}
-        </div>
-      </div>
-    ) : null);
-
-  // Lists you look after, a partner and groups are for some families. Until someone uses one, they
-  // are three rows in one place rather than three sections.
-  const quiet = !!home && !kept.length && !home.partner && !groups.length;
-  const shoppingEmpty = shopping.gifts === 0 && shopping.saved === 0;
-  // Once a gift is picked, the countdown says how far along shopping is, so its own card isn't shown too.
-  const merged = countdownHasShopping(home);
-  // Christmas is the one day everyone shops for at once, so in the weeks before it Home says who is left.
-  const christmas = home?.upcoming.find((o) => o.key === "christmas");
-  const christmasSoon = !!christmas && daysUntil(christmas.date) <= 42;
-  const keptBlock = home && !quiet && <KeptLists lists={kept} onAdd={() => setAddingKept(true)} />;
-
-  const groupsBlock = home && (
-    <div className="section">
-      <div className="sechead">
-        <h2>Groups</h2>
-        <button className="btn ghost small" onClick={() => setManaging(true)}>
-          {groups.length ? "Manage groups" : "New group"}
+  if (!home.mine.length)
+    return (
+      <div className="callout">
+        <h2>Start your list</h2>
+        <p className="hint">You don't have a list yet. Start one so everyone knows what you'd like.</p>
+        <button className="btn primary start" onClick={start}>
+          Start my list
         </button>
       </div>
-      <div className="group">
-        {groups.map((g) => (
-          <button key={g.id} className="listcard" onClick={() => setManaging(g.id)}>
-            <span className="iconchip small" aria-hidden="true">
-              <Icon name="users" size={16} />
-            </span>
-            <span className="meta">
-              <span className="rowtitle">{g.name}</span>
-              {g.autoShare && <span className="sub">Shares lists with its members</span>}
-            </span>
-            <Icon name="chevron-right" className="chev" size={18} />
-          </button>
-        ))}
-        {!groups.length && (
-          <p className="hint" style={{ padding: "var(--s-4)", margin: 0 }}>
-            Make a group, and everyone in it sees each other's lists.
-          </p>
-        )}
-        <button className="listcard" onClick={() => setSanta(true)}>
-          <span className="iconchip small" aria-hidden="true">
-            <Icon name="gift" size={16} />
-          </span>
-          <span className="meta">
-            <span className="rowtitle">Draw names</span>
-            <span className="sub">Like Secret Santa: everyone buys for one person</span>
-          </span>
-          <Icon name="chevron-right" className="chev" size={18} />
-        </button>
-      </div>
-      {canInstall() && (
-        <div className="group">
-          <button className="listcard" onClick={account.install}>
-            <span className="iconchip small" aria-hidden="true">
-              <Icon name="phone" size={16} />
-            </span>
-            <span className="meta">
-              <span className="rowtitle">Add to home screen</span>
-            </span>
-            <Icon name="chevron-right" className="chev" size={18} />
-          </button>
-        </div>
-      )}
-    </div>
-  );
-
+    );
   return (
-    <div className="home">
-      <TopBar />
-      {/* The tour is offered by the "New to Wishy?" card below until it's been seen, and after that from the menu on your name. */}
-      <div className="greetrow">
-        <h1 className="greeting">Hi {me.name}!</h1>
+    <section className="stack">
+      <h2>Your lists</h2>
+      <div className="rows">
+        {home.mine.map((l) => (
+          <a key={l.id} className="listcard" href={`#/list/${l.id}`}>
+            <span className="meta">
+              <span className="rowtitle">{l.title}</span>
+              <span className="sub">{l.itemCount === 1 ? "1 wish" : l.itemCount ? `${l.itemCount} wishes` : "Nothing on it yet"}</span>
+            </span>
+            <Icon name="chevron-right" className="chev" />
+          </a>
+        ))}
       </div>
-      <div className="home-grid">
-        <div className="home-count">{home && <Countdown home={home} />}</div>
-        <div className="home-main">
-          {error && (
-            <div className="section">
-              <p className="error">{error}</p>
-              <button className="btn start" onClick={load}>
-                Try again
-              </button>
-            </div>
-          )}
-          {!home && !error && (
-            <>
-              <HomeListsSkeleton />
-              <SlowNote onRetry={load} />
-            </>
-          )}
-          {home && !me.tourSeen && !nudge && <TourCard />}
-          {nudge}
-          {home && <OfferedLists offers={home.offers} onChanged={load} />}
-          {home && <GroupInvites groups={groups} onChanged={(gs) => { setGroups(gs); load(); }} />}
-          {home && <PartnerRequest partner={home.partner} onChanged={load} />}
-          <DrawCards draws={draws ?? []} onFix={() => setSanta(true)} />
-          {home && (sharedFirst ? (
-            <>
-              {/* With nothing picked yet, the lists to pick from come first. */}
-              {!wide && !shoppingEmpty && !merged && shoppingBlock}
-              <ComingUp home={home} />
-              {/* Only once shopping has started: until then the lists below say it. */}
-              {!shoppingEmpty && christmasSoon && <StillToShop lists={shared} />}
-              {sharedBlock}
-              {!wide && shoppingEmpty && shoppingBlock}
-              {mineBlock}
-              {keptBlock}
-            </>
-          ) : (
-            <>
-              {mineBlock}
-              {keptBlock}
-              {sharedBlock}
-            </>
-          ))}
-        </div>
-        {home && (
-          <div className="home-aside">
-            {wide && sharedFirst && !merged && shoppingBlock}
-            {quiet ? (
-              <MoreCard onAddKept={() => setAddingKept(true)} onGroups={() => setManaging(true)} onSanta={() => setSanta(true)} onInstall={account.install} onChanged={load} />
-            ) : (
-              <>
-                <PartnerBlock partner={home.partner} onChanged={load} />
-                {groupsBlock}
-              </>
-            )}
-          </div>
-        )}
-      </div>
-      {addingKept && <NewKeptSheet onClose={() => setAddingKept(false)} />}
-      {santa && (
-        <SecretSantaSheet
-          onGroups={(id) => {
-            setSanta(false);
-            setManaging(id ?? true);
-          }}
-          onClose={() => {
-            setSanta(false);
-            load();
-          }}
-        />
-      )}
-      {managing && (
-        <GroupsSheet
-          openId={typeof managing === "string" ? managing : null}
-          onClose={() => {
-            setManaging(false);
-            load();
-          }}
-        />
-      )}
-    </div>
-  );
-}
-
-/** Shared lists under each group they come from, groups A to Z. A list in two groups shows under both. Lists in no group come last (name null). */
-function sharedByGroup(shared: HomeView["shared"]): [string | null, HomeView["shared"]][] {
-  const byName = new Map<string, HomeView["shared"]>();
-  const none: HomeView["shared"] = [];
-  for (const l of shared) {
-    if (!l.groups.length) none.push(l);
-    for (const g of l.groups) byName.set(g, [...(byName.get(g) ?? []), l]);
-  }
-  const out: [string | null, HomeView["shared"]][] = [...byName].sort((a, b) => a[0].localeCompare(b[0]));
-  if (none.length) out.push([null, none]);
-  return out;
-}
-
-const WIDE = "(min-width: 960px)";
-/** True while the window is wide enough for Home's two columns (styles.css, "Home"). */
-function useWide() {
-  return useSyncExternalStore(
-    (on) => {
-      const m = matchMedia(WIDE);
-      m.addEventListener("change", on);
-      return () => m.removeEventListener("change", on);
-    },
-    () => matchMedia(WIDE).matches,
+    </section>
   );
 }

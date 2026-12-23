@@ -19,8 +19,8 @@ export function GroupInvites({ groups, onChanged }: { groups: Group[]; onChanged
   return (
     <>
       {groups.filter((g) => g.asked).map((g) => (
-        <div className="card callout" key={g.id}>
-          <h3>{g.owner.name} added you to the group "{g.name}"</h3>
+        <div className="callout" key={g.id}>
+          <h2>{g.owner.name} added you to the group "{g.name}"</h2>
           <p className="hint">You can already see the lists of the people in it. If you join, they can all see your lists too.</p>
           <div className="actions">
             <button className="btn primary" onClick={() => answer(g, true)}>

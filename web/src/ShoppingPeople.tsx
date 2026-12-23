@@ -1,26 +1,16 @@
 import { useEffect, useRef, useState } from "react";
-import type { Person, ShoppingGift } from "../../shared/types.ts";
-import { Avatar } from "./ui.tsx";
+import type { Person } from "../../shared/types.ts";
+import { Avatar } from "./papers.tsx";
 
 export type NavPerson = { person: Person; note: string };
 
-/** The id of a person's card on Your shopping, which the people list jumps to. */
+/** The id of a person's gifts on Shopping, which the people list jumps to. */
 export const shopCardId = (personId: string) => `shop-${personId}`;
-
-/** What's left for someone, from the gifts you're getting them: one short fact for the people list. */
-export function leftFor(gifts: ShoppingGift[]) {
-  const notBought = gifts.filter((g) => g.status === "getting").length;
-  const notWrapped = gifts.filter((g) => !(g.status === "bought" && g.stage === "wrapped")).length;
-  if (gifts.length === 0) return "No gifts yet";
-  if (notBought > 0) return `${notBought} still to get`;
-  if (notWrapped > 0) return `${notWrapped} not wrapped yet`;
-  return "All wrapped";
-}
 
 const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /**
- * Your shopping's list of people: tap one to jump to their card, and the one you're looking at is
+ * Shopping's list of people: tap one to jump to their card, and the one you're looking at is
  * marked. In the rail on a wide window (one per line, with what's left), and a row of names that
  * stays at the top while you scroll on a phone. Each is hidden by CSS where the other shows.
  */
@@ -42,10 +32,10 @@ export function ShoppingPeople({ people, layout }: { people: NavPerson[]; layout
   const jump = (id: string) => document.getElementById(shopCardId(id))?.scrollIntoView({ behavior: still() ? "auto" : "smooth", block: "start" });
 
   return (
-    <nav ref={box} className={`no-print ${layout === "rail" ? "group shoppeople" : "shopstrip"}`} aria-label="People">
+    <nav ref={box} className={`no-print ${layout === "rail" ? "shoppeople" : "shopstrip"}`} aria-label="People">
       {people.map(({ person, note }) => (
-        <button key={person.id} data-id={person.id} className={layout === "rail" ? "listcard personjump" : "chip personchip"} aria-current={current === person.id ? "true" : undefined} onClick={() => jump(person.id)}>
-          <Avatar person={person} size={layout === "rail" ? 28 : 22} />
+        <button key={person.id} data-id={person.id} className={layout === "rail" ? "listcard" : "chip personchip"} aria-current={current === person.id ? "true" : undefined} onClick={() => jump(person.id)}>
+          <Avatar person={person} size={layout === "rail" ? 40 : 28} />
           {layout === "rail" ? (
             <span className="meta">
               <span className="rowtitle">{person.name}</span>

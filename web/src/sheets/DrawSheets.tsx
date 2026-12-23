@@ -3,22 +3,22 @@ import type { Draw, Group, Person } from "../../../shared/types.ts";
 import { api, errorText } from "../api.ts";
 import { go } from "../route.ts";
 import { dayFromNow } from "../occasionDates.ts";
-import { Avatar, Icon, PeoplePicker, Sheet, longDate, useMe, useToast } from "../ui.tsx";
+import { Avatar } from "../papers.tsx";
+import { PeoplePicker, Sheet, longDate, useMe, useToast } from "../ui.tsx";
 
 // Drawing names (Secret Santa at Christmas) in a group, so each person gets one other person to buy a gift for. Whoever made
-// the group runs it, from the Secret Santa sheet or from Groups. Everyone sees their own name on the home
-// screen, and nobody else's.
+// the group runs it, from Groups and sharing. Everyone sees their own name on Home, and nobody else's.
 
 /** "Secret Santa" at Christmas, and a name draw for anything else. */
 const drawTitle = (d: Draw) => (!d.occasion || d.occasion.name === "Christmas" ? "Secret Santa" : `${d.occasion.name} name draw`);
 
-/** On Home: a drawing you run that needs mending, and whose name you drew in each group that has drawn names. */
+/** On Home, and on Groups and sharing: a drawing you run that needs mending, and whose name you drew in each group that has drawn names. */
 export function DrawCards({ draws, onFix }: { draws: Draw[]; onFix: () => void }) {
   return (
     <>
       {draws.map((d) =>
         d.missing ? (
-          <div key={`fix-${d.group.id}`} className="card callout">
+          <div key={`fix-${d.group.id}`} className="callout">
             <h3>Your {drawTitle(d)} needs fixing</h3>
             <p className="hint">{missingText(d)}</p>
             <button className="btn primary start" onClick={onFix}>
@@ -29,9 +29,9 @@ export function DrawCards({ draws, onFix }: { draws: Draw[]; onFix: () => void }
       )}
       {draws.map((d) =>
         d.drew ? (
-          <div key={d.group.id} className="card callout">
+          <div key={d.group.id} className="callout">
             <div className="row">
-              <Avatar person={d.drew} size={38} />
+              <Avatar person={d.drew} size={52} />
               <div className="spacer">
                 <p className="hint">
                   {drawTitle(d)} for {d.group.name}: you drew
@@ -49,7 +49,7 @@ export function DrawCards({ draws, onFix }: { draws: Draw[]; onFix: () => void }
             )}
           </div>
         ) : d.noName && !d.mine ? (
-          <div key={d.group.id} className="card callout">
+          <div key={d.group.id} className="callout">
             <h3>
               {drawTitle(d)} for {d.group.name}
             </h3>
@@ -69,7 +69,7 @@ const missingText = (d: Draw) =>
     ? `People in ${d.group.name} changed after names were drawn. One person has nobody to buy for, and one person has nobody buying for them.`
     : `People in ${d.group.name} changed after names were drawn. ${d.missing} people have nobody to buy for, and ${d.missing} people have nobody buying for them.`;
 
-/** Opened from Home: the drawing for each group you made, or how to start when you haven't made one. */
+/** Opened from Groups and sharing: the drawing for each group you made, or how to start when you haven't made one. */
 export function SecretSantaSheet({ onGroups, onClose }: { onGroups: (groupId?: string) => void; onClose: () => void }) {
   const [groups, setGroups] = useState<Group[] | null>(null);
   const [error, setError] = useState("");
@@ -306,7 +306,7 @@ export function DrawForm({ group, onAddPeople }: { group: Group; onAddPeople?: (
       )}
       {!draw.drawn ? (
         <button className="btn primary start" disabled={busy} onClick={() => run("PUT")}>
-          <Icon name="gift" size={18} /> Draw names
+          Draw names
         </button>
       ) : confirm === "again" ? (
         <div className="inline-confirm">

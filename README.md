@@ -2,10 +2,15 @@
 
 Wishlists for birthdays, Christmas and other occasions, for family and friends, at [frankiesimms.com/wishy](https://frankiesimms.com/wishy/).
 
-- Keep one wishlist all year, with links, prices, notes and how much you want each thing. Paste a link and tap
-  "Fill in" to take the name and price from the store's page (the Wishy server reads the page, so
+- Keep one wishlist all year, with links, prices, notes and how much you want each thing. Paste a link and the
+  name, price and picture fill in from the store's page, without replacing anything you've typed (the Wishy server reads the page, so
   the store sees the server, not you; some stores, Amazon especially, refuse and you type it).
-- Add your own picture to an item ("Add a picture" in the item's sheet), from your photos or the camera. The
+- Everyone has a wrapping paper. It's on their list, on their tile on Home and on the gifts people get them, so you can
+  tell at a glance who something is for. A gift's picture shows how far along it is: dashed once you've picked it, in
+  their paper once it's bought, with a ribbon once it's wrapped. New people are given one in turn; choose another
+  under "Your wrapping paper" on your list or from the account menu, and whoever looks after a list can choose its
+  person's. (`shared/papers.ts`, `server/src/papers.ts`, `web/src/papers.tsx`, `server/test/papers.test.ts`.)
+- Add your own picture to an item ("Add picture" in the item's sheet), from your photos or the camera. The
   app shrinks it to a small JPEG, which also drops the location stored in the photo, and the server keeps it
   in the database. Only people who can see the item can load it (a draft or an item kept from someone
   stays hidden from them), and one that no item uses is deleted after a day.
@@ -36,8 +41,8 @@ Wishlists for birthdays, Christmas and other occasions, for family and friends, 
 - Add things one at a time, or tap "Add several" and paste a pile, one per line (`Wool socks $30`;
   a pasted link becomes the item's link). Prices are dollars only: the box takes digits and a
   decimal point, nothing else.
-- Make a list for someone who won't use Wishy themselves, like a young child or a grandparent ("Lists you
-  look after" on the home screen, "Add someone"). You add to it and share it, and, unlike an owner, you see
+- Make a list for someone who won't use Wishy themselves, like a young child or a grandparent (Groups and
+  sharing, "Make a list for someone else"). You add to it and share it, and, unlike an owner, you see
   what's been bought for them, like everyone you share it with. They never get a sign-in email. Others can look
   after it too (Edit list, "Who looks after"), and "Take them off
   Wishy" deletes it.
@@ -48,40 +53,40 @@ Wishlists for birthdays, Christmas and other occasions, for family and friends, 
   for them stay private to whoever saved them. (`acceptKept` in `server/src/actions.ts`, `server/test/takeover.test.ts`.) If the only person looking after it deletes their account, it goes too.
 - Give one gift to several people, like Mom and Dad, or the whole family. In "A gift not on the list", "Is it for
   anyone else too?" picks the others (from the lists you can see; "Pick everyone" picks them
-  all). It shows on each of their lists, under each of them in Your shopping (counted once in the total, and split
+  all). It shows on each of their lists, under each of them in Shopping (counted once in the total, and split
   evenly in each person's), and each of them sees it after the occasion. Any one of them can check it off as
   thanked. (`claim_also`, `addOffList` in `server/src/actions.ts`, `server/test/together.test.ts`.)
 - Keep a gift not on the list to yourself. "Who can see it?" in "A gift not on the list", or in its Details, picks
   "Everyone but" the people it's for, or "Only me": then nobody else giving to them sees it, not even whoever looks
   after the list, and nobody can join it. The people it's for still see it after the occasion. Anyone splitting it
   sees it too. (`privateHiddenFrom` in `server/src/views.ts`, `server/test/visibility.test.ts`.)
-- Put an item on two lists with a partner. One of you asks someone you share lists with (Home, "Partner") and the other
+- Put an item on two lists with a partner. One of you asks someone you share lists with (Groups and sharing, "Partner") and the other
   says yes. Then "Also put this on their list" in Edit item shows it on both lists, in a place of its own on each. It's
   one item: whoever takes it, it's taken on both, and either of you can change it. Who sees it and drafts
   belong to the list it began on, so a shared item can't be a draft or kept for only some people. Taking it off your list leaves it on theirs, with its
   gifts; removing the partner puts each item back on the list it began on. Whoever watches the second list is emailed when an item goes onto it. (`shareWithPartner`, `handOver` in
   `server/src/actions.ts`, `server/test/together.test.ts`.)
 - Say your sizes (shirt, pants, shoes and so on), what you like and what not to get ("Your sizes and likes" on your list). Everyone who can
-  see one of your lists sees it at the top of the list and on their "Your shopping". Whoever looks after
+  see one of your lists sees it at the top of the list and on their Shopping page. Whoever looks after
   someone's list can fill it in for them.
 - Everyone else marks what they're getting or have bought, splits a gift with others, records
   gifts that weren't on the list, and suggests ideas. Someone else's list comes in three tabs (`ListTabs`):
   Wishes (what's on it, with what others are getting and ideas folded underneath), Your gifts (everything
-  you're getting them, wishes and gifts not on the list, with your budget for them) and Comments. Each wish on the Wishes tab is a short row (its picture, name and price, the first line of its note, who's getting
+  you're getting them, wishes and gifts not on the list, with your budget for them) and Comments. Each wish on the Wishes tab is a short row (its picture, name, the start of its note, who's getting
   it and one button); tapping the row opens the whole wish, with its links, Check price now and every other button
-  (`web/src/WishRow.tsx`, `web/src/sheets/WishSheet.tsx`). Whoever looks after a list still sees each wish in full. Each gift
-  has one button for its next step ("Mark as ordered", "Mark as wrapped"), and tapping the gift opens its details for
-  the rest (how you're getting it, what you paid, tracking); on its wish, that's "Details". Your shopping is the Your gifts card for
-  everyone (`GiftsFor`, `GiftRow`), so a gift is moved along from whichever page you're on. Home shows on
-  each list how many you're getting.
-- Keep gift ideas for yourself: on Your shopping, "Add an idea" under anyone you know saves a name,
+  (`web/src/WishRow.tsx`, `web/src/sheets/WishSheet.tsx`). Whoever looks after a list has "Edit this wish" there. Each gift
+  has one button for its next step ("I bought it", "It arrived", "It's wrapped"), and tapping the gift opens its details for
+  the rest (how you're getting it, what you paid, tracking). Shopping is the Your gifts tab for
+  everyone (`GiftsFor`, `GiftRow`), so a gift is moved along from whichever page you're on. Home says under
+  each person what's left to do for them, and puts the people with something left first.
+- Keep gift ideas for yourself: on Shopping, "Add an idea" under anyone you know saves a name,
   link, price and note that only you can see (the person it's about never does, and neither does
   anyone else). "I'll get this" turns it into a gift you're getting on their newest list you can see,
   like a gift that wasn't on the list. On someone's list, "Add an idea" asks who can see it: only you, or
   everyone giving to them. Both kinds are together under "Ideas" on their list.
 - Gifters can leave comments on a list to plan together ("Should we all split the bike?"). The
   home screen shows how many are new.
-- Draw names, like Secret Santa: in a group you made ("Draw names" on Home, or in Groups), for Christmas or another
+- Draw names, like Secret Santa: in a group you made ("Draw names" in Groups and sharing), for Christmas or another
   occasion with its date. Everyone gets one other person to buy for, with an optional amount to spend, pairs who
   shouldn't draw each other (a couple), and anyone in the group left out of it. Each person is emailed whose name they
   drew and sees it on their home screen. Nobody sees anyone else's, not even whoever ran it. Nobody draws the same
@@ -89,10 +94,10 @@ Wishlists for birthdays, Christmas and other occasions, for family and friends, 
   or is left out after the draw, Home tells whoever runs it (and an email does, when someone leaves by themselves), and
   "Fix the names" gives as few people as possible a new name and emails only them.
   (`server/src/draws.ts`, `server/test/draws.test.ts`.)
-- Home counts down to whatever comes next, yours or for someone whose list you see, and "Coming up" lists their
-  birthdays and occasions with whether you've picked a gift (`web/src/ComingUp.tsx`). In the six weeks before
-  Christmas, once you've picked a first gift, "Still to shop for" lists the people who have wishes still available and
-  nobody you've picked a gift for (`web/src/StillToShop.tsx`). Saying you're done buying for someone takes them off it.
+- Home counts down to whatever comes next, yours or for someone whose list you see, with a little gift for each one
+  you're getting: dashed, in its person's paper, or wrapped (`web/src/Hero.tsx`). A birthday or another occasion coming
+  up is under the person's tile. Groups, drawing names, lists you look after and your partner are on a page of their
+  own, "Groups and sharing", from the bottom of Home (`web/src/screens/Groups.tsx`).
 - Check a wish's price before buying: on someone else's list, a wish with a link has "Check price now". The server reads
   the store's page again and says today's price next to the one on the list, and whether the store says it's in or out
   of stock. It changes nothing on the list, and it needs no new setup (`POST /api/items/:id/check`,
@@ -103,80 +108,78 @@ Wishlists for birthdays, Christmas and other occasions, for family and friends, 
   and 9 PM, and not for anyone who turned reminder emails off. At most 25 pages a sweep, so a busy day is spread over the
   hourly sweeps. Stores that refuse (Amazon) are tried again the next day. (`server/src/prices.ts`, `server/test/prices.test.ts`.)
 - Open Wishy with no signal, like in a store: a service worker (`web/public/sw.js`) keeps the app's own files, and the
-  app keeps the last answer to each thing it read (`web/src/offline.ts`), so Home, Your shopping and the lists you opened
+  app keeps the last answer to each thing it read (`web/src/offline.ts`), so Home, Shopping and the lists you opened
   still show, under a "No connection" note. Nothing can be changed offline: those taps say they couldn't reach Wishy.
   The saved answers are on that device, and signing out, signing in as someone else or deleting an account empties them,
   so the next person on a shared phone doesn't find someone's gifts. Answers older than a month aren't shown.
-- Get notifications on a phone or browser ("Notify this device" in the menu on your name; on an iPhone, Wishy has to be
+- Get notifications on a phone or browser ("Notify this device" in the account menu, the circle with your paper at the top of Home; on an iPhone, Wishy has to be
   added to the home screen first). It tells you what the emails do: new things on a list you get "Email me about new
-  things" for, and a new comment on a list you have a gift on or watch. Never the list's owner, and never anything about
+  wishes" for, and a new comment on a list you have a gift on or watch. Never the list's owner, and never anything about
   who is getting what. The message is encrypted to your device, so the push services (Apple, Google, Mozilla) can't read
   it. Off unless the server has VAPID keys (below), and the menu row doesn't appear then. (`server/src/push.ts`,
   `web/src/push.ts`, `server/test/push.test.ts`.)
-- Collapse parts of a long page: on Home each group of shared lists, on Your shopping each person, and on a list
-  grouped by category each category. Tap the heading (or the arrow on a person's card) to hide or show it. What you
+- Collapse parts of a long page: on Home each group of shared lists, on Shopping each person, and on a list
+  grouped by category each category. Tap the heading (or the arrow on a person's paper) to hide or show it. What you
   collapsed is remembered on that device (`web/src/collapse.ts`), and a collapsed group on Home still says when it has
   new comments.
-- Say you're done buying for someone ("I'm done buying for Frankie" on their list). Their tile on your
-  home screen goes quiet and moves to the end of its group, saying only what you're getting them and what
-  it came to (`web/src/ListTiles.tsx`), and "Not done buying" narrows the home screen to the rest. On
+- Say you're done buying for someone ("I'm done buying for Frankie" on their list, under Your gifts). Their tile on
+  Home fades and moves to the end of its group (`web/src/People.tsx`). On
   their list the wishes still available fold under your own gifts, with "I'm still buying" to undo it,
-  and on Your shopping their card folds to one line at the bottom. If some of your gifts for them aren't
+  and on Shopping their gifts fold away at the bottom. If some of your gifts for them aren't
   marked as bought yet, it asks first and offers to mark them in the same step
   (`web/src/sheets/DoneBuyingSheet.tsx`). Only you see it: not the list's owner, not the other gifters.
-- Get an email when someone adds to a list you're buying for ("Email me about new things"). It covers
+- Get an email when someone adds to a list you're buying for ("Email me about new wishes"). It covers
   what went on the list after you turned it on, including a draft the owner then puts on the list, and
   leaves out anything kept from you. The server waits until the list has been quiet for 10 minutes and
   sends one email per list, so adding a pile of things is one email, not many (a check runs every 5
   minutes, `index.ts`). No emails while you're done buying; turning "done" off starts them again from
   that moment. The owner never learns who is watching.
 - Give each item a category (Book, Clothing, Toy or game and so on, or your own, like "Records") when you add
-  or edit it. It's optional. Lists, Your shopping and the home screen can then be sorted and narrowed
-  down: a list by most wanted, price, name or category (gifters can also show just what's still available or
-  what they're getting), Your shopping by how far along each gift is, category or person, and the lists shared
+  or edit it. It's optional. Lists, Shopping and Home can then be sorted and narrowed
+  down once there's enough on them: a list by most wanted, price, name or category (gifters can also show just what's still available or
+  what they're getting), Shopping by how far along each gift is, category or person, and the lists shared
   with you by name, what's still available or new comments. A list can also be grouped by category, with a
-  heading over each group; a long one (10 or more wishes, in 3 or more categories) starts that way
+  heading over each group; a long one (12 or more wishes, in 3 or more categories with 3 or more in each on average) starts that way
   (`groupsByDefault` in `web/src/viewing.ts`). This only changes what that person sees.
-- You can arrange your list so what you want most is at the top: drag the handle, or use the arrows.
+- You can arrange your list so what you want most is at the top (More, "Arrange"): drag a wish, or use Up and Down.
 - **You never see any of that on your own list** until after the occasion each gift is for. Everyone you shared
   with does.
-- Then it's under "Gifts you got" on your list: a box to open for each new one, then every gift by who gave it, with a
+- Then it's under "Gifts you got" on your list: a box to open for each new one, in its giver's paper, then every gift by who gave it, with a
   box to check once you've said thank you. Only you see it.
-- Gifts you've given move to "Gifts you gave before" on Your shopping once their day has passed, by person, so you
+- Gifts you've given move to "Gifts you gave before" on Shopping once their day has passed, by person, so you
   don't give the same thing twice.
-- Your shopping: everything you're getting for everyone, what it all comes to, your share of each price, whether each
+- Shopping: everything you're getting for everyone, what it all comes to, your share of each price, whether each
   gift is ordered, arrived or wrapped, and a budget per person that only you see.
 - Get around with the tab bar: Home, My list (your own list; Home when you have several) and
   Shopping. It's at the bottom of a phone's screen and in the top bar on a wider one (`web/src/TabBar.tsx`).
 - Add a store's link from another app. On Android, Wishy is in the Share menu once it's on the home screen. An iPhone
-  doesn't offer that to web apps, so your list has "Add a copied link": copy the link (Share, then Copy), open Wishy,
-  tap it, and Add something opens with the link and fills in the name and price (`web/src/CopiedLinkButton.tsx`).
+  doesn't offer that to web apps, so your list has "Add a link": copy the link (Share, then Copy), open Wishy,
+  tap it, and "Add a wish" opens with the link and fills in the name and price (`web/src/CopiedLinkButton.tsx`).
 - Settle up a gift you split. Once it's bought, each of you says what you put in (the gift's Details, "What you put
-  in"), and the gift's total is what you all said. Everyone's share is an equal part of that, so "Settling up" on Your
-  shopping says who owes whom ("Sam owes you $15"), and either of you taps "Mark as paid back". Only the people
+  in"), and the gift's total is what you all said. Everyone's share is an equal part of that, so Shopping says who owes whom ("Sam owes you $15"), and either of you taps "Paid back". Only the people
   splitting a gift see any of it. (`server/src/settle.ts`, `server/test/settle.test.ts`.)
 - Everyone has a list without making one: a blank "Wishlist" appears the first time they open the app. Nobody is
   emailed about it.
 - Delete a list from Edit list. Anyone who had marked gifts on it gets an email listing them.
-- Delete your account from the menu on your name. Your lists go (with the same email to anyone who'd
+- Delete your account from the account menu. Your lists go (with the same email to anyone who'd
   marked gifts on them), you come off everyone else's lists and groups, gifts only you were getting
   become available again, and ones you were splitting stay with the others.
 - A short tour, "How Wishy works", is offered on the home screen ("New to Wishy?", with "Take the tour" and
-  "Not now") until someone has seen it or turned it down. It doesn't open over the app by itself. Seven steps, written for people who don't use many apps: make your
-  list, share it, gifts stay a surprise, pick a gift, Your shopping. Each step after the first has a
-  practice to try: its buttons work like the real ones ("Add something", the people to share with,
-  "I'll get this", Ordered and Arrived), but nothing in it is saved or sent. It opens again from the
-  menu on your name.
-- "Add to home screen" (menu on your name, and the home screen) is a second tour of the same kind, for
+  "Not now") until someone has seen it or turned it down. It doesn't open over the app by itself. Eight steps, written for people who don't use many apps: make your
+  list, share it, gifts stay a surprise, everyone's wrapping paper, pick a gift, Shopping. Each step after the first has a
+  practice to try: its buttons work like the real ones ("Add a wish", the people to share with,
+  "I'll get this", "I bought it"), but nothing in it is saved or sent. It opens again from the
+  account menu.
+- "Add to home screen" (the account menu, and Home) is a second tour of the same kind, for
   putting Wishy on a phone's home screen. It has iPhone and Android steps (picked from the phone,
   and changeable on the first step), each a picture of that screen to practice on: Share, "Add to Home
   Screen", "Add", then the new icon. It only shows on a phone or tablet that doesn't already have
   Wishy on its home screen, and nothing in it installs anything.
-- "Hide gift details" (menu on your name) blurs what a gift is and who is getting it, in case someone
-  is looking at your screen: on Your shopping and on other people's lists, including claims, gifts
+- "Hide gift details" (the account menu) blurs what a gift is and who is getting it, in case someone
+  is looking at your screen: on Shopping and on other people's lists, including claims, gifts
   not on the list, ideas and comments. It is a choice for that device (kept in the browser, not on the
   server), stays on until you turn it off, and a bar at the top says so with a button to show them again.
-- Use Wishy from an AI assistant like Claude or Gemini CLI (menu on your name, "Advanced"). It gives the
+- Use Wishy from an AI assistant like Claude or Gemini CLI (the account menu, "Advanced"). It gives the
   address to add as a connector (`https://wishy-api.frankiesimms.com/mcp`). The assistant then sends you to
   a Wishy page that asks "Let Claude use your Wishy?" (with the assistant's own name), after signing you in
   if you aren't. Once you allow it, the assistant can read your
@@ -192,8 +195,8 @@ Reminder emails follow each person's dates: to someone whose shared list is stil
 next occasion (at most twice), to gifters once a week with what's new on lists of people with something coming up, and
 11 days before a gift's day to anyone who hasn't marked it as bought. The price-drop emails above follow the same
 switch. None ever says anything about someone's own gifts, and the weekly one leaves out lists you get "Email me about
-new things" emails for or are done buying for. Each has a link that turns them off without signing in, and the menu on
-your name turns them off or back on. The server checks every hour (`server/src/reminders.ts`). `fly.toml` keeps one
+new wishes" emails for or are done buying for. Each has a link that turns them off without signing in, and the account
+menu turns them off or back on. The server checks every hour (`server/src/reminders.ts`). `fly.toml` keeps one
 machine running for that, since a suspended one runs no timers; the Wake workflow is only a backup.
 
 Signing in is by email: a link, or a 6-digit code from the same email for when it's opened on

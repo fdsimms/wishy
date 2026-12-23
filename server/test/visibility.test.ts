@@ -199,7 +199,7 @@ describe("what everyone else sees", () => {
         expect((await who.call("GET", "/api/shopping")).json.owed).toEqual([]);
       }
     }
-    expect((await t.dad.call("GET", "/api/shopping")).json.owed).toEqual([{ person: { id: t.mum.id, name: "Mum" }, cents: -1667 }]);
+    expect((await t.dad.call("GET", "/api/shopping")).json.owed).toEqual([{ person: { id: t.mum.id, name: "Mum", paper: "sprigs" }, cents: -1667 }]);
   });
 
   it("tells only the people giving a wish that its price dropped, never its owner", async () => {

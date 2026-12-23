@@ -1,18 +1,17 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { wrappingOf, type PaperId } from "../../../shared/papers.ts";
+import type { Me } from "../../../shared/types.ts";
 import { api, errorText } from "../api.ts";
+import { NameTag, PaperFill } from "../papers.tsx";
 import { go, parse } from "../route.ts";
-import { Logo, SlowNote, filledIn, useSnow, useTitle } from "../ui.tsx";
+import { SlowNote, filledIn, useTitle } from "../ui.tsx";
 
-/** The green, snowy welcome at the top of the sign-in and name screens. */
-function Hero({ title, line }: { title: string; line: string }) {
-  const snow = useRef<HTMLCanvasElement>(null);
-  useSnow(snow);
+/** A sheet of paper with a name on its tag, at the top of the sign-in and name screens. */
+function PaperHead({ paper, name }: { paper: PaperId; name: ReactNode }) {
   return (
-    <div className="hero">
-      <canvas ref={snow} aria-hidden="true" />
-      <Logo size={36} />
-      <h1>{title}</h1>
-      <p>{line}</p>
+    <div className="welcomehead">
+      <PaperFill paper={paper} />
+      <NameTag size="lg">{name}</NameTag>
     </div>
   );
 }
@@ -120,16 +119,21 @@ export function SignIn({ token, listId, next, onSignedIn }: { token?: string; li
   if (step === "linking")
     return (
       <div className="welcome" role="status">
-        <Hero title="Wishy" line={listId ? "Opening your invite…" : "Signing you in…"} />
+        <PaperHead paper="stars" name="Wishy" />
+        <h1>{listId ? "Opening your invite…" : "Signing you in…"}</h1>
         <SlowNote />
       </div>
     );
 
   return (
     <div className="welcome">
-      <Hero title="Wishy" line="Wishlists for family and friends, with gifts kept a surprise." />
+      <PaperHead paper="stars" name="Wishy" />
+      <div className="stack">
+        <h1>{step === "code" ? "Check your email" : "Sign in"}</h1>
+        <p className="lede">{step === "code" ? `If ${email} has an account, we just sent it a sign-in link. Open it on this device, or type the 6-digit code from the email below.` : "Wishlists for family and friends, with gifts kept a surprise."}</p>
+      </div>
       {step === "password" ? (
-        <form onSubmit={signInWithPassword}>
+        <form key="password" onSubmit={signInWithPassword}>
           <div className="field">
             <label htmlFor="signin-email">Email</label>
             <input id="signin-email" type="email" autoComplete="username" autoFocus required value={email} onChange={(e) => setEmail(e.target.value)} />
@@ -142,26 +146,23 @@ export function SignIn({ token, listId, next, onSignedIn }: { token?: string; li
           <button className="btn primary full" disabled={busy}>
             {busy ? "Signing in…" : "Sign in"}
           </button>
+          <button type="button" className="btn full" onClick={() => setStep("email")}>
+            Email me a sign-in link instead
+          </button>
           <button type="button" className="btn ghost" disabled={busy} onClick={forgot}>
             Forgot password?
-          </button>
-          <button type="button" className="btn" onClick={() => setStep("email")}>
-            Email me a sign-in link instead
           </button>
           <p className="hint">Wishy is invite-only. If no one has shared a list with this address yet, we won't send an email.</p>
         </form>
       ) : step === "email" ? (
-        <form onSubmit={send}>
-          <p>
-            Enter your email and we'll send you a <span className="nowrap">sign-in link</span>.
-          </p>
+        <form key="email" onSubmit={send}>
           <div className="field">
-            <label htmlFor="signin-email">Email</label>
+            <label htmlFor="signin-email">Your email</label>
             <input id="signin-email" type="email" autoComplete="email" autoFocus required value={email} onChange={(e) => setEmail(e.target.value)} />
           </div>
           {error && <p className="error">{error}</p>}
           <button className="btn primary full" disabled={busy}>
-            {busy ? "Sending…" : "Send sign-in link"}
+            {busy ? "Sending…" : "Email me a sign-in link"}
           </button>
           <button type="button" className="btn ghost" onClick={() => setStep("password")}>
             Sign in with a password
@@ -169,10 +170,7 @@ export function SignIn({ token, listId, next, onSignedIn }: { token?: string; li
           <p className="hint">Wishy is invite-only. If no one has shared a list with this address yet, we won't send an email.</p>
         </form>
       ) : (
-        <form onSubmit={verify}>
-          <p>
-            If {email} has an account, we just sent it a sign-in link. Open it on this device, or type the 6-digit code from the email below.
-          </p>
+        <form key="code" onSubmit={verify}>
           <div className="field">
             <label htmlFor="signin-code">Code</label>
             <input id="signin-code" autoFocus inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))} />
@@ -190,7 +188,8 @@ export function SignIn({ token, listId, next, onSignedIn }: { token?: string; li
   );
 }
 
-export function NamePrompt({ suggested, onDone }: { suggested?: string; onDone: () => void }) {
+/** The first sign-in: what to call them, on the tag of the paper they've been given. */
+export function NamePrompt({ me, suggested, onDone }: { me: Me; suggested?: string; onDone: () => void }) {
   useTitle("Welcome");
   const [name, setName] = useState(suggested ?? "");
   const [error, setError] = useState("");
@@ -206,15 +205,17 @@ export function NamePrompt({ suggested, onDone }: { suggested?: string; onDone: 
   };
   return (
     <form className="welcome" onSubmit={save}>
-      <Hero title="Welcome to Wishy" line="Let's get you set up. It only takes a moment." />
+      <PaperHead paper={wrappingOf(me).paper} name={name.trim() || "Your name"} />
+      <div className="stack">
+        <h1>Welcome to Wishy</h1>
+        <p className="lede">This is your wrapping paper. It's on your list and on the gifts people get you, and you can choose another later.</p>
+      </div>
       <div className="field">
         <label htmlFor="your-name">What should people call you?</label>
         <input id="your-name" autoComplete="given-name" placeholder="e.g. Mom, or Frankie" value={name} onChange={(e) => setName(e.target.value)} />
       </div>
       {error && <p className="error">{error}</p>}
-      <button className="btn primary full">
-        Continue
-      </button>
+      <button className="btn primary full">Continue</button>
     </form>
   );
 }

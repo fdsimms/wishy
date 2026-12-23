@@ -18,14 +18,14 @@ export function StopReminders({ token }: { token: string }) {
     );
   }, [token]);
   return (
-    <div className="center stack">
+    <div className="center">
       <Logo size={36} />
       {state === "working" ? (
         <p className="hint">One moment…</p>
       ) : state === "done" ? (
         <>
           <h1>You won't get reminder emails anymore</h1>
-          <p className="hint">To turn them back on, sign in to Wishy, tap your name and choose "Send me reminder emails".</p>
+          <p className="hint">To turn them back on, sign in to Wishy, tap the circle with your wrapping paper at the top of Home and choose "Send me reminder emails".</p>
         </>
       ) : (
         <p className="error">{state}</p>

@@ -1,19 +1,22 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Me } from "../../shared/types.ts";
 import { api, ApiError, errorText, forgetAnswers } from "./api.ts";
 import { useRoute } from "./route.ts";
 import { OfflineBar } from "./OfflineBar.tsx";
 import { TabBar } from "./TabBar.tsx";
-import { AccountContext, MeContext, NetworkBar, ShellBar, SlowNote, ToastProvider } from "./ui.tsx";
-import { HomeSkeleton, ListSkeleton, ShoppingSkeleton } from "./skeletons.tsx";
+import { AccountContext, MeContext, NetworkBar, ShellBar, SlowNote, ToastProvider, TopBar } from "./ui.tsx";
+import { GroupsSkeleton, HomeSkeleton, ListSkeleton, ShoppingSkeleton } from "./skeletons.tsx";
 import { SignIn, NamePrompt } from "./screens/SignIn.tsx";
 import { Home } from "./screens/Home.tsx";
 import { ListScreen } from "./screens/ListScreen.tsx";
 import { forgetPush } from "./push.ts";
 import { Shopping } from "./screens/Shopping.tsx";
+import { Groups } from "./screens/Groups.tsx";
+import { PeopleRail } from "./People.tsx";
 import { StopReminders } from "./screens/StopReminders.tsx";
 import { Connect } from "./screens/Connect.tsx";
 import { NameSheet } from "./sheets/NameSheet.tsx";
+import { PaperSheet } from "./sheets/PaperSheet.tsx";
 import { PasswordSheet, rememberPasswordOffered, shouldOfferPassword } from "./sheets/PasswordSheet.tsx";
 import { DeleteAccountSheet } from "./sheets/DeleteAccountSheet.tsx";
 import { AdvancedSheet } from "./sheets/AdvancedSheet.tsx";
@@ -26,6 +29,7 @@ export function App() {
   const route = useRoute();
   const [state, setState] = useState<State>({ kind: "loading" });
   const [naming, setNaming] = useState(false);
+  const [papering, setPapering] = useState(false);
   const [password, setPassword] = useState<false | "set" | "offer">(false);
   const [deleting, setDeleting] = useState(false);
   const [touring, setTouring] = useState(false);
@@ -69,9 +73,10 @@ export function App() {
     api("POST", "/api/me/tour").catch(() => {});
   }, []);
 
-  // The account menu (your name in the top bar) works the same on every screen.
+  // The account menu (your paper in the top bar) works the same on every screen.
   const account = useMemo(
     () => ({
+      paper: () => setPapering(true),
       rename: () => setNaming(true),
       password: () => setPassword("set"),
       tour: () => setTouring(true),
@@ -115,37 +120,58 @@ export function App() {
   };
 
   let screen;
-  if (route.name === "stop-reminders") screen = <StopReminders token={route.token} />;
-  else if (route.name === "signin") screen = <SignIn token={route.token} listId={route.listId} next={route.next} onSignedIn={load} />;
+  if (route.name === "stop-reminders") screen = <Page><StopReminders token={route.token} /></Page>;
+  else if (route.name === "signin") screen = <Page><SignIn token={route.token} listId={route.listId} next={route.next} onSignedIn={load} /></Page>;
   else if (state.kind === "loading")
     // Before we know who you are: the page's shape, so nothing jumps, and a note if it takes a while.
     screen = (
       <>
-        <ShellBar back={route.name === "list"} />
-        {route.name === "list" ? <ListSkeleton /> : route.name === "shopping" ? <ShoppingSkeleton /> : <HomeSkeleton />}
-        <SlowNote onRetry={load} />
+        <ShellBar phone={route.name === "home"} />
+        <Page>
+          {route.name === "list" ? <ListSkeleton /> : route.name === "shopping" ? <ShoppingSkeleton /> : route.name === "groups" ? <GroupsSkeleton /> : <HomeSkeleton />}
+          <SlowNote onRetry={load} />
+        </Page>
       </>
     );
   else if (state.kind === "error")
     screen = (
-      <div className="center">
-        <p className="error">{state.message}</p>
-        <button className="btn" onClick={load}>
-          Try again
-        </button>
-      </div>
+      <Page>
+        <div className="center">
+          <p className="error">{state.message}</p>
+          <button className="btn" onClick={load}>
+            Try again
+          </button>
+        </div>
+      </Page>
     );
-  else if (state.kind === "out") screen = <SignIn onSignedIn={load} />;
-  else if (!state.me.named) screen = <NamePrompt suggested={state.me.suggestedName} onDone={load} />;
-  else
+  else if (state.kind === "out") screen = <Page><SignIn onSignedIn={load} /></Page>;
+  else if (!state.me.named) screen = <Page><NamePrompt me={state.me} suggested={state.me.suggestedName} onDone={load} /></Page>;
+  else {
+    // Someone else's list has the people down the side on a wide window (People.tsx), so you can go from one to the next.
+    const railed = route.name === "list" && route.id !== state.me.myList;
     screen = (
       <MeContext.Provider value={state.me}>
         <AccountContext.Provider value={account}>
-          {route.name === "connect" ? <Connect query={route.query} /> : route.name === "list" ? <ListScreen key={route.id} id={route.id} opens={route.open} tab={route.tab} /> : route.name === "shopping" ? <Shopping /> : <Home />}
+          {route.name !== "connect" && <TopBar phone={route.name === "home"} />}
+          <Page className={railed ? "page railed" : "page"}>
+            {railed && <PeopleRail listId={route.id} />}
+            {route.name === "connect" ? (
+              <Connect query={route.query} />
+            ) : route.name === "list" ? (
+              <ListScreen key={route.id} id={route.id} opens={route.open} tab={route.tab} wish={route.wish} />
+            ) : route.name === "shopping" ? (
+              <Shopping />
+            ) : route.name === "groups" ? (
+              <Groups />
+            ) : (
+              <Home />
+            )}
+          </Page>
           {route.name !== "connect" && <TabBar route={route} place="bottom" />}
           {touring && <TourSheet onClose={closeTour} />}
           {installing && <InstallSheet onClose={() => setInstalling(false)} />}
           {advanced && <AdvancedSheet onClose={() => setAdvanced(false)} />}
+          {papering && <PaperSheet person={state.me} own onSaved={load} onClose={() => setPapering(false)} />}
           {naming && <NameSheet onSaved={load} onClose={() => setNaming(false)} />}
           {password && (
             <PasswordSheet
@@ -170,6 +196,7 @@ export function App() {
         </AccountContext.Provider>
       </MeContext.Provider>
     );
+  }
 
   return (
     <ToastProvider>
@@ -179,3 +206,6 @@ export function App() {
     </ToastProvider>
   );
 }
+
+/** What a screen sits in: its width and side margins (styles.css, "The page"). */
+const Page = ({ className = "page", children }: { className?: string; children: ReactNode }) => <div className={className}>{children}</div>;

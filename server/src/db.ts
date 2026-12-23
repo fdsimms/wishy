@@ -594,6 +594,14 @@ export const MIGRATIONS: (string | ((db: DB) => void))[] = [
       else if (/^Christmas 20\d\d$/.test(l.title)) db.prepare("UPDATE lists SET title = 'Wishlist' WHERE id = ?").run(l.id);
     }
   },
+  // Everyone gets a wrapping paper (shared/papers.ts). The papers go round in the order people joined, so
+  // nobody shares one until all twelve are taken. ribbon is '' for the one the paper comes with.
+  (db) => {
+    db.exec("ALTER TABLE users ADD COLUMN paper TEXT NOT NULL DEFAULT ''; ALTER TABLE users ADD COLUMN ribbon TEXT NOT NULL DEFAULT '';");
+    const papers = ["stars", "sprigs", "stripes", "dots", "gingham", "scallops", "zigzag", "trees", "moons", "check", "lemons", "waves"];
+    const users = db.prepare("SELECT id FROM users ORDER BY created_at, rowid").all() as { id: string }[];
+    users.forEach((u, i) => db.prepare("UPDATE users SET paper = ? WHERE id = ?").run(papers[i % papers.length], u.id));
+  },
 ];
 
 export function openDb(path: string): DB {
