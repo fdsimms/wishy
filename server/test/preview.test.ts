@@ -38,11 +38,20 @@ describe("reading a store page", () => {
   it("finds the page's picture, as an https address only", () => {
     const base = new URL("https://shop.example.com/p/1");
     expect(parsePreview(`<title>X</title><meta property="og:image" content="/img/a.jpg">`, base).image).toBe("https://shop.example.com/img/a.jpg");
-    expect(parsePreview(`<title>X</title><meta property="og:image" content="http://shop.example.com/a.jpg">`, base).image).toBeNull();
+    // Many shops still write the picture's address as http, and have it on https too.
+    expect(parsePreview(`<title>X</title><meta property="og:image" content="http://shop.example.com/a.jpg">`, base).image).toBe("https://shop.example.com/a.jpg");
     expect(parsePreview(`<title>X</title><meta property="og:image" content="javascript:alert(1)">`, base).image).toBeNull();
     expect(
       parsePreview(`<script type="application/ld+json">{"@type":"Product","name":"Mug","image":["https://cdn.example.com/m.png"]}</script>`, base).image,
     ).toBe("https://cdn.example.com/m.png");
+  });
+
+  it("passes over a store's logo for the product's own picture", () => {
+    const page = (images: string) => `<meta property="og:image" content="https://cdn.example.com/Acme-logo400x400.png"><script type="application/ld+json">{"@type":"Product","name":"Mug"${images}}</script>`;
+    expect(parsePreview(page(`,"image":[{"@type":"ImageObject","url":"https://cdn.example.com/mug.jpg"}]`)).image).toBe("https://cdn.example.com/mug.jpg");
+    expect(parsePreview(page("")).image).toBeNull();
+    // Only the picture's own name counts, and only as a word.
+    expect(parsePreview(`<title>X</title><meta property="og:image" content="https://cdn.example.com/logo/catalogo-1.jpg">`).image).toBe("https://cdn.example.com/logo/catalogo-1.jpg");
   });
 });
 

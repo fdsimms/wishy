@@ -53,7 +53,7 @@ describe("wrapping paper", () => {
     t.db.exec(`VACUUM INTO '${path}'`);
     const old = new DatabaseSync(path);
     old.exec("ALTER TABLE users DROP COLUMN paper; ALTER TABLE users DROP COLUMN ribbon;");
-    old.exec(`PRAGMA user_version = ${MIGRATIONS.length - 1}`);
+    old.exec(`DROP TABLE picture_fills; PRAGMA user_version = ${MIGRATIONS.length - 2}`);
     old.close();
     const again = openDb(path);
     expect(again.prepare("SELECT name, paper, ribbon FROM users ORDER BY rowid").all()).toEqual([

@@ -10,6 +10,10 @@ Wishlists for birthdays, Christmas and other occasions, for family and friends, 
   their paper once it's bought, with a ribbon once it's wrapped. New people are given one in turn; choose another
   under "Your wrapping paper" on your list or from the account menu, and whoever looks after a list can choose its
   person's. (`shared/papers.ts`, `server/src/papers.ts`, `web/src/papers.tsx`, `server/test/papers.test.ts`.)
+- A wish with no picture gets a small drawing of what its name says it is, or a plain gift when Wishy can't tell
+  (`web/src/wishIcon.tsx`, `server/test/wishIcon.test.ts`). Wishes from before pasted links brought a picture have
+  their store pages read once by the server, 25 an hour, to add one. Stores that refuse leave the drawing.
+  (`server/src/pictureFills.ts`, `server/test/pictureFills.test.ts`.)
 - Add your own picture to an item ("Add picture" in the item's sheet), from your photos or the camera. The
   app shrinks it to a small JPEG, which also drops the location stored in the photo, and the server keeps it
   in the database. Only people who can see the item can load it (a draft or an item kept from someone
@@ -211,6 +215,8 @@ shared a list with, can get a sign-in email.
   `wishy-api.frankiesimms.com`, with the database on a Fly volume. Same domain, so the sign-in cookie
   works across the two.
 - `shared/types.ts`: the API's response shapes, used by both.
+- Some of the app's icons (`web/src/icons.ts`) are from [Lucide](https://lucide.dev). Its license notice is
+  `web/public/licenses.txt`, published with the app.
 - The rule that keeps gifts a surprise is `seesGifts` in `server/src/views.ts`, and
   `server/test/visibility.test.ts` checks the owner's responses never contain gift details.
 

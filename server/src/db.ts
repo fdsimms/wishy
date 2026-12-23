@@ -602,6 +602,16 @@ export const MIGRATIONS: (string | ((db: DB) => void))[] = [
     const users = db.prepare("SELECT id FROM users ORDER BY created_at, rowid").all() as { id: string }[];
     users.forEach((u, i) => db.prepare("UPDATE users SET paper = ? WHERE id = ?").run(papers[i % papers.length], u.id));
   },
+  // Wishes from before a pasted link brought its picture with it: the server reads each one's store page once and
+  // adds the picture (server/src/pictureFills.ts). Only the wishes here now, so a picture someone takes off stays off.
+  `
+  CREATE TABLE picture_fills (
+    item_id TEXT PRIMARY KEY REFERENCES items(id) ON DELETE CASCADE
+  );
+  INSERT INTO picture_fills (item_id)
+    SELECT i.id FROM items i JOIN lists l ON l.id = i.list_id
+    WHERE i.image = '' AND i.links != '[]' AND i.removed_at IS NULL AND l.archived = 0;
+  `,
 ];
 
 export function openDb(path: string): DB {

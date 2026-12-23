@@ -1,4 +1,6 @@
 // The app's line icons, on a 24 by 24 grid: each is the paths it's drawn with. `Icon` (ui.tsx) draws one.
+// Some are from Lucide (lucide.dev, ISC and MIT licenses). Its notice has to go with every copy, so it's in
+// web/public/licenses.txt, which is published with the app.
 export const ICON_PATHS = {
   eye: ["M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7z", "M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0z"],
   "eye-off": ["M9.88 9.88a3 3 0 1 0 4.24 4.24", "M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68", "M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61", "m2 2 20 20"],
