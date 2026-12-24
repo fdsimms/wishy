@@ -170,7 +170,7 @@ describe("inviting someone into a group by email", () => {
     const t = await family();
     const id = (await t.frankie.call("POST", "/api/groups", { name: "Family", userIds: [] })).json[0].id as string;
     const res = await t.frankie.call("POST", `/api/groups/${id}/invite`, { email: "stranger@example.com" });
-    expect(res.json[0].members).toEqual([{ id: t.stranger.id, name: "Stranger" }]);
+    expect(res.json[0].members).toEqual([{ id: t.stranger.id, name: "Stranger", paper: "dots" }]);
   });
 });
 

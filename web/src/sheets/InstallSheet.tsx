@@ -5,7 +5,7 @@ import { Practice, StepsSheet, Swap, type Step } from "./TourSheet.tsx";
 
 /**
  * "Add Wishy to your home screen", a step at a time, in the tour's format (TourSheet's `StepsSheet`).
- * Opens from the menu on your name and from Home, and only on a phone or tablet that hasn't already
+ * Opens from the account menu and from Home, and only on a phone or tablet that hasn't already
  * got Wishy on its home screen (install.ts).
  *
  * Every phone does this in its own buttons, and the buttons are in the browser, not in Wishy, so

@@ -1,11 +1,14 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { Avatar, Icon, Logo, PeoplePicker, PriorityBadge, Sheet, confettiFrom, joinNames, stepOf, useMe, type GiftStep } from "../ui.tsx";
-import { GiftRow } from "../GiftRow.tsx";
-import type { ShoppingGift } from "../../../shared/types.ts";
+import type { Person, Stage } from "../../../shared/types.ts";
+import { NEXT_LABEL, nextStep, stepFact } from "../giftSteps.ts";
+import { Avatar, GiftPic, NameTag, Paper, PaperFill, wrapOf } from "../papers.tsx";
+import { Icon, PeoplePicker, Sheet, joinNames, useMe } from "../ui.tsx";
+import { iconFor } from "../wishIcon.tsx";
+import { WishRow } from "../WishRow.tsx";
 
 /**
  * How Wishy works, a step at a time. Home offers it (TourCard) until someone has seen it or said
- * "Not now", and it opens again whenever they ask (the menu on their name, or the button at the top of Home).
+ * "Not now", and it opens again whenever they ask (their account menu).
  *
  * Written for people who don't use many apps: one idea per step, the buttons named exactly as the
  * app names them, Back as well as Next, and the step it's on in words beside them. The words come
@@ -172,36 +175,19 @@ export function Swap({ at, children }: { at: number; children: ReactNode[] }) {
   );
 }
 
-// Made-up people for the pictures. Their ids only pick their colors.
-const GRANDMA = { id: "tour-grandma", name: "Grandma" };
-const JOE = { id: "tour-joe", name: "Uncle Joe" };
-const SAM = { id: "tour-sam-1", name: "Sam" };
+// Made-up people for the pictures, each with a paper like everyone has.
+const GRANDMA: Person = { id: "tour-grandma", name: "Grandma", paper: "scallops" };
+const JOE: Person = { id: "tour-joe", name: "Uncle Joe", paper: "dots" };
+const SAM: Person = { id: "tour-sam", name: "Sam", paper: "zigzag" };
 const PEOPLE = [GRANDMA, JOE, SAM];
 
-/** An item card like the ones on a list. */
-function Item({ title, price, notes, eyebrow, tags, actions, taken }: { title: string; price?: string; notes?: string; eyebrow?: ReactNode; tags?: ReactNode; actions?: ReactNode; taken?: boolean }) {
-  return (
-    <div className={`item${taken ? " taken" : ""}`}>
-      <div className="itext">
-        {eyebrow && <span className="eyebrow">{eyebrow}</span>}
-        <div className="head">
-          <h3>{title}</h3>
-          {price && <span className="price">{price}</span>}
-        </div>
-        {notes && <div className="notes">{notes}</div>}
-      </div>
-      {tags && <div className="tags">{tags}</div>}
-      {actions && <div className="actions">{actions}</div>}
-    </div>
-  );
-}
-
-/** "Add something", the box for its name, and the new thing on the list. */
+/** "Add a wish", the box for its name, and the new thing on the list. */
 function AddPractice() {
   const [open, setOpen] = useState(false);
   const [text, setText] = useState("");
   const [added, setAdded] = useState("");
   const input = useRef<HTMLInputElement>(null);
+  const me = useMe();
 
   useEffect(() => {
     if (open) input.current?.focus();
@@ -217,13 +203,13 @@ function AddPractice() {
   };
   const addButton = (
     <button type="button" className="btn primary full" onClick={() => setOpen(true)}>
-      Add something
+      <Icon name="plus" weight={2.4} /> Add a wish
     </button>
   );
 
   return (
-    <Practice ask={<>tap "Add something", type what you'd like, then tap "Add to my list".</>} said={<>"{added}" is on your list. On your real list, everyone you share it with would see it.</>} tried={!!added}>
-      {/* Like the real thing: "Add something" opens a form over the list, and saving shows the list again. */}
+    <Practice ask={<>tap "Add a wish", type what you'd like, then tap "Add to my list".</>} said={<>"{added}" is on your list. On your real list, everyone you share it with would see it.</>} tried={!!added}>
+      {/* Like the real thing: "Add a wish" opens a form over the list, and saving shows the list again. */}
       <Swap at={open ? 1 : added ? 2 : 0}>
         <>
           {addButton}
@@ -238,14 +224,17 @@ function AddPractice() {
         </form>
         <>
           {addButton}
-          <Item title={added} />
+          <WishRow pic={<GiftPic person={me} wrap="open" icon={iconFor(added)} />} title={added} />
         </>
       </Swap>
     </Practice>
   );
 }
 
-const Slippers = () => <Item title="Warm slippers" price="$40" notes="Size 9, in gray" eyebrow={<PriorityBadge priority="really" />} />;
+/** A wish on your own list. */
+function Slippers() {
+  return <WishRow pic={<GiftPic person={useMe()} wrap="open" icon="shoe" />} title="Warm slippers" note="Size 9, in gray" wants end={<span className="price">$40</span>} />;
+}
 
 /** The people picker from Share, checking for real. */
 function SharePractice() {
@@ -258,10 +247,11 @@ function SharePractice() {
   );
 }
 
-/** The same item, as its owner sees it and as someone buying for them does. */
+/** The same wish, as its owner sees it and as someone buying for them does. */
 function SurprisePractice() {
   const [as, setAs] = useState<"you" | "grandma">("you");
   const [tried, setTried] = useState(false);
+  const me = useMe();
   const pick = (to: "you" | "grandma") => {
     setAs(to);
     if (to === "grandma") setTried(true);
@@ -277,8 +267,8 @@ function SurprisePractice() {
         </button>
       </div>
       <Swap at={as === "you" ? 0 : 1}>
-        <Item title="Warm slippers" price="$40" />
-        <Item title="Warm slippers" price="$40" tags={<span className="status other">Uncle Joe is getting this</span>} />
+        <WishRow pic={<GiftPic person={me} wrap="open" icon="shoe" />} title="Warm slippers" facts={["$40"]} />
+        <WishRow pic={<GiftPic person={me} wrap="picked" icon="shoe" />} title="Warm slippers" facts={["$40", "Uncle Joe is getting this"]} />
       </Swap>
     </Practice>
   );
@@ -288,32 +278,25 @@ function SurprisePractice() {
 function ClaimPractice() {
   const [mine, setMine] = useState(false);
   return (
-    <Practice ask={<>tap "I'll get this" on Uncle Joe's cookbook.</>} said={<>You're getting this. Everyone else now sees that you're getting it, but Uncle Joe can't.</>} tried={mine}>
+    <Practice ask={<>tap "I'll get this" beside Uncle Joe's cookbook.</>} said={<>You're getting this. Everyone else now sees that you're getting it, but Uncle Joe can't.</>} tried={mine}>
       <Swap at={mine ? 1 : 0}>
-        <Item
+        <WishRow
+          pic={<GiftPic person={JOE} wrap="open" icon="book" />}
           title="Big cookbook"
-          price="$25"
-          tags={<span className="status open">Available</span>}
-          actions={
-            <button
-              type="button"
-              className="btn small soft"
-              onClick={(e) => {
-                confettiFrom(e.currentTarget);
-                setMine(true);
-              }}
-            >
+          facts={["$25"]}
+          end={
+            <button type="button" className="btn small" onClick={() => setMine(true)}>
               I'll get this
             </button>
           }
         />
-        <Item
+        <WishRow
+          pic={<GiftPic person={JOE} wrap="picked" icon="book" />}
           title="Big cookbook"
-          price="$25"
-          tags={<span className="status mine">You're getting this</span>}
-          actions={
-            <button type="button" className="btn ghost small" onClick={() => setMine(false)}>
-              I'm not getting it
+          facts={["You're getting this", "$25"]}
+          end={
+            <button type="button" className="btn ghost" onClick={() => setMine(false)}>
+              Undo
             </button>
           }
         />
@@ -322,70 +305,50 @@ function ClaimPractice() {
   );
 }
 
-// The tour's gift is ordered online, so these are that way's steps.
-const WHERE: Partial<Record<GiftStep, ReactNode>> = {
-  none: <>Moved back to not bought.</>,
-  ordered: <>Marked as ordered. When it comes, tap "Mark as arrived".</>,
-  arrived: <>Marked as arrived. Once it's wrapped, tap "Mark as wrapped".</>,
-  wrapped: <>Marked as wrapped. That gift is ready.</>,
+/** What each step did, and the next one. The tour's gift is ordered online, so these are that way's steps. */
+const WHERE: Partial<Record<Stage, ReactNode>> = {
+  ordered: <>It's in Uncle Joe's paper now, because you've bought it. When it comes, tap "It arrived".</>,
+  arrived: <>Marked as arrived. Once it's wrapped, tap "It's wrapped".</>,
+  wrapped: <>It has a ribbon now. That gift is ready.</>,
 };
 
-/** A gift you're getting, as it shows in their list's Your gifts tab and on Your shopping, moving from not bought to wrapped. */
+/** A gift you're getting, as it shows on their list and on Shopping, moving from not bought to wrapped. */
 function ShoppingPractice() {
-  const [gift, setGift] = useState<ShoppingGift>(PRACTICE_GIFT);
-  const [tried, setTried] = useState(false);
-  // The real row, with a pretend save: nothing here reaches the server.
-  const run = async (_method: string, path: string, body?: unknown) => {
-    const b = (body ?? {}) as Partial<ShoppingGift>;
-    if (path.endsWith("/leave")) setGift(PRACTICE_GIFT);
-    else setGift((g) => ({ ...g, ...b, stage: b.status === "getting" ? null : (b.stage ?? g.stage) }));
-    setTried(true);
-    return true;
-  };
+  const [stage, setStage] = useState<Stage | null>(null);
+  const gift = { status: stage ? ("bought" as const) : ("getting" as const), stage, how: "online" as const };
+  const next = nextStep(gift);
   return (
-    <Practice ask={<>you've ordered Uncle Joe's cookbook, so tap "Mark as ordered".</>} said={WHERE[stepOf(gift.status, gift.stage, gift.how)]} tried={tried}>
-      <div className="card">
-        <GiftRow gift={gift} run={run} personId={gift.for.id} />
-      </div>
+    <Practice ask={<>you've ordered Uncle Joe's cookbook, so tap "I bought it".</>} said={stage && WHERE[stage]} tried={!!stage}>
+      <WishRow
+        pic={<GiftPic person={JOE} wrap={wrapOf(gift)} icon="book" />}
+        title="Big cookbook"
+        facts={[stepFact(gift), "$25"]}
+        end={
+          next ? (
+            <button type="button" className="btn small" onClick={() => setStage(next)}>
+              {NEXT_LABEL[next]}
+            </button>
+          ) : (
+            <button type="button" className="btn ghost" onClick={() => setStage(null)}>
+              Start over
+            </button>
+          )
+        }
+      />
     </Practice>
   );
 }
 
-const PRACTICE_GIFT: ShoppingGift = {
-  claimId: "practice",
-  listId: "practice",
-  for: { id: "joe", name: "Uncle Joe" },
-  title: "Big cookbook",
-  category: "",
-  forName: "Christmas",
-  revealOn: null,
-  priceCents: 2500,
-  listPriceCents: 2500,
-  paidCents: null,
-  myShareCents: 2500,
-  with: [],
-  status: "getting",
-  stage: null,
-  how: "online",
-  tracking: "",
-  offList: false,
-  note: "",
-  private: false,
-  removed: false,
-};
-
-/** The menu on your name, where the tour is. */
+/** Your account menu, where the tour is. */
 function MenuPractice() {
   const me = useMe();
   const [open, setOpen] = useState(false);
   const [found, setFound] = useState(false);
   return (
-    <Practice ask={<>tap your name, then tap "How Wishy works".</>} said={<>That's where to find this tour again.</>} tried={found}>
+    <Practice ask={<>tap your circle, then tap "How Wishy works".</>} said={<>That's where to find this tour again.</>} tried={found}>
       <div className="tour-menu">
-        <button type="button" className="who" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>
-          <Avatar person={me} size={28} />
-          <span className="who-name">{me.name}</span>
-          <Icon name="chevron-down" size={16} />
+        <button type="button" className="who" aria-label="Your account" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>
+          <Avatar person={me} size={34} round />
         </button>
         <Swap at={open ? 1 : 0}>
           <span />
@@ -418,9 +381,8 @@ const STEPS: Step[] = [
     pic: (
       <Picture>
         <div className="tour-hero">
-          <Logo size={40} />
-          <span className="tour-brand">Wishy</span>
-          <span>Wishlists for birthdays, Christmas and more</span>
+          <PaperFill paper="stars" />
+          <NameTag size="lg">Wishy</NameTag>
         </div>
       </Picture>
     ),
@@ -429,7 +391,7 @@ const STEPS: Step[] = [
     title: "Make your list",
     text: (
       <p>
-        Tap <b>"Add something"</b>, on the home screen or on your list. You can add a price and a link to the store too.
+        On <b>"My list"</b>, tap <b>"Add a wish"</b>. You can paste a link to the store too, and Wishy fills in the name, price and picture.
       </p>
     ),
     pic: <AddPractice />,
@@ -438,23 +400,39 @@ const STEPS: Step[] = [
     title: "Share it with your family",
     text: (
       <p>
-        On your list, tap <b>"Share my list"</b>. Check the people who should see it, or type a new person's email address.
+        On your list, tap <b>"Share my list"</b>. Check the people who should see it, or type a new person's email address. Later, <b>"Shared with"</b> at the bottom of your list changes who sees it.
       </p>
     ),
     pic: <SharePractice />,
   },
   {
     title: "Your gifts stay a surprise",
-    text: (
-      <p>You never see what anyone is getting you, on your list or in an email. After the occasion it's for, your list shows you who got you what.</p>
-    ),
+    text: <p>You never see what anyone is getting you, on your list or in an email. After the occasion it's for, your list shows you who got you what.</p>,
     pic: <SurprisePractice />,
+  },
+  {
+    title: "Everyone has a wrapping paper",
+    text: <p>It's on their list, and on the gifts you're getting them, so you can tell at a glance who each one is for. You can choose your own.</p>,
+    pic: (
+      <Picture>
+        <div className="people">
+          {[JOE, SAM].map((p) => (
+            <div key={p.id} className="person">
+              <span className="person-paper">
+                <Paper person={p} />
+                <NameTag size="sm">{p.name}</NameTag>
+              </span>
+            </div>
+          ))}
+        </div>
+      </Picture>
+    ),
   },
   {
     title: "Pick a gift for someone",
     text: (
       <p>
-        Lists other people share with you are on the home screen. Open one and tap <b>"I'll get this"</b> under a wish.
+        Everyone who shares a list with you is on Home. Open one and tap <b>"I'll get this"</b> beside a wish.
       </p>
     ),
     pic: <ClaimPractice />,
@@ -463,19 +441,14 @@ const STEPS: Step[] = [
     title: "Keep track of your shopping",
     text: (
       <p>
-        What you're getting someone is under <b>"Your gifts"</b> on their list, and <b>"Your shopping"</b>, on the home screen, has it for everyone.
-        As each gift is ordered, arrives or is wrapped, tap the button under it, so you can see what's left to do.
+        <b>"Shopping"</b> has every gift you're getting, for everyone. As each one is bought, arrives or is wrapped, tap the button beside it, so you can see what's left to do.
       </p>
     ),
     pic: <ShoppingPractice />,
   },
   {
     title: "You're ready",
-    text: (
-      <p>
-        To see this tour again, tap your name at the top of the screen, then "How Wishy works".
-      </p>
-    ),
+    text: <p>To see this tour again, tap the circle with your wrapping paper at the top of Home, then "How Wishy works".</p>,
     pic: <MenuPractice />,
   },
 ];

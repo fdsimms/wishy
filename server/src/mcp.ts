@@ -115,7 +115,7 @@ export function mcpServer(deps: McpDeps, userId: string): McpServer {
   server.registerTool(
     "get_shopping",
     {
-      title: "Your shopping",
+      title: "Shopping",
       description: "Every gift you're getting and haven't given yet (claimId, who it's for, what it's for, status, how you're getting it and its stage, your share of the price), gifts you gave before, your budgets per person, the ideas you're keeping just for yourself, and who owes whom for gifts you split (owed: cents > 0 they owe you, < 0 you owe them). doneFor: the ids of people you said you're done buying for, until their next occasion.",
       annotations: read,
     },
@@ -140,7 +140,7 @@ export function mcpServer(deps: McpDeps, userId: string): McpServer {
     "fill_in_from_link",
     {
       title: "Read a store link",
-      description: "The product's name, price (cents) and picture from a store page, like the app's \"Fill in\" button. Some stores, Amazon especially, refuse; then ask the person or use what you know.",
+      description: "The product's name, price (cents) and picture from a store page, like pasting it into \"Add a wish\" in the app. Some stores, Amazon especially, refuse; then ask the person or use what you know.",
       inputSchema: { url: z.string() },
       annotations: { readOnlyHint: true, openWorldHint: true },
     },

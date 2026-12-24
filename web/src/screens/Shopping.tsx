@@ -1,23 +1,26 @@
-import { useCollapsed } from "../collapse.ts";
 import { useEffect, useRef, useState } from "react";
-import type { Budget, Person, SavedIdea, ShoppingGift, ShoppingView } from "../../../shared/types.ts";
-import { BudgetForm, GiftsFor, isWrapped } from "../GiftsFor.tsx";
 import { recipientsOf, shareOn } from "../../../shared/shares.ts";
-import { SavedIdeaRow } from "../IdeaRows.tsx";
-import { SavedIdeaSheet } from "../sheets/SavedIdeaSheet.tsx";
-import { ShoppingSkeleton } from "../skeletons.tsx";
+import type { Budget, Person, SavedIdea, ShoppingGift, ShoppingView } from "../../../shared/types.ts";
 import { api, errorText, useLastAnswer } from "../api.ts";
-import { Avatar, Icon, Nothing, SlowNote, TopBar, useTitle, money, parsePrice, useToast, ViewSelect } from "../ui.tsx";
-import { ViewMenus } from "../ViewMenus.tsx";
+import { useCollapsed } from "../collapse.ts";
+import { BudgetForm, GiftsFor, isWrapped, leftToDo } from "../GiftsFor.tsx";
+import { giftsLine } from "../Hero.tsx";
+import { SavedIdeaRow } from "../IdeaRows.tsx";
+import { Fold } from "../ListTabs.tsx";
+import { NameTag, Paper } from "../papers.tsx";
 import { SettleUp } from "../SettleUp.tsx";
+import { shopCardId, ShoppingPeople } from "../ShoppingPeople.tsx";
+import { ShoppingSkeleton } from "../skeletons.tsx";
+import { Icon, Nothing, SlowNote, ViewSelect, money, parsePrice, useTitle, useToast } from "../ui.tsx";
+import { ViewMenus } from "../ViewMenus.tsx";
 import { categoryOptions, inCategory } from "../viewing.ts";
-import { AboutLines, saysAnything } from "../sheets/AboutSheet.tsx";
+import { AboutFold, saysAnything } from "../sheets/AboutSheet.tsx";
 import { PastGifts } from "../sheets/PastGifts.tsx";
-import { leftFor, shopCardId, ShoppingPeople } from "../ShoppingPeople.tsx";
+import { SavedIdeaSheet } from "../sheets/SavedIdeaSheet.tsx";
 
 /** Everything this person is getting, for everyone, grouped by who it's for, with their budgets. */
 export function Shopping() {
-  useTitle("Your shopping");
+  useTitle("Shopping");
   const toast = useToast();
   const [data, setData] = useLastAnswer<ShoppingView>("/api/shopping");
   const [everyoneAnswer, setEveryone] = useLastAnswer<Person[]>("/api/people");
@@ -30,9 +33,9 @@ export function Shopping() {
   // Which gifts to show, and in what order the people come. Totals and bars above always count everything.
   const [stage, setStage] = useState<"all" | "notbought" | "notwrapped" | "wrapped">("all");
   const [category, setCategory] = useState("");
-  // People whose card is folded (everything wrapped) that were opened anyway.
+  // People whose gifts fold away on their own (everything wrapped, or done buying) that were opened anyway.
   const [unfolded, setUnfolded] = useState<Set<string>>(new Set());
-  // People whose card the person collapsed by hand, remembered on this device.
+  // People whose gifts were folded by hand, remembered on this device.
   const collapsedPeople = useCollapsed("shopping");
   const [peopleOrder, setPeopleOrder] = useState<"picked" | "name" | "left">("picked");
   const busy = useRef(false);
@@ -77,22 +80,17 @@ export function Shopping() {
   };
 
   if (!data)
-    return (
+    return error ? (
+      <div className="center">
+        <p className="error">{error}</p>
+        <button className="btn" onClick={load}>
+          Try again
+        </button>
+      </div>
+    ) : (
       <>
-        <TopBar back />
-        {error ? (
-          <>
-            <p className="error">{error}</p>
-            <button className="btn retry" onClick={load}>
-              Try again
-            </button>
-          </>
-        ) : (
-          <>
-            <ShoppingSkeleton />
-            <SlowNote onRetry={load} />
-          </>
-        )}
+        <ShoppingSkeleton />
+        <SlowNote onRetry={load} />
       </>
     );
 
@@ -114,7 +112,7 @@ export function Shopping() {
     .filter((p) => !narrowing || gifts.some((g) => isFor(g, p.id) && showGift(g)))
     .sort((a, b) => (peopleOrder === "name" ? a.name.localeCompare(b.name, undefined, { sensitivity: "base" }) : peopleOrder === "left" ? leftToBuy(b.id) - leftToBuy(a.id) : 0))
     .sort((a, b) => Number(doneFor.has(a.id)) - Number(doneFor.has(b.id)));
-  const nav = people.map((p) => ({ person: p, note: leftFor(gifts.filter((g) => isFor(g, p.id))) }));
+  const nav = people.map((p) => ({ person: p, note: leftToDo(gifts.filter((g) => isFor(g, p.id))) }));
   const unbudgeted = everyone.filter((p) => budgetFor(p.id) == null);
   // Everything at once, for the top of the page: what you're spending (your share of each), what you
   // planned to (the budgets you've set), and how many gifts are bought and wrapped.
@@ -123,151 +121,133 @@ export function Shopping() {
   const bought = gifts.filter((g) => g.status === "bought").length;
   const wrapped = gifts.filter((g) => g.stage === "wrapped").length;
 
+  // What each person's gifts come to, for the length of their paper in the bar. Out of what's planned, or of what's
+  // spent when that's more (or nothing's planned).
+  const spentOn = everyonePicked.map((p) => ({ person: p, cents: gifts.filter((g) => isFor(g, p.id)).reduce((n, g) => n + shareOn(g, p.id), 0) })).filter((s) => s.cents > 0);
+  const whole = Math.max(planned, spentOn.reduce((n, s) => n + s.cents, 0));
+  const others = unbudgeted.filter((p) => !everyonePicked.some((q) => q.id === p.id));
+
   return (
     <>
-      <TopBar back />
-      <h1>Your shopping</h1>
-      <p className="hint lede">Everything you're getting, for everyone, and what you plan to spend. Only you see this page.</p>
-      <div className="stack page-body shopgrid">
-        <div className="stack shoprail">
-          {gifts.length > 0 && (
-            <div className="card totals">
-              <div className="total">
-                <span className="hint">Altogether</span>
-                <span className="price big">{money(spent) || "$0"}</span>
-                <span className="hint">{planned > 0 ? `of ${money(planned)} in budgets` : `for ${gifts.length === 1 ? "1 gift" : `${gifts.length} gifts`}`}</span>
-                {planned > 0 && (
-                  <div className={`bar ${spent > planned ? "over" : ""}`} role="img" aria-label={`${money(spent) || "$0"} of ${money(planned)} in budgets`}>
-                    <i style={{ width: `${Math.min(100, (spent / planned) * 100)}%` }} />
-                  </div>
-                )}
+      <div className="titlehead">
+        <h1>Shopping</h1>
+        <p className="lede">Only you see this page.</p>
+      </div>
+      <div className="shopgrid">
+        <div className="shoprail">
+          {(gifts.length > 0 || planned > 0) && (
+            <div>
+              <p className="spendline">
+                <b>{money(spent) || "$0"} spent</b>
+                {planned > 0 && <span>of {money(planned)} planned</span>}
+              </p>
+              <div className="paperbar" role="img" aria-label={planned > 0 ? `${money(spent) || "$0"} of ${money(planned)} planned` : `${money(spent) || "$0"} spent`}>
+                {spentOn.map((s) => (
+                  <span key={s.person.id} style={{ width: `calc(${(s.cents / whole) * 100}% - 2px)` }}>
+                    <Paper person={s.person} />
+                  </span>
+                ))}
               </div>
-              <div className="total">
-                <span className="hint">Got</span>
-                <span className="price big">
-                  {bought} of {gifts.length}
-                </span>
-                <span className="hint">{wrapped ? `${wrapped} wrapped` : "None wrapped yet"}</span>
-                <div className="bar" role="img" aria-label={`Got ${bought} of ${gifts.length} gifts`}>
-                  <i style={{ width: `${(bought / gifts.length) * 100}%` }} />
-                </div>
-              </div>
+              {gifts.length > 0 && <p>{giftsLine({ gifts: gifts.length, notBought: gifts.length - bought, wrapped })}</p>}
+              {planned > 0 && spent > planned && <p className="removed">{money(spent - planned)} over what you planned</p>}
             </div>
           )}
-          {planned > 0 && spent > planned && <p className="removed">{money(spent - planned)} over your budgets altogether</p>}
           <SettleUp owed={data.owed ?? []} onSettle={(id) => change("POST", `/api/settle/${id}`, undefined, "Marked as paid back.")} />
-          {gifts.length >= 3 && (
-            <div className="stack">
-              <ViewMenus narrowed={narrowing}>
+          {(gifts.length >= 8 || narrowing || peopleOrder !== "picked") && (
+            <ViewMenus narrowed={narrowing}>
+              <ViewSelect
+                label="Show"
+                value={stage}
+                onChange={(v) => setStage(v as typeof stage)}
+                options={[
+                  { value: "all", label: "All gifts" },
+                  { value: "notbought", label: "Still to buy" },
+                  { value: "notwrapped", label: "Not wrapped yet" },
+                  { value: "wrapped", label: "Wrapped" },
+                ]}
+              />
+              {categories.length > 0 && <ViewSelect label="Category" value={chosenCategory} onChange={setCategory} options={categories} />}
+              {everyonePicked.length > 1 && (
                 <ViewSelect
-                  label="Show"
-                  value={stage}
-                  onChange={(v) => setStage(v as typeof stage)}
+                  label="People"
+                  value={peopleOrder}
+                  onChange={(v) => setPeopleOrder(v as typeof peopleOrder)}
                   options={[
-                    { value: "all", label: "All gifts" },
-                    { value: "notbought", label: "Still to get" },
-                    { value: "notwrapped", label: "Not wrapped yet" },
-                    { value: "wrapped", label: "Wrapped" },
+                    { value: "picked", label: "In the order I picked" },
+                    { value: "name", label: "Name, A to Z" },
+                    { value: "left", label: "Most left to buy first" },
                   ]}
                 />
-                {categories.length > 0 && <ViewSelect label="Category" value={chosenCategory} onChange={setCategory} options={categories} />}
-                {everyonePicked.length > 1 && (
-                  <ViewSelect
-                    label="People"
-                    value={peopleOrder}
-                    onChange={(v) => setPeopleOrder(v as typeof peopleOrder)}
-                    options={[
-                      { value: "picked", label: "In the order I picked" },
-                      { value: "name", label: "Name, A to Z" },
-                      { value: "left", label: "Most left to buy first" },
-                    ]}
-                  />
-                )}
-              </ViewMenus>
-              {narrowing && (
-                <p className="hint viewnote">
-                  {gifts.filter(showGift).length} of {gifts.length} gifts
-                  <button
-                    className="btn small start"
-                    onClick={() => {
-                      setStage("all");
-                      setCategory("");
-                    }}
-                  >
-                    Show all gifts
-                  </button>
-                </p>
               )}
-            </div>
+            </ViewMenus>
+          )}
+          {narrowing && (
+            <p className="viewnote">
+              {gifts.filter(showGift).length} of {gifts.length} gifts
+              <button
+                className="btn ghost"
+                onClick={() => {
+                  setStage("all");
+                  setCategory("");
+                }}
+              >
+                Show all gifts
+              </button>
+            </p>
           )}
           <ShoppingPeople people={nav} layout="rail" />
         </div>
-        <div className="stack shopmain">
-          <ShoppingPeople people={nav} layout="strip" />
-          {narrowing && people.length === 0 && (
-            <div className="card">
-              <Nothing icon="bag">No gifts match. Choose "All gifts" and "All categories" to see them all.</Nothing>
-            </div>
-          )}
+        <div className="shopmain">
+          {people.length > 4 && <ShoppingPeople people={nav} layout="strip" />}
+          {narrowing && people.length === 0 && <Nothing>No gifts match. Tap "Show all gifts" to see them all.</Nothing>}
           {people.length === 0 && saved.length === 0 && !narrowing && (
-            <div className="card">
-              <Nothing icon="bag">You haven't picked any gifts yet. Open someone's list and tap "I'll get this" to pick one.</Nothing>
-              {/* The way to do what it says, one tap away rather than a trip back. */}
-              <a className="btn primary full no-print" href="#/">
-                See lists shared with you
-              </a>
-            </div>
+            <Nothing
+              action={
+                <a className="btn primary no-print" href="#/">
+                  See everyone's lists
+                </a>
+              }
+            >
+              You haven't picked any gifts yet. Open someone's list and tap "I'll get this" to pick one.
+            </Nothing>
           )}
           {people.map((p) => {
             const all = gifts.filter((g) => isFor(g, p.id));
             const ideas = saved.filter((s) => s.for.id === p.id);
             const total = all.reduce((n, g) => n + shareOn(g, p.id), 0);
             const budget = budgetFor(p.id);
-            const allWrapped = all.length > 0 && all.every(isWrapped);
             // Their list, where the wishes are: from a gift's own list, or an idea's.
             const listId = all.find((g) => g.for.id === p.id)?.listId ?? ideas.find((s) => s.listId)?.listId;
             // Someone whose gifts are all wrapped, with no ideas left to buy, is done, and so is someone you said
-            // you're done buying for: their card folds to its first line so the people still to shop for stand
-            // out. Not while narrowing down, which asked to see particular gifts.
-            const doneBuying = doneFor.has(p.id);
-            const canFold = ((allWrapped && ideas.length === 0) || doneBuying) && !narrowing;
-            // Collapsed by hand: just the name and what it all came to. Otherwise the card folds on its own once everything is wrapped.
-            const collapsed = collapsedPeople.isClosed(p.id);
-            const folded = !collapsed && canFold && !unfolded.has(p.id);
+            // you're done buying for: their gifts fold away on their own so the people still to shop for stand out.
+            // Not while narrowing down, which asked to see particular gifts. Folded or not, it can be changed by hand.
+            const canFold = ((all.length > 0 && all.every(isWrapped) && ideas.length === 0) || doneFor.has(p.id)) && !narrowing;
+            const folded = canFold ? !unfolded.has(p.id) : collapsedPeople.isClosed(p.id);
+            const toggle = () => (canFold ? setUnfolded((was) => toggled(was, p.id)) : collapsedPeople.toggle(p.id));
             return (
-              <div key={p.id} id={shopCardId(p.id)} className="card budget">
-                <div className="row">
-                  <Avatar person={p} size={40} />
-                  <h3 className="spacer">
-                    {listId ? (
-                      <a className="plainlink" href={`#/list/${listId}`}>
-                        {p.name}
-                      </a>
-                    ) : (
-                      p.name
-                    )}
-                  </h3>
-                  {/* Folded, the card's one line says what it all came to; open, the card's own summary does. */}
-                  {(folded || collapsed) && (total > 0 || budget != null) && <span className="price">{money(total) || "$0"}</span>}
-                  <button className="btn ghost small iconbtn no-print" aria-expanded={!collapsed} aria-label={`${collapsed ? "Show" : "Hide"} everything for ${p.name}`} onClick={() => collapsedPeople.toggle(p.id)}>
-                    <Icon name={collapsed ? "chevron-right" : "chevron-down"} size={18} />
+              <section key={p.id} id={shopCardId(p.id)} className="budget" aria-label={p.name}>
+                <div className="band">
+                  <div className="band-in">
+                    <Paper person={p} />
+                  </div>
+                  {listId ? (
+                    <a href={`#/list/${listId}`} aria-label={`${p.name}'s list`}>
+                      <NameTag size="sm">{p.name}</NameTag>
+                    </a>
+                  ) : (
+                    <NameTag size="sm">{p.name}</NameTag>
+                  )}
+                  <button className="roundbtn no-print" aria-expanded={!folded} aria-label={`${folded ? "Show" : "Hide"} everything for ${p.name}`} onClick={toggle}>
+                    <Icon name={folded ? "chevron-right" : "chevron-down"} size={22} weight={2.2} />
                   </button>
                 </div>
-                {collapsed ? null : folded ? (
-                  <div className="row wrapok">
-                    {allWrapped ? <span className="allwrapped spacer">Everything for {p.name} is wrapped.</span> : <span className="hint spacer">You're done buying for {p.name}.</span>}
-                    <button className="btn ghost small" aria-expanded={false} onClick={() => setUnfolded((was) => toggled(was, p.id))}>
-                      Show gifts
-                    </button>
-                  </div>
-                ) : (
+                <div className="bandline">
+                  <span>{leftToDo(all)}</span>
+                  {(budget != null || total > 0) && <span>{budget == null ? money(total) : total > 0 ? `${money(total)} of ${money(budget)}` : `${money(budget)} planned`}</span>}
+                </div>
+                {budget != null && total > budget && <p className="removed">{money(total - budget)} over what you planned</p>}
+                {!folded && (
                   <>
-                    {saysAnything(data.about?.[p.id]) && (
-                      <details className="more">
-                        <summary>{p.name}'s sizes and likes</summary>
-                        <AboutLines about={data.about[p.id]} />
-                      </details>
-                    )}
                     <GiftsFor
                       person={p}
                       gifts={all}
@@ -275,42 +255,24 @@ export function Shopping() {
                       budget={budget}
                       run={change}
                       onBudget={(next) => setData((d) => (d ? { ...d, budgets: next } : d))}
-                      empty={`Nothing for ${p.name} yet.`}
+                      empty=""
                       more={[
                         ...(listId ? [{ label: `Open ${p.name}'s list`, icon: "gift" as const, href: `#/list/${listId}` }] : []),
                         { label: "Add an idea", icon: "lightbulb", onClick: () => setSheet({ person: p }) },
                       ]}
                     >
-                      {ideas.length > 0 && (
-                        <div className="ideas">
-                          <div className="ideas-head">
-                            <Icon name="lightbulb" size={18} />
-                            <h4>Ideas to buy</h4>
-                          </div>
-                          <p className="hint">Only you see these.</p>
-                          <div className="ideas-list">
-                            {ideas.map((s) => (
-                              <SavedIdeaRow key={s.id} idea={s} run={change} onEdit={() => setSheet({ person: p, idea: s })} />
-                            ))}
-                          </div>
-                        </div>
-                      )}
+                      {!narrowing && ideas.map((s) => <SavedIdeaRow key={s.id} idea={s} run={change} onEdit={() => setSheet({ person: p, idea: s })} />)}
                     </GiftsFor>
-                    {canFold && (
-                      <button className="btn ghost small start" aria-expanded onClick={() => setUnfolded((was) => toggled(was, p.id))}>
-                        Hide gifts
-                      </button>
-                    )}
+                    {saysAnything(data.about?.[p.id]) && <AboutFold about={data.about[p.id]} name={p.name} />}
                   </>
                 )}
-              </div>
+              </section>
             );
           })}
 
-          {unbudgeted.filter((p) => !everyonePicked.some((q) => q.id === p.id)).length > 0 && (
-            <div className="card budget no-print">
-              <h3>Plan for someone else</h3>
-              <p className="hint">Save an idea or set a budget for someone you haven't picked a gift for yet.</p>
+          {others.length > 0 && !narrowing && (
+            <Fold title="Plan for someone else">
+              <p className="lede">Save an idea or set a budget for someone you haven't picked a gift for yet.</p>
               <div className="field">
                 <label htmlFor="budget-person">Who for?</label>
                 <select
@@ -322,33 +284,29 @@ export function Shopping() {
                   }}
                 >
                   <option value="">Choose someone</option>
-                  {unbudgeted
-                    .filter((p) => !everyonePicked.some((q) => q.id === p.id))
-                    .map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.name}
-                      </option>
-                    ))}
+                  {others.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.name}
+                    </option>
+                  ))}
                 </select>
               </div>
               {newFor && (
-                <div className="stack">
-                  <div className="actions">
-                    <button className="btn small" onClick={() => setNewBudget(true)}>
-                      Set a budget
-                    </button>
-                    <button className="btn small" onClick={() => setSheet({ person: everyone.find((x) => x.id === newFor)! })}>
-                      Add an idea
-                    </button>
-                  </div>
-                  {newBudget && <BudgetForm initial="" onSave={(v) => saveBudget(newFor, v)} onCancel={() => setNewBudget(false)} />}
+                <div className="actions">
+                  <button className="btn small" onClick={() => setNewBudget(true)}>
+                    Set a budget
+                  </button>
+                  <button className="btn small" onClick={() => setSheet({ person: everyone.find((x) => x.id === newFor)! })}>
+                    Add an idea
+                  </button>
                 </div>
               )}
-            </div>
+              {newFor && newBudget && <BudgetForm initial="" onSave={(v) => saveBudget(newFor, v)} onCancel={() => setNewBudget(false)} />}
+            </Fold>
           )}
+          <PastGifts past={data.past ?? []} />
         </div>
       </div>
-      <PastGifts past={data.past ?? []} />
       {sheet && <SavedIdeaSheet person={sheet.person} idea={sheet.idea} onSaved={load} onClose={() => setSheet(null)} />}
     </>
   );

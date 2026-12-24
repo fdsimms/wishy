@@ -38,7 +38,7 @@ Several branches change this app at once, and they keep colliding in the same fe
   check that the result has both branches' columns.
 - **`web/src/screens/ListScreen.tsx` is the busiest file.** Put new UI in its own component or file
   (`web/src/sheets/`, `ui.tsx`) and keep edits to the big screen to a line or two, instead of reworking
-  the `card` function or the list's derived values.
+  the `row` function or the list's derived values.
 - After resolving a conflict, read the merged code, not just the markers: both sides often add a new
   filter or count that the other side's new code also needs (for example, anything that counts
   `view.items`). Then `npm run verify`.
@@ -71,30 +71,36 @@ Several branches change this app at once, and they keep colliding in the same fe
   threads, and some of the family aren't comfortable with apps. Write the way you'd explain it to a
   parent: say what happened and what to do. No jokes, idioms or metaphors ("up for grabs", "spoken
   for", "the sleigh is empty", "Shh!"); use the plain word ("available"). Buttons and labels say exactly
-  what they do ("Mark as bought", "I'm not getting it"). A field marked optional says "(optional)" in
+  what they do ("I bought it", "I'm not getting it"). A field marked optional says "(optional)" in
   its label; its placeholder or hint holds only an example ("e.g. 30.00") or what it's for. A little warmth is fine ("Merry Christmas!").
-  The festive visuals (confetti, snow, the wrapped-gift cards, the boxes around new gifts) aren't copy, and
-  they stop for anyone with reduced motion turned on.
+  The moments that move (a gift being wrapped or opened, confetti) aren't copy, and they stop for anyone with
+  reduced motion turned on.
 - **American English** in everything a person reads, including examples and placeholders: "Mom",
   not "Mum"; "days until Christmas", not "sleeps". No em dashes. Same for commit messages and PR
   descriptions. People's own names for each other (a user who calls themselves "Mum") are theirs.
 - **One fact per line; never join facts with a dot ("Christmas 2026 · 7 of 7 still available").** Joined
   on one line they wrap mid-phrase on a phone. Give each fact its own line (name, what it is, the count),
   or a badge, and render each optional part only when it exists instead of `.join(" · ")`. If that feels
-  like too many lines, drop a fact. `ListAvailability` (`web/src/ListAvailability.tsx`) is the shape for a
-  list's card. A byline that can't wrap (a comment's "You · Dec 3, 10:00 AM") is the exception.
-- **Looks like one designer made it.** Flat surfaces with hairline borders, no shadows except on
-  things that float (sheets, messages). Each color has one job: green is something you can do or
-  something still available; red is what's yours (your gifts, wrapped) and warnings or deleting;
-  other people's gifts are ink and gray. The display font is for page titles and the name only.
-  Icons come from `Icon` in `web/src/ui.tsx`; emoji are never interface. Buttons are primary,
-  tinted (`.soft`, a row's common action when it isn't the page's main one) or secondary (`.btn`;
-  `.ghost` looks the same), nothing custom. A small helper beside what it acts on (a sheet's Cancel,
-  Sort and show on a phone, a group's Add, a fold chevron) is plain text with no box. A list's tabs are
-  underlined (`ListTabs`); a filled segment (`.seg`) is for picking a value. A card's less-used actions go behind one labeled
-  `MoreMenu` ("More for Mom") rather than a row of buttons. A sheet has one action, pinned at its bottom
-  (`Sheet`); people are picked with `PeoplePicker`; where a gift is goes through `GiftProgress`.
-  A bar's length always matches the number next to it. The festive parts (wrapped gifts, boxes to open, confetti, snow) are
-  moments, so don't add more wallpaper: in the Christmas look the top bar stays plain, and the lights
-  are on Home's countdown and the sign-in hero only. Type and spacing come from the scales at the top of
-  `web/src/styles.css` (six sizes `--fs-*`, three weights, a 4px grid `--s-*`); use them instead of new values.
+  like too many lines, drop a fact. `WishRow` (`web/src/WishRow.tsx`) takes a row's facts as a list and gives
+  each its own line. A byline that can't wrap (a comment's "You · Dec 3, 10:00 AM") is the exception.
+- **Wrapping paper is the only decoration.** Everyone has a paper and a ribbon (`shared/papers.ts`, given out in
+  turn by the server and changeable), and it's what says who something is for: their list's header, their tile on
+  Home, the gifts people get them. A gift's picture says how far along it is: a dashed outline once picked, their
+  paper once bought, paper and ribbon once wrapped (`GiftPic`, `web/src/papers.tsx`; what to draw is `wrapOf`).
+  The page around it stays plain: a white ground, ink, one gray, hairlines between rows, no boxes around things and
+  no shadow except on what floats (menus, messages). A callout is a gray panel. Don't add a second pattern, a
+  new color or a seasonal look: every new bit of decoration makes the papers mean less.
+- **Black is the main action, and a screen has one.** `.btn.primary` is the one thing to do on a page or sheet (a
+  callout waiting for an answer has its own). `.btn` is gray, for an action repeated on every row or beside others.
+  `.ghost` is underlined text, for the small ways out and back. A picked choice (`.seg`) has a 2px ink outline and
+  bold words. Red is the heart on a wish someone really wants, and warnings and deleting; nothing else has a color
+  of its own. A list's tabs are underlined (`ListTabs`). Less-used actions go behind one labeled `MoreMenu`
+  ("More for Mom") rather than a row of buttons. A sheet has one action, pinned at its bottom (`Sheet`).
+- **Reuse the shared pieces**: `WishRow` for a wish, `GiftRow` for a gift you're giving, `GiftProgress` for where a gift
+  is, `PeoplePicker` for picking people, `Nothing` for an empty page, `Icon` for icons (emoji are never interface).
+  A wish with no picture gets a drawing guessed from its name (`web/src/wishIcon.tsx`). A bar's length always matches the number
+  next to it. Type and spacing come from the scales at the top of `web/src/styles.css` (`--fs-*`, one typeface, a
+  4px grid `--s-*`); use them instead of new values.
+- **Check a UI change at 320px, at 390px, on a wide window, in dark mode and with large text** (`html { font-size:
+  24px }`). A row's button moves under its words when there isn't room (`.wish` in `styles.css`), so don't give a row
+  a fixed width.

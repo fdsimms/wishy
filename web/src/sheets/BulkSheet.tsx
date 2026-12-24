@@ -65,7 +65,7 @@ export function BulkSheet({ listId, onSaved, onClose }: { listId: string; onSave
               <li key={i}>
                 <span className="t">
                   {d.title}
-                  {d.url && <span className="hint"> · with a link</span>}
+                  {d.url && <span className="hint">With a link</span>}
                 </span>
                 <span className="price">{d.priceCents != null ? money(d.priceCents) : <span className="hint">no price</span>}</span>
               </li>

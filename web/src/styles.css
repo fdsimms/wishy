@@ -1,616 +1,571 @@
 /*
- * Wishy's look: warm paper, one green, one red. Flat surfaces with hairline borders, no shadows
- * except on things that float (sheets, messages). The display font is for page titles and the
- * name; everything else is Inter. The festive parts (wrapped gifts, reveal day, confetti, snow)
- * are moments, not wallpaper.
+ * Wishy's look: everyone has a wrapping paper, and it's the only decoration there is. A person's paper is on
+ * their list and on the gifts people get them (papers.tsx), so the page itself stays plain: a white ground, ink,
+ * one gray, hairlines between rows, one typeface, no boxes around things and no shadow except on what floats.
  *
- * Each color has one job. Green (--pine, --green): something you can do, or something still
- * available. Red (--ribbon, --berry): what's yours (your gifts, wrapped), and warnings and deleting.
- * Everything else, including other people's gifts, is ink and gray.
+ * Buttons say how much they matter. Black (.primary): the one main thing to do on a screen. Gray (.btn): an
+ * action repeated on every row, or beside others. Underlined text (.ghost): the small ways out and back.
+ * A choice that's picked has a 2px ink outline and bold words. Red is the heart on a wish someone really
+ * wants, and warnings and deleting. Nothing else has a color of its own.
  *
- * Two scales do most of the work. Type: six sizes (--fs-*) and three weights (400, 600, 800 for
- * display only). Space: a 4px grid (--s-*). Reach for those before inventing a value.
+ * Two scales do most of the work: type (--fs-*, one family at 400, 600, 700 and 800) and space, a 4px grid
+ * (--s-*). Reach for those before inventing a value.
  */
 :root {
-  --bg: #f8f5ef;
-  --surface: #ffffff;
-  --surface-2: #f1ede4;
-  --ink: #1d2420;
-  --muted: #5e665f;
-  --line: #e4ded2;
-  --line-strong: #bdb6a6;
-  /* Outlines of buttons and inputs: between a hairline and --line-strong, so a screen of them isn't a screen of tan boxes. */
-  --control-line: color-mix(in srgb, var(--line-strong) 62%, var(--line));
-  --ease: cubic-bezier(0.2, 0, 0, 1);
-  --pine: #1d5a40;
-  --pine-hover: #174a34;
-  --pine-ink: #ffffff;
-  --berry: #a8283b;
-  --warn: #8a6100;
-  --green: #1d6b3f;
-  --ribbon: #b8323f;
-  --ribbon-dark: #8f2230;
-  --paper: #fbf3ee;
-  --hero: #35443c;
-  --gold: #b8892a;
-  --stripe-a: #a8283b;
-  --stripe-b: #f8f5ef;
-  --scrim: rgba(20, 26, 22, 0.45);
-  --float: 0 12px 32px -12px rgba(30, 24, 10, 0.35);
-  --font-display: "Bricolage Grotesque", "Avenir Next", system-ui, sans-serif;
-  --font-body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
-  --r: 14px;
-  --r-sm: 10px;
-  --fs-xs: 0.8125rem;
+  --bg: #ffffff;
+  --float: #ffffff;
+  --ink: #17181c;
+  --muted: #5c5f68;
+  --line: #e6e6e3;
+  --soft: #f0f0ed;
+  --soft-2: #e5e5e1;
+  --outline: #c9cacd;
+  --control: #8b8e96;
+  --track: #dcdcd8;
+  --dash: #a5a7ad;
+  --heart: #d3263f;
+  --danger: #b41f35;
+  --good: #17734a;
+  --scrim: rgba(23, 24, 28, 0.5);
+  --select-chev: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18' viewBox='0 0 24 24' fill='none' stroke='%235c5f68' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  color-scheme: light;
+
+  --font: "Atkinson Hyperlegible Next", "Atkinson Hyperlegible", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --fs-xs: 0.875rem;
   --fs-sm: 0.9375rem;
+  --fs-btn: 1rem;
   --fs-md: 1.0625rem;
   --fs-lg: 1.25rem;
-  --fs-xl: 1.875rem;
-  --fs-2xl: 3.25rem;
+  --fs-xl: 1.625rem;
+  --fs-2xl: 2rem;
+  --fs-3xl: 2.375rem;
+
   --s-1: 4px;
   --s-2: 8px;
   --s-3: 12px;
   --s-4: 16px;
-  --s-5: 24px;
-  --s-6: 32px;
-  --s-7: 48px;
-  /* The drop-down arrow (.field select, .viewsel select): Icon's chevron-down in --muted. */
-  --select-chev: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%235e665f' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  --s-5: 20px;
+  --s-6: 28px;
+  --s-7: 40px;
+  /* The page's side margin. What fills the width of a phone (a sheet of paper) reaches back over it. */
+  --side: 20px;
+
+  --r-sm: 4px;
+  --r-md: 8px;
+  --r: 10px;
+  --ease: cubic-bezier(0.2, 0.7, 0.3, 1);
 }
-/* The Christmas look (src/season.ts): on in December, or when someone turns it on. It only changes
-   a few colors; the rest of the app is the same. These come before the dark blocks so dark wins
-   for the colors it sets, and the dark Christmas blocks further down put the festive ones back. */
-:root[data-season="christmas"] {
-  --bg: #f7eedc; --surface-2: #efe3ca; --line: #e2d3b3; --line-strong: #c9b98f;
-  --hero: #1d5a40; --hero-deep: #164632; --gold: #c99a2e; --bow-knot: var(--gold);
-}
+/* The dark page changes only the ground, the ink and the lines. Papers stay as they are, like paper in a dim room. */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --bg: #131614; --surface: #1b1f1c; --surface-2: #242925; --ink: #e9eeea; --muted: #a4aea7; --line: #2f3631; --line-strong: #4a534c;
-    --pine: #4aa77a; --pine-hover: #5bb98b; --pine-ink: #05140c; --berry: #ef6b7d; --warn: #f0c14b; --green: #7fd8a0;
-    --ribbon: #e0525e; --ribbon-dark: #b23a46; --paper: #231a1c; --hero: #2d352f; --stripe-a: #c23a4f; --stripe-b: #131614;
-    --scrim: rgba(0, 0, 0, 0.6); --float: 0 12px 32px -12px rgba(0, 0, 0, 0.8);
-    --select-chev: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23a4aea7' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    --bg: #131418;
+    --float: #1c1e24;
+    --ink: #f3f3f1;
+    --muted: #a9acb5;
+    --line: #2d2f37;
+    --soft: #25272e;
+    --soft-2: #30333b;
+    --outline: #4b4e58;
+    --control: #7d808a;
+    --track: #383b44;
+    --dash: #6d707a;
+    --heart: #ff6d80;
+    --danger: #ff8d9b;
+    --good: #6fce9f;
+    --scrim: rgba(0, 0, 0, 0.62);
+    --select-chev: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18' viewBox='0 0 24 24' fill='none' stroke='%23a9acb5' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
     color-scheme: dark;
   }
 }
 :root[data-theme="dark"] {
-  --bg: #131614; --surface: #1b1f1c; --surface-2: #242925; --ink: #e9eeea; --muted: #a4aea7; --line: #2f3631; --line-strong: #4a534c;
-  --pine: #4aa77a; --pine-hover: #5bb98b; --pine-ink: #05140c; --berry: #ef6b7d; --warn: #f0c14b; --green: #7fd8a0;
-  --ribbon: #e0525e; --ribbon-dark: #b23a46; --paper: #231a1c; --hero: #2d352f; --stripe-a: #c23a4f; --stripe-b: #131614;
-  --scrim: rgba(0, 0, 0, 0.6); --float: 0 12px 32px -12px rgba(0, 0, 0, 0.8);
-  --select-chev: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23a4aea7' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  --bg: #131418;
+  --float: #1c1e24;
+  --ink: #f3f3f1;
+  --muted: #a9acb5;
+  --line: #2d2f37;
+  --soft: #25272e;
+  --soft-2: #30333b;
+  --outline: #4b4e58;
+  --control: #7d808a;
+  --track: #383b44;
+  --dash: #6d707a;
+  --heart: #ff6d80;
+  --danger: #ff8d9b;
+  --good: #6fce9f;
+  --scrim: rgba(0, 0, 0, 0.62);
+  --select-chev: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18' viewBox='0 0 24 24' fill='none' stroke='%23a9acb5' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
   color-scheme: dark;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root[data-season="christmas"]:not([data-theme="light"]) { --bg: #0d1c14; --surface: #13261b; --surface-2: #1b3326; --line: #37604a; --line-strong: #5a8a72; --hero: #14402d; --hero-deep: #0f3324; --gold: #e3b650; --stripe-b: #d9d2c3; --stripe-w: 6px; }
-}
-:root[data-season="christmas"][data-theme="dark"] { --bg: #0d1c14; --surface: #13261b; --surface-2: #1b3326; --line: #37604a; --line-strong: #5a8a72; --hero: #14402d; --hero-deep: #0f3324; --gold: #e3b650; --stripe-b: #d9d2c3; --stripe-w: 6px; }
-
-* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-::selection { background: color-mix(in srgb, var(--pine) 22%, transparent); }
-html { accent-color: var(--pine); text-size-adjust: 100%; -webkit-text-size-adjust: 100%; }
-body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: var(--fs-md); font-weight: 400; line-height: 1.5; -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; font-optical-sizing: auto; }
-/* Amounts and counts line up when they're stacked in a list. */
-.item .head, .countdown, .tile, .listcard, .tabbar a, .badge { font-variant-numeric: tabular-nums; }
-.wrap { max-width: 560px; margin: 0 auto; padding: 0 max(var(--s-4), env(safe-area-inset-right, 0px)) var(--s-7) max(var(--s-4), env(safe-area-inset-left, 0px)); overflow-wrap: anywhere; }
-h1, h2, h3, p { margin: 0; }
-b, strong { font-weight: 600; }
-h1, h2, h3 { text-wrap: balance; }
-p { text-wrap: pretty; }
-h1 { font-family: var(--font-display); font-size: var(--fs-xl); font-weight: 800; letter-spacing: -0.02em; line-height: 1.1; }
-/* A section's name: in ink and a size above a row's title, so a long page reads as a few named parts
-   rather than one run of cards. A group inside a section (.grouplabel) is the quieter, muted level. */
-h2 { font-size: var(--fs-lg); font-weight: 600; line-height: 1.3; color: var(--ink); }
-h3 { font-size: var(--fs-md); font-weight: 600; line-height: 1.3; }
-a { color: var(--pine); }
+/* ----- Base ----- */
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--font); font-size: var(--fs-md); line-height: 1.35; -webkit-tap-highlight-color: transparent; }
+h1, h2, h3, h4, p, ul, dl { margin: 0; }
+h1 { font-size: var(--fs-3xl); line-height: 1.04; font-weight: 700; letter-spacing: -0.03em; text-wrap: balance; overflow-wrap: anywhere; }
+h2 { font-size: var(--fs-lg); line-height: 1.2; font-weight: 700; letter-spacing: -0.01em; }
+h3, h4 { font-size: var(--fs-md); line-height: 1.3; font-weight: 600; }
 button, input, textarea, select { font: inherit; color: inherit; }
 button { cursor: pointer; }
-/* Long names wrap anywhere, but a control's own label never breaks mid-word. */
-button, input, select, textarea { overflow-wrap: normal; }
-.btn, .seg button { white-space: nowrap; }
-/* A phrase that reads badly split across lines ("sign-" then "in link"). */
-.nowrap { white-space: nowrap; }
-:focus-visible { outline: 2px solid var(--pine); outline-offset: 2px; }
-.icon { flex: none; vertical-align: middle; }
+a { color: inherit; text-underline-offset: 3px; }
+:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; border-radius: var(--r-sm); }
+.icon { flex: none; display: block; }
+.icon.flip { transform: rotate(180deg); }
+/* Words only a screen reader reads. */
+.sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 
-/* ----- The frame ----- */
-.stripe { height: var(--s-1); background: var(--pine); }
-:root[data-season="christmas"] .stripe { height: var(--s-2); background: repeating-linear-gradient(-45deg, var(--stripe-a) 0 var(--stripe-w, 8px), var(--stripe-b) var(--stripe-w, 8px) calc(var(--stripe-w, 8px) * 2)); }
-/* The Christmas look's festive moments (the sign-in hero and Home's countdown) get a gold hairline and a
-   string of lights along the bottom. The top bar stays plain, since it's on every screen: the stripe above
-   it is the one mark of December there. */
-:root[data-season="christmas"] :is(.hero, .countdown) { outline: 1px solid var(--gold); outline-offset: -1px; }
-:root[data-season="christmas"] :is(.hero, .countdown)::after {
-  content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 10px; pointer-events: none;
-  background:
-    radial-gradient(circle at 6px 5px, var(--ribbon) 0 3px, transparent 3.5px) 0 0 / 36px 10px,
-    radial-gradient(circle at 6px 5px, var(--gold) 0 3px, transparent 3.5px) 12px 0 / 36px 10px,
-    radial-gradient(circle at 6px 5px, #3f9a6e 0 3px, transparent 3.5px) 24px 0 / 36px 10px;
-}
-.topbar { position: sticky; top: 0; z-index: 12; display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); padding: var(--s-1) 0; margin-bottom: var(--s-5); border-bottom: 1px solid var(--line); background: color-mix(in srgb, var(--bg) 86%, transparent); -webkit-backdrop-filter: saturate(1.4) blur(14px); backdrop-filter: saturate(1.4) blur(14px); }
-.brand { flex: none; white-space: nowrap; display: inline-flex; align-items: center; gap: var(--s-2); min-height: 44px; font-family: var(--font-display); font-weight: 800; font-size: var(--fs-lg); letter-spacing: -0.01em; color: var(--ink); text-decoration: none; }
-.brand .logo, .hero .logo { color: var(--berry); }
-/* TabBar: Home, My list and Shopping. Fixed to the bottom on a phone, in the top bar from 700px wide. */
-.tabbar a { display: flex; align-items: center; gap: var(--s-1); color: var(--muted); font-weight: 600; text-decoration: none; }
-.tabbar-top { display: none; }
-.tabbar-bottom { position: fixed; left: 0; right: 0; bottom: 0; z-index: 10; display: flex; padding: 0 env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px); background: color-mix(in srgb, var(--surface) 88%, transparent); -webkit-backdrop-filter: saturate(1.4) blur(14px); backdrop-filter: saturate(1.4) blur(14px); border-top: 1px solid var(--line); }
-.tabbar-bottom a { flex: 1; flex-direction: column; justify-content: center; gap: 2px; min-height: 56px; font-size: var(--fs-xs); }
-.tabbar-bottom a.on { color: var(--pine); box-shadow: inset 0 2px 0 var(--pine); }
-/* Room under the page for the bar, so its last button isn't behind it. */
-body:has(.tabbar-bottom) .wrap { padding-bottom: calc(var(--s-7) + 56px + env(safe-area-inset-bottom, 0px)); }
-@media (min-width: 700px) {
-  .tabbar-bottom { display: none; }
-  body:has(.tabbar-bottom) .wrap { padding-bottom: var(--s-7); }
-  .tabbar-top { display: flex; gap: var(--s-1); margin-left: auto; }
-  .tabbar-top a { min-height: 44px; padding: 0 var(--s-3); border-radius: var(--r-sm); font-size: var(--fs-sm); }
-  .tabbar-top a:hover { background: var(--surface-2); }
-  .tabbar-top a.on { background: var(--surface-2); color: var(--ink); }
-}
-/* Your name in the top bar opens the account menu, which floats, so it gets the one shadow. */
-/* The account menu sizes to the name, and only a long name shrinks (with "…") to keep "Wishy" whole.
-   A flex row, not max-width: 100%, which made even "Dad" shrink. */
-.account { position: relative; display: flex; min-width: 0; }
-.who { display: inline-flex; align-items: center; gap: var(--s-2); min-width: 0; min-height: 44px; padding: 0 var(--s-2); margin-right: calc(-1 * var(--s-2)); border: 0; border-radius: var(--r-sm); background: transparent; font-size: var(--fs-sm); color: var(--muted); }
-.who:hover, .who[aria-expanded="true"] { background: var(--surface-2); color: var(--ink); }
-.who-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.menu { position: absolute; right: calc(-1 * var(--s-2)); top: calc(100% + var(--s-1)); z-index: 15; width: max-content; min-width: 14rem; max-width: min(20rem, calc(100vw - 2 * var(--s-4))); padding: var(--s-1) 0; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-sm); box-shadow: var(--float); }
-.menu-who { padding: var(--s-2) var(--s-4) var(--s-3); margin-bottom: var(--s-1); border-bottom: 1px solid var(--line); font-size: var(--fs-sm); color: var(--muted); overflow-wrap: anywhere; }
-.menu-who b { color: var(--ink); }
-.menu [role="menuitem"] { display: flex; align-items: center; gap: var(--s-3); width: 100%; min-height: 44px; padding: 0 var(--s-4); border: 0; background: transparent; color: var(--ink); font-size: var(--fs-sm); font-weight: 600; text-align: left; }
-.menu [role="menuitem"] .icon { color: var(--muted); }
-.menu [role="menuitem"]:hover, .menu [role="menuitem"]:focus-visible { background: var(--surface-2); outline: none; }
-/* Deleting your account: last, apart from the rest, in the color for deleting. */
-.menu-sep { margin: var(--s-1) 0; border: 0; border-top: 1px solid var(--line); }
-.menu [role="menuitem"].danger { color: var(--berry); }
-/* A card's "More for <name>" (MoreMenu.tsx): the menu drops from the button's left edge. */
-.moremenu { position: relative; display: inline-flex; max-width: 100%; min-width: 0; }
-.moremenu > .btn { min-width: 0; white-space: normal; padding-block: var(--s-1); overflow-wrap: anywhere; text-align: left; }
-.moremenu > .btn .icon { flex: none; }
-.moremenu .menu { left: 0; right: auto; }
-.menu a[role="menuitem"] { text-decoration: none; }
-.menu [role="menuitem"].danger .icon { color: var(--berry); }
-.back { display: inline-flex; align-items: center; gap: var(--s-1); min-height: 44px; margin: calc(-1 * var(--s-3)) 0 0 calc(-1 * var(--s-1)); font-size: var(--fs-sm); font-weight: 600; text-decoration: none; }
-.avatar { flex: none; width: var(--s, 2.5rem); height: var(--s, 2.5rem); border-radius: 50%; display: grid; place-items: center; background: var(--c); color: #fff; font-weight: 600; font-size: calc(var(--s, 2.5rem) * 0.42); line-height: 1; }
-
-/* "Hide gift details" (account menu): for someone reading over your shoulder. What a gift is, and
-   who is getting it, is blurred and can't be selected; names and buttons stay so the page still makes sense. */
-.hidenote { display: flex; align-items: center; gap: var(--s-2); margin: calc(-1 * var(--s-3)) 0 var(--s-4); padding: var(--s-1) var(--s-3); border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface-2); font-size: var(--fs-sm); color: var(--muted); }
-.hidenote .btn { flex: none; }
-:root[data-hide-gifts] .gift-private { filter: blur(7px); user-select: none; -webkit-user-select: none; pointer-events: none; }
-
-/* ----- Layout helpers ----- */
+/* ----- The page ----- */
+.page { max-width: 1280px; margin: 0 auto; padding: 0 max(var(--side), env(safe-area-inset-right, 0px)) calc(var(--s-7) + env(safe-area-inset-bottom, 0px)) max(var(--side), env(safe-area-inset-left, 0px)); }
 .stack { display: flex; flex-direction: column; gap: var(--s-3); }
 .section { display: flex; flex-direction: column; gap: var(--s-3); margin-top: var(--s-6); }
-.sechead { display: flex; align-items: center; justify-content: space-between; gap: var(--s-2); min-height: 44px; }
-.sechead .hint { margin-top: var(--s-1); }
 .row { display: flex; align-items: center; gap: var(--s-2); }
-.row.wrapok { flex-wrap: wrap; }
-.spacer { flex: 1; min-width: 0; }
-.hint { color: var(--muted); font-size: var(--fs-sm); }
-.empty { color: var(--muted); }
-.error { color: var(--berry); }
-.center { min-height: 60vh; display: flex; flex-direction: column; justify-content: center; gap: var(--s-4); }
-.removed { color: var(--berry); font-size: var(--fs-sm); font-weight: 600; }
-.pagehead { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--s-4); }
-.pagehead.more { flex-wrap: wrap; }
-.pagehead.more > .moremenu .menu { left: auto; right: 0; }
-.pagehead.col { flex-direction: column; align-items: stretch; gap: var(--s-3); }
-.pagehead .hint, .lede { margin-top: var(--s-1); }
-.page-body { gap: var(--s-4); margin-top: var(--s-5); }
+.row.wrapok, .actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2) var(--s-3); }
+.spacer, .grow { flex: 1; min-width: 0; }
 .start { align-self: flex-start; }
-.grow { flex: 1; min-width: 0; }
-.retry { margin-top: var(--s-4); }
-.stack.loose { gap: var(--s-4); }
+.nowrap { white-space: nowrap; }
+.hint, .fact, .sub { color: var(--muted); font-size: var(--fs-sm); line-height: 1.35; }
+.lede { color: var(--muted); }
+.empty { color: var(--muted); }
+.error { color: var(--danger); font-weight: 600; }
+.removed, .over { color: var(--danger); font-size: var(--fs-sm); font-weight: 600; }
+.center { min-height: 60vh; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: var(--s-4); }
+.price { font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.chev { flex: none; color: var(--control); }
+.plainlist { display: flex; flex-direction: column; gap: var(--s-2); padding-left: 1.2em; }
 
-/* ----- Surfaces ----- */
-.card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: var(--s-4); }
-.group { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; }
-/* :not(:first-child), not "* + *", so a row's own "border: 0" (.listcard) can't wipe out the line. */
-.group > :not(:first-child) { border-top: 1px solid var(--line); }
-.group > .btn.full { width: calc(100% - 2 * var(--s-4)); margin: 0 var(--s-4) var(--s-4); border-top-color: var(--pine); }
-.listcard { display: flex; align-items: center; gap: var(--s-4); width: 100%; padding: var(--s-4); text-align: left; background: transparent; border: 0; color: inherit; text-decoration: none; }
-.listcard:hover { background: var(--surface-2); }
-/* .group clips what sticks out of it, so the focus ring is drawn inside the row. */
-.listcard:focus-visible { outline-offset: -2px; }
-.listcard .rowtitle { font-weight: 600; }
-.listcard .meta { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: var(--s-1); }
-.listcard .sub { color: var(--muted); font-size: var(--fs-sm); }
-.listhead .groupline, .listcard .groupline { display: flex; align-items: center; gap: var(--s-1); }
-.listcard .bar { margin-top: var(--s-1); }
-.listcard .bar + .badge, .listcard .sub + .badge { margin-top: var(--s-2); }
-.chev { color: var(--muted); }
-.sharedgroup { margin-top: var(--s-3); }
-/* Other people's lists (ListTiles). On a phone, rows in one card: a name and its facts beside the
-   avatar, so each person takes one short row and a family of ten fits on a screen or two. From 700px
-   wide there's room for a grid of tiles, the name beside the avatar and the facts under both. */
-.tiles { display: flex; flex-direction: column; background: var(--surface); border: 1px solid var(--control-line); border-radius: var(--r); overflow: hidden; }
-.tile { display: flex; align-items: center; gap: var(--s-3); min-width: 0; padding: var(--s-3) var(--s-4); color: inherit; text-decoration: none; }
-.tile + .tile { border-top: 1px solid var(--control-line); }
-.tile:hover { background: var(--surface-2); }
-.tile:focus-visible { outline-offset: -2px; }
-.tilebody { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.tile h3 { min-width: 0; font-size: var(--fs-md); }
-.tile .sub { color: var(--muted); font-size: var(--fs-sm); line-height: 1.35; }
-.tile .bar { margin-top: var(--s-1); }
-.tile .sub.over { color: var(--warn); font-weight: 600; }
-.tile .badge { margin: var(--s-2) 0 0; }
-.tile .badge + .badge { margin-top: var(--s-1); }
-.tile > .chev { color: var(--muted); }
-/* A list with nothing on it is the quietest thing on the page (nothing to do there yet). */
-.tile.empty :is(h3, .sub) { color: var(--muted); }
-.tile.empty .avatar { filter: saturate(0.4); }
-/* A list you're done buying for: still there to open, but quiet, so the people left to shop for stand out. */
-.tile.quiet h3 { color: var(--muted); }
-.tile.quiet .avatar { filter: saturate(0.4); }
-.tile .doneline { display: inline-flex; align-items: center; gap: var(--s-1); }
-@media (min-width: 700px) {
-  .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); gap: var(--s-3); background: none; border: 0; border-radius: 0; overflow: visible; }
-  .tile { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; align-content: start; gap: var(--s-1) var(--s-2); padding: var(--s-3); background: var(--surface); border: 1px solid var(--control-line); border-radius: var(--r); }
-  .tile + .tile { border-top: 1px solid var(--control-line); }
-  .tile:hover { border-color: var(--line-strong); }
-  .tilebody { display: contents; }
-  .tilebody > :not(h3) { grid-column: 1 / -1; }
-  .tile h3 { font-size: var(--fs-lg); }
-  .tile > .chev { display: none; }
-  /* A tile with nothing on it is dashed, a done one has no fill, and one with new comments has a green edge. */
-  .tile.empty { background: transparent; border-style: dashed; }
-  .tile.quiet { background: transparent; }
-  .tile.new { border-color: var(--pine); }
-}
-.sharedgroup + .sharedgroup { margin-top: var(--s-5); }
-.sharedgroup .grouplabel::after { content: ""; flex: 1; height: 1px; margin-left: var(--s-2); background: var(--line); }
-/* Your shopping is what December is for, so its card is the one filled surface on Home. */
-.group.featured { border-color: var(--pine); background: color-mix(in srgb, var(--pine) 12%, var(--surface)); }
-.group.featured .listcard:hover { background: color-mix(in srgb, var(--pine) 20%, var(--surface)); }
-.group.featured .iconchip { background: var(--pine); color: var(--pine-ink); }
-.group.featured h3 { font-size: var(--fs-lg); }
-.home-main .viewsel { flex: 0 1 14rem; }
-.grouplabel { display: flex; align-items: center; gap: var(--s-1); margin: 0 0 var(--s-2); font-size: var(--fs-sm); font-weight: 600; color: var(--muted); }
-/* A category's name sits right on its card of items; the card's own border separates the groups. */
-.catgroup + .catgroup { margin-top: var(--s-4); }
-.catgroup .grouplabel { margin-bottom: 0; }
-.catcount { font-weight: 400; }
-/* A group's own Add, which fills in its category: pine text beside the heading, not a box per group. */
-.btn.groupadd { margin-left: auto; border-color: transparent; background: none; color: var(--pine); }
-/* A card's collapse chevron (Your shopping): the icon alone, still a full-size tap target. */
-.btn.iconbtn { min-width: 44px; min-height: 44px; padding: 0; justify-content: center; border-color: transparent; background: none; }
-.grouplabel .badge { align-self: center; margin: 0 0 0 var(--s-2); }
-.grouplabel.closed { margin-bottom: 0; }
-.grouptoggle { display: flex; align-items: center; gap: var(--s-1); min-height: 44px; padding: var(--s-1) 0; border: 0; background: none; font: inherit; color: inherit; cursor: pointer; }
-.iconchip { flex: none; width: 2.75rem; height: 2.75rem; border-radius: 50%; display: grid; place-items: center; background: var(--surface-2); color: var(--pine); }
-.iconchip.small { width: 1.75rem; height: 1.75rem; }
-/* Something new to look at: a small filled tag. */
-.badge { display: inline-flex; align-items: center; gap: var(--s-1); align-self: flex-start; margin-right: var(--s-2); padding: 0 var(--s-2); border-radius: var(--r-sm); background: var(--pine); color: var(--pine-ink); font-size: var(--fs-xs); font-weight: 600; line-height: 1.6; }
-.buying { display: flex; flex-direction: column; gap: var(--s-3); }
-.badge.mine { background: transparent; color: var(--berry); border: 1px solid var(--berry); }
-.groupchips, .chips { display: flex; flex-wrap: wrap; gap: var(--s-2); }
-.chip { display: inline-flex; align-items: center; gap: var(--s-2); min-height: 44px; padding: 0 var(--s-3); border: 1px solid var(--line); background: var(--surface); border-radius: var(--r-sm); color: var(--ink); font-size: var(--fs-sm); }
-.chip:hover { background: var(--surface-2); }
-.chip .icon { color: var(--muted); }
-.memberlist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: var(--r-sm); }
-.memberlist li { padding: var(--s-3); font-size: var(--fs-sm); color: var(--ink); }
-.memberlist li + li { border-top: 1px solid var(--line); }
-.plainlink { display: inline-flex; align-items: center; min-height: 44px; color: inherit; text-decoration: none; }
-.callout { display: flex; flex-direction: column; gap: var(--s-3); border-color: var(--pine); }
-
-/* ----- Buttons: primary (filled), tinted (.soft) and secondary (.btn, outlined). A row's common action
-   ("I'll get this", a gift's next step) is tinted when it isn't the one thing the page is asking for, so
-   a list isn't a column of identical boxes. .ghost is kept as a name but looks like secondary: no
-   link-styled text buttons. ----- */
-.btn { display: inline-flex; align-items: center; justify-content: center; gap: var(--s-2); min-height: 44px; padding: 0 var(--s-4); border-radius: var(--r-sm); border: 1px solid var(--control-line); background: var(--surface); color: var(--ink); font-size: var(--fs-sm); font-weight: 600; line-height: 1.2; text-align: center; text-decoration: none; }
-.btn:hover { background: var(--surface-2); }
-.btn.primary { background: var(--pine); border-color: var(--pine); color: var(--pine-ink); }
-.btn.primary:hover { background: var(--pine-hover); border-color: var(--pine-hover); }
-.btn.soft { background: color-mix(in srgb, var(--pine) 12%, var(--surface)); border-color: transparent; color: color-mix(in srgb, var(--pine) 90%, var(--ink)); }
-.btn.soft:hover { background: color-mix(in srgb, var(--pine) 20%, var(--surface)); }
-.btn.small { padding: 0 var(--s-3); }
-.btn.ghost { color: var(--ink); }
-.btn.danger, .btn.ghost.danger { color: var(--berry); }
+/* ----- Buttons ----- */
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 48px; padding: 0 var(--s-4); border: 0; border-radius: var(--r-md); background: var(--soft); color: var(--ink); font-size: var(--fs-btn); font-weight: 600; line-height: 1.2; text-align: center; text-decoration: none; }
+.btn.small { min-height: 44px; padding: 0 14px; }
+.btn.primary { min-height: 52px; padding: 0 var(--s-5); border-radius: var(--r); background: var(--ink); color: var(--bg); font-size: 1.0625rem; font-weight: 700; }
+.btn.primary.small { min-height: 44px; padding: 0 var(--s-4); border-radius: var(--r-md); font-size: var(--fs-btn); }
+.btn.ghost { padding: 0; background: none; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+.btn.danger { color: var(--danger); }
 .btn.full { width: 100%; }
-.btn:disabled { opacity: 0.45; cursor: not-allowed; }
-/* Pressing a button or a row darkens it a little, so a tap is felt before the next screen arrives. */
-.btn:active:not(:disabled) { filter: brightness(0.93); }
-.item:has(.wopen:active), .item.tappable:has(.opener:active), .tile:active { background: var(--surface-2); }
+.btn:disabled { opacity: 0.45; cursor: default; }
+@media (hover: hover) {
+  .btn:hover:not(:disabled) { background: var(--soft-2); }
+  .btn.primary:hover:not(:disabled) { background: color-mix(in srgb, var(--ink) 86%, var(--bg)); }
+  .btn.ghost:hover:not(:disabled) { background: none; text-decoration-thickness: 2px; }
+}
+.btn.plain { background: none; }
 
-/* ----- Notices ----- */
-.banner { display: flex; gap: var(--s-3); align-items: flex-start; padding: var(--s-3) var(--s-4); background: var(--surface-2); border-radius: var(--r-sm); }
-.banner .em { margin-top: var(--s-1); color: var(--muted); }
-.banner-text { display: flex; flex-direction: column; gap: var(--s-1); min-width: 0; }
-/* The one-line form of the note on someone else's list, once it has been seen in full (GifterNote). */
-.lockline { display: flex; align-items: center; gap: var(--s-2); }
-.lockline .icon { flex: none; }
-.inline-confirm { display: flex; flex-direction: column; gap: var(--s-3); padding: var(--s-3) var(--s-4); background: var(--surface-2); border-radius: var(--r-sm); }
-/* One person on Settling up (SettleUp): who owes whom, and its button or the question before it. */
-.settle { display: flex; flex-direction: column; gap: var(--s-2); padding-top: var(--s-3); border-top: 1px solid var(--line); }
-/* A message for someone to send by hand: set apart like a quote, and easy to select whole. */
-/* A short list of plain sentences, like what deleting an account does. */
-.plainlist { display: flex; flex-direction: column; gap: var(--s-2); margin: 0; padding-left: var(--s-5); }
-.message { padding: var(--s-3); background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-sm); user-select: all; -webkit-user-select: all; }
-.toast { position: fixed; left: 50%; transform: translateX(-50%); top: calc(var(--s-4) + env(safe-area-inset-top, 0px)); z-index: 30; max-width: calc(100% - 32px); padding: var(--s-3) var(--s-4); border-radius: var(--r-sm); background: var(--ink); color: var(--bg); box-shadow: var(--float); font-size: var(--fs-sm); cursor: pointer; }
-.nothing { display: flex; flex-direction: column; align-items: center; gap: var(--s-2); padding: var(--s-5) var(--s-4); text-align: center; color: var(--muted); }
-.nothing p { max-width: 32ch; text-wrap: balance; }
-.nothing-icon { color: var(--muted); opacity: 0.8; }
-.card .nothing { padding: var(--s-2) 0; }
-.skeleton { border-radius: var(--r); background: linear-gradient(90deg, var(--surface-2), var(--surface), var(--surface-2)); background-size: 200% 100%; }
-.skeleton-line { display: flex; align-items: center; }
-.skeleton-line > .skeleton { flex: 1; height: 60%; border-radius: var(--r-sm); }
+/* ----- Wrapping paper, and what's made of it (papers.tsx) ----- */
+.paper { display: block; position: absolute; inset: 0; width: 100%; height: 100%; }
+.avatar { flex: none; display: block; width: var(--t); height: var(--t); border-radius: var(--r-sm); }
+.avatar.round { border-radius: 50%; }
+/* A pale and a deep version of someone's paper, swapped in the dark so the pale one never glares. */
+.giftpic, .giftart, .openbox, .tinted { --tb: var(--tint); --ti: var(--deep); }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) :is(.giftpic, .giftart, .openbox, .tinted) { --tb: color-mix(in srgb, var(--deep) 62%, #131418); --ti: var(--tint); }
+}
+:root[data-theme="dark"] :is(.giftpic, .giftart, .openbox, .tinted) { --tb: color-mix(in srgb, var(--deep) 62%, #131418); --ti: var(--tint); }
+.tinted { background: var(--tb); }
 
-/* ----- Progress ----- */
-/* The track is dark enough to see where the bar ends: --surface-2 on a white card is 1.3:1. */
-.bar { height: 6px; border-radius: 3px; background: color-mix(in srgb, var(--line-strong) 55%, var(--surface)); overflow: hidden; }
-.bar > i { display: block; height: 100%; background: var(--pine); border-radius: 3px; }
-.bar.over > i { background: var(--berry); }
+/* A name on a paper gift tag, with a hole for the string that shows the paper behind it. */
+.nametag { --hx: 13px; --hole: 3.8px; --cut: 10px; display: inline-flex; flex-direction: column; max-width: 100%; padding: 6px 13px 7px 25px; background: #fff; color: #17181c; clip-path: polygon(var(--cut) 0, 100% 0, 100% 100%, var(--cut) 100%, 0 calc(100% - var(--cut)), 0 var(--cut)); -webkit-mask-image: radial-gradient(circle at var(--hx) 50%, transparent var(--hole), #000 calc(var(--hole) + 0.7px)); mask-image: radial-gradient(circle at var(--hx) 50%, transparent var(--hole), #000 calc(var(--hole) + 0.7px)); }
+.nametag-name { font-size: 1.1875rem; line-height: 1.2; font-weight: 700; letter-spacing: -0.01em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nametag-sub { color: #5c5f68; font-size: var(--fs-sm); line-height: 1.35; font-weight: 400; letter-spacing: 0; }
+.nametag.lg { --hx: 20px; --hole: 5.5px; --cut: 16px; padding: 10px 22px 12px 38px; }
+.nametag.lg .nametag-name { margin: 0; font-size: 2rem; line-height: 1.1; letter-spacing: -0.02em; white-space: normal; overflow-wrap: anywhere; }
 
-/* ----- The countdown ----- */
-.countdown { position: relative; overflow: hidden; display: flex; flex-direction: column; justify-content: center; gap: var(--s-3); min-height: 104px; padding: var(--s-4) var(--s-5); border-radius: var(--r); background: var(--hero); color: #fff; }
-.countrow { position: relative; display: flex; align-items: center; gap: var(--s-4); }
-.countrow .txt { align-self: stretch; display: flex; flex-direction: column; justify-content: center; padding-left: var(--s-4); border-left: 1px solid rgba(255, 255, 255, 0.22); line-height: 1.35; }
-.countdown-star { position: absolute; top: var(--s-3); right: var(--s-3); color: var(--gold); }
-.countdown canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
-.countdown .num { position: relative; flex: none; display: grid; place-items: center; min-width: 56px; font-family: var(--font-display); font-weight: 800; font-size: var(--fs-2xl); line-height: 1; letter-spacing: -0.03em; }
-.countdown .txt { position: relative; text-shadow: 0 0 8px var(--hero-deep, var(--hero)), 0 0 2px var(--hero-deep, var(--hero)); font-size: var(--fs-sm); color: #dcebe2; }
-.countdown .txt b { display: block; color: #fff; font-size: var(--fs-md); font-weight: 600; }
-.countshop .bar { height: 4px; }
-/* Your shopping, inside the countdown once a gift is picked (Countdown.tsx): a gold bar, then how many you've got. */
-.countshop { position: relative; display: flex; flex-direction: column; gap: var(--s-2); min-height: 44px; color: #dcebe2; text-decoration: none; font-size: var(--fs-sm); }
-.countshop .bar { background: rgba(255, 255, 255, 0.32); }
-.countshop .bar > i { background: var(--gold); }
-.countshop-row { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--s-3); }
-.countshop-facts { display: flex; flex-direction: column; }
-.countshop b { display: inline-flex; align-items: center; gap: 2px; color: #fff; font-weight: 600; white-space: nowrap; }
-.countshop:hover b { text-decoration: underline; text-underline-offset: 3px; }
-.countshop:focus-visible { outline: 2px solid #fff; outline-offset: 2px; border-radius: var(--r-sm); }
-/* The lights along the bottom would sit on the words. */
-:root[data-season="christmas"] .countdown:has(.countshop) { padding-bottom: var(--s-5); }
-.listprogress { display: flex; flex-direction: column; gap: var(--s-1); margin-top: var(--s-3); }
+/* A wish's or gift's picture in a row: how far along it is, before a word is read. */
+.giftpic { position: relative; flex: none; width: var(--t); height: var(--t); border-radius: var(--r-sm); overflow: hidden; color: var(--ti); }
+.giftpic-in { position: absolute; inset: 0; display: grid; place-items: center; overflow: hidden; }
+.giftpic-in > * { grid-area: 1 / 1; }
+.giftpic img, .giftart img { width: 100%; height: 100%; object-fit: cover; background: #fff; }
+.giftpic img.broken, .giftart img.broken { display: none; }
+.wishicon { width: 54%; height: 54%; stroke-width: 1.6; }
+.giftpic.open { background: var(--tb); }
+.giftpic.open img { box-shadow: none; outline: 1px solid rgba(23, 24, 28, 0.1); outline-offset: -1px; border-radius: inherit; }
+.giftpic.picked { border: 2px dashed var(--ti); }
+.giftpic.picked .giftpic-in:has(img:not(.broken)) { inset: 3px; border-radius: 2px; }
+.giftpic.bought .giftpic-in { inset: 19%; border-radius: 50%; background: #fff; color: var(--deep); }
+.giftpic.bought .wishicon { width: 66%; height: 66%; stroke-width: 1.8; }
+.parcel { display: block; width: 100%; height: 100%; }
+/* A line of them, one for each gift. */
+.minigifts { display: flex; flex-wrap: wrap; gap: var(--s-2); }
+/* All in one line until there are too many for that (--n is how many), rather than one left over on a second. */
+.minigift { position: relative; flex: none; width: clamp(1.625rem, calc((100% - (var(--n) - 1) * var(--s-2)) / var(--n)), 2.375rem); aspect-ratio: 1; border-radius: var(--r-sm); overflow: hidden; }
+.minigift.picked { border: 2px dashed var(--dash); }
 
-/* ----- Items ----- */
-/* A list's items are rows in one card, with a hairline between, so a long list reads as one thing
-   (or one per category) rather than a column of separate cards. */
-.items { display: flex; flex-direction: column; }
-.item { display: flex; flex-direction: column; gap: var(--s-3); padding: var(--s-4); background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); }
-.items > .item { border-top-width: 0; border-radius: 0; }
-.items > .item:first-child { border-top-width: 1px; border-radius: var(--r) var(--r) 0 0; }
-.items > .item:last-child { border-radius: 0 0 var(--r) var(--r); }
-.items > .item:only-child { border-radius: var(--r); }
-.items:has(> .skeleton) { gap: var(--s-2); }
-.itembody { display: flex; gap: var(--s-4); align-items: flex-start; }
-.itext { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--s-1); }
-.thumbbtn { flex: none; display: block; padding: 0; border: 0; background: none; cursor: zoom-in; position: relative; z-index: 1; border-radius: var(--r-sm); }
-.thumbbtn:focus-visible { outline: 2px solid var(--pine); outline-offset: 2px; }
-.bigpic { display: block; width: 100%; max-height: 70vh; object-fit: contain; margin: var(--s-4) 0; }
-.thumb { flex: none; display: block; width: var(--t, 4.5rem); height: var(--t, 4.5rem); border-radius: var(--r-sm); object-fit: cover; background: var(--surface-2); }
-.itembody > .chev { align-self: center; }
-.item .head { display: flex; gap: var(--s-3); align-items: baseline; justify-content: space-between; }
-.item .head h3 { flex: 1; min-width: 0; }
-.price { font-variant-numeric: tabular-nums; font-weight: 600; white-space: nowrap; }
-/* A row's buttons ("I'll get this", "Mark as ordered") are tinted (.btn.soft) on every row: the wishes they really
-   want are marked by their inverted pill, not by a heavier button. */
-.item .head h3 { font-size: var(--fs-lg); }
-/* Above an item's name: how much they want it, and whether more than one person can get it. */
-.eyebrow { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-1) var(--s-3); font-size: var(--fs-xs); font-weight: 600; letter-spacing: 0.01em; color: var(--muted); }
-/* How much they want it and what kind of thing it is: small outlined pills, flat with a hairline border. */
-.pill { display: inline-flex; align-items: center; gap: var(--s-1); padding: 0 var(--s-2); border: 1px solid var(--line); border-radius: 999px; background: var(--surface-2); line-height: 20px; }
-.prio-pill.really { background: var(--ink); border-color: var(--ink); color: var(--bg); }
-.notes { color: var(--muted); font-size: var(--fs-sm); }
-/* Each link is 44px tall to tap; the negative margins give that height back to the text around it. */
-.links { display: flex; flex-wrap: wrap; gap: 0 var(--s-4); min-width: 0; margin: calc(-1 * var(--s-2)) 0 calc(-1 * var(--s-3)); }
-/* The links' negative bottom margin pulls the next thing up under the link's tap area, so the button gets its gap back. */
-.pricecheck { margin-top: var(--s-3); }
-.links a { overflow-wrap: break-word; }
-.links a { display: inline-flex; align-items: center; gap: var(--s-1); min-height: 44px; max-width: 100%; font-size: var(--fs-sm); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
-.links a:hover { text-decoration-thickness: 2px; }
-.actions, .tags { display: flex; flex-wrap: wrap; gap: var(--s-2); align-items: center; }
-/* A wish on someone else's list is a short row (WishRow): a tap anywhere but its button opens the whole wish (WishSheet). */
-.item:has(> .wish) { gap: 0; padding-top: var(--s-3); padding-bottom: var(--s-3); }
-.item:has(> .wish):hover { background: var(--surface-2); }
-.wish { position: relative; display: flex; gap: var(--s-3); align-items: flex-start; }
-.wtext { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--s-1); }
-.wish .head { gap: var(--s-2); }
-.wish .head h3 { font-size: var(--fs-md); line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.wish .price { display: inline-flex; align-items: center; gap: 2px; }
-.wish .price .chev { color: var(--muted); margin-right: calc(-1 * var(--s-1)); }
-.wnote { color: var(--muted); font-size: var(--fs-sm); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.wfoot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-2); }
-.wfoot .actions { position: relative; z-index: 1; }
-.wopen { position: absolute; inset: calc(-1 * var(--s-3)) calc(-1 * var(--s-4)); padding: 0; border: 0; background: none; cursor: pointer; }
-.wopen:focus-visible { outline: 2px solid var(--pine); outline-offset: -2px; }
-.wishpic { display: block; width: 100%; max-height: 45vh; object-fit: contain; border-radius: var(--r); background: var(--surface-2); }
+/* The same, large, at the top of an opened wish or gift. */
+.giftart { position: relative; flex: none; display: grid; place-items: center; height: 280px; overflow: hidden; color: var(--ti); }
+.giftart.open, .giftart.picked { background: var(--tb); }
+.giftart-in { position: relative; display: grid; place-items: center; width: 100%; height: 100%; }
+.giftart-in > * { grid-area: 1 / 1; }
+.giftart .wishicon { width: 132px; height: 132px; stroke-width: 1.1; }
+.giftart.open img { position: absolute; inset: 0; object-fit: contain; }
+.giftart.picked .giftart-in { width: 204px; height: 204px; border: 3px dashed var(--ti); border-radius: var(--r-md); background: var(--bg); overflow: hidden; }
+.giftart.picked img { position: absolute; inset: 6px; width: calc(100% - 12px); height: calc(100% - 12px); border-radius: 3px; }
+.giftart.bought .giftart-in { width: 176px; height: 176px; border: 6px solid #fff; border-radius: 50%; background: #fff; color: var(--deep); overflow: hidden; }
+.giftart.bought .wishicon { width: 100px; height: 100px; stroke-width: 1.2; }
+.giftart > .nametag { position: absolute; left: var(--side); bottom: 18px; }
+/* Paper with a ribbon each way, crossing at --bx, --by. */
+.wrapfill { position: absolute; inset: 0; overflow: hidden; }
+.ribv, .ribh { position: absolute; background: var(--rib); }
+.ribv { left: var(--bx); top: 0; bottom: 0; width: var(--band); margin-left: calc(var(--band) / -2); }
+.ribh { top: var(--by); left: 0; right: 0; height: var(--band); margin-top: calc(var(--band) / -2); }
+.ribbow { position: absolute; left: var(--bx); top: var(--by); width: var(--bow); height: auto; transform: translate(-50%, -47%); overflow: visible; }
 
-/* Who's getting it. */
-.status { display: inline-flex; align-items: center; gap: var(--s-2); font-size: var(--fs-sm); font-weight: 600; }
-.status::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
-.status.open { color: var(--green); }
-.status.open::before { background: var(--green); }
-.status.other::before { background: var(--line-strong); }
-.status.given::before { background: var(--ribbon); }
-.status.mine { color: var(--ribbon); }
-.status.mine::before { background: var(--ribbon); }
-.status.none { color: var(--muted); font-weight: 400; }
-.status.none::before { background: transparent; box-shadow: inset 0 0 0 1.5px var(--muted); }
+.wantheart { flex: none; display: inline-block; vertical-align: -1px; fill: var(--heart); }
 
-/* A gift you're getting is wrapped: a ribbon down the edge and a bow, beside its "You're getting this", with no
-   tint behind it as well. Only yours: other people's are quiet (.taken), so a well-shopped list isn't a wall of
-   ribbons. */
-.item.wrapped { position: relative; overflow: hidden; padding-right: calc(var(--s-7) + var(--s-1)); }
-.item.wrapped::before { content: ""; position: absolute; top: 0; bottom: 0; right: var(--s-4); width: var(--s-3); background: var(--ribbon); }
-.item.wrapped > *:not(.bow) { position: relative; }
-.bow { position: absolute; top: var(--s-1); right: 3px; z-index: 1; width: 44px; height: 28px; }
-/* Someone else has all of it: done, so it steps back. */
-.item.taken { background: transparent; }
-/* The owner's own items: the whole card opens it. The name is the button; its ::after covers the card. */
-.item.tappable { position: relative; }
-.item.tappable:hover { background: var(--surface-2); }
-.opener { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; }
-.opener::after { content: ""; position: absolute; inset: 0; border-radius: var(--r); }
-.opener:focus-visible { outline: none; }
-.opener:focus-visible::after { outline: 2px solid var(--pine); outline-offset: 2px; }
-.item.tappable .links a { position: relative; z-index: 1; }
-.item.tappable .actions { position: relative; z-index: 1; }
-.item.dragging { position: relative; z-index: 5; box-shadow: var(--float); cursor: grabbing; }
-.item.drop-above { box-shadow: 0 -4px 0 -1px var(--pine); }
-.item.drop-below { box-shadow: 0 4px 0 -1px var(--pine); }
-.grab { touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none; }
+/* ----- The bars at the top and bottom ----- */
+.topbar { display: flex; align-items: center; justify-content: space-between; gap: var(--s-4); height: calc(60px + env(safe-area-inset-top, 0px)); padding: env(safe-area-inset-top, 0px) var(--side) 0; }
+.brand { font-size: 1.3125rem; font-weight: 800; letter-spacing: -0.02em; text-decoration: none; }
+.account { position: relative; display: flex; }
+.who { display: grid; place-items: center; width: 44px; height: 44px; margin-right: -5px; padding: 0; border: 0; border-radius: 50%; background: none; }
+.who:focus-visible { border-radius: 50%; }
+.menu { position: absolute; right: 0; top: calc(100% + var(--s-1)); z-index: 15; width: max-content; min-width: 14rem; max-width: min(20rem, calc(100vw - 2 * var(--side))); max-height: min(34rem, calc(100dvh - 120px)); overflow-y: auto; padding: var(--s-2) 0; border: 1px solid var(--line); border-radius: var(--r); background: var(--float); box-shadow: 0 12px 32px rgba(0, 0, 0, 0.18); font-weight: 400; }
+.menu-who { padding: var(--s-1) var(--s-4) var(--s-3); margin-bottom: var(--s-1); border-bottom: 1px solid var(--line); font-size: var(--fs-sm); color: var(--muted); overflow-wrap: anywhere; }
+.menu-who b { color: var(--ink); font-size: var(--fs-md); }
+.menu [role^="menuitem"] { display: flex; align-items: center; gap: var(--s-3); width: 100%; min-height: 46px; padding: 0 var(--s-4); border: 0; background: transparent; color: var(--ink); font-size: var(--fs-btn); text-align: left; text-decoration: none; }
+.menu [role^="menuitem"] .icon { color: var(--muted); }
+.menu [role^="menuitem"]:hover, .menu [role^="menuitem"]:focus-visible { background: var(--soft); outline: none; }
+.menu [role^="menuitem"].danger, .menu [role^="menuitem"].danger .icon { color: var(--danger); }
+.menu-sep { margin: var(--s-1) 0; border: 0; border-top: 1px solid var(--line); }
+.moremenu { position: relative; display: inline-flex; max-width: 100%; min-width: 0; }
+.moremenu > .btn .icon { flex: none; }
+.moremenu .menu { left: 0; right: auto; }
 
-/* Reveal day: each gift is a box to open. Closed boxes are all the same size and show nothing, so
-   none gives away what's inside. */
-.boxes { display: grid; gap: var(--s-3); }
-.unwrap { position: relative; overflow: hidden; min-height: 7.5rem; border: 1px solid var(--ribbon); border-radius: var(--r); background: var(--surface); }
-.unwrap.opened { display: flex; flex-direction: column; justify-content: center; gap: var(--s-2); padding: var(--s-4); }
-.unwrap.lid { display: block; width: 100%; height: 7.5rem; padding: 0; background: var(--paper); color: var(--ink); font: inherit; }
-.unwrap.lid::before, .unwrap.lid::after { content: ""; position: absolute; background: var(--ribbon); }
-.unwrap.lid::before { left: 0; right: 0; top: 50%; height: var(--s-4); margin-top: calc(-1 * var(--s-2)); }
-.unwrap.lid::after { top: 0; bottom: 0; left: 50%; width: var(--s-4); margin-left: calc(-1 * var(--s-2)); }
-.unwrap.lid .bow { top: 50%; left: 50%; right: auto; width: 54px; height: 34px; margin: -30px 0 0 -27px; }
-.unwrap.lid .lidlabel { position: absolute; z-index: 2; right: var(--s-3); bottom: var(--s-3); padding: var(--s-1) var(--s-3); border-radius: var(--r-sm); background: var(--surface); font-size: var(--fs-sm); font-weight: 600; }
-.unwrap.lid:hover .lidlabel { background: var(--surface-2); }
-.from { font-family: var(--font-display); font-weight: 800; font-size: var(--fs-lg); color: var(--berry); }
-.from.nobody { color: var(--muted); }
-.allwrapped { font-weight: 600; color: var(--green); }
-.confetti { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 40; }
+.tabbar-top { display: none; }
+.tabbar-bottom { position: fixed; left: 0; right: 0; bottom: 0; z-index: 10; display: flex; padding: 0 env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px); border-top: 1px solid var(--line); background: var(--bg); }
+.tabbar-bottom a { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 67px; color: var(--muted); font-size: var(--fs-xs); text-decoration: none; }
+.tabbar-bottom a.on { color: var(--ink); font-weight: 700; }
+.tabbar-bottom a:focus-visible { outline-offset: -4px; }
+.page:has(~ .tabbar-bottom) { padding-bottom: calc(68px + var(--s-7) + env(safe-area-inset-bottom, 0px)); }
+.wideonly { display: none; }
 
-/* ----- Rows inside a card: gifts not on the list, ideas, comments, shopping ----- */
-.offlist { display: flex; flex-wrap: wrap; gap: var(--s-2) var(--s-3); align-items: baseline; padding: var(--s-3) 0; border-top: 1px solid var(--line); }
-.offlist:first-child { border-top: 0; padding-top: 0; }
-.offlist:last-child { padding-bottom: 0; }
-.offlist .what { flex: 1 1 10rem; min-width: 0; }
-/* Several buttons don't fit beside a title on a phone, so they wrap under it instead of squeezing it. */
-.offlist > .actions { margin-left: auto; }
-/* Facts about a gift: body-size ink with a small icon, one per line, so they read as content and not fine print. */
-.offlist .fact { display: flex; align-items: flex-start; gap: var(--s-2); margin-top: var(--s-1); color: var(--ink); font-size: var(--fs-sm); }
-.offlist .fact .icon { flex: none; margin-top: 0.15em; color: var(--muted); }
-.comment-body { white-space: pre-wrap; }
-.budget { display: flex; flex-direction: column; gap: var(--s-3); }
-/* The parts of a person's card a hairline divides (each gift, the ideas, what you can do for them)
-   get the same space on both sides of it, so a row of buttons never sits right under the line. */
-.budget > .gift, .person-actions { margin-top: var(--s-3); padding-top: var(--s-5); }
-.budget > .gift { padding-bottom: 0; }
-.person-actions { border-top: 1px solid var(--line); }
-/* The top of Your shopping: everything at once, side by side. */
-.totals { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-4); }
-.total { display: flex; flex-direction: column; gap: var(--s-1); min-width: 0; }
-.total + .total { padding-left: var(--s-4); border-left: 1px solid var(--line); }
-.price.big { font-size: var(--fs-lg); }
-/* Your shopping: the totals are the page's summary, so they're the one filled card in the rail and the numbers are big. */
-.totals.card { border-color: var(--pine); background: color-mix(in srgb, var(--pine) 12%, var(--surface)); }
-.totals .price.big { font-family: var(--font-display); font-size: var(--fs-xl); font-weight: 800; letter-spacing: -0.02em; line-height: 1.1; }
-.budget .gift .what > div:first-child { font-weight: 600; }
-.budget > .row h3 { font-size: var(--fs-lg); }
-.gift { display: flex; flex-direction: column; gap: var(--s-3); padding: var(--s-3) 0; border-top: 1px solid var(--line); }
-.ideaname { font-weight: 600; }
-/* Where a gift you're getting is: its steps (three or four, by how it's being got) equal in a row,
-   and four two by two where that won't fit (a narrow phone, a wrapped card, bigger text), so it
-   never runs off the screen. Words wrap whole. Steps already passed get a tint, the current one is
-   filled. The 1px gaps are the lines between. How it's being got is picked above them. */
-.steps-box { container-type: inline-size; display: flex; flex-direction: column; gap: var(--s-2); }
-.steps-box .viewsel { flex: none; }
-.steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1px; background: var(--line-strong); border: 1px solid var(--line-strong); border-radius: var(--r-sm); overflow: hidden; }
-.steps.n3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-@container (max-width: 18.5rem) { .steps.n4 { grid-template-columns: 1fr 1fr; } }
-.steps button { min-width: 0; min-height: 44px; padding: var(--s-1); border: 0; background: var(--surface); color: var(--muted); font-size: var(--fs-xs); font-weight: 600; line-height: 1.2; overflow-wrap: normal; }
-.steps button:hover { background: var(--surface-2); }
-.steps button.done { background: var(--surface-2); color: var(--ink); }
-.steps button.on { background: var(--pine); color: var(--pine-ink); }
-/* "Not bought" and "Not started" are where every gift begins, so they're outlined, not green. Green means it has moved. */
-.steps button.on:first-child { background: var(--surface-2); color: var(--ink); box-shadow: inset 0 0 0 2px var(--line-strong); }
-/* What you're giving one person (GiftsFor): what it comes to and how many you've got, then a row per
-   gift (GiftRow): its name and price, where it is as a small colored label, a fact per line, and the
-   button for its next step. The rest is in the gift's sheet. The same on a list and on Your shopping. */
-.giftsfor { display: flex; flex-direction: column; }
-/* The totals are plain lines above the gifts, not a box inside the person's card: the card already is one. The first gift's own top line separates them. */
-.giftsum { display: flex; flex-direction: column; gap: var(--s-1); padding: var(--s-3) 0 var(--s-1); font-size: var(--fs-sm); }
-.giftsum .sumline > span:first-child { color: var(--muted); font-weight: 400; }
-.sumline { display: flex; justify-content: space-between; align-items: baseline; gap: var(--s-3); font-weight: 600; }
-.sumline .price { font-size: var(--fs-lg); }
-.giftrow { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: var(--s-1); padding: var(--s-4) 0; border-top: 1px solid var(--line); }
-/* A tap anywhere on a gift but its button opens its Details (GiftRow): the button sits above this. */
-.giftopen { position: absolute; inset: 0; padding: 0; border: 0; background: none; cursor: pointer; }
-.giftopen:focus-visible { outline: 2px solid var(--pine); outline-offset: 2px; border-radius: var(--r-sm); }
-.giftrow:has(> .giftopen:hover) h3 { text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
-.gifthead .price { display: inline-flex; align-items: center; gap: 2px; }
-.gifthead .price .chev { color: var(--muted); margin-right: calc(-1 * var(--s-1)); }
-.giftsfor > .giftrow:first-child { border-top: 0; padding-top: 0; }
-.giftsum + .giftrow { margin-top: var(--s-2); }
-.gifthead { display: flex; justify-content: space-between; align-items: baseline; gap: var(--s-3); align-self: stretch; }
-.gifthead h3 { flex: 1; min-width: 0; font-size: var(--fs-md); }
-.giftrow .fact { color: var(--muted); font-size: var(--fs-sm); }
-.giftrow > .actions { position: relative; z-index: 1; margin-top: var(--s-2); }
-.step { display: inline-flex; align-items: center; gap: var(--s-1); font-size: var(--fs-sm); font-weight: 600; }
-.step::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 50%; }
-.step.todo { color: var(--muted); }
-.step.todo::before { box-shadow: inset 0 0 0 1.5px var(--muted); }
-.step.moving { color: var(--ink); }
-.step.moving::before { background: var(--pine); }
-.step.ready { color: var(--green); }
-.step.ready::before { display: none; }
-.giftrow.isdone h3 { color: var(--muted); }
-.giftsfor > .ideas { margin-top: var(--s-4); }
-.giftsfor > .person-actions { margin-top: var(--s-2); padding-top: var(--s-4); }
-/* A gifter's list in tabs (ListTabs), and the sections folded under its wishes. */
-/* A list's tabs are places, not choices: text with a pine underline under the one you're on, along a
-   hairline. (A filled segment, .seg, is for picking a value in a sheet.) */
-.listtabs { display: flex; border-bottom: 1px solid var(--line); }
-.listtabs button { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: var(--s-1); min-height: 44px; margin-bottom: -1px; padding: 0 var(--s-1); border: 0; border-bottom: 2px solid transparent; background: none; color: var(--muted); font-size: var(--fs-sm); font-weight: 600; white-space: nowrap; }
-.listtabs button:hover { color: var(--ink); }
-.listtabs button.on { border-bottom-color: var(--pine); color: var(--ink); }
-.tabcount { min-width: 20px; padding: 0 6px; border-radius: 10px; background: var(--berry); color: #fff; font-size: var(--fs-xs); line-height: 20px; }
-.fold { display: flex; flex-direction: column; gap: var(--s-3); }
-.foldhead { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); min-height: 52px; padding: 0 var(--s-4); border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); color: var(--ink); font-size: var(--fs-md); font-weight: 600; text-align: start; }
-.foldhead:hover { background: var(--surface-2); }
-.foldside { display: inline-flex; align-items: center; gap: var(--s-2); color: var(--muted); font-weight: 400; }
-.foldbody { display: flex; flex-direction: column; gap: var(--s-3); }
+/* "Hide gift details" (account menu), for someone reading over your shoulder: what a gift is and who's getting it is blurred. */
+.hidenote { display: flex; align-items: center; gap: var(--s-3); padding: var(--s-1) var(--side); background: var(--soft); font-size: var(--fs-sm); }
+.hidenote .btn { flex: none; font-size: var(--fs-sm); }
+:root[data-hide-gifts] .gift-private { filter: blur(7px); user-select: none; -webkit-user-select: none; pointer-events: none; }
 
-/* ----- A list's page ----- */
-.listhead { display: flex; align-items: center; gap: var(--s-4); }
-.pagefoot { display: flex; justify-content: center; }
-.pagefoot .btn { border-color: transparent; background: none; color: var(--muted); }
-.pagefoot .btn:hover { color: var(--ink); }
-.owner-actions { display: flex; gap: var(--s-2); }
-.owner-actions .btn { flex: 1 1 0; }
-.owner-actions .btn.primary { flex-grow: 2; }
+/* ----- The top of a page ----- */
+/* A list opens with its person's paper, right across a phone, and their name on a tag. */
+.paperhead { position: relative; min-height: 176px; margin: 0 calc(-1 * var(--side)); padding: calc(74px + env(safe-area-inset-top, 0px)) var(--side) 18px; display: flex; align-items: flex-end; }
+/* The paper is clipped to its corners by a box of its own, so the menu opened from the header isn't. */
+.paperhead-in { position: absolute; inset: 0; overflow: hidden; }
+.paperhead > .nametag { position: relative; }
+.paperhead > .moremenu, .paperhead > .roundbtn { position: absolute; top: calc(14px + env(safe-area-inset-top, 0px)); }
+.paperhead > .moremenu { right: var(--s-4); z-index: 6; }
+.paperhead > .moremenu > .btn { border-radius: 22px; background: #fff; color: #17181c; padding: 0 var(--s-3) 0 var(--s-4); }
+.roundbtn { left: var(--s-4); display: grid; place-items: center; width: 44px; height: 44px; border: 0; border-radius: 50%; background: #fff; color: #17181c; }
+.roundbtn .icon { margin-left: -2px; }
+.backhead { display: flex; align-items: center; gap: var(--s-1); padding: calc(14px + env(safe-area-inset-top, 0px)) 0 var(--s-4); margin-left: -10px; }
+.backhead h1 { font-size: 1.75rem; line-height: 1.1; letter-spacing: -0.025em; }
+.backbtn { display: grid; place-items: center; flex: none; width: 44px; height: 44px; }
+.titlehead { display: flex; flex-direction: column; gap: var(--s-1); padding: calc(26px + env(safe-area-inset-top, 0px)) 0 var(--s-5); }
+
+/* ----- Rows ----- */
+/* Everything listed is a row with a hairline under it: people, gifts, settings. */
+.group, .rows { display: flex; flex-direction: column; border-top: 1px solid var(--line); }
+.group > *, .rows > * { border-bottom: 1px solid var(--line); }
+.rows.first { border-top: 0; }
+.listcard { display: flex; align-items: center; gap: var(--s-3); width: 100%; min-height: 60px; padding: 9px 0; border-width: 0 0 1px; border-style: solid; border-color: var(--line); background: transparent; color: inherit; text-align: left; text-decoration: none; }
+.listcard .meta { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.listcard .rowtitle, .listcard h3 { font-weight: 600; overflow-wrap: anywhere; }
+.iconchip { flex: none; display: grid; place-items: center; width: 28px; color: var(--ink); }
+.badge { display: inline-flex; align-items: center; gap: var(--s-1); align-self: flex-start; font-size: var(--fs-sm); font-weight: 700; }
+.linkrow { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); width: 100%; min-height: 60px; padding: 0; border: 0; background: none; color: inherit; text-align: left; text-decoration: none; }
+.linkrow.add { justify-content: flex-start; gap: 10px; font-weight: 600; }
+@media (hover: hover) {
+  :is(.listcard, .linkrow, .foldhead, .detailrow > button):hover :is(.rowtitle, .meta h3, .linkrow-t) { text-decoration: underline; text-decoration-thickness: 1px; }
+}
+/* A label and what it is now, opening in place to change it. */
+.detailrow > button { display: flex; align-items: center; gap: var(--s-2); width: 100%; min-height: 54px; padding: var(--s-2) 0; border: 0; background: none; text-align: left; }
+.detailrow .k { flex: 1 0 auto; max-width: 60%; color: var(--muted); }
+.detailrow .v { flex: 1 1 0; min-width: 0; text-align: right; font-weight: 600; overflow-wrap: anywhere; }
+.detailrow .open { display: flex; flex-direction: column; gap: var(--s-3); padding: var(--s-1) 0 var(--s-4); }
+
+/* A notice: something waiting for an answer, or a place to start. The only box on a page. */
+.callout { display: flex; flex-direction: column; gap: var(--s-2); padding: var(--s-4); border-radius: var(--r); background: var(--soft); }
+.callout .actions, .callout .row { margin-top: var(--s-1); flex-wrap: wrap; }
+.callout .btn:not(.primary):not(.ghost) { background: var(--bg); }
+.callout h3 { font-size: var(--fs-lg); font-weight: 700; letter-spacing: -0.01em; }
+.inline-confirm { display: flex; flex-direction: column; gap: var(--s-3); padding: var(--s-3) var(--s-4); border-radius: var(--r-md); background: var(--soft); }
+.inline-confirm .btn:not(.primary) { background: var(--bg); }
+.noteline { display: flex; gap: 10px; padding-top: var(--s-4); color: var(--muted); font-size: var(--fs-sm); }
+.nothing { display: flex; flex-direction: column; align-items: flex-start; gap: var(--s-3); padding: var(--s-5) 0; color: var(--muted); }
 
 /* ----- Home ----- */
-.greetrow { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-3); margin: var(--s-2) 0 var(--s-4); }
-.greeting { margin: 0; }
-.home-grid { display: flex; flex-direction: column; gap: var(--s-6); }
-.home-main { display: flex; flex-direction: column; gap: var(--s-6); }
-.home-main .section, .home-aside .section { margin-top: 0; }
-.home-aside { display: flex; flex-direction: column; gap: var(--s-6); }
+.hero { display: flex; flex-direction: column; gap: var(--s-4); padding: var(--s-2) 0 var(--s-5); }
+.herolink { display: flex; flex-direction: column; gap: 10px; text-decoration: none; }
+.herolink-t { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); }
+.home-main { display: flex; flex-direction: column; gap: var(--s-5); padding-top: var(--s-5); border-top: 1px solid var(--line); }
+.home-main .section { margin-top: 0; }
+.people { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-5) var(--s-3); }
+.person { display: flex; flex-direction: column; gap: var(--s-2); min-width: 0; text-decoration: none; }
+.person-paper { position: relative; display: flex; align-items: flex-end; min-height: 6.5rem; padding: 10px; border-radius: 6px; overflow: hidden; }
+.person-paper .nametag { position: relative; }
+.person-lines { display: flex; flex-direction: column; font-size: var(--fs-btn); line-height: 1.3; }
+.person-lines b { font-weight: 700; }
+/* Nothing left to do for them: still there to open, but their paper steps back. */
+.person.faded .paper { opacity: 0.4; }
+.person.faded .person-lines { color: var(--muted); }
+:root[data-theme="dark"] .person.faded .paper { opacity: 0.45; }
+.peoplegroup { display: flex; flex-direction: column; gap: var(--s-3); }
+.grouptoggle { display: flex; align-items: center; justify-content: space-between; gap: var(--s-2); width: 100%; min-height: 44px; padding: 0; border: 0; background: none; font: inherit; text-align: left; }
+.home-links { border-top: 1px solid var(--line); }
+
+/* ----- Someone's list, and your own ----- */
+.listtabs { display: flex; gap: var(--s-5); margin: 0 calc(-1 * var(--side)); padding: 0 var(--side); border-bottom: 1px solid var(--line); overflow-x: auto; scrollbar-width: none; }
+.listtabs::-webkit-scrollbar { display: none; }
+.listtabs button { flex: none; min-height: 50px; padding: 0; border: 0; background: none; color: var(--muted); white-space: nowrap; }
+.listtabs button.on { color: var(--ink); font-weight: 700; box-shadow: inset 0 -3px 0 var(--ink); }
+.listtabs button:focus-visible { outline-offset: -4px; }
+/* The bold name is as wide as the plain one, so the tabs don't shift as you move between them. */
+.listtabs button::after { content: attr(data-label); display: block; height: 0; overflow: hidden; visibility: hidden; font-weight: 700; }
+.listbody { display: flex; flex-direction: column; gap: var(--s-4); padding-top: var(--s-4); }
+.items { display: flex; flex-direction: column; }
+.items .empty { padding: var(--s-4) 0; }
+.wish { position: relative; display: flex; align-items: center; gap: var(--s-3); min-height: 76px; padding: 9px 0; border-bottom: 1px solid var(--line); background: var(--bg); }
+.wish-t { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.wish-t .title { font-weight: 600; overflow-wrap: anywhere; }
+.wish-t .wnote { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+/* The row's own button covers it (what's under it still works), so a tap anywhere opens the wish. */
+.wopen { position: absolute; inset: 0; padding: 0; border: 0; background: none; }
+.wopen:focus-visible { outline-offset: -2px; }
+.wish > .btn, .wish > .actions { position: relative; flex: none; max-width: 9rem; margin-left: auto; }
+/* A narrow phone or large text leaves no room for the words beside a button, so the button goes under them. */
+.wish:has(> .btn, > .actions) { flex-wrap: wrap; }
+.wish:has(> .btn, > .actions) > .wish-t { flex-basis: 6.75rem; }
+.wish > .chev, .wish > .price { flex: none; }
+.items.arranging .wish { flex-wrap: wrap; }
+.items.arranging .wish > .actions { flex: 1 0 100%; max-width: none; padding-bottom: var(--s-2); }
+.grab { touch-action: none; cursor: grab; }
+.wish.dragging { z-index: 3; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2); }
+.wish.drop-above::before, .wish.drop-below::after { content: ""; position: absolute; left: 0; right: 0; height: 3px; background: var(--ink); }
+.wish.drop-above::before { top: -2px; }
+.wish.drop-below::after { bottom: -2px; }
+.owner-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.owner-actions .btn { flex: 1 0 auto; min-height: 50px; border-radius: var(--r); }
+.catgroup + .catgroup { margin-top: var(--s-5); }
+.catgroup .grouplabel, .grouplabel { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); font-size: var(--fs-lg); font-weight: 700; letter-spacing: -0.01em; }
+.grouplabel .grouptoggle { width: auto; flex: 1; justify-content: flex-start; }
+.catcount { font-weight: 400; color: var(--muted); }
+.fold { display: flex; flex-direction: column; border-bottom: 1px solid var(--line); }
+.fold + .fold { margin-top: 0; }
+.foldhead { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); width: 100%; min-height: 60px; padding: 0; border: 0; background: none; text-align: left; }
+.foldside { display: inline-flex; align-items: center; gap: var(--s-2); }
+.foldbody { display: flex; flex-direction: column; gap: var(--s-3); padding-bottom: var(--s-4); }
+.foldbody .items > :last-child { border-bottom: 0; }
+.wish.taken .title { font-weight: 400; }
+.pagefoot { display: flex; flex-direction: column; align-items: center; gap: var(--s-1); padding-top: var(--s-4); text-align: center; }
+/* Someone's sizes and likes: short answers side by side, longer ones across. */
+.about { display: grid; grid-template-columns: repeat(auto-fill, minmax(7.5rem, 1fr)); gap: var(--s-3) var(--s-4); }
+.about dt { font-size: var(--fs-sm); color: var(--muted); }
+.about dd { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.about .wide { grid-column: 1 / -1; }
+.about-group { margin: var(--s-2) 0 0; font-size: var(--fs-lg); font-weight: 700; }
+.about-fields { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-4) var(--s-3); }
+.about-fields .field:not(.short) { grid-column: 1 / -1; }
+details.more { border-bottom: 1px solid var(--line); }
+details.more summary { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); min-height: 54px; cursor: pointer; list-style: none; }
+details.more summary::-webkit-details-marker { display: none; }
+details.more summary::after { content: ""; flex: none; width: 18px; height: 18px; background: var(--select-chev) center / contain no-repeat; }
+details.more[open] summary::after { transform: rotate(180deg); }
+details.more[open] { padding-bottom: var(--s-4); }
+.moresub { display: block; color: var(--muted); font-size: var(--fs-sm); }
+details.more.choices summary { min-height: 68px; font-weight: 600; }
+details.more.choices .moresub { font-weight: 400; }
+details.more.choices { border-top: 1px solid var(--line); }
+details.more.choices[open] > :not(summary) { margin-top: var(--s-5); }
+details.more.choices[open] > summary + * { margin-top: var(--s-2); }
+
+/* ----- What you're giving one person ----- */
+.giftsum { display: flex; flex-direction: column; gap: 6px; padding-bottom: var(--s-2); }
+.sumline { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s-3); font-weight: 600; }
+.sumline > :last-child { font-weight: 400; color: var(--muted); }
+.bar { height: 8px; border-radius: 4px; background: var(--track); overflow: hidden; }
+.bar > i { display: block; height: 100%; border-radius: 4px; background: var(--ink); }
+.bar.over > i { background: var(--danger); }
+.person-actions { padding-top: var(--s-3); }
+.offlist { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-3); padding: var(--s-3) 0; border-bottom: 1px solid var(--line); }
+.offlist .what { flex: 1 1 12rem; min-width: 0; }
+.offlist > .actions { gap: var(--s-2) var(--s-4); }
+.comments { display: flex; flex-direction: column; gap: var(--s-4); }
+.comments .field { gap: var(--s-3); }
+.comment { display: flex; align-items: flex-start; gap: var(--s-3); padding: 14px 0; border-bottom: 1px solid var(--line); }
+.comment-body { white-space: pre-wrap; overflow-wrap: anywhere; }
+.comment .btn { min-height: 32px; font-size: var(--fs-sm); }
+
+/* ----- Shopping ----- */
+.spendline { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s-3); flex-wrap: wrap; }
+.spendline b { font-size: var(--fs-xl); font-weight: 700; letter-spacing: -0.02em; }
+.spendline span { color: var(--muted); }
+/* What you've spent, a length of each person's paper for each person. */
+.paperbar { position: relative; display: flex; gap: 2px; height: 34px; margin: 10px 0 var(--s-3); border-radius: 6px; overflow: hidden; background: var(--soft); }
+.paperbar > span { position: relative; flex: none; overflow: hidden; }
+.owed { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2) var(--s-3); padding: var(--s-3) var(--s-3) var(--s-3) var(--s-4); border-radius: var(--r-md); }
+.owed > .spacer { display: flex; flex-direction: column; min-width: 10rem; }
+.owed .btn:not(.primary) { background: var(--bg); }
+.shopmain { display: flex; flex-direction: column; gap: var(--s-6); }
+.shoprail { display: flex; flex-direction: column; gap: var(--s-4); padding-bottom: var(--s-6); }
+.budget { display: flex; flex-direction: column; scroll-margin-top: calc(64px + env(safe-area-inset-top, 0px)); }
+.band { position: relative; display: flex; align-items: center; justify-content: space-between; min-height: 64px; padding: 10px; border-radius: 6px; }
+.band-in { position: absolute; inset: 0; border-radius: inherit; overflow: hidden; }
+.band > a { position: relative; min-width: 0; text-decoration: none; }
+.band > .nametag { position: relative; }
+.band > .roundbtn { position: relative; left: auto; }
+.band > .roundbtn .icon { margin: 0; }
+.bandline { display: flex; justify-content: space-between; gap: var(--s-3); padding: 10px 0 var(--s-1); }
+.bandline > :first-child { font-weight: 600; }
+.bandline > :last-child:not(:first-child) { color: var(--muted); }
+.shopstrip { position: sticky; top: 0; z-index: 5; display: flex; gap: var(--s-2); margin: 0 calc(-1 * var(--side)); padding: calc(var(--s-2) + env(safe-area-inset-top, 0px)) var(--side) var(--s-2); overflow-x: auto; scrollbar-width: none; background: var(--bg); }
+.shopstrip::-webkit-scrollbar { display: none; }
+.chip { flex: none; display: inline-flex; align-items: center; gap: var(--s-2); min-height: 44px; padding: 0 var(--s-3); border: 2px solid var(--outline); border-radius: var(--r-md); background: var(--bg); font-size: var(--fs-btn); white-space: nowrap; }
+.chip[aria-current], .chip[aria-pressed="true"] { border-color: var(--ink); font-weight: 700; }
+.personchip { padding-left: 7px; }
+.shoppeople { display: none; }
+
+/* ----- Groups and sharing ----- */
+.groupblock { display: flex; flex-direction: column; gap: var(--s-3); padding: var(--s-5) 0; border-top: 1px solid var(--line); }
+.groupblock.first { padding-top: 0; border-top: 0; }
+.groupblock > .hint:first-of-type, .groupblock .lede { font-size: var(--fs-md); }
+.members { display: grid; grid-template-columns: repeat(auto-fill, minmax(3.75rem, 1fr)); gap: var(--s-3) var(--s-2); }
+.member { display: flex; flex-direction: column; align-items: center; gap: 5px; min-width: 0; font-size: var(--fs-sm); line-height: 1.2; text-align: center; overflow-wrap: anywhere; }
 
 /* ----- Sheets ----- */
 /* --vv-h and --vv-top follow the visible area (set by Sheet), so the keyboard doesn't cover the sheet. */
 .scrim { position: fixed; inset: 0; height: var(--vv-h, auto); transform: translateY(var(--vv-top, 0px)); overscroll-behavior: contain; z-index: 20; display: flex; align-items: flex-end; justify-content: center; background: var(--scrim); }
-/* A sheet: its title at the top, what's in it scrolling in the middle, and its one action (Save,
-   Done) pinned at the bottom, so it's always in reach and never shown twice. */
-.sheet { position: relative; display: flex; flex-direction: column; width: 100%; max-width: 560px; max-height: 90%; overflow: hidden; padding: 0 max(var(--s-4), env(safe-area-inset-right, 0px)) 0 max(var(--s-4), env(safe-area-inset-left, 0px)); background: var(--bg); border-radius: 16px 16px 0 0; box-shadow: var(--float); }
+/* A sheet: what it is at the top, what's in it scrolling in the middle, and its one action pinned at the bottom. */
+.sheet { position: relative; display: flex; flex-direction: column; width: 100%; max-width: 560px; max-height: 94%; overflow: hidden; border-radius: 14px 14px 0 0; background: var(--bg); }
+.sheet.hasart { height: 94%; }
 .sheet:focus { outline: none; }
-/* The top bar is what a finger pulls the sheet down by (usePullDown in sheetMotion.ts); the grabber says so. */
-.sheet .bar-top { touch-action: none; }
-.grabber { position: absolute; top: 6px; left: 50%; width: 36px; height: 4px; margin-left: -18px; border-radius: 2px; background: var(--line-strong); }
+.sheet .bar-top { flex: none; display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); min-height: 64px; padding: var(--s-2) var(--s-2) var(--s-1) var(--side); touch-action: none; }
+.sheet .bar-top h2 { font-size: var(--fs-xl); line-height: 1.1; letter-spacing: -0.02em; overflow-wrap: anywhere; }
+.sheet-x { flex: none; display: grid; place-items: center; width: 48px; height: 48px; margin-left: auto; padding: 0; border: 0; border-radius: 50%; background: none; }
+/* A sheet that opens with a picture has nothing above it: the X sits on the picture. */
+.sheet.hasart .bar-top { position: absolute; top: 0; left: 0; right: 0; z-index: 2; padding: 14px var(--s-4) 40px; min-height: 0; }
+.sheet.hasart .sheet-x { width: 44px; height: 44px; background: #fff; color: #17181c; }
+.sheet.hasart .sheet-body { padding-top: 0; }
+.sheet.hasart .sheet-body > .giftart { margin: 0 calc(-1 * var(--side)); }
 .sheet.dragging { transition: none !important; }
 .sheet:not(.dragging) { transition: transform 0.25s var(--ease); }
 /* The copy of a closed sheet that slides away (useSlideAway); it can't be tapped. */
 .scrim.leaving { pointer-events: none; }
-.sheet .bar-top { flex: none; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: var(--s-3); min-height: 60px; border-bottom: 1px solid var(--line); }
-.sheet .bar-top h3 { grid-column: 2; text-align: center; }
-/* Cancel is plain pine text, the way a phone's own sheets have it, so the title and the action at the bottom lead. */
-.sheet .bar-top .btn { grid-column: 1; justify-self: start; margin-left: calc(-1 * var(--s-2)); padding: 0 var(--s-2); border-color: transparent; background: none; color: var(--pine); font-weight: 400; }
-.sheet .bar-top .btn:hover { background: var(--surface-2); }
-.sheet-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: var(--s-4); margin: 0 calc(-1 * var(--s-4)); padding: var(--s-4) var(--s-4) var(--s-5); }
+.sheet-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: var(--s-5); padding: var(--s-2) max(var(--side), env(safe-area-inset-right, 0px)) var(--s-6) max(var(--side), env(safe-area-inset-left, 0px)); }
 /* Everything in it keeps its height; the body scrolls instead of squeezing what's in it. */
 .sheet-body > * { flex-shrink: 0; }
-.sheet-body:last-child { padding-bottom: calc(var(--s-5) + env(safe-area-inset-bottom, 0px)); }
-.sheet-foot { flex: none; padding: var(--s-3) 0 calc(var(--s-4) + env(safe-area-inset-bottom, 0px)); border-top: 1px solid var(--line); }
-.sheet-foot .btn { width: 100%; min-height: 52px; font-size: var(--fs-md); }
-.remove-zone { display: flex; flex-direction: column; gap: var(--s-3); margin-top: var(--s-1); padding-top: var(--s-4); border-top: 1px solid var(--line); }
-.sheet-pic { display: flex; align-items: center; gap: var(--s-3); }
-@media (min-width: 700px) {
-  .scrim { align-items: center; padding: var(--s-5); }
-  .sheet { max-height: calc(100vh - 48px); border-radius: 16px; }
-  .grabber { display: none; }
-}
+.sheet-body > .stack > .card + .card { padding-top: var(--s-5); border-top: 1px solid var(--line); }
+.sheet-body > .card + .card { padding-top: var(--s-5); border-top: 1px solid var(--line); }
+.sheet-body:last-child { padding-bottom: calc(var(--s-6) + env(safe-area-inset-bottom, 0px)); }
+.sheet-foot { flex: none; display: flex; flex-direction: column; gap: var(--s-1); padding: var(--s-3) var(--side) calc(var(--s-3) + env(safe-area-inset-bottom, 0px)); border-top: 1px solid var(--line); background: var(--bg); }
+.sheet-foot > .btn { width: 100%; }
+.sheet-foot > .btn.primary { min-height: 54px; font-size: 1.125rem; }
+.sheet-foot > .btn.ghost { min-height: 44px; }
+.remove-zone { display: flex; flex-direction: column; gap: var(--s-3); padding-top: var(--s-4); border-top: 1px solid var(--line); }
+.more + .remove-zone { padding-top: 0; border-top: 0; }
+/* An opened wish or gift. */
+.openhead { display: flex; flex-direction: column; gap: 6px; }
+.openhead h1 { font-size: var(--fs-2xl); line-height: 1.08; letter-spacing: -0.025em; }
+.openhead .wants { display: flex; align-items: center; gap: 7px; font-weight: 600; }
+.openhead .notes { color: var(--muted); white-space: pre-wrap; overflow-wrap: anywhere; }
+.openlink { display: flex; align-items: center; gap: var(--s-2); min-height: 54px; font-weight: 600; text-decoration: none; }
+.openlink > :first-child { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.openstate { display: flex; flex-direction: column; gap: var(--s-3); }
+.openstate b { font-size: 1.125rem; }
+/* Where a gift is: a bar for each step, filled as far as it has come. */
+.steps { display: flex; gap: var(--s-2); }
+.steps button { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 7px; min-height: 48px; padding: var(--s-2) 0; border: 0; background: none; color: var(--muted); font-size: var(--fs-sm); text-align: left; }
+.steps button::before { content: ""; height: 8px; border-radius: 4px; background: var(--track); }
+.steps button.done { color: var(--ink); font-weight: 700; }
+.steps button.done::before { background: var(--ink); }
+
+/* ----- Choosing your paper ----- */
+.paperpreview { position: relative; height: 176px; border-radius: var(--r-md); overflow: hidden; }
+.paperpreview > .nametag { position: absolute; left: 14px; bottom: 14px; }
+.paperpick { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.paperpick button { height: 72px; padding: 3px; border: 3px solid transparent; border-radius: 9px; background: none; }
+.paperpick button > span { position: relative; display: block; height: 100%; border-radius: 4px; overflow: hidden; }
+.ribbonpick { display: flex; justify-content: space-between; }
+.ribbonpick button { width: 50px; height: 50px; padding: 4px; border: 3px solid transparent; border-radius: 50%; background: none; }
+.ribbonpick button > span { display: block; height: 100%; border: 1px solid var(--outline); border-radius: 50%; }
+:is(.paperpick, .ribbonpick) button[aria-pressed="true"] { border-color: var(--ink); }
+
+/* ----- The day after: gifts to open ----- */
+.boxes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-3); }
+.openbox { position: relative; display: block; height: 196px; padding: 0; border: 0; border-radius: 6px; overflow: hidden; background: var(--tb); color: var(--ink); text-align: left; }
+.openbox .fromlabel { position: absolute; left: 10px; bottom: 10px; max-width: calc(100% - 20px); padding: 5px 12px 6px; border-radius: 4px; background: #fff; color: #17181c; font-size: var(--fs-btn); font-weight: 600; }
+.openbox .inside { display: flex; flex-direction: column; justify-content: flex-end; gap: 6px; height: 100%; padding: 14px; }
+.openbox .wishicon { width: 56px; height: 56px; margin: -4px auto auto -6px; color: var(--ti); stroke-width: 1.3; }
+.openbox img { flex: 1; min-height: 0; width: 100%; border-radius: 4px; background: #fff; object-fit: contain; }
+.openbox .what { font-size: 1.375rem; line-height: 1.12; font-weight: 700; letter-spacing: -0.01em; overflow-wrap: anywhere; }
+
+/* ----- Forms ----- */
+.field { display: flex; flex-direction: column; gap: 6px; }
+.field label, .fieldlabel { font-size: var(--fs-btn); font-weight: 600; }
+.field input, .field textarea, .field select, .plain-input, input[type="date"] { width: 100%; min-height: 50px; padding: var(--s-3) 14px; border: 1.5px solid var(--control); border-radius: var(--r); background: var(--bg); }
+.field textarea { min-height: 88px; resize: vertical; }
+::placeholder { color: var(--muted); opacity: 0.85; }
+:is(.field input, .field textarea, .field select, .plain-input, .viewsel select, input[type="date"]):focus { outline: none; border-color: var(--ink); box-shadow: 0 0 0 1px var(--ink); }
+:is(.field, .pickrow) input:is([type="checkbox"], [type="radio"]):focus-visible, .check input:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; box-shadow: none; }
+.money { display: flex; align-items: center; gap: 4px; min-height: 50px; padding-left: 14px; border: 1.5px solid var(--control); border-radius: var(--r); background: var(--bg); }
+.money:focus-within { border-color: var(--ink); box-shadow: 0 0 0 1px var(--ink); }
+.money input, .field .money input { flex: 1; width: 100%; min-width: 0; min-height: 46px; padding: 0 var(--s-3) 0 2px; border: 0; background: transparent; font-variant-numeric: tabular-nums; }
+.money input:focus, .field .money input:focus { outline: none; box-shadow: none; }
+.fieldrow { display: flex; align-items: flex-end; gap: 14px; }
+.fieldrow > .field { flex: 1; min-width: 0; }
+.fieldrow > .field.narrow { flex: 0 0 8.75rem; }
+.fieldrow.tops { align-items: flex-start; }
+/* As tall as the price beside it, growing as they write where the browser can do that. */
+.fieldrow textarea { min-height: 50px; field-sizing: content; }
+/* A wish's picture beside its name: a tap on it changes it. */
+.picturefield { position: relative; flex: none; width: 5.125rem; display: flex; flex-direction: column; gap: 2px; }
+.picturefield button { display: flex; flex-direction: column; align-items: center; gap: var(--s-1); padding: 0; border: 0; background: none; color: var(--muted); font-size: var(--fs-xs); text-decoration: underline; text-underline-offset: 3px; }
+.picturefield button + button { min-height: 28px; justify-content: center; }
+.fieldrow.pictured { align-items: flex-start; }
+.filled { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: var(--fs-sm); }
+.filled .icon { color: var(--good); }
+.viewbar { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--s-3); }
+.viewsel { flex: 1 1 9rem; display: flex; flex-direction: column; gap: 6px; min-width: 0; font-size: var(--fs-btn); font-weight: 600; }
+.sheet-body .viewsel { flex: none; }
+.viewsel select { width: 100%; min-height: 48px; padding: 0 14px; border: 1.5px solid var(--control); border-radius: var(--r); background: var(--bg); color: var(--ink); font-weight: 400; }
+.viewbar-narrow .btn.narrowed { box-shadow: inset 0 0 0 2px var(--ink); }
+.viewnote { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-1) var(--s-3); }
+.field select, .viewsel select { appearance: none; -webkit-appearance: none; padding-right: 42px; background-image: var(--select-chev); background-repeat: no-repeat; background-position: right 14px center; }
+/* A few values side by side. The one that's picked has the ink outline. */
+.seg { display: flex; flex-wrap: wrap; gap: var(--s-2); }
+.seg button { flex: 1 1 auto; min-height: 50px; padding: 0 var(--s-2); border: 2px solid var(--outline); border-radius: var(--r); background: var(--bg); font-size: var(--fs-btn); }
+.seg button.on { border-color: var(--ink); font-weight: 700; }
+.seg button:disabled { opacity: 0.45; }
+.check { display: flex; align-items: center; gap: var(--s-3); min-height: 44px; font-weight: 400 !important; }
+.check input, .pickrow input { flex: none; width: 24px; height: 24px; min-height: 0; margin: 0; padding: 0; accent-color: var(--ink); }
+.settings-block { display: flex; flex-direction: column; gap: var(--s-3); padding-top: var(--s-4); border-top: 1px solid var(--line); }
+/* Picking people: one row each, the checkbox on the right, the whole row tappable. */
+.pickrow { display: flex; align-items: center; gap: var(--s-3); min-height: 60px; padding: var(--s-2) 0; cursor: pointer; font-weight: 400 !important; }
+.pickrow.locked { cursor: default; }
+.pickrow .spacer { display: flex; flex-direction: column; }
+.pickrow .pickname { font-weight: 600; }
+.bulk-preview { display: flex; flex-direction: column; padding: 0; list-style: none; }
+.bulk-preview li { display: flex; gap: var(--s-3); padding: var(--s-3) 0; border-top: 1px solid var(--line); }
+.bulk-preview .t { display: flex; flex-direction: column; flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.occasion-edit { display: flex; flex-direction: column; gap: var(--s-3); }
+.occasion-fields { display: flex; flex-wrap: wrap; gap: var(--s-3); }
+.occasion-fields > * { flex: 1 1 10rem; }
+
+/* ----- Signing in ----- */
+.welcome { display: flex; flex-direction: column; gap: var(--s-5); max-width: 440px; margin: 0 auto; padding-bottom: var(--s-6); }
+.welcome form { display: flex; flex-direction: column; gap: var(--s-4); }
+.welcomehead { position: relative; height: 232px; margin: 0 calc(-1 * var(--side)); overflow: hidden; }
+.welcomehead > .nametag { position: absolute; left: var(--side); bottom: 22px; }
+.welcome h1 { font-size: var(--fs-2xl); line-height: 1.08; }
+
+/* ----- What floats, and what waits ----- */
+.toast { position: fixed; left: 50%; bottom: calc(84px + env(safe-area-inset-bottom, 0px)); z-index: 40; transform: translateX(-50%); width: max-content; max-width: min(30rem, calc(100vw - 2 * var(--side))); padding: var(--s-3) var(--s-5); border-radius: var(--r); background: var(--ink); color: var(--bg); font-weight: 600; text-align: center; }
+.scrim ~ .toast, body:has(.scrim) .toast { top: calc(var(--s-4) + env(safe-area-inset-top, 0px)); bottom: auto; }
+canvas.confetti { position: fixed; inset: 0; z-index: 50; width: 100%; height: 100%; pointer-events: none; }
+.skeleton { border-radius: var(--r-sm); background: linear-gradient(100deg, var(--soft) 30%, var(--soft-2) 50%, var(--soft) 70%); background-size: 200% 100%; }
+.skeleton-line { display: flex; align-items: center; }
+.skeleton-line > .skeleton { flex: 1; height: 62%; }
+.slow-note { padding-top: var(--s-5); color: var(--muted); font-size: var(--fs-sm); }
+/* A thin line at the top while the server is being asked something. */
+.netbar { position: fixed; top: 0; left: 0; right: 0; z-index: 60; height: 3px; overflow: hidden; pointer-events: none; }
+.netbar::after { content: ""; position: absolute; inset: 0 auto 0 0; width: 40%; background: var(--ink); }
+body.is-busy { cursor: progress; }
+/* Shown while the screen is the last thing the server said, because it can't be reached (OfflineBar.tsx). */
+.offlinebar { display: flex; flex-direction: column; gap: 2px; padding: var(--s-3) var(--side); background: var(--soft); font-size: var(--fs-sm); }
+.offlinebar span { color: var(--muted); }
 
 /* ----- The tour (TourSheet) ----- */
 /* Every step sits in the same grid cell, so the sheet is as tall as the tallest step and Back and
@@ -619,151 +574,73 @@ body:has(.tabbar-bottom) .wrap { padding-bottom: calc(var(--s-7) + 56px + env(sa
 .tour-steps { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto; row-gap: var(--s-4); }
 .tour-step { grid-column: 1; grid-row: 1 / span 2; display: grid; grid-template-rows: subgrid; row-gap: var(--s-4); min-width: 0; visibility: hidden; }
 .tour-step.on { visibility: visible; }
-.tour-pic { display: flex; flex-direction: column; justify-content: center; gap: var(--s-3); min-width: 0; padding: var(--s-4); background: var(--surface-2); border-radius: var(--r); pointer-events: none; user-select: none; -webkit-user-select: none; }
-.tour-pic .item, .tour-pic .group, .tour-pic .banner, .tour-pic .card { background: var(--surface); }
-.tour-pic .item.taken { background: transparent; }
-/* A practice (Practice): the same picture, but its buttons work. What to try is at its top, so on a
-   short screen it shows first, and any room left over is at the bottom. */
+.tour-pic { display: flex; flex-direction: column; justify-content: center; gap: var(--s-3); min-width: 0; padding: var(--s-4); border: 1px solid var(--line); border-radius: var(--r); pointer-events: none; user-select: none; -webkit-user-select: none; overflow: hidden; }
+/* A practice (Practice): the same picture, but its buttons work. */
 .tour-pic.live { justify-content: flex-start; pointer-events: auto; user-select: auto; -webkit-user-select: auto; }
-.tour-try { display: flex; align-items: flex-start; gap: var(--s-2); font-size: var(--fs-sm); color: var(--ink); }
-.tour-try .icon { flex: none; margin-top: 1px; color: var(--pine); }
-.tour-try.tried .icon { color: var(--ink); }
+.tour-try { display: flex; align-items: flex-start; gap: var(--s-2); font-weight: 600; }
+.tour-try .icon { flex: none; margin-top: 2px; }
+.tour-try.tried .icon { color: var(--good); }
 /* Each state in one grid cell, only the current one showing (Swap). A hidden state inherits the
    step's own visibility when it's the current one, so a step that isn't showing stays hidden. */
 .tour-swap { display: grid; grid-template-columns: minmax(0, 1fr); }
 .tour-swap > * { grid-area: 1 / 1; display: flex; flex-direction: column; gap: var(--s-3); min-width: 0; }
 .tour-swap > :not(.on) { visibility: hidden; }
 .tour-add { display: flex; flex-direction: column; gap: var(--s-3); }
+.tour-words { display: flex; flex-direction: column; gap: var(--s-2); }
+.tour-title { font-size: var(--fs-xl); line-height: 1.12; font-weight: 700; letter-spacing: -0.02em; }
+.tour-words p:not(.tour-title) { color: var(--muted); }
+.tour-hero { position: relative; flex: 1; min-height: 200px; margin: calc(-1 * var(--s-4)); }
+.tour-hero > .nametag { position: absolute; left: 18px; bottom: 18px; }
+.tour-menu { display: flex; flex-direction: column; align-items: flex-end; gap: var(--s-1); }
+.tour-menu .menu { position: static; min-width: 0; max-width: 100%; box-shadow: none; }
 .tour-menu .tour-swap { width: 100%; }
 .tour-menu .tour-swap > * { align-items: flex-end; }
-.tour-menu .menu [role="menuitem"].off { color: var(--muted); }
-.tour-menu .menu [role="menuitem"].off:hover { background: transparent; }
-.tour-words { display: flex; flex-direction: column; gap: var(--s-3); }
-.tour-title { font-size: var(--fs-lg); font-weight: 600; color: var(--ink); }
-.tour-hero { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--s-2); flex: 1; margin: calc(-1 * var(--s-4)); padding: var(--s-6) var(--s-5); border-radius: var(--r); background: var(--hero); color: #dcebe2; text-align: center; font-size: var(--fs-sm); }
-.tour-hero .logo { --bg: var(--hero); color: #fff; }
-.tour-brand { font-family: var(--font-display); font-weight: 800; font-size: var(--fs-xl); letter-spacing: -0.02em; line-height: 1.1; color: #fff; }
-.tour-menu { display: flex; flex-direction: column; align-items: flex-end; gap: var(--s-1); }
-.tour-menu .who { margin: 0; background: var(--surface); color: var(--ink); }
-.tour-menu .menu { position: static; min-width: 0; max-width: 100%; }
+.tour-menu .menu [role^="menuitem"].off { color: var(--muted); }
 /* The row the step is about. */
-.tour-menu .here { background: var(--surface-2); box-shadow: inset 3px 0 0 var(--pine); }
-.tour-count { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-3); margin-bottom: var(--s-3); color: var(--muted); font-size: var(--fs-sm); font-weight: 600; }
-.tour-dots { display: flex; gap: var(--s-2); }
-.tour-dots i { width: var(--s-2); height: var(--s-2); border-radius: 50%; background: var(--line-strong); }
-.tour-dots i.done { background: var(--muted); }
-.tour-dots i.on { background: var(--pine); }
+.tour-menu .menu .here { background: var(--soft); font-weight: 700; }
+.tour-count { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); padding-bottom: var(--s-2); color: var(--muted); font-size: var(--fs-sm); }
+.tour-dots { display: flex; gap: 6px; }
+.tour-dots i { width: 8px; height: 8px; border-radius: 50%; background: var(--track); }
+.tour-dots i.done { background: var(--control); }
+.tour-dots i.on { background: var(--ink); }
 /* Back beside Next, Next the bigger of the two; Next alone on the first step. */
 .tour-foot { display: grid; grid-template-columns: 1fr 2fr; gap: var(--s-3); }
+.tour-foot .btn { min-height: 54px; }
 .tour-foot > :only-child { grid-column: 1 / -1; }
+
 /* ----- Add to home screen (InstallSheet) ----- */
-/* Flat pictures of a phone's screens, drawn from the app's own colors. The one thing to tap in a
-   picture has a green ring; a list's rows have none, so tapping the wrong one is possible. */
-.inst-screen { display: flex; flex-direction: column; gap: var(--s-3); min-height: 9rem; padding: var(--s-3); background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); }
-.inst-page { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--s-2); color: var(--pine); font-family: var(--font-display); font-size: var(--fs-lg); font-weight: 800; }
-.inst-page .logo { --bg: var(--surface); }
+/* Flat pictures of a phone's screens. The one thing to tap in a picture has an ink ring; a list's rows
+   have none, so tapping the wrong one is possible. */
+.inst-screen { display: flex; flex-direction: column; gap: var(--s-3); min-height: 9rem; padding: var(--s-3); border: 1px solid var(--outline); border-radius: var(--r); }
+.inst-page { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--s-2); font-size: var(--fs-lg); font-weight: 800; letter-spacing: -0.02em; }
 .inst-bar { display: flex; align-items: center; justify-content: space-around; padding-top: var(--s-2); border-top: 1px solid var(--line); color: var(--muted); }
-.inst-address { display: flex; align-items: center; gap: var(--s-2); padding-left: var(--s-3); background: var(--surface-2); border-radius: 22px; color: var(--muted); font-size: var(--fs-sm); }
+.inst-address { display: flex; align-items: center; gap: var(--s-2); padding-left: var(--s-3); border-radius: 22px; background: var(--soft); color: var(--muted); font-size: var(--fs-sm); }
 .inst-address span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.inst-tool { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; border: 0; border-radius: 50%; background: transparent; color: inherit; }
-.inst-tool.here { color: var(--pine); box-shadow: 0 0 0 2px var(--pine); }
-.inst-list { display: flex; flex-direction: column; overflow: hidden; background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--r-sm); }
-.inst-row { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); min-height: 44px; padding: 0 var(--s-4); border: 0; border-top: 1px solid var(--line); background: transparent; color: var(--ink); font-size: var(--fs-sm); font-weight: 600; text-align: left; }
+.inst-tool { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: inherit; }
+.inst-tool.here { color: var(--ink); box-shadow: 0 0 0 3px var(--ink); }
+.inst-list { display: flex; flex-direction: column; overflow: hidden; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--soft); }
+.inst-row { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); min-height: 48px; padding: 0 var(--s-4); border: 0; border-top: 1px solid var(--line); background: transparent; text-align: left; }
 .inst-row:first-child { border-top: 0; }
-.inst-row .icon { flex: none; color: var(--muted); }
+.inst-row .icon { color: var(--muted); }
 .inst-dialog-bar { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: var(--s-2); font-size: var(--fs-sm); }
 .inst-dialog { display: flex; flex-direction: column; gap: var(--s-3); }
 .inst-buttons { display: flex; justify-content: flex-end; gap: var(--s-5); }
 .inst-dialog-bar .inst-text { justify-self: end; }
-.inst-text, .inst-dialog .off, .inst-dialog-bar .off { display: inline-flex; align-items: center; min-height: 44px; padding: 0 var(--s-1); border: 0; background: transparent; font-size: var(--fs-sm); font-weight: 600; }
-.inst-text { color: var(--pine); }
-.inst-text.here { box-shadow: 0 0 0 2px var(--pine); border-radius: var(--r-sm); padding: 0 var(--s-3); }
+.inst-text, .inst-dialog .off, .inst-dialog-bar .off { display: inline-flex; align-items: center; min-height: 44px; padding: 0 var(--s-1); border: 0; background: transparent; font-size: var(--fs-btn); font-weight: 700; }
+.inst-text.here { padding: 0 var(--s-3); border-radius: var(--r-md); box-shadow: 0 0 0 3px var(--ink); }
 .inst-dialog .off, .inst-dialog-bar .off { color: var(--muted); font-weight: 400; }
-.inst-preview { display: flex; align-items: center; gap: var(--s-3); padding: var(--s-3); background: var(--surface-2); border-radius: var(--r-sm); }
+.inst-preview { display: flex; align-items: center; gap: var(--s-3); padding: var(--s-3); border-radius: var(--r-md); background: var(--soft); }
 .inst-preview > div { display: flex; flex-direction: column; min-width: 0; }
-.inst-icon { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 52px; height: 52px; border-radius: 12px; background: var(--hero); color: #fff; }
-.inst-icon .logo { --bg: var(--hero); color: #fff; }
-.inst-icon.off { background: var(--surface-2); border: 1px solid var(--line); color: var(--muted); }
+.inst-icon { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 52px; height: 52px; border-radius: 12px; overflow: hidden; }
+.inst-icon.off { background: var(--soft); color: var(--muted); }
 .inst-apps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s-3); }
 .inst-app { display: flex; flex-direction: column; align-items: center; gap: var(--s-1); min-width: 0; padding: 0; border: 0; background: transparent; color: var(--muted); font-size: var(--fs-xs); }
-.inst-app.here { color: var(--ink); font-weight: 600; }
-.inst-app.here .inst-icon { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--pine); }
-/* Words only a screen reader reads. */
-.sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.inst-app.here { color: var(--ink); font-weight: 700; }
+.inst-app.here .inst-icon { box-shadow: 0 0 0 2px var(--bg), 0 0 0 5px var(--ink); }
+.logo { flex: none; display: block; border-radius: 22%; }
 
-/* ----- Forms ----- */
-.field { display: flex; flex-direction: column; gap: var(--s-2); }
-.field label, .fieldlabel { font-size: var(--fs-sm); font-weight: 600; }
-.field input, .field textarea, .field select, .plain-input { width: 100%; min-height: 48px; padding: var(--s-3); background: var(--surface); border: 1px solid var(--control-line); border-radius: var(--r-sm); }
-.field textarea { min-height: 88px; resize: vertical; }
-/* One soft ring when a text box has focus, not an outline on top of a border. */
-.field input:focus, .field textarea:focus, .field select:focus, .plain-input:focus { outline: none; border-color: var(--pine); box-shadow: 0 0 0 3px color-mix(in srgb, var(--pine) 22%, transparent); }
-input[type="date"] { min-height: 48px; }
-.money { display: flex; align-items: center; padding-left: var(--s-3); background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--r-sm); }
-.money:focus-within { border-color: var(--pine); box-shadow: 0 0 0 3px color-mix(in srgb, var(--pine) 22%, transparent); }
-.money > span { color: var(--muted); font-weight: 600; }
-.money input, .field .money input { flex: 1; min-width: 0; width: 100%; min-height: 46px; padding: var(--s-3) var(--s-3) var(--s-3) var(--s-1); border: 0; background: transparent; box-shadow: none; font-variant-numeric: tabular-nums; }
-.money input:focus, .field .money input:focus { outline: none; box-shadow: none; }
-/* Sorting and narrowing down a page: a few labeled drop-downs side by side. */
-.viewbar { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--s-3); }
-.viewsel { flex: 1 1 9rem; display: flex; flex-direction: column; gap: var(--s-1); min-width: 0; font-size: var(--fs-xs); font-weight: 600; color: var(--muted); }
-.viewsel select { width: 100%; min-height: 44px; padding: 0 var(--s-3); background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--r-sm); color: var(--ink); font-size: var(--fs-sm); font-weight: 400; }
-/* ViewMenus: the menus on the page from 700px wide, and a button that opens them in a sheet below it. */
-.viewbar-wide { display: none; }
-/* On a phone the button is a quiet line of text over the content rather than a box before it; while
-   something is hidden it's tinted, so the page says it's narrowed down. */
-.viewbar-narrow { display: flex; margin-block: calc(-1 * var(--s-2)); }
-.viewbar-narrow .btn.small { border-color: transparent; background: none; padding-left: 0; color: var(--muted); }
-.viewbar-narrow .btn:hover { color: var(--ink); }
-.viewbar-narrow .btn.small.narrowed { padding-left: var(--s-3); background: color-mix(in srgb, var(--pine) 12%, var(--surface)); color: var(--pine); }
-@media (min-width: 700px) {
-  .viewbar-wide { display: flex; }
-  .viewbar-narrow { display: none; }
-}
-.sheet-body > .viewsel { flex: none; }
-/* "Showing 5 of 8" and Show everything, on one line when they fit. */
-.viewnote { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2) var(--s-3); }
-.viewsel select:focus { outline: none; border-color: var(--pine); box-shadow: 0 0 0 3px color-mix(in srgb, var(--pine) 22%, transparent); }
-/* A drop-down draws its own arrow, inset like the text: Safari puts the native one hard against the
-   right edge and ignores padding. The right padding leaves room for it (12px inset, 16px wide). */
-.field select, .viewsel select { appearance: none; -webkit-appearance: none; padding-right: calc(var(--s-3) + var(--s-4) + var(--s-2)); background-image: var(--select-chev); background-repeat: no-repeat; background-position: right var(--s-3) center; background-size: var(--s-4); }
-.seg { display: flex; overflow: hidden; border: 1px solid var(--line-strong); border-radius: var(--r-sm); }
-.seg button { flex: 1; min-height: 44px; padding: 0 var(--s-1); border: 0; background: var(--surface); color: var(--muted); font-size: var(--fs-sm); font-weight: 600; }
-.seg button + button { border-left: 1px solid var(--line-strong); }
-.seg button.on { background: var(--pine); color: var(--pine-ink); }
-.check { display: flex; align-items: center; gap: var(--s-3); min-height: 44px; padding: var(--s-2) 0; }
-.check input { flex: none; width: 22px; height: 22px; accent-color: var(--pine); }
-.check label { cursor: pointer; }
-details.more { padding: 0 var(--s-4); background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-sm); }
-details.more summary { display: flex; align-items: center; min-height: 44px; cursor: pointer; font-size: var(--fs-sm); font-weight: 600; color: var(--pine); }
-details.more[open] { padding-bottom: var(--s-3); }
-details.more > .field { margin-top: var(--s-2); }
-/* Picking people (or groups): one row each in a card, the checkbox on the right, the whole row tappable. */
-.pickrow { display: flex; align-items: center; gap: var(--s-3); min-height: 52px; padding: var(--s-2) var(--s-4); cursor: pointer; }
-.pickrow:hover { background: var(--surface-2); }
-.pickrow.locked { cursor: default; }
-.pickrow .spacer { display: flex; flex-direction: column; }
-.pickrow input { flex: none; width: 22px; height: 22px; min-height: 0; padding: 0; margin: 0; accent-color: var(--pine); }
-details.more .picker { margin-top: var(--s-3); }
-.bulk-preview { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
-.bulk-preview li { display: flex; gap: var(--s-3); padding: var(--s-2) 0; border-top: 1px solid var(--line); }
-.bulk-preview li:first-child { border-top: 0; }
-.bulk-preview .t { flex: 1; min-width: 0; }
-
-/* ----- Sign-in and welcome ----- */
-.welcome { display: flex; flex-direction: column; justify-content: center; gap: var(--s-5); max-width: 440px; margin: 0 auto; min-height: calc(100svh - 56px); padding: var(--s-5) 0; }
-.welcome form { display: flex; flex-direction: column; gap: var(--s-4); }
-.hero { position: relative; overflow: hidden; display: flex; flex-direction: column; align-items: flex-start; gap: var(--s-3); padding: var(--s-5) var(--s-5) var(--s-6); border-radius: var(--r); background: var(--hero); color: #fff; }
-.hero canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
-.hero > *:not(canvas) { position: relative; }
-.hero .logo { --bg: var(--hero); color: #fff; }
-.hero h1 { font-size: var(--fs-2xl); color: #fff; }
-.hero p { max-width: 26ch; font-size: var(--fs-md); color: #dcebe2; }
-
-/* ----- Motion (off for anyone who asks for less) ----- */
+/* ----- Motion (none for anyone who asks for less) ----- */
 @media (prefers-reduced-motion: no-preference) {
-  /* A sheet slides up from the bottom of the screen and back down when it closes; on a wide screen,
-     where it's a dialog in the middle, it only rises a little and fades. */
   .scrim { animation: fadein 0.22s var(--ease); }
   .sheet { animation: up 0.3s cubic-bezier(0.2, 0.9, 0.3, 1); }
   .scrim.leaving { animation: fadeout 0.22s var(--ease) forwards; }
@@ -776,89 +653,110 @@ details.more .picker { margin-top: var(--s-3); }
     @keyframes up { from { transform: translateY(16px); opacity: 0; } }
     @keyframes down { to { transform: translateY(16px); opacity: 0; } }
   }
-  .bow { animation: pop 0.5s cubic-bezier(0.3, 1.6, 0.5, 1); }
-  @keyframes pop { from { transform: scale(0.2) rotate(-25deg); opacity: 0; } }
-  .unwrap.lid.opening { animation: lidoff 0.6s ease-in forwards; }
-  @keyframes lidoff { 40% { transform: translateY(-8px) rotate(-2deg); } to { transform: translateY(-120%) rotate(-8deg); opacity: 0; } }
-  .bar > i { transition: width 0.5s ease-out; }
-  /* A press and a hover ease in rather than snap. */
-  .btn, .chip, .tile, .listcard, .item, .who, .menu [role="menuitem"], .field input, .field textarea, .field select { transition: background-color 0.15s var(--ease), border-color 0.15s var(--ease), box-shadow 0.15s var(--ease), color 0.15s var(--ease); }
+  /* Wrapping a gift: one ribbon, the other, then the bow. */
+  .fresh .ribv { animation: ribv 0.28s ease-out; }
+  .fresh .ribh { animation: ribh 0.28s 0.14s ease-out backwards; }
+  .fresh .bowart { animation: ribb 0.7s ease-out; }
+  @keyframes ribv { from { transform: scaleY(0); } }
+  @keyframes ribh { from { transform: scaleX(0); } }
+  @keyframes ribb { 0%, 55% { transform: scale(0); } 80% { transform: scale(1.12); } }
+  .opening .wrapfill { animation: unwrap 0.45s ease-in forwards; }
+  .opening .fromlabel { opacity: 0; }
+  @keyframes unwrap { to { transform: translateY(-104%) rotate(-4deg); } }
+  .bar > i, .steps button::before { transition: width 0.4s ease-out, background-color 0.3s; }
+  .btn, .chip, .seg button { transition: background-color 0.15s, border-color 0.15s; }
   .btn:active:not(:disabled) { transform: scale(0.985); }
   .menu { animation: menuin 0.14s var(--ease); transform-origin: top right; }
   .moremenu .menu { transform-origin: top left; }
   @keyframes menuin { from { opacity: 0; transform: translateY(-4px) scale(0.98); } }
   .toast { animation: toastin 0.2s var(--ease); }
-  @keyframes toastin { from { opacity: 0; transform: translate(-50%, -8px); } }
+  @keyframes toastin { from { opacity: 0; transform: translate(-50%, 8px); } }
   .tour-step.on { animation: tourin 0.2s ease-out; }
   @keyframes tourin { from { opacity: 0; transform: translateX(12px); } }
   .skeleton { animation: shimmer 1.4s linear infinite; }
   @keyframes shimmer { to { background-position: -200% 0; } }
+  .netbar::after { animation: netslide 1.1s ease-in-out infinite; }
+  @keyframes netslide { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
 }
 
 /* ----- Wider windows ----- */
-/* Every signed-in page is the same width, so the top bar doesn't move from page to page. */
-@media (min-width: 960px) {
-  .wrap:has(.topbar) { max-width: 960px; }
-}
-/* A list's actions sit in one row, sized to their words. */
 @media (min-width: 700px) {
-  .owner-actions .btn, .owner-actions .btn.primary { flex: none; }
+  :root { --side: 32px; }
+  .wideonly { display: flex; }
+  .topbar { height: 68px; gap: var(--s-6); border-bottom: 1px solid var(--line); }
+  .brand { margin-right: auto; font-size: 1.4375rem; }
+  .tabbar-top { display: flex; gap: var(--s-6); }
+  .tabbar-top a { display: flex; align-items: center; min-height: 44px; color: var(--muted); text-decoration: none; }
+  .tabbar-top a.on { color: var(--ink); font-weight: 700; }
+  .tabbar-top .icon { display: none; }
+  .tabbar-bottom { display: none; }
+  .page:has(~ .tabbar-bottom) { padding-bottom: var(--s-7); }
+  .toast { bottom: var(--s-6); }
+  .people { grid-template-columns: repeat(auto-fill, minmax(11.5rem, 1fr)); gap: var(--s-6) var(--s-4); }
+  .person-paper { min-height: 8rem; }
+  .paperhead { padding-top: 64px; }
+  .paperhead > .roundbtn { display: none; }
+  .owner-actions .btn { flex: 0 0 auto; min-width: 11rem; }
+  .items:not(.arranging) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 var(--s-7); align-items: start; }
+  .items:not(.arranging) .wish { height: 100%; }
+  .titlehead { padding-top: var(--s-6); }
+  .scrim { align-items: center; padding: var(--s-5); }
+  .sheet { max-height: calc(100vh - 48px); border-radius: 14px; }
+  .sheet.hasart { height: auto; }
+  .sheet { --side: 24px; }
+  .boxes { grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); }
+  .welcome { padding-top: var(--s-7); }
+  .welcomehead { margin: 0; border-radius: 6px; }
 }
-/* Home: lists on the left, the countdown and groups beside them. */
-@media (min-width: 960px) {
-  .home-grid { display: grid; grid-template-columns: minmax(0, 1fr) 328px; grid-template-rows: auto 1fr; grid-template-areas: "main count" "main aside"; gap: var(--s-6) var(--s-7); align-items: start; }
-  .home-main { grid-area: main; }
-  .home-count { grid-area: count; }
-  .home-aside { grid-area: aside; display: flex; flex-direction: column; gap: var(--s-6); }
-  .greetrow { margin-bottom: var(--s-5); }
-}
-/* A list: two columns of reveal-day boxes. */
-@media (min-width: 920px) {
-  .boxes { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-3); }
-}
-/* Your shopping: the totals and filters in a rail beside the people, and each gift on one row (what
-   it is, where it is, and what you can do). Below this width it is one column, with the totals' bars
-   hidden and a gift's buttons in a row under it. */
-.total .bar { display: none; margin-top: var(--s-2); }
-.gift-actions { display: flex; flex-wrap: wrap; gap: var(--s-2); }
-/* The people on it (ShoppingPeople): a row of names stuck to the top of a phone's window, scrolling
-   sideways, or a list in the rail on a wide one. The person whose card you're on has a green edge. */
-.shopstrip { position: sticky; top: 0; z-index: 5; display: flex; gap: var(--s-2); margin: 0 calc(-1 * var(--s-4)); padding: calc(var(--s-2) + env(safe-area-inset-top, 0px)) var(--s-4) var(--s-2); overflow-x: auto; scrollbar-width: none; background: var(--bg); border-bottom: 1px solid var(--line); }
-.shopstrip::-webkit-scrollbar { display: none; }
-.personchip { flex: none; padding-left: var(--s-2); white-space: nowrap; }
-.personchip[aria-current] { border-color: var(--pine); background: var(--surface-2); font-weight: 600; }
-.shoppeople { display: none; }
-.personjump { gap: var(--s-3); padding: var(--s-2) var(--s-3); border-left: 3px solid transparent; }
-.personjump .meta { gap: 0; }
-.personjump[aria-current] { background: var(--surface-2); border-left-color: var(--pine); }
-.shopmain > .budget { scroll-margin-top: calc(44px + 2 * var(--s-2) + var(--s-3) + env(safe-area-inset-top, 0px)); }
-@media (min-width: 960px) {
-  .shopgrid { display: grid; grid-template-columns: 280px minmax(0, 1fr); gap: var(--s-6); align-items: start; }
-  /* As tall as the window at most: the people list scrolls inside it when there are many. */
-  .shoprail { position: sticky; top: var(--s-4); max-height: calc(100dvh - 2 * var(--s-4)); }
-  .shoprail > * { flex: none; }
-  .shoprail > .shoppeople { display: block; flex: 0 1 auto; min-height: 0; overflow-y: auto; }
-  .shopstrip { display: none; }
-  .shopmain > .budget { scroll-margin-top: var(--s-4); }
-  .shoprail .totals { grid-template-columns: 1fr; }
-  .shoprail .total + .total { padding: var(--s-4) 0 0; border-left: 0; border-top: 1px solid var(--line); }
-  .total .bar { display: block; }
+@media (min-width: 1000px) {
+  :root { --side: 40px; }
+  /* Home: the countdown and your gifts on the left, the people beside them. */
+  .home { display: grid; grid-template-columns: 300px minmax(0, 1fr); align-items: start; gap: 0 var(--s-7); padding-top: var(--s-6); }
+  .home-main { padding-top: 0; border-top: 0; }
+  .home .hero { position: sticky; top: var(--s-5); padding-top: 0; }
+  /* Someone's list: the people down the side, so you can go from one to the next. */
+  .railed { display: grid; grid-template-columns: 320px minmax(0, 1fr); align-items: stretch; padding: 0 0 0 28px; margin: 0; max-width: none; }
+  .rail { padding: var(--s-6) var(--s-6) var(--s-6) var(--s-3); border-right: 1px solid var(--line); }
+  .rail-in { position: sticky; top: var(--s-5); display: flex; flex-direction: column; gap: var(--s-4); }
+  .rail .hero { padding: 0; }
+  .rail .hero h1 { font-size: 2.25rem; }
+  .rail .minigift { max-width: 30px; }
+  .rail .minigifts { gap: 6px; }
+  .rail nav { display: flex; flex-direction: column; gap: 2px; margin: 0 -8px; max-height: max(18rem, calc(100vh - 340px)); overflow-y: auto; }
+  .railperson { display: flex; align-items: center; gap: 14px; padding: 8px 12px 8px 8px; border-radius: var(--r-md); text-decoration: none; }
+  .railperson:hover, .railperson[aria-current] { background: var(--soft); }
+  .railperson > span { display: flex; flex-direction: column; min-width: 0; }
+  .railperson b { font-weight: 700; }
+  .railed .listpage { padding: 0 32px 48px; --side: 32px; max-width: 1100px; }
+  .railed .paperhead { min-height: 172px; }
+  .nametag.lg .nametag-name { font-size: 2.375rem; }
+  .mylist { max-width: 1040px; margin: 0 auto; }
+  .mylist .paperhead { margin: var(--s-5) 0 0; border-radius: 6px; }
+  .mylist .paperhead-in { border-radius: inherit; }
+  .narrowpage { max-width: 640px; margin: 0 auto; }
+  /* Shopping: what it all comes to in a rail beside the people. */
+  .shopgrid { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: var(--s-7); align-items: start; }
+  .shoprail { position: sticky; top: var(--s-4); max-height: calc(100dvh - 2 * var(--s-4)); overflow-y: auto; }
   .shoprail .viewbar { flex-direction: column; align-items: stretch; }
   .shoprail .viewsel { flex: none; }
-  /* The gift's name and its buttons share the left column, and the steps take the right one at full height. */
-  .budget > .gift { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 21rem); align-items: start; gap: var(--s-3) var(--s-5); }
-  .budget > .gift .what { grid-column: 1; grid-row: 1; min-width: 0; }
-  .budget > .gift .gift-actions { grid-column: 1; grid-row: 2; }
-  .budget > .gift .steps-box { grid-column: 2; grid-row: 1 / span 2; }
+  .shopstrip { display: none; }
+  .shoppeople { display: flex; flex-direction: column; border: 0; }
+  .shoppeople .listcard { min-height: 52px; padding: 6px 8px; border: 0; border-radius: var(--r-md); }
+  .shoppeople .listcard[aria-current] { background: var(--soft); }
+  .budget { scroll-margin-top: var(--s-4); }
 }
-
-/* ----- A small phone ----- */
-@media (max-width: 380px) {
-  .itembody { gap: var(--s-3); }
-  .itembody .thumb, .itembody .thumbbtn { --t: 3.5rem !important; }
-  .countdown { gap: var(--s-3); padding: var(--s-4); }
-  .countdown .num { font-size: 2.75rem; min-width: 48px; }
+@media (min-width: 700px) and (max-width: 999px) {
+  .rail { display: none; }
+  .home .hero { padding-top: var(--s-6); }
 }
+@media (max-width: 699px) {
+  .rail { display: none; }
+  .viewbar-wide { display: none; }
+}
+@media (min-width: 700px) {
+  .viewbar-narrow { display: none; }
+}
+/* A small phone: the row's button goes under its words rather than squeezing them. */
 
 /* ----- On paper: PrintSheet, a page of its own. It is hidden on screen; printing hides everything else
    on the list's page and shows it, in black on white with no buttons, pictures or colors. ----- */
@@ -866,14 +764,17 @@ details.more .picker { margin-top: var(--s-3); }
 @media print {
   @page { margin: 18mm 16mm; }
   body { background: #fff; color: #000; font-size: 11pt; }
-  .stripe, .scrim, .toast, canvas, .confetti { display: none !important; }
+  .scrim, .toast, canvas, .confetti, .topbar, .tabbar, .rail, .hidenote, .offlinebar, .btn, .actions, .shopstrip, .chev, .no-print, .bar, .steps, form { display: none !important; }
+  .page, .railed { display: block; max-width: none; padding: 0; }
+  h2 { break-after: avoid; }
+  .wish { break-inside: avoid; }
   .listpage > :not(.print-sheet) { display: none !important; }
-  .listpage { display: block; padding: 0; }
-  .print-sheet { display: block; font-family: var(--font-body, inherit); line-height: 1.4; }
+  .listpage { display: block; padding: 0; max-width: none; }
+  .print-sheet { display: block; line-height: 1.4; }
   .print-sheet h1 { margin: 0 0 4pt; font-size: 22pt; }
-  .print-sheet h2 { margin: 18pt 0 6pt; padding-bottom: 3pt; border-bottom: 1px solid #000; font-size: 12pt; break-after: avoid; }
+  .print-sheet h2 { margin: 18pt 0 6pt; padding-bottom: 3pt; border-bottom: 1px solid #000; font-size: 12pt; }
   .print-sheet .ps-sub { color: #444; font-size: 10pt; }
-  .print-sheet ul { margin: 0; padding: 0; list-style: none; }
+  .print-sheet ul { padding: 0; list-style: none; }
   .print-sheet .ps-item { display: flex; gap: 10pt; padding: 7pt 0; border-bottom: 1px solid #ccc; break-inside: avoid; }
   .print-sheet .ps-box { flex: none; width: 11pt; height: 11pt; margin-top: 2pt; border: 1px solid #000; }
   .print-sheet .ps-main { flex: 1; min-width: 0; }
@@ -881,86 +782,10 @@ details.more .picker { margin-top: var(--s-3); }
   .print-sheet .ps-price { flex: none; }
   .print-sheet .ps-line { font-size: 10pt; color: #333; overflow-wrap: anywhere; }
   .print-sheet .ps-link { font-size: 9pt; color: #000; }
-  .print-sheet .ps-status { color: #000; }
-  .print-sheet .ps-status .tags { display: block; }
-  .print-sheet .ps-status .status { display: inline; padding: 0; border: 0; background: none; color: #000; font-size: 10pt; font-weight: 600; }
-  .print-sheet .ps-status .hint { color: #333; font-size: 10pt; }
+  .print-sheet .ps-status { color: #000; font-weight: 600; }
   .print-sheet .gift-private { filter: none !important; }
   .print-sheet .ps-about { break-inside: avoid; }
-  .print-sheet dl { margin: 0; }
   .print-sheet dl > div { display: flex; gap: 8pt; font-size: 10pt; }
   .print-sheet dt { flex: none; width: 110pt; font-weight: 600; }
   .print-sheet dd { margin: 0; }
 }
-
-/* The other pages that print (Your shopping) are their own screens, printed as they are minus the buttons. */
-@media print {
-  body { background: #fff; color: #000; font-size: 11pt; }
-  .stripe, .topbar, .back, .btn, .actions, .owner-actions, .banner, .lockline, .tabbar, .scrim, .toast, canvas, .bar, .nothing-icon, details, .bow, .confetti, form, .chev, .listcard, .no-print { display: none !important; }
-  h2 { break-after: avoid; }
-  .item.wrapped { padding-right: var(--s-4); }
-  /* Where a gift is: just the step it's at, as words. */
-  .steps { display: block; border: 0; background: none; }
-  .steps-box .viewsel { display: none; }
-  .steps button:not(.on) { display: none; }
-  .steps button.on { min-height: 0; padding: 0; background: none; color: #000; font-size: 11pt; text-align: left; }
-  .what a { color: #000; }
-  .what a::after { content: " (" attr(href) ")"; font-size: 9pt; }
-  .what .icon { display: none; }
-  .wrap { max-width: none; padding: 0; }
-  .item, .card, .group { background: #fff !important; border: 1px solid #999 !important; break-inside: avoid; }
-  .item.wrapped::before { display: none; }
-  .items { display: block !important; }
-  .items > .item { margin-bottom: 8px; }
-  .links { margin: 0; }
-  .links a { min-height: 0; color: #000; text-decoration: none; }
-  .links a::after { content: " (" attr(href) ")"; font-size: 9pt; }
-  .links .icon { display: none; }
-  .links a.search { display: none; }
-}
-
-/* Ideas you're keeping for yourself, inside a person's card on Your shopping. They aren't gifts yet,
-   so they're a tinted panel of their own with a named head, not more rows under the gifts: a hairline
-   and an h3 the size of a gift's title read as one more gift. A part of a card that isn't the card's
-   main list gets this treatment (a heading one level below the card's, an icon, the tint). */
-.ideas { display: flex; flex-direction: column; gap: var(--s-1); padding: var(--s-4); background: var(--surface-2); border-radius: var(--r-sm); }
-.ideas-head { display: flex; align-items: center; gap: var(--s-2); color: var(--muted); }
-.ideas-head h4 { margin: 0; font-size: var(--fs-sm); font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
-.ideas-list { margin-top: var(--s-2); }
-
-/* On an owner's item: who it's kept for. */
-.occasion-edit { display: flex; flex-direction: column; gap: var(--s-2); padding: var(--s-3); border: 1px solid var(--line); border-radius: var(--r-sm); }
-.occasion-edit input:not([type="checkbox"]) { width: 100%; min-height: 48px; padding: var(--s-3); background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--r-sm); }
-.occasion-fields { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-3); }
-.settings-group { padding-top: var(--s-4); border-top: 1px solid var(--line); }
-.settings-more { display: flex; flex-direction: column; gap: var(--s-5); padding-top: var(--s-2); }
-.occasion-edit input:focus { outline: none; border-color: var(--pine); box-shadow: 0 0 0 3px color-mix(in srgb, var(--pine) 22%, transparent); }
-.onlyfor { display: inline-flex; align-items: center; gap: var(--s-1); font-size: var(--fs-xs); font-weight: 600; color: var(--muted); }
-details.more > :not(summary) { margin-top: var(--s-2); }
-/* An item's quantity and visibility: always shown, since some people never found them collapsed. */
-.settings-block { display: flex; flex-direction: column; gap: var(--s-2); }
-
-/* ----- Loading ----- */
-/* A note under a loading screen, only when it's slow. */
-.slow-note { display: flex; flex-direction: column; align-items: flex-start; gap: var(--s-3); margin-top: var(--s-5); color: var(--muted); font-size: var(--fs-sm); }
-/* A thin bar across the top while the server is being waited on. */
-.netbar { position: fixed; top: 0; left: 0; right: 0; z-index: 50; height: 3px; overflow: hidden; background: color-mix(in srgb, var(--pine) 18%, transparent); }
-.netbar::after { content: ""; position: absolute; inset: 0 auto 0 0; width: 40%; background: var(--pine); border-radius: 2px; }
-@media (prefers-reduced-motion: no-preference) {
-  .netbar::after { animation: netslide 1.1s ease-in-out infinite; }
-  @keyframes netslide { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
-}
-body.is-busy { cursor: progress; }
-/* Shown while the screen is the last thing the server said, because it can't be reached (OfflineBar.tsx). One fact per line. */
-.offlinebar { display: flex; flex-direction: column; gap: var(--s-1); padding: var(--s-3) var(--s-4); background: var(--surface-2); border-bottom: 1px solid var(--line-strong); color: var(--ink); font-size: var(--fs-sm); }
-.offlinebar span { color: var(--muted); }
-
-/* Someone's sizes and likes: short answers side by side, longer ones across the card. */
-.about { display: grid; grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr)); gap: var(--s-2) var(--s-4); margin: 0; }
-.about dt { font-size: var(--fs-xs); font-weight: 600; color: var(--muted); }
-.about dd { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
-.about .wide { grid-column: 1 / -1; }
-/* The same fields on the sheet: two short boxes to a row, a longer one across. */
-.about-group { margin: var(--s-2) 0 0; font-size: var(--fs-sm); font-weight: 600; }
-.about-fields { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-3); }
-.about-fields .field:not(.short) { grid-column: 1 / -1; }

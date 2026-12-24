@@ -1,7 +1,7 @@
 // A store link sent to Wishy from somewhere else, to start a new item with. It arrives in the address:
 // Android's share sheet opens /wishy/?url=…&text=… (the share_target in manifest.webmanifest), and
 // anything else (a bookmark, a shortcut) can open #/add?url=…. It's kept for this tab until your own
-// list is on screen, which opens "Add something" with the link in it.
+// list is on screen, which opens "Add a wish" with the link in it.
 
 const KEY = "wishy-shared-link";
 

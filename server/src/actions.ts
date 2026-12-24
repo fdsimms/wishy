@@ -6,7 +6,9 @@ import { type ListRow, alsoListsOf, canEdit, canView, getList, giftableList, isK
 import { announceItem } from "./watching.ts";
 import { setPutIn, dropPutIn } from "./settle.ts";
 import { addDays, pickFor, realDate, upcomingOf } from "./occasions.ts";
+import { nextPaper } from "./papers.ts";
 import { asPronouns } from "../../shared/pronouns.ts";
+import { isPaper, isRibbon } from "../../shared/papers.ts";
 import { ABOUT_FIELDS, CATEGORIES, CATEGORY_MAX, LIST_TITLE, type ClaimStatus, type How, type Link, type MaybeCategory, type Priority, type Stage, HOWS, STAGES, stageFor } from "../../shared/types.ts";
 
 // ===== input checks =====
@@ -488,7 +490,7 @@ function editorList(db: DB, item: ItemRow, userId: string): { list: ListRow; hos
 /** Puts an item on the partner's list, in a place of its own at the top of it. */
 function shareWithPartner(db: DB, list: ListRow, itemId: string) {
   const pair = partnerOf(db, list.owner_id);
-  if (pair?.state !== "linked") throw new HttpError(400, "Link up with a partner first, on the home screen. Then you can put wishes on both your lists.");
+  if (pair?.state !== "linked") throw new HttpError(400, "Choose your partner first, in Groups and sharing. Then you can put wishes on both your lists.");
   const theirs = currentList(db, pair.person.id);
   if (!theirs) throw new HttpError(400, `${pair.person.name} doesn't have a list yet. Ask them to open Wishy, then try again.`);
   const item = db.prepare("SELECT draft, restricted FROM items WHERE id = ?").get(itemId) as { draft: number; restricted: number };
@@ -1229,6 +1231,13 @@ export function setAbout(db: DB, userId: string, personId: string, body: Record<
   if (body.pronouns !== undefined) db.prepare("UPDATE users SET pronouns = ? WHERE id = ?").run(asPronouns(body.pronouns), personId);
 }
 
+/** Saves a person's wrapping paper and ribbon: your own, or those of someone whose list you look after. */
+export function setPaper(db: DB, userId: string, personId: string, body: Record<string, unknown>) {
+  if (personId !== userId && !isKeeper(db, personId, userId)) throw new HttpError(403, "You can only change your own wrapping paper.");
+  if (!isPaper(body.paper) || !isRibbon(body.ribbon)) throw new HttpError(400, "Pick a paper and a ribbon.");
+  db.prepare("UPDATE users SET paper = ?, ribbon = ? WHERE id = ?").run(body.paper, body.ribbon, personId);
+}
+
 // ===== people whose lists others look after =====
 
 /**
@@ -1240,7 +1249,7 @@ export function addKept(db: DB, keeperId: string, body: Record<string, unknown>)
   return tx(db, () => {
     const id = newId();
     // A placeholder address nobody can receive at. Sign-in emails are never sent to a kept person.
-    db.prepare("INSERT INTO users (id, email, name, kept, invited_by, created_at) VALUES (?, ?, ?, 1, ?, ?)").run(id, `${id}@kept.wishy.invalid`, name, keeperId, now());
+    db.prepare("INSERT INTO users (id, email, name, kept, invited_by, created_at, paper) VALUES (?, ?, ?, 1, ?, ?, ?)").run(id, `${id}@kept.wishy.invalid`, name, keeperId, now(), nextPaper(db));
     db.prepare("INSERT INTO keepers (person_id, keeper_id) VALUES (?, ?)").run(id, keeperId);
     return { personId: id, listId: ensureList(db, id)! };
   });

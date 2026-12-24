@@ -3,10 +3,12 @@ import { CATEGORIES, CATEGORY_MAX, categoryLabel, type Item, type LinkPreview, t
 import { api, errorText } from "../api.ts";
 import { categoriesInUse } from "../viewing.ts";
 import { PictureField } from "./PictureField.tsx";
-import { PRIORITY_LABEL, PeoplePicker, PriceInput, Sheet, filledIn, dollars, parsePrice, useToast } from "../ui.tsx";
+import { firstLink as firstWebLink } from "../sharedLink.ts";
+import { Icon, PRIORITY_LABEL, PeoplePicker, PriceInput, Sheet, filledIn, dollars, parsePrice, useToast } from "../ui.tsx";
+import { iconFor } from "../wishIcon.tsx";
 
 /** Adds an item to the owner's list, or edits one. `forName`: whose list it is, when you look after it for them. */
-export function ItemSheet({ listId, item, link: startLink, category: startCategory, people, partner, usedCategories, forName, onSaved, onClose }: { listId: string; item?: Item; link?: string; category?: string; people: Person[]; partner?: Person; usedCategories: MaybeCategory[]; forName?: string; onSaved: (v: ListView) => void; onClose: () => void }) {
+export function ItemSheet({ listId, item, link: startLink, category: startCategory, owner, people, partner, usedCategories, forName, onSaved, onClose }: { listId: string; item?: Item; link?: string; category?: string; owner: Person; people: Person[]; partner?: Person; usedCategories: MaybeCategory[]; forName?: string; onSaved: (v: ListView) => void; onClose: () => void }) {
   const toast = useToast();
   const yourList = forName ? `${forName}'s list` : "your list";
   const addLabel = forName ? `Add to ${yourList}` : "Add to my list";
@@ -39,24 +41,34 @@ export function ItemSheet({ listId, item, link: startLink, category: startCatego
   const [removing, setRemoving] = useState(false);
   const [filling, setFilling] = useState(false);
   const [fillNote, setFillNote] = useState("");
+  const [filled, setFilled] = useState(false);
+  /** What a page filled in last, so another link can replace it without replacing what they typed themselves. */
+  const fromPage = useRef({ title: "", price: "", image: "" });
+  const [moreOpen, setMoreOpen] = useState(!!item?.draft || only);
   const [warned, setWarned] = useState(false);
   const firstLink = useRef("");
   firstLink.current = links[0]?.url ?? "";
 
-  /** Reads the first link's page for a name and price. Ignored if the link changed while it was reading. */
-  const fillIn = async () => {
-    const url = links[0]?.url.trim();
-    if (!url) return setFillNote("Paste a link first.");
+  /**
+   * Reads the first link's page for a name, price and picture. Ignored if the link changed while it was reading.
+   * What they've typed themselves stays, unless they asked for the page's (`replace`).
+   */
+  const fillIn = async (url: string, replace = false) => {
     setFilling(true);
     setFillNote("");
+    setFilled(false);
     try {
       const p = await api<LinkPreview>("POST", "/api/preview", { url });
       if (firstLink.current.trim() !== url) return;
-      setTitle(p.title);
-      if (p.priceCents != null) setPrice(dollars(p.priceCents));
-      setImage(p.image ?? "");
-      const site = new URL(url).hostname.replace(/^www\./, "");
-      setFillNote(p.priceCents != null ? `Filled in from ${site}. Check it before you save.` : `Filled in the name from ${site}. It didn't list a price, so add one yourself.`);
+      const page = { title: p.title, price: dollars(p.priceCents ?? null), image: p.image ?? "" };
+      const last = fromPage.current;
+      const from = (now: string, was: string, next: string) => (next && (replace || !now.trim() || now === was) ? next : now);
+      setTitle((now) => from(now, last.title, page.title));
+      setPrice((now) => from(now, last.price, page.price));
+      setImage((now) => from(now, last.image, page.image));
+      fromPage.current = page;
+      setFilled(true);
+      setFillNote(p.priceCents == null ? "The name is filled in. The page didn't list a price, so add one yourself." : p.image ? "The name, price and picture are filled in." : "The name and price are filled in.");
     } catch (e) {
       if (firstLink.current.trim() === url) setFillNote(errorText(e));
     } finally {
@@ -64,9 +76,10 @@ export function ItemSheet({ listId, item, link: startLink, category: startCatego
     }
   };
 
-  // A link sent from another app (sharedLink.ts) is read right away, as if "Fill in" had been tapped.
+  // A link is read as soon as it's pasted, or sent from another app (sharedLink.ts). Not on a wish that's already
+  // there, whose name and price someone chose: there it's a button.
   useEffect(() => {
-    if (startLink && !item) fillIn();
+    if (startLink && !item) fillIn(startLink);
   }, []);
 
   // A change someone getting this would care about. Typos in other fields don't count.
@@ -139,7 +152,7 @@ export function ItemSheet({ listId, item, link: startLink, category: startCatego
 
   return (
     <Sheet
-      title={item ? "Edit wish" : "Add something"}
+      title={item ? "Edit wish" : "Add a wish"}
       onClose={onClose}
       action={
         <button className="btn primary" onClick={save} disabled={saving}>
@@ -148,74 +161,62 @@ export function ItemSheet({ listId, item, link: startLink, category: startCatego
       }
     >
       <div className="field">
-        <label htmlFor="item-title">What is it?</label>
-        <input id="item-title" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. Wool hiking socks" />
-      </div>
-      <div className="field">
-        <label htmlFor="item-category">What kind of thing is it? (optional)</label>
-        <select
-          id="item-category"
-          value={typing ? "__own__" : category}
+        <label htmlFor="item-link-0">{item ? "Link (optional)" : "Paste a link (optional)"}</label>
+        <input
+          id="item-link-0"
+          inputMode="url"
+          value={links[0].url}
           onChange={(e) => {
-            const typed = e.target.value === "__own__";
-            setTyping(typed);
-            setCategory(typed ? "" : e.target.value);
+            setLink(0, e.target.value);
+            setFilled(false);
+            setFillNote("");
           }}
-        >
-          <option value="">No category</option>
-          {CATEGORIES.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.label}
-            </option>
-          ))}
-          {ownCategories.map((c) => (
-            <option key={c} value={c}>
-              {categoryLabel(c)}
-            </option>
-          ))}
-          <option value={"__own__"}>Something else (type your own)</option>
-        </select>
-        {typing && <input id="item-category-own" aria-label="Your own category" value={category} maxLength={CATEGORY_MAX} placeholder="e.g. Records" onChange={(e) => setCategory(e.target.value)} autoFocus />}
+          onPaste={(e) => {
+            const url = firstWebLink(e.clipboardData.getData("text"));
+            if (!url) return;
+            e.preventDefault();
+            setLink(0, url);
+            firstLink.current = url;
+            if (!item) fillIn(url);
+          }}
+          onBlur={() => {
+            const url = links[0].url.trim();
+            // Typed rather than pasted: read once they've moved on, if nothing's been said about it yet.
+            if (!item && /^https?:\/\/\S+\.\S+/.test(url) && !title.trim() && !filling && !fillNote) fillIn(url);
+          }}
+          placeholder="e.g. https://etsy.com/..."
+        />
+        {filling ? (
+          <span className="filled">Reading the page…</span>
+        ) : (
+          fillNote && (
+            <span className="filled" role="status">
+              {filled && <Icon name="check" size={18} weight={2.4} />} {fillNote}
+            </span>
+          )
+        )}
+        {item && links[0].url.trim() && !filling && (
+          <button className="btn ghost start" onClick={() => fillIn(links[0].url.trim(), true)}>
+            Fill in from this link
+          </button>
+        )}
       </div>
-      <div className="field">
-        <label htmlFor="item-link-0">Where to buy it (optional)</label>
-        <span className="hint">Paste a link, then tap "Fill in" to copy the name, price and picture.</span>
-        {links.map((l, i) => (
-          <div className="row" key={i}>
-            <input
-              id={`item-link-${i}`}
-              aria-label={i ? `Link ${i + 1}` : undefined}
-              className="grow"
-              inputMode="url"
-              value={l.url}
-              onChange={(e) => setLink(i, e.target.value)}
-              placeholder="https://"
-            />
-            {links.length > 1 && (
-              <button className="btn ghost small danger" onClick={() => setLinks(links.filter((_, j) => j !== i))}>
-                Remove
-              </button>
-            )}
-          </div>
-        ))}
-        <div className="actions">
-          {links[0]?.url.trim() && (
-            <button className="btn small" onClick={fillIn} disabled={filling}>
-              {filling ? "Reading the page…" : "Fill in"}
-            </button>
-          )}
-          {links.length < 10 && links[links.length - 1]?.url.trim() && (
-            <button className="btn ghost small" onClick={() => setLinks([...links, { url: "", label: "" }])}>
-              Add another link
-            </button>
-          )}
+      <div className="fieldrow pictured">
+        <div className="field">
+          <label htmlFor="item-title">What is it?</label>
+          <input id="item-title" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. Wool hiking socks" />
         </div>
-        {fillNote && <span className="hint">{fillNote}</span>}
+        <PictureField owner={owner} icon={iconFor(title, category)} image={image} onChange={setImage} />
       </div>
-      <PictureField image={image} onChange={setImage} />
-      <div className="field">
-        <label htmlFor="item-price">Price (optional)</label>
-        <PriceInput id="item-price" value={price} onChange={setPrice} placeholder="e.g. 30.00" />
+      <div className="fieldrow tops">
+        <div className="field narrow">
+          <label htmlFor="item-price">Price (optional)</label>
+          <PriceInput id="item-price" value={price} onChange={setPrice} placeholder="e.g. 30.00" />
+        </div>
+        <div className="field">
+          <label htmlFor="item-notes">Notes (optional)</label>
+          <textarea id="item-notes" rows={1} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="e.g. Size M" />
+        </div>
       </div>
       <div className="field">
         <span className="fieldlabel">How much do you want it?</span>
@@ -227,112 +228,160 @@ export function ItemSheet({ listId, item, link: startLink, category: startCatego
           ))}
         </div>
       </div>
-      <div className="field">
-        <label htmlFor="item-notes">Notes</label>
-        <textarea id="item-notes" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="e.g. Size M, any color except yellow" />
-      </div>
-      {item?.shared && !hosted && (
-        <p className="hint">
-          This wish is also on {item.shared.with.name}'s list, so a change here shows on both. {item.shared.with.name} decides who else can see it.
-        </p>
-      )}
-      {canShareHere && partner && (
-        <div className="field">
-          <label className="check">
-            <input id="item-share" type="checkbox" checked={shareIt} disabled={!shareIt && (draft || only)} onChange={(e) => setShareIt(e.target.checked)} /> Also put this on {partner.name}'s list
-          </label>
-          <span className="hint">
-            {shareIt
-              ? `It's on both lists. Once someone is getting it, both lists show that, and neither of you sees who until the day your own list shows you what you were given.`
-              : draft || only
-                ? "Not available for a draft or a wish kept for only some people."
-                : `So it only gets bought once. ${partner.name} can change it too.`}
+      <details className="more choices" open={moreOpen} onToggle={(e) => setMoreOpen(e.currentTarget.open)}>
+        <summary>
+          <span>
+            More choices
+            <span className="moresub">How many, who can see it, keep it as a draft</span>
           </span>
-        </div>
-      )}
-      {hosted && (
-      <div className="field">
-        <label className="check">
-          <input id="item-draft" type="checkbox" checked={draft} disabled={shareIt} onChange={(e) => setDraft(e.target.checked)} /> I'm still deciding. Keep this as a draft.
-        </label>
-        <span className="hint">{draft
-            ? `${forName ? "Only the people who look after the list" : "Only you"} can see a draft. Nobody else knows it's there. Uncheck this when you want it on ${yourList}.`
-            : `A draft stays off ${yourList}, so nobody can see it or get it yet.`}</span>
-      </div>
-      )}
-      <div className="field">
-        <label className="check">
-          <input
-            id="item-exact"
-            type="checkbox"
-            checked={exact}
-            onChange={(e) => {
-              setExact(e.target.checked);
-              if (e.target.checked) setOpenEnded(false);
-            }}
-          />{" "}
-          I only want this exact one
-        </label>
-        <span className="hint">Use the notes and link to say which one (the model, color or size). People will see "Please don't swap it for something similar."</span>
-      </div>
-      <div className="settings-block">
-        <span className="fieldlabel">More than one of it?</span>
+        </summary>
         <div className="field">
-          <label htmlFor="item-qty">How many?</label>
-          <input
-            id="item-qty"
-            value={openEnded ? "" : qty}
-            onChange={(e) => setQty(e.target.value.replace(/\D/g, ""))}
-            inputMode="numeric"
-            disabled={openEnded}
-            aria-describedby={openEnded ? "item-qty-hint" : undefined}
-          />
-          {openEnded && <span className="hint" id="item-qty-hint">Not needed. Any number of people can get this.</span>}
+          <label htmlFor="item-category">What kind of thing is it? (optional)</label>
+          <select
+            id="item-category"
+            value={typing ? "__own__" : category}
+            onChange={(e) => {
+              const typed = e.target.value === "__own__";
+              setTyping(typed);
+              setCategory(typed ? "" : e.target.value);
+            }}
+          >
+            <option value="">No category</option>
+            {CATEGORIES.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.label}
+              </option>
+            ))}
+            {ownCategories.map((c) => (
+              <option key={c} value={c}>
+                {categoryLabel(c)}
+              </option>
+            ))}
+            <option value={"__own__"}>Something else (type your own)</option>
+          </select>
+          {typing && <input id="item-category-own" aria-label="Your own category" value={category} maxLength={CATEGORY_MAX} placeholder="e.g. Records" onChange={(e) => setCategory(e.target.value)} autoFocus />}
         </div>
-        <label className="check">
-          <input id="item-open" type="checkbox" checked={openEnded} onChange={(e) => {
-            setOpenEnded(e.target.checked);
-            if (e.target.checked) setExact(false);
-          }} /> More than one person can get this (e.g. "any book by this author")
-        </label>
-      </div>
-      {hosted && people.length > 0 && (
-        <div className="settings-block">
-          <span className="fieldlabel">Who can see this?</span>
-          <div className="seg" role="group" aria-label="Who can see this">
-            <button
-              type="button"
-              className={only ? "" : "on"}
-              aria-pressed={!only}
-              onClick={() => {
-                setOnly(false);
-                setError("");
-              }}
-            >
-              Everyone
+        <div className="field">
+          <span className="fieldlabel">Other places to buy it (optional)</span>
+          {links.slice(1).map((l, n) => (
+            <div className="row" key={n + 1}>
+              <input aria-label={`Link ${n + 2}`} className="grow" inputMode="url" value={l.url} onChange={(e) => setLink(n + 1, e.target.value)} placeholder="https://" />
+              <button className="btn ghost danger" onClick={() => setLinks(links.filter((_, j) => j !== n + 1))}>
+                Remove
+              </button>
+            </div>
+          ))}
+          {links.length < 10 && (
+            <button className="btn small start" onClick={() => setLinks([...links, { url: "", label: "" }])}>
+              Add another link
             </button>
-            <button type="button" className={only ? "on" : ""} aria-pressed={only} disabled={shareIt} onClick={() => setOnly(true)}>
-              Only some people
-            </button>
-          </div>
-          {only ? (
-            <>
-              <PeoplePicker
-                label="Who can see this"
-                people={people}
-                chosen={chosen}
-                onToggle={(id, on) => {
-                  setChosen(on ? [...chosen, id] : chosen.filter((x) => x !== id));
-                  setError("");
-                }}
-              />
-              <span className="hint">The people you pick are the only ones who'll see this on {yourList}. Everyone else won't know it's there.</span>
-            </>
-          ) : (
-            <span className="hint">Everyone this list is shared with sees it.</span>
           )}
         </div>
-      )}
+        {item?.shared && !hosted && (
+          <p className="hint">
+            This wish is also on {item.shared.with.name}'s list, so a change here shows on both. {item.shared.with.name} decides who else can see it.
+          </p>
+        )}
+        {canShareHere && partner && (
+          <div className="field">
+            <label className="check">
+              <input id="item-share" type="checkbox" checked={shareIt} disabled={!shareIt && (draft || only)} onChange={(e) => setShareIt(e.target.checked)} /> Also put this on {partner.name}'s list
+            </label>
+            <span className="hint">
+              {shareIt
+                ? `It's on both lists. Once someone is getting it, both lists show that, and neither of you sees who until the day your own list shows you what you were given.`
+                : draft || only
+                  ? "Not available for a draft or a wish kept for only some people."
+                  : `So it only gets bought once. ${partner.name} can change it too.`}
+            </span>
+          </div>
+        )}
+        {hosted && (
+          <div className="field">
+            <label className="check">
+              <input id="item-draft" type="checkbox" checked={draft} disabled={shareIt} onChange={(e) => setDraft(e.target.checked)} /> I'm still deciding. Keep this as a draft.
+            </label>
+            <span className="hint">
+              {draft
+                ? `${forName ? "Only the people who look after the list" : "Only you"} can see a draft. Nobody else knows it's there. Uncheck this when you want it on ${yourList}.`
+                : `A draft stays off ${yourList}, so nobody can see it or get it yet.`}
+            </span>
+          </div>
+        )}
+        <div className="field">
+          <label className="check">
+            <input
+              id="item-exact"
+              type="checkbox"
+              checked={exact}
+              onChange={(e) => {
+                setExact(e.target.checked);
+                if (e.target.checked) setOpenEnded(false);
+              }}
+            />{" "}
+            I only want this exact one
+          </label>
+          <span className="hint">Use the notes and link to say which one (the model, color or size). People will see "Please don't swap it for something similar."</span>
+        </div>
+        <div className="settings-block">
+          <span className="fieldlabel">More than one of it?</span>
+          <div className="field">
+            <label htmlFor="item-qty">How many?</label>
+            <input
+              id="item-qty"
+              value={openEnded ? "" : qty}
+              onChange={(e) => setQty(e.target.value.replace(/\D/g, ""))}
+              inputMode="numeric"
+              disabled={openEnded}
+              aria-describedby={openEnded ? "item-qty-hint" : undefined}
+            />
+            {openEnded && <span className="hint" id="item-qty-hint">Not needed. Any number of people can get this.</span>}
+          </div>
+          <label className="check">
+            <input id="item-open" type="checkbox" checked={openEnded} onChange={(e) => {
+              setOpenEnded(e.target.checked);
+              if (e.target.checked) setExact(false);
+            }} /> More than one person can get this (e.g. "any book by this author")
+          </label>
+        </div>
+        {hosted && people.length > 0 && (
+          <div className="settings-block">
+            <span className="fieldlabel">Who can see this?</span>
+            <div className="seg" role="group" aria-label="Who can see this">
+              <button
+                type="button"
+                className={only ? "" : "on"}
+                aria-pressed={!only}
+                onClick={() => {
+                  setOnly(false);
+                  setError("");
+                }}
+              >
+                Everyone
+              </button>
+              <button type="button" className={only ? "on" : ""} aria-pressed={only} disabled={shareIt} onClick={() => setOnly(true)}>
+                Only some people
+              </button>
+            </div>
+            {only ? (
+              <>
+                <PeoplePicker
+                  label="Who can see this"
+                  people={people}
+                  chosen={chosen}
+                  onToggle={(id, on) => {
+                    setChosen(on ? [...chosen, id] : chosen.filter((x) => x !== id));
+                    setError("");
+                  }}
+                />
+                <span className="hint">The people you pick are the only ones who'll see this on {yourList}. Everyone else won't know it's there.</span>
+              </>
+            ) : (
+              <span className="hint">Everyone this list is shared with sees it.</span>
+            )}
+          </div>
+        )}
+      </details>
       {changed && !claims && <p className="hint">If anyone has already chosen this, they'll get an email about your change.</p>}
       {warn && warned && (
         <div className="inline-confirm" role="alert">

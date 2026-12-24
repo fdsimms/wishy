@@ -6,7 +6,7 @@ import { PriceInput, Sheet, dollars, filledIn, parsePrice, useToast } from "../u
 /**
  * A gift idea for someone. Adds one, or edits `idea` (one you're keeping just for yourself). Given the list
  * it's about (`list`), a new idea can also be shared with everyone else giving to them; otherwise, as on
- * Your shopping, it's kept just for you. Either way the person it's for never sees it.
+ * Shopping, it's kept just for you. Either way the person it's for never sees it.
  */
 export function SavedIdeaSheet({ person, idea, list, onSaved, onClose }: { person: Person; idea?: SavedIdea; list?: ListView; onSaved: () => void; onClose: () => void }) {
   const toast = useToast();
@@ -31,13 +31,24 @@ export function SavedIdeaSheet({ person, idea, list, onSaved, onClose }: { perso
       if (idea) await api("PATCH", `/api/saved/${idea.id}`, body);
       else if (sharing) await api("POST", `/api/lists/${list!.id}/ideas`, body);
       else await api("POST", "/api/saved", { ...body, forId: person.id });
-      toast(idea ? "Saved" : sharing ? `Saved. Everyone but ${person.name} can see it.` : list ? `Saved. Only you can see it. It's on this page and in "Your shopping".` : "Saved. Only you can see it.");
+      toast(idea ? "Saved" : sharing ? `Saved. Everyone but ${person.name} can see it.` : list ? `Saved. Only you can see it. It's on this page and in "Shopping".` : "Saved. Only you can see it.");
       onSaved();
       onClose();
     } catch (e) {
       setError(errorText(e));
     } finally {
       setSaving(false);
+    }
+  };
+
+  const remove = async () => {
+    try {
+      await api("DELETE", `/api/saved/${idea!.id}`);
+      toast("Removed");
+      onSaved();
+      onClose();
+    } catch (e) {
+      setError(errorText(e));
     }
   };
 
@@ -58,7 +69,7 @@ export function SavedIdeaSheet({ person, idea, list, onSaved, onClose }: { perso
             <option value="me">Only me</option>
             <option value="shared">Everyone but {person.name}</option>
           </select>
-          <span className="hint">{shared ? `The others giving to ${person.name} can see it, and any of them can tap "I'll get this".` : `It shows on ${person.name}'s list and in "Your shopping", only for you.`}</span>
+          <span className="hint">{shared ? `The others giving to ${person.name} can see it, and any of them can tap "I'll get this".` : `It shows on ${person.name}'s list and in "Shopping", only for you.`}</span>
         </div>
       ) : (
         <p className="hint">Only you can see this. It won't show up on {person.name}'s list or to anyone else.</p>
@@ -80,6 +91,13 @@ export function SavedIdeaSheet({ person, idea, list, onSaved, onClose }: { perso
         <textarea id="saved-note" value={note} onChange={(e) => setNote(e.target.value)} placeholder={sharing ? "e.g. Size medium, or the blue one" : "e.g. They mentioned wanting one in October"} />
       </div>
       {error && <p className="error">{error}</p>}
+      {idea && (
+        <div className="remove-zone">
+          <button className="btn ghost danger start" onClick={remove}>
+            Remove this idea
+          </button>
+        </div>
+      )}
     </Sheet>
   );
 }

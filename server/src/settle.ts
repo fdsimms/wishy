@@ -6,7 +6,7 @@ import type { Owed, Person } from "../../shared/types.ts";
 // Settling up a gift several people split. Each giver says what they put in (claim_put_in); whoever said
 // nothing put in nothing. Everyone's fair share is an equal part of what was put in altogether, so whoever put
 // in more than theirs is owed the difference by whoever put in less. Only the givers of a gift ever see any of
-// this: it's on Your shopping and in the gift's Details, never on a list, so the person it's for can't.
+// this: it's on Shopping and in the gift's own details, never on a list, so the person it's for can't.
 
 /** What each giver of a split gift said they put in, in the givers' order. Empty for a gift nobody is splitting. */
 export function putInOf(db: DB, claimId: string): { person: Person; cents: number | null }[] {

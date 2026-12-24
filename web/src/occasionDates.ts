@@ -18,9 +18,6 @@ export function daysUntil(ymd: string, now = new Date()): number {
   return Math.round((local(ymd).getTime() - local(dayFromNow(0, now)).getTime()) / 86400000);
 }
 
-/** "Saturday, January 3". */
-export const weekdayDate = (ymd: string) => local(ymd).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" });
-
 /** "Mom's birthday", "your birthday", "Christmas", "Sam's Housewarming". */
 export function occasionTitle(o: Pick<OccasionChoice, "key" | "name">, who: string, mine: boolean): string {
   if (o.key === "christmas") return "Christmas";

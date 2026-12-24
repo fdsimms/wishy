@@ -1,6 +1,7 @@
 import { createHash, randomBytes, randomInt, scryptSync, timingSafeEqual } from "node:crypto";
 import { type DB, newId, tx } from "./db.ts";
 import { HttpError } from "./errors.ts";
+import { nextPaper } from "./papers.ts";
 
 export const SESSION_DAYS = 180;
 export const SIGN_IN_MINUTES = 15;
@@ -51,13 +52,14 @@ export function createUser(
 ): UserRow {
   const id = newId();
   const name = opts.name ?? null;
-  db.prepare("INSERT INTO users (id, email, name, suggested_name, invited_by, created_at) VALUES (?, ?, ?, ?, ?, ?)").run(
+  db.prepare("INSERT INTO users (id, email, name, suggested_name, invited_by, created_at, paper) VALUES (?, ?, ?, ?, ?, ?, ?)").run(
     id,
     email,
     name,
     opts.suggestedName ?? null,
     opts.invitedBy ?? null,
     iso(now),
+    nextPaper(db),
   );
   return { id, email, name };
 }

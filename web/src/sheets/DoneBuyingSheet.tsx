@@ -30,7 +30,7 @@ export function DoneBuyingSheet({ ownerName, notBought, total, onDone, onClose }
         ))}
       </ul>
       <div className="group picker">
-        <PickRow lead={null} name={one ? "Mark it as bought" : "Mark them as bought"} note="You can change each one later on Your shopping." checked={mark} onChange={setMark} />
+        <PickRow lead={null} name={one ? "Mark it as bought" : "Mark them as bought"} note="You can change each one later on Shopping." checked={mark} onChange={setMark} />
       </div>
     </Sheet>
   );

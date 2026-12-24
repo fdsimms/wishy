@@ -6,7 +6,7 @@ export interface Email {
   subject: string;
   /** The plain version, for mail apps that don't show HTML (and for tests). */
   text: string;
-  /** The same email laid out like the app: a heading, a big green button, the link written out under it. */
+  /** The same email laid out like the app: a heading, a big black button, the link written out under it. */
   html?: string;
   /**
    * For an email one person sends another through Wishy (an invite): their name, shown as the sender
@@ -72,10 +72,9 @@ export class LogMailer implements Mailer {
 // ===== How an email looks =====
 //
 // Each email is written once, as a few blocks, and becomes both a plain-text and an HTML version, so
-// the two never say different things. The HTML matches the app: warm paper, a white card with a thin
-// border, the red stripe on top, one green button. Text is 17px (the app's body size), and the link
-// is always written out under the button for mail apps that block buttons. Inline styles and a table,
-// since that's what every mail app understands.
+// the two never say different things. The HTML matches the app: a plain white page and one black button.
+// Text is 17px (the app's body size), and the link is always written out under the button for mail apps
+// that block buttons. Inline styles and a table, since that's what every mail app understands.
 
 type Block =
   | { p: string }
@@ -84,7 +83,7 @@ type Block =
   | { code: string }
   | { items: string[] };
 
-const C = { bg: "#f8f5ef", card: "#ffffff", ink: "#1d2420", muted: "#5e665f", line: "#e4ded2", pine: "#1d5a40", berry: "#a8283b", soft: "#f1ede4" };
+const C = { bg: "#ffffff", ink: "#17181c", muted: "#5c5f68", soft: "#f0f0ed" };
 const FONT = "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif";
 const FOOTER = "Wishy: wishlists for family and friends, with gifts kept a surprise.";
 
@@ -106,13 +105,13 @@ function compose(to: string, subject: string, heading: string, blocks: Block[], 
       if ("p" in b) return para(b.p);
       if ("note" in b) return para(b.note, C.muted, 15);
       if ("code" in b)
-        return `<p style="margin:0 0 16px;padding:12px 16px;background:${C.soft};border-radius:10px;font:600 28px/1.2 ui-monospace,Menlo,Consolas,monospace;letter-spacing:6px;color:${C.ink};text-align:center">${esc(b.code)}</p>`;
+        return `<p style="margin:0 0 16px;padding:12px 16px;background:${C.soft};border-radius:8px;font:600 28px/1.2 ui-monospace,Menlo,Consolas,monospace;letter-spacing:6px;color:${C.ink};text-align:center">${esc(b.code)}</p>`;
       if ("items" in b)
         return `<ul style="margin:0 0 16px;padding-left:22px;font:400 17px/1.5 ${FONT};color:${C.ink}">${b.items.map((i) => `<li>${esc(i)}</li>`).join("")}</ul>`;
       return (
-        `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:8px 0 12px"><tr><td style="border-radius:10px;background:${C.pine}">` +
-        `<a href="${esc(b.href)}" style="display:inline-block;padding:14px 28px;font:600 17px/1.2 ${FONT};color:#ffffff;text-decoration:none;border-radius:10px">${esc(b.button)}</a></td></tr></table>` +
-        `<p style="margin:0 0 16px;font:400 13px/1.5 ${FONT};color:${C.muted}">If the button doesn't work, copy this into your browser:<br><a href="${esc(b.href)}" style="color:${C.pine};word-break:break-all">${esc(b.href)}</a></p>`
+        `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:8px 0 12px"><tr><td style="border-radius:8px;background:${C.ink}">` +
+        `<a href="${esc(b.href)}" style="display:inline-block;padding:14px 28px;font:600 17px/1.2 ${FONT};color:#ffffff;text-decoration:none;border-radius:8px">${esc(b.button)}</a></td></tr></table>` +
+        `<p style="margin:0 0 16px;font:400 13px/1.5 ${FONT};color:${C.muted}">If the button doesn't work, copy this into your browser:<br><a href="${esc(b.href)}" style="color:${C.ink};word-break:break-all">${esc(b.href)}</a></p>`
       );
     })
     .join("\n");
@@ -125,12 +124,12 @@ function compose(to: string, subject: string, heading: string, blocks: Block[], 
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light"><meta name="supported-color-schemes" content="light"><title>${esc(subject)}</title></head>
 <body style="margin:0;padding:0;background:${C.bg}">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${C.bg}"><tr><td align="center" style="padding:24px 12px">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:${C.card};border:1px solid ${C.line};border-top:4px solid ${C.berry};border-radius:14px"><tr><td style="padding:24px 24px 8px">
-<p style="margin:0 0 20px;font:800 20px/1 ${FONT};letter-spacing:-0.01em;color:${C.ink}">Wishy</p>
-<h1 style="margin:0 0 12px;font:700 24px/1.25 ${FONT};color:${C.ink}">${esc(heading)}</h1>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px"><tr><td style="padding:8px 8px 0">
+<p style="margin:0 0 20px;font:800 22px/1 ${FONT};letter-spacing:-0.03em;color:${C.ink}">Wishy</p>
+<h1 style="margin:0 0 12px;font:700 26px/1.2 ${FONT};color:${C.ink}">${esc(heading)}</h1>
 ${html}
 </td></tr></table>
-${personal ? "" : `<p style="max-width:520px;margin:16px auto 0;font:400 13px/1.5 ${FONT};color:${C.muted}">${esc(FOOTER)}</p>`}
+${personal ? "" : `<p style="max-width:504px;margin:16px auto 0;text-align:left;font:400 13px/1.5 ${FONT};color:${C.muted}">${esc(FOOTER)}</p>`}
 </td></tr></table>
 </body></html>`,
   };
@@ -208,7 +207,7 @@ export function groupInviteEmail(to: string, fromName: string, groupName: string
         { button: "Open Wishy", href: link },
         { p: "When you mark something as bought on someone's list, only the other people buying for them can see it, never the person it's for." },
         {
-          note: `The link signs you in and works once, in the next ${INVITE_DAYS} days. After that, go to ${home} and sign in with this email address. To leave the group, open Groups on the home screen.${fromEmail ? ` To reach ${fromName}, reply to this email.` : ""}`,
+          note: `The link signs you in and works once, in the next ${INVITE_DAYS} days. After that, go to ${home} and sign in with this email address. To leave the group, open "Groups and sharing" on Home.${fromEmail ? ` To reach ${fromName}, reply to this email.` : ""}`,
         },
       ],
       true,
@@ -221,9 +220,9 @@ export function groupInviteEmail(to: string, fromName: string, groupName: string
 export function listDeletedEmail(to: string, ownerName: string, listTitle: string, gifts: string[], shopping: string, pronouns: Pronouns = "they"): Email {
   const their = PRONOUN_WORDS[pronouns].possessive;
   return compose(to, `${ownerName} deleted ${their} list "${listTitle}"`, `${ownerName} deleted ${their} list`, [
-    { p: `${ownerName} deleted ${their} wishlist "${listTitle}" on Wishy, so it's gone from "Your shopping" too. Here's what you'd marked on it, in case you need it:` },
+    { p: `${ownerName} deleted ${their} wishlist "${listTitle}" on Wishy, so it's gone from "Shopping" too. Here's what you'd marked on it, in case you need it:` },
     { items: gifts },
-    { button: "Open Your shopping", href: shopping },
+    { button: "Open your shopping", href: shopping },
   ]);
 }
 
@@ -231,11 +230,11 @@ export function listDeletedEmail(to: string, ownerName: string, listTitle: strin
 export function accountDeletedEmail(to: string, ownerName: string, lists: { list: string; gifts: string[] }[], shopping: string, kept = false, pronouns: Pronouns = "they"): Email {
   const their = PRONOUN_WORDS[pronouns].possessive;
   const several = lists.length > 1;
-  const gone = `${several ? "s are" : " is"} gone, and the gifts you'd marked on ${several ? "them" : "it"} are gone from "Your shopping". Here's what they were, in case you need them:`;
+  const gone = `${several ? "s are" : " is"} gone, and the gifts you'd marked on ${several ? "them" : "it"} are gone from "Shopping". Here's what they were, in case you need them:`;
   return compose(to, kept ? `${ownerName}'s wishlist was taken off Wishy` : `${ownerName} deleted ${their} Wishy account`, kept ? `${ownerName}'s list is gone` : `${ownerName} deleted ${their} account`, [
     { p: kept ? `${ownerName}'s wishlist was taken off Wishy by the person who looked after it, so the list${gone}` : `${ownerName} deleted ${their} Wishy account, so ${their} wishlist${gone}` },
     { items: lists.flatMap((l) => l.gifts.map((g) => (several ? `${g} (on "${l.list}")` : g))) },
-    { button: "Open Your shopping", href: shopping },
+    { button: "Open your shopping", href: shopping },
   ]);
 }
 
@@ -258,7 +257,7 @@ export function drawEmail(to: string, ownerName: string, groupName: string, occa
         },
         ...(budget ? [{ p: `What to spend: ${budget}` }] : []),
         { button: `See ${receiver}'s list`, href: link },
-        { note: `Nobody else can see whose name you drew, not even ${ownerName}. You can find it again on the Wishy home screen.` },
+        { note: `Nobody else can see whose name you drew, not even ${ownerName}. You can find it again on Home in Wishy.` },
       ],
       true,
     ),
@@ -323,8 +322,8 @@ export function notBoughtEmail(to: string, gifts: { title: string; for: string; 
     { p: `You said you're getting ${n === 1 ? "this gift" : "these gifts"}, but ${n === 1 ? "it isn't" : "they aren't"} marked as ${done} yet:` },
     // A day the giver picked has no name, and is the day the person finds out rather than the occasion.
     { items: gifts.map((g) => `${g.title}, for ${g.for}${g.forName ? ` (${g.forName}, ${day(g.date)})` : ""}`) },
-    { p: `If you've ${done} ${it} already, mark ${it} as ${done} in "Your shopping" so you can keep track.` },
-    { button: "Open Your shopping", href: link },
+    { p: `If you've ${done} ${it} already, mark ${it} as ${done} in "Shopping" so you can keep track.` },
+    { button: "Open your shopping", href: link },
     stopNote(stop),
   ]);
 }
@@ -348,7 +347,7 @@ export function itemChangedEmail(to: string, ownerName: string, itemTitle: strin
   return removed
     ? compose(to, `${ownerName} took "${itemTitle}" off ${their} list`, `${ownerName} took something off ${their} list`, [
         { p: `${ownerName} removed "${itemTitle}" from ${their} wishlist. You'd marked it as a gift you're getting, so you may want to cancel or return it.` },
-        { button: "Open Your shopping", href: link },
+        { button: "Open your shopping", href: link },
       ])
     : compose(to, `${ownerName} changed "${itemTitle}" on ${their} list`, `${ownerName} changed something on ${their} list`, [
         { p: `${ownerName} edited "${itemTitle}", which you've marked as a gift you're getting. Check the size, color or link before you buy or wrap it.` },

@@ -2,14 +2,14 @@ import { useState } from "react";
 import { PRONOUNS, PRONOUN_LABELS, type Pronouns } from "../../../shared/pronouns.ts";
 import { ABOUT_FIELDS, type About, type AboutKey } from "../../../shared/types.ts";
 import { api, errorText } from "../api.ts";
-import { Icon, Sheet, useToast } from "../ui.tsx";
+import { Sheet, useToast } from "../ui.tsx";
 
 // A person's sizes and what they like and don't, so whoever is getting them a gift can pick one that fits.
 // Everyone who sees one of their lists sees it. It holds nothing about gifts. The fields are ABOUT_FIELDS.
 
 export const saysAnything = (a: About | undefined) => !!a && ABOUT_FIELDS.some((f) => a[f.key]);
 
-/** What someone has said about themselves: short answers side by side, longer ones across the card. */
+/** What someone has said about themselves: short answers side by side, longer ones across. */
 export function AboutLines({ about }: { about: About }) {
   return (
     <dl className="about">
@@ -23,50 +23,25 @@ export function AboutLines({ about }: { about: About }) {
   );
 }
 
-/**
- * On a list: the person's sizes and likes. Whoever can change them (the person, or someone who looks after
- * their list) gets a button to; everyone else sees it only once something has been said, folded into one
- * row above the wishes that opens in place, the same as on Your shopping. Open, it was most of the first
- * screen on a phone, ahead of every wish.
- */
-export function AboutCard({ about, name, own, editable, onEdit }: { about: About; name: string; own: boolean; editable: boolean; onEdit: () => void }) {
-  const said = saysAnything(about);
-  if (!said && !editable) return null;
-  if (!editable)
-    return (
-      <details className="more">
-        <summary>{name}'s sizes and likes</summary>
-        <AboutLines about={about} />
-      </details>
-    );
-  // Nothing said yet, and it's optional: one row, not a card the size of the list itself.
-  if (!said)
-    return (
-      <div className="group">
-        <button className="listcard" onClick={onEdit}>
-          <span className="iconchip small" aria-hidden="true">
-            <Icon name="pencil" size={16} />
-          </span>
-          <span className="meta">
-            <span className="rowtitle">{own ? "Add your sizes and likes" : `Add ${name}'s sizes and likes`}</span>
-            <span className="sub">{own ? "So people can pick gifts that fit. Everyone you share your list with sees this." : "So people can pick gifts that fit."}</span>
-          </span>
-          <Icon name="chevron-right" className="chev" size={18} />
-        </button>
-      </div>
-    );
+/** The short answers as sentences ("Shirt M. Shoes 8."), to read at a glance above someone's wishes. */
+const inShort = (about: About) =>
+  ABOUT_FIELDS.filter((f) => f.group === "sizes" && f.key !== "sizes" && about[f.key])
+    .map((f) => `${f.label} ${about[f.key]}.`)
+    .join(" ");
+
+/** Above the wishes on someone else's list: their sizes at a glance, opening in place to everything they've said. */
+export function AboutFold({ about, name }: { about: About; name: string }) {
+  if (!saysAnything(about)) return null;
   return (
-    <div className="card stack">
-      <div className="row">
-        <h3 className="spacer">{own ? "Your sizes and likes" : `${name}'s sizes and likes`}</h3>
-        {editable && (
-          <button className="btn ghost small" onClick={onEdit}>
-            Change
-          </button>
-        )}
-      </div>
+    <details className="more">
+      <summary>
+        <span>
+          {name}'s sizes and likes
+          {inShort(about) && <span className="moresub">{inShort(about)}</span>}
+        </span>
+      </summary>
       <AboutLines about={about} />
-    </div>
+    </details>
   );
 }
 

@@ -2,7 +2,8 @@ import { useEffect, useState } from "react";
 import type { HomeView, ListView, Person } from "../../../shared/types.ts";
 import { api, errorText } from "../api.ts";
 import { go } from "../route.ts";
-import { ListTiles } from "../ListTiles.tsx";
+import { Avatar } from "../papers.tsx";
+import { personLine } from "../People.tsx";
 import { Icon, PeoplePicker, Sheet, filledIn, useMe, useToast } from "../ui.tsx";
 
 // Lists kept for someone who doesn't use Wishy themselves, like a young child or a grandparent. The people
@@ -45,44 +46,29 @@ export function NewKeptSheet({ onClose }: { onClose: () => void }) {
   );
 }
 
-/** At the top of a list you look after: what that means, and its two main buttons. */
-export function KeeperBanner({ name, onShare, onSettings }: { name: string; onShare: () => void; onSettings: () => void }) {
+/** "Lists you look after" on Groups and sharing. They're among the people on Home too. */
+export function KeptLists({ lists, upcoming, onAdd }: { lists: HomeView["shared"]; upcoming: HomeView["upcoming"]; onAdd: () => void }) {
   return (
-    <div className="banner">
-      <Icon name="users" className="em" size={20} />
-      <div className="banner-text">
-        <p>
-          <b>You look after {name}'s list.</b> You can add to it and share it, and you see what's been bought for {name}, like everyone else.
-        </p>
-        <div className="actions">
-          <button className="btn small" onClick={onShare}>
-            Share
-          </button>
-          <button className="btn small" onClick={onSettings}>
-            Edit list
-          </button>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-/** "Lists you look after" on Home. */
-export function KeptLists({ lists, onAdd }: { lists: HomeView["shared"]; onAdd: () => void }) {
-  return (
-    <div className="section">
-      <div className="sechead">
-        <h2>Lists you look after</h2>
-        <button className="btn ghost small" onClick={onAdd}>
-          Add someone
+    <section className="groupblock">
+      <h2>Lists you look after</h2>
+      <p className="lede">For someone who won't use Wishy themselves, like a young child or a grandparent.</p>
+      <div>
+        {lists.map((l) => (
+          <a key={l.id} className="listcard" href={`#/list/${l.id}`}>
+            <Avatar person={l.owner} size={52} />
+            <span className="meta">
+              <span className="rowtitle">{l.owner.name}</span>
+              <span className="sub">{personLine(l, upcoming).text}</span>
+            </span>
+            <Icon name="chevron-right" className="chev" />
+          </a>
+        ))}
+        <button className="linkrow add" onClick={onAdd}>
+          <Icon name="plus" size={22} weight={2.2} />
+          <span className="linkrow-t">Make a list for someone else</span>
         </button>
       </div>
-      {lists.length ? (
-        <ListTiles lists={lists} />
-      ) : (
-        <p className="hint">Make a list for someone who won't use Wishy themselves, like a young child or a grandparent.</p>
-      )}
-    </div>
+    </section>
   );
 }
 
@@ -161,8 +147,8 @@ export function OfferedLists({ offers, onChanged }: { offers: HomeView["offers"]
   return (
     <>
       {offers.map((o) => (
-        <div className="card callout" key={o.personId}>
-          <h3>{o.from} started a list for you</h3>
+        <div className="callout" key={o.personId}>
+          <h2>{o.from} started a list for you</h2>
           <p className="hint">Take it to make it yours. You can change anything on it, and you choose who sees it. {o.from} can still see it.</p>
           <div className="actions">
             <button className="btn primary" onClick={() => answer(o.personId, true)}>

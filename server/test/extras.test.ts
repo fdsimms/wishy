@@ -10,8 +10,8 @@ describe("groups", () => {
       {
         id: expect.any(String),
         name: "Family",
-        members: [{ id: t.dad.id, name: "Dad" }, { id: t.mum.id, name: "Mum" }],
-        owner: { id: t.frankie.id, name: "Frankie" },
+        members: [{ id: t.dad.id, name: "Dad", paper: "stripes" }, { id: t.mum.id, name: "Mum", paper: "sprigs" }],
+        owner: { id: t.frankie.id, name: "Frankie", paper: "stars" },
         mine: true,
         autoShare: false,
       },
@@ -52,7 +52,7 @@ describe("budgets", () => {
   it("keeps a budget per person, visible only to whoever set it", async () => {
     const t = await family();
     const { json } = await t.mum.call("PUT", `/api/budgets/${t.frankie.id}`, { cents: 12000 });
-    expect(json).toEqual([{ for: { id: t.frankie.id, name: "Frankie" }, cents: 12000 }]);
+    expect(json).toEqual([{ for: { id: t.frankie.id, name: "Frankie", paper: "stars" }, cents: 12000 }]);
     expect((await t.mum.call("GET", "/api/shopping")).json.budgets).toHaveLength(1);
     expect((await t.frankie.call("GET", "/api/shopping")).json.budgets).toEqual([]);
     expect((await t.mum.call("PUT", `/api/budgets/${t.stranger.id}`, { cents: 100 })).status).toBe(400);

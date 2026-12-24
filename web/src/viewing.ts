@@ -53,10 +53,13 @@ export const inCategory = (category: MaybeCategory, chosen: string) => !chosen |
 
 /**
  * Whether a list is shown in category groups before the person chooses (Sort and show, "Group by"): only a
- * long list with several kinds of thing on it. On a short one, groups made a box with a heading for each
+ * long list with several kinds of thing on it, and a few of each. Otherwise groups put a heading over every
  * wish or two. `categories` is every wish's category, so narrowing the list down doesn't change it.
  */
-export const groupsByDefault = (categories: MaybeCategory[]) => categories.length >= 10 && categoriesInUse(categories).length >= 3;
+export const groupsByDefault = (categories: MaybeCategory[]) => {
+  const kinds = categoriesInUse(categories).length;
+  return categories.length >= 12 && kinds >= 3 && categories.length / kinds >= 3;
+};
 
 /**
  * Splits rows holding an item into one group per category, in the usual category order, with the things that

@@ -262,16 +262,25 @@ function stockOf(html: string, product: Record<string, unknown> | undefined): bo
   return out ? false : undefined;
 }
 
-/** The page's main picture as an https address: Open Graph first, then the Product's own. Never fetched here, only passed on. */
+/** A picture named as the store's logo, or as the stand-in it shows for a missing one: "acme-logo400x400.png", "no-image.gif". */
+const NOT_THE_PRODUCT = /(?:^|[^a-z])(?:logo|favicon|placeholder|no-?image)(?:[^a-z]|$)/i;
+
+/**
+ * The page's main picture as an https address: Open Graph first, then the Product's own. Never fetched here, only passed on.
+ * A store's logo is passed over for the next one. An http:// address is asked for as https: many shops still write
+ * og:image that way (with the https one in og:image:secure_url, often after it), and their pictures are on both.
+ */
 function pageImage(html: string, product: Record<string, unknown> | undefined, base?: URL): string | null {
-  let img: unknown = meta(html, "og:image:secure_url", "og:image", "twitter:image", "twitter:image:src") ?? product?.image;
-  if (Array.isArray(img)) img = img[0];
-  if (img && typeof img === "object") img = (img as Record<string, unknown>).url;
-  if (typeof img !== "string" || !img) return null;
-  try {
-    const u = new URL(decode(img), base);
-    return u.protocol === "https:" && u.href.length <= 600 ? u.href : null;
-  } catch {
-    return null;
+  const own = [product?.image].flat().map((i) => (i && typeof i === "object" ? ((i as Record<string, unknown>).url ?? (i as Record<string, unknown>).contentUrl) : i));
+  for (const img of [meta(html, "og:image:secure_url"), meta(html, "og:image"), meta(html, "twitter:image", "twitter:image:src"), ...own]) {
+    if (typeof img !== "string" || !img) continue;
+    try {
+      const u = new URL(decode(img), base);
+      if (u.protocol === "http:" && !u.port) u.protocol = "https:";
+      if (u.protocol === "https:" && u.href.length <= 600 && !NOT_THE_PRODUCT.test(u.pathname.split("/").pop()!)) return u.href;
+    } catch {
+      // Not an address: try the next one.
+    }
   }
+  return null;
 }

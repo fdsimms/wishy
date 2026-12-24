@@ -10,6 +10,7 @@ import { LogMailer, ResendMailer, type Mailer } from "./mail.ts";
 import { dueReminders } from "./reminders.ts";
 import { watchPrices } from "./prices.ts";
 import { fetchPreview } from "./preview.ts";
+import { fillPictures } from "./pictureFills.ts";
 import { sweepPictures } from "./pictures.ts";
 import { sweepOAuth } from "./oauth.ts";
 import { backUp, DEFAULT_KEEP } from "./backups.ts";
@@ -95,8 +96,19 @@ const sweep = () => {
         readingPrices = false;
       });
   }
+  // Pictures for wishes from before links brought their own (pictureFills.ts), until each has been tried once.
+  if (!fillingPictures) {
+    fillingPictures = true;
+    fillPictures(db, fetchPreview)
+      .then((n) => n && console.log(`Added ${n} picture${n === 1 ? "" : "s"} from store pages.`))
+      .catch((e) => console.error("Couldn't add pictures from store pages:", e))
+      .finally(() => {
+        fillingPictures = false;
+      });
+  }
 };
 let readingPrices = false;
+let fillingPictures = false;
 sweep();
 setInterval(sweep, 60 * 60 * 1000).unref();
 

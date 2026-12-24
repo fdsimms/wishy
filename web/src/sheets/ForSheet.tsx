@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import type { ListView, OccasionChoice } from "../../../shared/types.ts";
 import { api, errorText } from "../api.ts";
-import { dayFromNow } from "../occasionDates.ts";
+import { dayFromNow, occasionTitle } from "../occasionDates.ts";
 import { Sheet, longDate } from "../ui.tsx";
 
 // "What's it for?": the occasion a gift is for, which decides when its person finds out who got it.
@@ -27,7 +27,7 @@ export const pickBody = (p: ForPick) => (p.occasion === "date" ? { occasion: "da
 /** What's missing from a pick, or "" when it can be sent. */
 export const pickProblem = (p: ForPick) => (p.occasion === "date" && !p.on ? "Pick the day they find out who got it." : "");
 
-/** The occasions on a list, asked for when a screen doesn't have the list itself (a gift on Your shopping). */
+/** The occasions on a list, asked for when a screen doesn't have the list itself (a gift on Shopping). */
 export function useOccasions(listId: string, known?: OccasionChoice[]): { choices: OccasionChoice[] | null; error: string } {
   const [loaded, setLoaded] = useState<OccasionChoice[] | null>(null);
   const [error, setError] = useState("");
@@ -39,23 +39,17 @@ export function useOccasions(listId: string, known?: OccasionChoice[]): { choice
 
 export function ForField({ id, name, choices, pick, onChange, label = "What's it for?" }: { id: string; name: string; choices: OccasionChoice[]; pick: ForPick; onChange: (p: ForPick) => void; label?: string }) {
   const chosen = choices.find((c) => c.key === pick.occasion);
-  const row = (key: string, title: string, sub: string) => (
-    <label key={key} className="pickrow">
-      <span className="spacer">
-        <span className="pickname">{title}</span>
-        <span className="hint">{sub}</span>
-      </span>
-      <input type="radio" name={id} checked={pick.occasion === key} onChange={() => onChange({ ...pick, occasion: key })} />
-    </label>
+  const button = (key: string, title: string) => (
+    <button key={key} type="button" className={pick.occasion === key ? "on" : ""} aria-pressed={pick.occasion === key} onClick={() => onChange({ ...pick, occasion: key })}>
+      {title}
+    </button>
   );
   return (
     <div className="field">
-      <span className="fieldlabel" id={`${id}-label`}>
-        {label}
-      </span>
-      <div className="group picker" role="radiogroup" aria-labelledby={`${id}-label`}>
-        {choices.map((c) => row(c.key, c.name, longDate(c.date)))}
-        {row("date", "Just because", `Pick the day ${name} sees it`)}
+      {label && <span className="fieldlabel">{label}</span>}
+      <div className="seg" role="group" aria-label={label || "What it's for"}>
+        {choices.map((c) => button(c.key, occasionTitle(c, name, false)))}
+        {button("date", "Just because")}
       </div>
       {pick.occasion === "date" && (
         <div className="field">
@@ -98,22 +92,16 @@ export function ForSheet({ title, name, choices, button, onPick, onClose }: { ti
   );
 }
 
-/** A button that asks what the gift is for, then takes it. `onPick` gets where the button was, for the confetti. */
-export function TakeButton({ className = "btn small soft", label, title, name, listId, choices, onPick }: { className?: string; label: string; title: string; name: string; listId: string; choices?: OccasionChoice[]; onPick: (body: ReturnType<typeof pickBody>, at: { x: number; y: number }) => Promise<boolean> }) {
-  const [at, setAt] = useState<{ x: number; y: number } | null>(null);
+/** A button that asks what the gift is for, then takes it. */
+export function TakeButton({ label, title, name, listId, choices, onPick }: { label: string; title: string; name: string; listId: string; choices?: OccasionChoice[]; onPick: (body: ReturnType<typeof pickBody>) => Promise<boolean> }) {
+  const [asking, setAsking] = useState(false);
   return (
     <>
-      <button
-        className={className}
-        onClick={(e) => {
-          const r = e.currentTarget.getBoundingClientRect();
-          setAt({ x: r.left + r.width / 2, y: r.top + r.height / 2 });
-        }}
-      >
+      <button className="btn small" onClick={() => setAsking(true)}>
         {label}
       </button>
-      {/* On the page itself: inside a wish's card the sheet would open under the bar at the bottom of a phone. */}
-      {at && createPortal(<Loaded listId={listId} choices={choices} title={title} name={name} button={label} onPick={(body) => onPick(body, at)} onClose={() => setAt(null)} />, document.body)}
+      {/* On the page itself, so it opens over everything wherever the button is. */}
+      {asking && createPortal(<Loaded listId={listId} choices={choices} title={title} name={name} button={label} onPick={onPick} onClose={() => setAsking(false)} />, document.body)}
     </>
   );
 }

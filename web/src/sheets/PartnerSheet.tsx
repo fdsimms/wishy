@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import type { HomeView, Partner, Person } from "../../../shared/types.ts";
 import { api, errorText } from "../api.ts";
-import { Avatar, Icon, PeoplePicker, Sheet, useToast } from "../ui.tsx";
+import { Avatar } from "../papers.tsx";
+import { PeoplePicker, Sheet, useToast } from "../ui.tsx";
 
 // A partner is one person you put items on both lists with, like a husband or wife. One of you asks and the
 // other says yes. Then either of you can choose "Also put this on their list" when adding or editing an item.
@@ -77,8 +78,8 @@ export function PartnerRequest({ partner, onChanged }: { partner?: Partner; onCh
     }
   };
   return (
-    <div className="card callout">
-      <h3>{name} wants to share wishes with you</h3>
+    <div className="callout">
+      <h2>{name} wants to share wishes with you</h2>
       <p className="hint">
         If you say yes, either of you can put a wish on both your lists, so it only gets bought once. Neither of you sees who is getting what before the day your own list shows you what you were given.
       </p>
@@ -95,13 +96,13 @@ export function PartnerRequest({ partner, onChanged }: { partner?: Partner; onCh
   );
 }
 
-/** Home's "Partner" section: how to ask, who you asked, or who your partner is and how to remove them. */
+/** "Partner" on Groups and sharing: how to ask, who you asked, or who your partner is and how to remove them. */
 export function PartnerBlock({ partner, onChanged }: { partner?: HomeView["partner"]; onChanged: () => void }) {
   const toast = useToast();
   const [picking, setPicking] = useState(false);
   const [removing, setRemoving] = useState(false);
   const [error, setError] = useState("");
-  // A request someone made of you is a card of its own at the top of the page.
+  // A request someone made of you is at the top of Home.
   if (partner?.state === "invited") return null;
 
   const end = async () => {
@@ -117,42 +118,29 @@ export function PartnerBlock({ partner, onChanged }: { partner?: HomeView["partn
   };
 
   return (
-    <div className="section">
-      <div className="sechead">
-        <h2>Partner</h2>
-      </div>
-      <div className="group">
-        {!partner && (
-          <button className="listcard" onClick={() => setPicking(true)}>
-            <span className="iconchip small" aria-hidden="true">
-              <Icon name="users" size={16} />
-            </span>
-            <span className="meta">
-              <span className="rowtitle">Share wishes with a partner</span>
-              <span className="sub">Put a wish on both your lists</span>
-            </span>
-            <Icon name="chevron-right" className="chev" size={18} />
+    <section className="groupblock">
+      <h2>Partner</h2>
+      {!partner ? (
+        <>
+          <p className="lede">Put a wish on both your lists, so it only gets bought once.</p>
+          <button className="btn start" onClick={() => setPicking(true)}>
+            Choose your partner
           </button>
-        )}
-        {partner && (
-          <div className="listcard">
-            <Avatar person={partner.person} size={28} />
-            <span className="meta">
-              <span className="rowtitle">{partner.person.name}</span>
-              <span className="sub">
-                {partner.state === "linked"
-                  ? `When you add or edit a wish, choose "Also put this on ${partner.person.name}'s list".`
-                  : `Waiting for ${partner.person.name} to say yes.`}
-              </span>
-            </span>
-            {!removing && (
-              <button className="btn ghost small" onClick={() => (partner.state === "asked" ? end() : setRemoving(true))}>
-                {partner.state === "asked" ? "Cancel request" : "Remove"}
-              </button>
-            )}
+        </>
+      ) : (
+        <div className="row">
+          <Avatar person={partner.person} size={52} />
+          <div className="spacer">
+            <h3>{partner.person.name}</h3>
+            <p className="hint">{partner.state === "linked" ? `When you add or edit a wish, choose "Also put this on ${partner.person.name}'s list".` : `Waiting for ${partner.person.name} to say yes.`}</p>
           </div>
-        )}
-      </div>
+          {!removing && (
+            <button className="btn small" onClick={() => (partner.state === "asked" ? end() : setRemoving(true))}>
+              {partner.state === "asked" ? "Cancel request" : "Remove"}
+            </button>
+          )}
+        </div>
+      )}
       {removing && (
         <div className="inline-confirm">
           Remove {partner?.person.name} as your partner? Wishes on both your lists go back to the list they began on. Anyone who is getting them keeps their gift.
@@ -168,6 +156,6 @@ export function PartnerBlock({ partner, onChanged }: { partner?: HomeView["partn
       )}
       {error && <p className="error">{error}</p>}
       {picking && <PickPartnerSheet onDone={onChanged} onClose={() => setPicking(false)} />}
-    </div>
+    </section>
   );
 }
