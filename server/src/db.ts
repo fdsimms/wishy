@@ -503,8 +503,9 @@ export const MIGRATIONS: (string | ((db: DB) => void))[] = [
   CREATE INDEX settlements_from ON settlements(from_id);
   CREATE INDEX settlements_to ON settlements(to_id);
   `,
-  // Watching prices (server/src/prices.ts): the price an item's link showed when it was last read, once a day while
-  // someone is getting it, and for each person getting it the lowest price they've been told about.
+  // Watching prices (server/src/prices.ts): the price an item's link showed when it was last read, once a day, and
+  // for each person getting it the price they know of: what it was when they said they're getting it, or the last drop
+  // they were told about.
   `
   CREATE TABLE price_checks (
     item_id TEXT PRIMARY KEY REFERENCES items(id) ON DELETE CASCADE,
@@ -702,6 +703,9 @@ export const MIGRATIONS: (string | ((db: DB) => void))[] = [
   );
   CREATE INDEX plan_after_plan ON plan_after(plan_id);
   `,
+  // Prices are now read for every wish, whether or not someone is getting it (server/src/prices.ts), so every wish starts from
+  // the same point: not read yet.
+  "DELETE FROM price_checks;",
 ];
 
 export function openDb(path: string): DB {

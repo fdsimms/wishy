@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { connectClaude, family, setup } from "./helpers.ts";
-import { watchPrices } from "../src/prices.ts";
+import { rmSync } from "node:fs";
+import { WEB, connectClaude, family, setup } from "./helpers.ts";
+import { openDb } from "../src/db.ts";
+import { PAGES_PER_SWEEP, watchPrices } from "../src/prices.ts";
 
 // The rule the whole app is built around: a list's owner never learns what's been bought for them
 // (or by whom) until the day after the occasion it's for, and never what's been suggested. These check the raw responses,
@@ -148,7 +150,98 @@ describe("what a list's owner sees", () => {
   });
 });
 
+describe("which store pages the price watcher reads", () => {
+  const link = (n: number) => `https://shop.example.com/${n}`;
+  async function manyWishes() {
+    const t = await family();
+    t.clock.now = new Date("2026-12-01T17:00:00Z"); // noon in New York, wherever the tests run
+    const ids: string[] = [];
+    // More than one sweep reads, so the order and the limit show too.
+    for (let i = 0; i < PAGES_PER_SWEEP + 5; i++) {
+      const { json } = await t.frankie.call("POST", `/api/lists/${t.listId}/items`, { title: `Wish ${i}`, priceCents: 4000, links: [{ url: link(i) }] });
+      ids.push(json.items.find((w: { title: string }) => w.title === `Wish ${i}`).id);
+    }
+    return { ...t, ids };
+  }
+
+  it("are the same ones, at the same times and in the same order, whoever is getting what", async () => {
+    const t = await manyWishes();
+    // The same lists, where nobody ever says they're getting anything.
+    const path = `${process.env.TMPDIR ?? "/tmp"}/wishy-prices-${process.pid}.db`;
+    t.db.exec(`VACUUM INTO '${path}'`);
+    const quiet = openDb(path);
+    /** What each of a day's sweeps reads. The price goes down every day, so there's always someone to tell. */
+    const day = async (db: typeof t.db, d: number) => {
+      const sweeps: string[][] = [];
+      let emails = 0;
+      for (const hour of [0, 1, 2]) {
+        const read: string[] = [];
+        const now = new Date(t.clock.now.getTime() + d * 86400_000 + hour * 3600_000);
+        emails += (await watchPrices(db, { now, webUrl: WEB, tz: "America/New_York", read: async (url) => (read.push(url), { priceCents: 4000 - 500 * d }) })).length;
+        sweeps.push(read);
+      }
+      return { sweeps, emails };
+    };
+    const steps = [
+      async () => {},
+      async () => {
+        for (const i of [2, 11, 29]) await t.mum.call("POST", `/api/items/${t.ids[i]}/claim`);
+      },
+      async () => {
+        await t.dad.call("POST", `/api/items/${t.ids[20]}/claim`);
+        for (const c of (await t.mum.call("GET", "/api/shopping")).json.gifts) await t.mum.call("PATCH", `/api/claims/${c.claimId}`, { status: "bought" });
+      },
+      async () => {
+        for (const c of (await t.mum.call("GET", "/api/shopping")).json.gifts) await t.mum.call("POST", `/api/claims/${c.claimId}/leave`);
+      },
+    ];
+    const told: number[] = [];
+    for (const [d, step] of steps.entries()) {
+      await step();
+      const busy = await day(t.db, d);
+      expect(busy.sweeps).toEqual((await day(quiet, d)).sweeps);
+      expect(busy.sweeps.map((s) => s.length)).toEqual([PAGES_PER_SWEEP, 6, 0]);
+      told.push(busy.emails);
+    }
+    expect(told).toEqual([0, 3, 1, 1]);
+    quiet.close();
+    for (const f of [path, `${path}-wal`, `${path}-shm`]) rmSync(f, { force: true });
+  });
+
+  it("are all read before anyone is told, so telling someone never holds up the next page", async () => {
+    const t = await manyWishes();
+    await t.mum.call("POST", "/api/push/subscribe", { endpoint: "https://push.example.com/mum", keys: { p256dh: "p", auth: "a" } });
+    for (const id of t.ids) await t.mum.call("POST", `/api/items/${id}/claim`);
+    const did: string[] = [];
+    const push = { publicKey: "key", send: async () => (did.push("told"), true) };
+    await watchPrices(t.db, { now: t.clock.now, webUrl: WEB, tz: "America/New_York", read: async () => (did.push("read"), { priceCents: 1000 }), push });
+    expect(did.filter((d) => d === "read")).toHaveLength(PAGES_PER_SWEEP);
+    expect(did.filter((d) => d === "told").length).toBeGreaterThan(20);
+    expect(did.lastIndexOf("read")).toBeLessThan(did.indexOf("told"));
+  });
+});
+
 describe("what everyone else sees", () => {
+  it("never includes anyone's email address, not even for the list's owner or whoever looks after it", async () => {
+    const t = await family();
+    const { json: mine } = await t.mum.call("POST", "/api/lists", { title: "Mum's list" });
+    const { json: lily } = await t.frankie.call("POST", "/api/kept", { name: "Lily" });
+    const claude = await connectClaude(t, t.frankie);
+    const answers = [
+      (await t.frankie.call("GET", `/api/lists/${t.listId}`)).json,
+      (await t.frankie.call("POST", `/api/lists/${t.listId}/invite`, { email: "dad@example.com" })).json,
+      (await t.mum.call("GET", `/api/lists/${t.listId}`)).json,
+      // Mum only knows Dad from Frankie's list.
+      (await t.mum.call("PUT", `/api/lists/${mine.id}/viewers`, { userIds: [t.dad.id] })).json,
+      (await t.frankie.call("PUT", `/api/lists/${lily.listId}/viewers`, { userIds: [t.mum.id, t.dad.id] })).json,
+      (await claude.tool("get_list", { list_id: t.listId })).data,
+    ];
+    for (const a of answers) {
+      expect(a.people.map((p: { name: string }) => p.name)).toContain("Dad");
+      expect(JSON.stringify(a)).not.toContain("@");
+    }
+  });
+
   it("says nothing about gifts when the owner deletes their account", async () => {
     const t = await giftEverything();
     const before = t.mailer.sent.length;

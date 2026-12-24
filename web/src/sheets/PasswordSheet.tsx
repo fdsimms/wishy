@@ -58,6 +58,7 @@ export function PasswordSheet({ offer, onSaved, onClose }: { offer?: boolean; on
       }
     >
       <p className="hint">{offer ? "Then you won't need to check your email each time you sign in. " : "You'll use it with your email to sign in. "}You can still get a sign-in link by email any time.</p>
+      <p className="hint">Saving it signs you out everywhere else, including any AI assistant you connected.</p>
       <div className="field">
         <label htmlFor="new-password">New password</label>
         <input id="new-password" type="password" autoComplete="new-password" autoFocus value={password} onChange={(e) => setPassword(e.target.value)} />

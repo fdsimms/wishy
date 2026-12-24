@@ -204,6 +204,12 @@ export function disconnect(db: DB, userId: string, grantId: string) {
   db.prepare("DELETE FROM oauth_grants WHERE id = ? AND user_id = ?").run(grantId, userId);
 }
 
+/** Disconnects every app someone let in, and one they've just allowed that hasn't traded its code for tokens yet. */
+export function disconnectAll(db: DB, userId: string) {
+  db.prepare("DELETE FROM oauth_codes WHERE user_id = ?").run(userId);
+  db.prepare("DELETE FROM oauth_grants WHERE user_id = ?").run(userId);
+}
+
 /** Clears expired codes and tokens, grants nothing can use anymore, and clients that never got a grant. Run with the hourly sweep. */
 export function sweepOAuth(db: DB, now: Date) {
   const t = iso(now);

@@ -273,7 +273,7 @@ export interface ListView {
    * The owner sees everyone it's shared with; a gifter sees the other gifters. Someone who looks after the
    * list sees everyone else it's shared with, and `keeper` marks the others who look after it too.
    */
-  people: (Person & { email?: string; viaGroup?: string; keeper?: true })[];
+  people: (Person & { viaGroup?: string; keeper?: true })[];
   /**
    * You look after this list for its owner, who doesn't use Wishy themselves: you can change it and share it
    * like an owner, and you see what's been bought like everyone else. Absent otherwise.

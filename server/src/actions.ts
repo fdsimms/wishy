@@ -424,6 +424,9 @@ function claimersToTell(db: DB, itemId: string, editorId: string, today: string)
   return [...new Map(rows.map((r) => [r.id, { id: r.id, email: r.email }])).values()];
 }
 
+/** The link a wish's price is read from, out of `items.links`. */
+const firstUrl = (links: string) => (JSON.parse(links) as Link[])[0]?.url;
+
 export function updateItem(db: DB, userId: string, itemId: string, body: Record<string, unknown>, today: string) {
   const item = itemRow(db, itemId);
   const { list, hosted } = editorList(db, item, userId);
@@ -444,7 +447,7 @@ export function updateItem(db: DB, userId: string, itemId: string, body: Record<
   tx(db, () => {
     // Only an item that's on the other list comes off it: one still waiting for the partner's new list keeps waiting.
     if (hosted && body.sharedWithPartner === false && item.also_list_id) unshare(db, itemId);
-    const wasDraft = !!(db.prepare("SELECT draft FROM items WHERE id = ?").get(itemId) as { draft: number }).draft;
+    const was = db.prepare("SELECT draft, links, price_cents FROM items WHERE id = ?").get(itemId) as { draft: number; links: string; price_cents: number | null };
     db.prepare(
       "UPDATE items SET title = ?, notes = ?, price_cents = ?, priority = ?, category = COALESCE(?, category), qty = ?, open_ended = ?, exact = COALESCE(?, exact), links = ?, image = ?, emoji = ?, updated_at = ? WHERE id = ?",
     ).run(f.title, f.notes, f.priceCents, f.priority, f.category ?? null, qty, f.openEnded, f.exact ?? null, f.links, f.image, f.emoji, now(), itemId);
@@ -452,8 +455,12 @@ export function updateItem(db: DB, userId: string, itemId: string, body: Record<
     if (audience) setAudience(db, itemId, audience);
     // After the draft and audience above, so a draft can go on the list and onto the partner's in one save.
     if (hosted && body.sharedWithPartner === true && !item.also_list_id) shareWithPartner(db, list, itemId);
+    // Watching its price (prices.ts) starts over from the new price, and what the old link's page said doesn't count for a new one.
+    const newLink = firstUrl(was.links) !== firstUrl(f.links);
+    if (newLink) db.prepare("DELETE FROM price_checks WHERE item_id = ?").run(itemId);
+    if (newLink || was.price_cents !== f.priceCents) db.prepare("DELETE FROM price_drops_told WHERE item_id = ?").run(itemId);
     // An idea put on the list is a new thing for anyone watching it.
-    if (wasDraft && draft === 0) announceItem(db, item.list_id, itemId, now());
+    if (was.draft && draft === 0) announceItem(db, item.list_id, itemId, now());
   });
   const claimers = claimersToTell(db, itemId, userId, today);
   // Taking it off a partner's list doesn't change it for anyone who is getting it.

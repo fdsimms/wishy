@@ -5,7 +5,7 @@ import { getCookie, setCookie, deleteCookie } from "hono/cookie";
 import type { DB } from "./db.ts";
 import { HttpError } from "./errors.ts";
 import { NoPush, notifyComment, subscribe as pushSubscribe, unsubscribe as pushUnsubscribe, type PushSender } from "./push.ts";
-import { type Mailer, drawBrokenEmail, drawDroppedEmail, drawEmail, accountDeletedEmail, groupInviteEmail, inviteEmail, itemChangedEmail, listDeletedEmail, signInEmail, takeoverEmail } from "./mail.ts";
+import { type Mailer, drawBrokenEmail, drawDroppedEmail, drawEmail, accountDeletedEmail, groupInviteEmail, inviteEmail, itemChangedEmail, listDeletedEmail, passwordEmail, signInEmail, takeoverEmail } from "./mail.ts";
 import * as auth from "./auth.ts";
 import * as act from "./actions.ts";
 import { aboutsFor, alsoListsOf, giftableList, getList, canView, budgetsOf, doneBuyingFor, isCurrentGift, groupsOf, homeView, listView, partnerOf, peopleOf, person, pronounsOf, savedIdeasOf, shoppingView, todayIn } from "./views.ts";
@@ -205,7 +205,9 @@ export function createApp(db: DB, mailer: Mailer, config: Config) {
   });
 
   app.put("/api/me/password", async (c) => {
-    auth.setPassword(db, me(c).id, (await body(c)).password);
+    const u = me(c);
+    auth.setPassword(db, u.id, (await body(c)).password, getCookie(c, COOKIE));
+    sendQuietly(passwordEmail(u.email, !!u.has_password, config.webUrl));
     return c.json({ ok: true });
   });
 

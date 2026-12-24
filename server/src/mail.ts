@@ -146,6 +146,17 @@ export function signInEmail(to: string, link: string, code: string): Email {
   ]);
 }
 
+/** Tells someone their password was set, or changed when they had one, in case it wasn't them. */
+export function passwordEmail(to: string, had: boolean, home: string): Email {
+  const done = had ? "changed" : "set";
+  return compose(to, `Your Wishy password was ${done}`, `Your password was ${done}`, [
+    { p: `The password for your Wishy account was just ${done}. Everywhere else you were signed in to Wishy is now signed out, and any AI assistant you connected is disconnected.` },
+    { p: "If this was you, there's nothing more to do." },
+    { p: `If it wasn't you, open Wishy and get a sign-in link by email. Then tap the circle with your wrapping paper at the top of Home, choose "Change password" and pick a new one.` },
+    { button: "Open Wishy", href: home },
+  ]);
+}
+
 // Invites are notes from the person inviting, through Wishy: their name as the sender, replies to
 // them, short, and with nothing that reads like an advert.
 

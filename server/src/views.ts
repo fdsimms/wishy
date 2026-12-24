@@ -59,12 +59,18 @@ export function aboutOf(db: DB, userId: string): About {
   return Object.fromEntries(ABOUT_FIELDS.map((f) => [f.key, r?.[`about_${f.key}`] ?? ""])) as About;
 }
 
-/** The sizes and likes of everyone this person knows on Wishy who has said anything. */
+/** The sizes and likes of everyone whose list this person can see, and of anyone they look after, who has said anything. */
 export function aboutsFor(db: DB, userId: string): Record<string, About> {
+  const people = db
+    .prepare(
+      `SELECT l.owner_id AS id FROM lists l JOIN list_viewers v ON v.list_id = l.id WHERE v.user_id = ?
+       UNION SELECT person_id FROM keepers WHERE keeper_id = ?`,
+    )
+    .all(userId, userId) as { id: string }[];
   const out: Record<string, About> = {};
-  for (const p of peopleOf(db, userId)) {
-    const a = aboutOf(db, p.id);
-    if (ABOUT_FIELDS.some((f) => a[f.key])) out[p.id] = a;
+  for (const { id } of people) {
+    const a = aboutOf(db, id);
+    if (ABOUT_FIELDS.some((f) => a[f.key])) out[id] = a;
   }
   return out;
 }
@@ -203,7 +209,7 @@ export function listView(db: DB, list: ListRow, viewerId: string, today: string)
   const people = edits
     ? viewers
         .filter((v) => v.id !== viewerId)
-        .map((v) => ({ ...toPerson(v), ...(v.kept ? {} : { email: v.email }), ...(v.via_group ? { viaGroup: v.via_group } : {}), ...(v.keeper ? { keeper: true as const } : {}) }))
+        .map((v) => ({ ...toPerson(v), ...(v.via_group ? { viaGroup: v.via_group } : {}), ...(v.keeper ? { keeper: true as const } : {}) }))
     : viewers.filter((v) => v.id !== viewerId).map(toPerson);
 
   // An item kept from some people is simply not there for anyone who isn't one of them: not in the list, not in any count.
