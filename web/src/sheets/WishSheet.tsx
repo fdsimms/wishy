@@ -18,7 +18,7 @@ export const takeLabel = (it: Item) => (it.openEnded && it.claims?.length ? "Me 
  * what it's for and "I'll get this", or where your gift is and its next step. `gift` is yours, once you're
  * getting it. `onEdit` is for someone who looks after the list, who can change the wish too.
  */
-export function WishSheet({ item: it, view, gift: g, run, onSaved, lastWrapped, onEdit, onClose }: { item: Item; view: ListView; gift?: ShoppingGift; run: GiftRun; onSaved: () => void; lastWrapped?: string; onEdit?: () => void; onClose: () => void }) {
+export function WishSheet({ item: it, view, gift: g, run, lastWrapped, onEdit, onClose }: { item: Item; view: ListView; gift?: ShoppingGift; run: GiftRun; lastWrapped?: string; onEdit?: () => void; onClose: () => void }) {
   const name = view.owner.name;
   const [pick, setPick] = useState(() => startPick(view.occasions));
   const [error, setError] = useState("");
@@ -39,7 +39,7 @@ export function WishSheet({ item: it, view, gift: g, run, onSaved, lastWrapped, 
   };
   const leave = () => run("POST", `/api/claims/${g!.claimId}/leave`, undefined, "It's available again.");
   const saveIdea = async () => {
-    if (await run("POST", "/api/saved", { forId: view.owner.id, title: it.title, url: it.links[0]?.url ?? "", priceCents: it.priceCents, note: "" }, "Saved as an idea. Only you can see it.")) onSaved();
+    await run("POST", "/api/saved", { forId: view.owner.id, title: it.title, url: it.links[0]?.url ?? "", priceCents: it.priceCents, note: "" }, "Saved as an idea. Only you can see it.");
   };
 
   const action = g ? (
