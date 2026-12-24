@@ -252,6 +252,8 @@ a { color: inherit; text-underline-offset: 3px; }
 .paperhead > .moremenu, .paperhead > .roundbtn { position: absolute; top: calc(14px + env(safe-area-inset-top, 0px)); }
 .paperhead > .moremenu { right: var(--s-4); z-index: 6; }
 .paperhead > .moremenu > .btn { border-radius: 22px; background: #fff; color: #17181c; padding: 0 var(--s-3) 0 var(--s-4); }
+/* A header's "More" is at its right edge, so its menu opens leftward, or it would widen the page. */
+.paperhead .moremenu .menu { left: auto; right: 0; transform-origin: top right; }
 .roundbtn { left: var(--s-4); display: grid; place-items: center; width: 44px; height: 44px; border: 0; border-radius: 50%; background: #fff; color: #17181c; }
 .roundbtn .icon { margin-left: -2px; }
 .backhead { display: flex; align-items: center; gap: var(--s-1); padding: calc(14px + env(safe-area-inset-top, 0px)) 0 var(--s-4); margin-left: -10px; }
