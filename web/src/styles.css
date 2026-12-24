@@ -162,10 +162,13 @@ a { color: inherit; text-underline-offset: 3px; }
 .tinted { background: var(--tb); }
 
 /* A name on a paper gift tag, with a hole for the string that shows the paper behind it. */
-.nametag { --hx: 13px; --hole: 3.8px; --cut: 10px; display: inline-flex; flex-direction: column; max-width: 100%; padding: 6px 13px 7px 25px; background: #fff; color: #17181c; clip-path: polygon(var(--cut) 0, 100% 0, 100% 100%, var(--cut) 100%, 0 calc(100% - var(--cut)), 0 var(--cut)); -webkit-mask-image: radial-gradient(circle at var(--hx) 50%, transparent var(--hole), #000 calc(var(--hole) + 0.7px)); mask-image: radial-gradient(circle at var(--hx) 50%, transparent var(--hole), #000 calc(var(--hole) + 0.7px)); }
+/* The outline is a filter on the tag, and the cut corners and hole are on the card inside it, so it follows both (on one element the clip would cut the outline off). */
+.nametag { --hx: 13px; --hole: 3.8px; --cut: 10px; display: inline-flex; flex-direction: column; max-width: 100%; filter: drop-shadow(1.5px 0 0 #17181c) drop-shadow(-1.5px 0 0 #17181c) drop-shadow(0 1.5px 0 #17181c) drop-shadow(0 -1.5px 0 #17181c); }
+.nametag-card { display: flex; flex-direction: column; min-width: 0; padding: 6px 13px 7px 25px; background: #fff; color: #17181c; clip-path: polygon(var(--cut) 0, 100% 0, 100% 100%, var(--cut) 100%, 0 calc(100% - var(--cut)), 0 var(--cut)); -webkit-mask-image: radial-gradient(circle at var(--hx) 50%, transparent var(--hole), #000 calc(var(--hole) + 0.7px)); mask-image: radial-gradient(circle at var(--hx) 50%, transparent var(--hole), #000 calc(var(--hole) + 0.7px)); }
 .nametag-name { font-size: 1.1875rem; line-height: 1.2; font-weight: 700; letter-spacing: -0.01em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .nametag-sub { color: #5c5f68; font-size: var(--fs-sm); line-height: 1.35; font-weight: 400; letter-spacing: 0; }
-.nametag.lg { --hx: 20px; --hole: 5.5px; --cut: 16px; padding: 10px 22px 12px 38px; }
+.nametag.lg { --hx: 20px; --hole: 5.5px; --cut: 16px; }
+.nametag.lg .nametag-card { padding: 10px 22px 12px 38px; }
 .nametag.lg .nametag-name { margin: 0; font-size: 2rem; line-height: 1.1; letter-spacing: -0.02em; white-space: normal; overflow-wrap: anywhere; }
 
 /* A wish's or gift's picture in a row: how far along it is, before a word is read. */
@@ -411,7 +414,7 @@ details.more.choices[open] > summary + * { margin-top: var(--s-2); }
 .band > a::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
 .band > a > .nametag { position: relative; }
 .band > .nametag { position: relative; }
-.band > .roundbtn { position: relative; left: auto; }
+.band > .roundbtn { position: relative; left: auto; flex: none; }
 .band > .roundbtn .icon { margin: 0; }
 .bandline { display: flex; justify-content: space-between; gap: var(--s-3); padding: 10px 0 var(--s-1); }
 .bandline > :first-child { font-weight: 600; }
