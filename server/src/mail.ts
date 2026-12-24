@@ -361,6 +361,23 @@ export function notBoughtEmail(to: string, gifts: { title: string; for: string; 
   ]);
 }
 
+/** Something to open in Wishy has come (openings.ts). It says who it's from and nothing else: never what it is, and never a code. */
+export function openingEmail(to: string, from: string[], link: string): Email {
+  const who = sentBy(from);
+  return compose("something to open", to, `${who} sent you something to open`, `${who} sent you something to open`, [{ p: "It's wrapped and waiting for you on Wishy." }, { button: "Open it on Wishy", href: link }]);
+}
+
+/** Its giver asked Wishy to remind them. As careful as the first one. */
+export function openingReminderEmail(to: string, from: string, link: string): Email {
+  return compose("something to open reminder", to, `You still have something to open from ${from}`, `You still have something to open from ${from}`, [
+    { p: `${from} asked us to remind you. It's wrapped and waiting for you on Wishy.` },
+    { button: "Open it on Wishy", href: link },
+  ]);
+}
+
+/** "Frankie", "Frankie and Dad", or "Someone" when whoever sent it has deleted their account. */
+export const sentBy = (names: string[]) => (names.length === 0 ? "Someone" : names.length === 1 ? names[0] : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`);
+
 /** A price as an email or notification says it: $30, or $29.99. */
 export const price = (c: number) => `$${(c / 100).toFixed(c % 100 ? 2 : 0)}`;
 

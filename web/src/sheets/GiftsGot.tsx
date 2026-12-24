@@ -1,12 +1,15 @@
-import { useState } from "react";
-import { wrappingOf } from "../../../shared/papers.ts";
+import { useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import type { ListView, Person, ReceivedGift } from "../../../shared/types.ts";
 import type { GiftRun } from "../giftSteps.ts";
 import { daysUntil, forText } from "../occasionDates.ts";
-import { GiftPic, WrappedFill, paperColors } from "../papers.tsx";
+import { GiftPic, paperColors } from "../papers.tsx";
 import { pictureUrl } from "../pictureUrl.ts";
-import { Icon, PickRow, Sheet, confetti, joinNames, useMe } from "../ui.tsx";
+import { TearPaper, wantsStill, type TearHandle } from "../TearPaper.tsx";
+import { Icon, PickRow, Sheet, confetti, useMe } from "../ui.tsx";
 import { WishIcon, iconFor } from "../wishIcon.tsx";
+import { WishRow } from "../WishRow.tsx";
+import { OpenSheet, giversOf } from "./OpenSheet.tsx";
 
 // What the owner has been given, once each gift's day has come: a box to open for each new one, then a box
 // to check once they've said thank you. Only the owner is ever sent these.
@@ -36,13 +39,14 @@ function useOpened(listId: string) {
   return [open, save] as const;
 }
 
-const stillWrapped = (g: ReceivedGift, open: Set<string>) => !g.thanked && !open.has(g.claimId) && daysUntil(g.revealOn) >= -WRAPPED_DAYS;
+/** Something to open in Wishy (OpenSheet) isn't one of these boxes: it's only here once it's been opened. */
+const stillWrapped = (g: ReceivedGift, open: Set<string>) => !g.opening && !g.thanked && !open.has(g.claimId) && daysUntil(g.revealOn) >= -WRAPPED_DAYS;
 
 /** At the top of your own list once gifts have come: open them, or see what you got. */
 export function GiftsGot({ view, person, run }: { view: ListView; person: Person; run: GiftRun }) {
   const [showing, setShowing] = useState(false);
   const [open, setOpen] = useOpened(view.id);
-  const gifts = view.received ?? [];
+  const gifts = (view.received ?? []).filter((g) => !g.opening || g.opening.opened);
   if (!gifts.length) return null;
   const wrapped = gifts.filter((g) => stillWrapped(g, open)).length;
   return (
@@ -73,35 +77,26 @@ function GiftsSheet({ gifts, person, open, onOpened, run, onClose }: { gifts: Re
   const me = useMe();
   /** The ones that were still wrapped when this opened: they stay where they are as each is opened. */
   const [boxes] = useState(() => gifts.filter((g) => stillWrapped(g, open)).map((g) => g.claimId));
-  const [opening, setOpening] = useState<string | null>(null);
-  const unwrap = (id: string, e: React.MouseEvent) => {
-    const r = e.currentTarget.getBoundingClientRect();
-    confetti(r.left + r.width / 2, r.top + r.height / 2);
-    setOpening(id);
-    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    setTimeout(
-      () => {
-        setOpening(null);
-        onOpened(new Set([...open, id]));
-      },
-      still ? 0 : 430,
-    );
-  };
+  /** Something that was opened in Wishy, to see its code, link or note again. */
+  const [again, setAgain] = useState<ReceivedGift | null>(null);
+  /** Two boxes can be coming open at once, so each adds itself to the latest. */
+  const latest = useRef(open);
+  latest.current = open;
+  const opened = (id: string) => onOpened((latest.current = new Set([...latest.current, id])));
   const toOpen = gifts.filter((g) => boxes.includes(g.claimId) && stillWrapped(g, open));
   const before = gifts.filter((g) => !stillWrapped(g, open));
-  const from = (g: ReceivedGift) => `From ${joinNames(g.givers, me.id)}`;
+  const toKeep = gifts.filter((g) => g.opening);
+  const from = (g: ReceivedGift) => `From ${giversOf(g, me.id)}`;
   return (
     <Sheet title={toOpen.length ? "Open your gifts" : "Gifts you got"} onClose={onClose} closeLabel="Close">
       {boxes.length > 0 && (
         <>
-          <p className="lede">{toOpen.length ? "Tap one to see what's inside." : "That's everything."}</p>
+          <p className="lede">{toOpen.length ? wantsStill() ? "Tap one to see what's inside." : "Tap one, or tear the paper with your finger." : "That's everything."}</p>
           <div className="boxes">
             {gifts
               .filter((g) => boxes.includes(g.claimId))
               .map((g) => {
                 const giver = g.givers[0] ?? person;
-                const { paper, ribbon } = wrappingOf(giver);
-                const opened = !toOpen.includes(g);
                 const inside = (
                   <span className="inside">
                     {picture(g)}
@@ -109,16 +104,14 @@ function GiftsSheet({ gifts, person, open, onOpened, run, onClose }: { gifts: Re
                     <span>{from(g)}</span>
                   </span>
                 );
-                return opened ? (
+                return toOpen.includes(g) ? (
+                  <GiftBox key={g.claimId} giver={giver} from={from(g)} label={`Open the gift from ${giversOf(g, me.id)}`} onOpened={() => opened(g.claimId)}>
+                    {inside}
+                  </GiftBox>
+                ) : (
                   <div key={g.claimId} className="openbox" style={paperColors(giver)}>
                     {inside}
                   </div>
-                ) : (
-                  <button key={g.claimId} className={opening === g.claimId ? "openbox opening" : "openbox"} style={paperColors(giver)} onClick={(e) => unwrap(g.claimId, e)} aria-label={`Open the gift from ${joinNames(g.givers, me.id)}`}>
-                    {opening === g.claimId && inside}
-                    <WrappedFill paper={paper} ribbon={ribbon} y={42} />
-                    <span className="fromlabel">{from(g)}</span>
-                  </button>
                 );
               })}
           </div>
@@ -135,9 +128,20 @@ function GiftsSheet({ gifts, person, open, onOpened, run, onClose }: { gifts: Re
           )}
         </>
       )}
+      {toKeep.length > 0 && (
+        <div>
+          <h2>Codes, links and notes</h2>
+          <p className="lede">Tap one to see what's inside again.</p>
+          <div className="items">
+            {toKeep.map((g) => (
+              <WishRow key={g.claimId} pic={<GiftPic person={person} wrap="open" icon={iconFor(g.title, g.category)} image={g.image} />} title={g.title} facts={[from(g)]} onOpen={() => setAgain(g)} openLabel={`See what's inside ${g.title}`} end={<Icon name="chevron-right" className="chev" />} />
+            ))}
+          </div>
+        </div>
+      )}
       {before.length > 0 && (
         <div>
-          {boxes.length > 0 && <h2>Say thank you</h2>}
+          {(boxes.length > 0 || toKeep.length > 0) && <h2>Say thank you</h2>}
           <p className="lede">{before.every((g) => g.thanked) ? "You've thanked everyone. Only you see this." : "Check each one once you've thanked them. Only you see this."}</p>
           <div className="group first" role="group" aria-label="Gifts you got">
             {before.map((g) => (
@@ -159,6 +163,31 @@ function GiftsSheet({ gifts, person, open, onOpened, run, onClose }: { gifts: Re
           </div>
         </div>
       )}
+      {again && createPortal(<OpenSheet gift={again} onClose={() => setAgain(null)} />, document.body)}
     </Sheet>
+  );
+}
+
+/** One gift in its giver's paper, with what it is under it. A tap tears it open, and so does a finger across it. */
+function GiftBox({ giver, from, label, onOpened, children }: { giver: Person; from: string; label: string; onOpened: () => void; children: ReactNode }) {
+  const box = useRef<HTMLButtonElement>(null);
+  const paper = useRef<TearHandle>(null);
+  return (
+    <button ref={box} className="openbox" style={paperColors(giver)} aria-label={label} onClick={() => paper.current?.rip()}>
+      {children}
+      <TearPaper
+        ref={paper}
+        person={giver}
+        scroll
+        bowAt={0.42}
+        onOff={() => {
+          const r = box.current!.getBoundingClientRect();
+          confetti(r.left + r.width / 2, r.top + r.height / 2);
+          onOpened();
+        }}
+      >
+        <span className="fromlabel">{from}</span>
+      </TearPaper>
+    </button>
   );
 }

@@ -719,6 +719,21 @@ export const MIGRATIONS: (string | ((db: DB) => void))[] = [
     SELECT DISTINCT i.id, l.owner_id FROM items i JOIN lists l ON l.id IN (i.list_id, i.also_list_id, i.was_also_list_id)
     WHERE i.also_list_id IS NOT NULL OR i.was_also_list_id IS NOT NULL;
   `,
+  // Something to open in Wishy: what's inside a gift (a gift card's code, a link or a note), encrypted (server/src/codes.ts).
+  // to_id is the person it was wrapped for and the only one who can open it. by_id is whoever wrapped it, null once
+  // they've deleted their account. told_at is when its person was told it's there. The dates are the app's own days.
+  `
+  CREATE TABLE openings (
+    claim_id TEXT PRIMARY KEY REFERENCES claims(id) ON DELETE CASCADE,
+    to_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    by_id TEXT REFERENCES users(id) ON DELETE SET NULL,
+    inside TEXT NOT NULL,
+    told_at TEXT,
+    opened_on TEXT,
+    reminded_on TEXT
+  );
+  CREATE INDEX openings_to ON openings(to_id);
+  `,
 ];
 
 export function openDb(path: string): DB {

@@ -37,7 +37,7 @@ export const INSTRUCTIONS = `Wishy is a wishlist app for one family and their fr
 
 - Start with get_home: their own lists, the lists shared with them (with ids), and what they're getting people.
 - Everyone keeps one list all year. get_list's occasions are the days coming up for its person (keys "birthday", "christmas" or an id).
-- The surprise rule: nobody sees who is getting what on their own list until the day after the occasion each gift is for. Then it shows under received ("Gifts you got"). The results already leave it out before that, so never guess or hint at it, and don't use other tools to work it out.
+- The surprise rule: nobody sees who is getting what on their own list until the day after the occasion each gift is for. Then it shows under received ("Gifts you got"). A gift with \`opening\` is something to open in the app itself (a gift card's code, a link or a note): it shows on the day, and until it's opened the results say only who it's from. You're never given what's inside one, and can't wrap or open one: the person does that in the app. The results already leave it out before that, so never guess or hint at it, and don't use other tools to work it out.
 - Prices in results are in cents (priceCents, paidCents). Tools that take a price take dollars (29.99).
 - Everything you change, other people see right away. Changing or removing an item someone has said they're getting emails them, so check with the person before you do that.
 - A "wish" is something on a list (the tools call it an item). A "gift" is a claim: someone saying they're getting a wish (or something not on the list). Its id is a claim id, from get_list (items[].claims, offList) or get_shopping (claimId).
@@ -308,7 +308,7 @@ export function mcpServer(deps: McpDeps, userId: string): McpServer {
     },
     ({ claim_id }) =>
       run(() => {
-        act.leaveClaim(db, userId, claim_id);
+        act.leaveClaim(db, userId, claim_id, today());
         return ok("Done. You're not getting it anymore.");
       }),
   );

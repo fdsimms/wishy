@@ -8,6 +8,7 @@ import { giftsLine } from "../Hero.tsx";
 import { SavedIdeaRow } from "../IdeaRows.tsx";
 import { Fold } from "../ListTabs.tsx";
 import { NameTag, Paper } from "../papers.tsx";
+import { SentToOpen } from "../SentToOpen.tsx";
 import { SettleUp } from "../SettleUp.tsx";
 import { shopCardId, ShoppingPeople, useJump } from "../ShoppingPeople.tsx";
 import { ShoppingSkeleton } from "../skeletons.tsx";
@@ -17,6 +18,7 @@ import { categoryOptions, inCategory } from "../viewing.ts";
 import { AboutFold, saysAnything } from "../sheets/AboutSheet.tsx";
 import { PastGifts } from "../sheets/PastGifts.tsx";
 import { SavedIdeaSheet } from "../sheets/SavedIdeaSheet.tsx";
+import { WrapSheet } from "../sheets/WrapSheet.tsx";
 
 /** Everything this person is getting, for everyone, grouped by who it's for, with their budgets. */
 export function Shopping() {
@@ -30,6 +32,8 @@ export function Shopping() {
   const [newBudget, setNewBudget] = useState(false);
   // The sheet for adding an idea for someone, or editing one.
   const [sheet, setSheet] = useState<{ person: Person; idea?: SavedIdea } | null>(null);
+  // Whose list something to open is being wrapped for.
+  const [wrapping, setWrapping] = useState<{ listId: string; name: string } | null>(null);
   // Which gifts to show, and in what order the people come. Totals and bars above always count everything.
   const [stage, setStage] = useState<"all" | "notbought" | "notwrapped" | "wrapped">("all");
   const [category, setCategory] = useState("");
@@ -212,6 +216,7 @@ export function Shopping() {
               You haven't picked any gifts yet. Open someone's list and tap "I'll get this" to pick one.
             </Nothing>
           )}
+          {!narrowing && <SentToOpen past={data.past ?? []} run={change} />}
           {people.map((p) => {
             const all = gifts.filter((g) => isFor(g, p.id));
             const ideas = saved.filter((s) => s.for.id === p.id);
@@ -259,6 +264,7 @@ export function Shopping() {
                       empty=""
                       more={[
                         ...(listId ? [{ label: `Open ${p.name}'s list`, icon: "gift" as const, href: `#/list/${listId}` }] : []),
+                        ...(listId && all.some((g) => g.for.id === p.id && (g.canWrap || g.opening)) ? [{ label: "Send something to open", icon: "gift" as const, onClick: () => setWrapping({ listId, name: p.name }) }] : []),
                         { label: "Add an idea", icon: "lightbulb", onClick: () => setSheet({ person: p }) },
                       ]}
                     >
@@ -308,6 +314,7 @@ export function Shopping() {
           <PastGifts past={data.past ?? []} />
         </div>
       </div>
+      {wrapping && <WrapSheet {...wrapping} run={change} onClose={() => setWrapping(null)} />}
       {sheet && <SavedIdeaSheet person={sheet.person} idea={sheet.idea} onSaved={load} onClose={() => setSheet(null)} />}
     </>
   );

@@ -16,6 +16,8 @@ import { sweepPictures } from "./pictures.ts";
 import { sweepOAuth } from "./oauth.ts";
 import { backUp, DEFAULT_KEEP } from "./backups.ts";
 import { NoPush, WebPushSender, type PushSender } from "./push.ts";
+import { loadCodesKey } from "./codes.ts";
+import { tellNewlyArrived } from "./openings.ts";
 
 const env = process.env;
 const dbPath = env.DATABASE_PATH ?? "./data/wishy.db";
@@ -36,6 +38,14 @@ if (env.VAPID_PUBLIC_KEY && env.VAPID_PRIVATE_KEY) {
   console.warn("VAPID_PUBLIC_KEY and VAPID_PRIVATE_KEY aren't set, so notifications on phones are off.");
 }
 
+// Beside the database, on its volume. Without it nothing can be wrapped to open, and everything else works.
+let codesKey: Buffer | null = null;
+try {
+  codesKey = loadCodesKey(join(dirname(dbPath), "codes.key"));
+} catch (e) {
+  console.error("Couldn't read or make the key for gifts to open in Wishy, so they're off:", e);
+}
+
 const webUrl = env.WEB_URL ?? "http://localhost:5173/wishy/";
 const tz = env.APP_TZ ?? "America/New_York";
 const port = Number(env.PORT ?? 8787);
@@ -48,6 +58,7 @@ const app = createApp(db, mailer, {
   secureCookies: webUrl.startsWith("https:"),
   onFly: !!env.FLY_APP_NAME,
   push,
+  codesKey,
 });
 
 // Everyone has a list, even people who haven't opened the app. Reminder emails go out from here too. Checked now,
@@ -92,6 +103,12 @@ const sweep = () => {
     for (const email of dueReminders(db, { webUrl, tz }, new Date())) void sendOrLog(mailer, email);
   } catch (e) {
     console.error("Couldn't work out reminder emails:", e);
+  }
+  // Tell people about gifts to open whose day is today.
+  try {
+    tellNewlyArrived(db, mailer, push, { webUrl, tz }, new Date());
+  } catch (e) {
+    console.error("Couldn't tell people about gifts to open:", e);
   }
   // Every wish's price, read from its store once a day, to tell the people getting it about a drop (prices.ts). One sweep at a time.
   if (!readingPrices) {

@@ -57,7 +57,7 @@ export function ListSettingsSheet({ view, onSaved, onClose }: { view: ListView; 
           <div className="field">
             {confirmDelete ? (
               <div className="inline-confirm">
-                Delete {view.title}? It's gone for everyone you shared it with, including anything they marked as bought. Each of them gets an email
+                Delete {view.title}? It's gone for everyone you shared it with, including anything they marked as bought{view.received?.some((g) => g.opening) ? " and any gift card codes and links they sent you to open" : ""}. Each of them gets an email
                 listing what they'd marked, if anything. This can't be undone.
                 <div className="actions">
                   <button className="btn small danger" onClick={deleteList}>

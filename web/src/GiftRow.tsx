@@ -6,6 +6,7 @@ import { NEXT_LABEL, nextStep, stepFact, useGiftSteps, type GiftRun } from "./gi
 import { forText } from "./occasionDates.ts";
 import { GiftPic, wrapOf } from "./papers.tsx";
 import { GiftSheet } from "./sheets/GiftSheet.tsx";
+import { openedText } from "./sheets/WrapSheet.tsx";
 import { Icon, joinNames, money } from "./ui.tsx";
 import { iconFor } from "./wishIcon.tsx";
 import { WishRow } from "./WishRow.tsx";
@@ -35,7 +36,7 @@ export function GiftRow({ gift: g, run, personId, lastWrapped, onWish }: { gift:
           g.with.length > 0 && `Splitting it with ${joinNames(g.with)}`,
           others.length > 0 && `Also for ${joinNames(others)}`,
           // Christmas is what most gifts are for, so only the others say what they're for.
-          g.forName !== "Christmas" && forText(g),
+          g.opening ? openedText(g, g.for.name) : g.forName !== "Christmas" && forText(g),
           g.private && `Only you${g.with.length ? " and the people splitting it" : ""} can see it`,
           g.offList && "Not on the list",
           g.removed && <span className="removed">{g.for.name} took this off their list</span>,

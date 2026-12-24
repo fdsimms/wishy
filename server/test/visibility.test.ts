@@ -594,6 +594,70 @@ describe("someone whose list a wish used to be on, looking at a list it's on now
   });
 });
 
+describe("something to open in Wishy", () => {
+  const INSIDE = ["Garden Barn", "GRDN", "tulip", "opening", "toOpen"];
+  const card = { kind: "card", what: "Garden Barn", amount: "50", code: "GRDN 4471", note: "For the tulip bulbs" };
+
+  it("isn't hinted at to its person before the day, in anything they ask for or are refused", async () => {
+    const t = await family();
+    const { json } = await t.mum.call("POST", `/api/lists/${t.listId}/wrapped`, { ...card, occasion: "christmas" });
+    const id = json.myGifts[0].claimId;
+    const claude = await connectClaude(t, t.frankie);
+    const answers = [
+      await t.frankie.call("GET", `/api/lists/${t.listId}`),
+      await t.frankie.call("GET", "/api/home"),
+      await t.frankie.call("GET", "/api/shopping"),
+      await t.frankie.call("PATCH", `/api/items/${t.itemId}`, { title: "AeroPress" }),
+      await claude.tool("get_home"),
+      await claude.tool("get_list", { list_id: t.listId }),
+    ];
+    for (const a of answers) for (const s of [...INSIDE, id]) expect(JSON.stringify(a)).not.toContain(s);
+    for (const path of ["open", "inside", "remind"]) expect(await t.frankie.call("POST", `/api/claims/${id}/${path}`)).toEqual(await t.frankie.call("POST", `/api/claims/nothing/${path}`));
+  });
+
+  it("leaves its wish on its person's list until it's opened, while the others see it's been given", async () => {
+    const t = await family();
+    const { json: taken } = await t.mum.call("POST", `/api/items/${t.itemId}/claim`, { occasion: "christmas" });
+    const id = taken.myGifts[0].claimId;
+    await t.mum.call("PUT", `/api/claims/${id}/inside`, card);
+    const count = async () => (await t.frankie.call("GET", "/api/home")).json.mine[0].itemCount;
+    const wishes = async (who: typeof t.frankie) => (await who.call("GET", `/api/lists/${t.listId}`)).json.items.map((i: any) => [i.title, i.qty]);
+    const before = [await wishes(t.frankie), await count()];
+    t.clock.now = new Date("2026-12-25T17:00:00Z");
+    expect([await wishes(t.frankie), await count()]).toEqual(before);
+    expect(await wishes(t.dad)).toEqual([]);
+    // Saving the wish meanwhile keeps the number the screen showed, and it still goes once the gift is opened.
+    expect((await t.frankie.call("PATCH", `/api/items/${t.itemId}`, { title: "AeroPress Go", qty: 1 })).json.items).toMatchObject([{ title: "AeroPress Go", qty: 1 }]);
+    await t.frankie.call("POST", `/api/claims/${id}/open`);
+    expect(await wishes(t.frankie)).toEqual([]);
+    expect(await count()).toBe(0);
+  });
+
+  it("isn't shown to a partner whose list the same wish is on, until it's been opened", async () => {
+    const t = await family();
+    const { json: taken } = await t.mum.call("POST", `/api/items/${t.itemId}/claim`, { occasion: "christmas" });
+    const id = taken.myGifts[0].claimId;
+    await t.mum.call("PUT", `/api/claims/${id}/inside`, card);
+    // Frankie and Dad then put the wish on both their lists, so it's Dad's to be given too.
+    await t.frankie.call("POST", "/api/partner", { personId: t.dad.id });
+    await t.dad.call("POST", "/api/partner/accept");
+    const { json: dadHome } = await t.dad.call("GET", "/api/home");
+    expect((await t.frankie.call("PATCH", `/api/items/${t.itemId}`, { title: "AeroPress Go", sharedWithPartner: true })).status).toBe(200);
+    t.clock.now = new Date("2026-12-25T17:00:00Z");
+    const dads = async () => (await t.dad.call("GET", `/api/lists/${dadHome.mine[0].id}`)).json;
+    // The wish stays on both their lists until then: gone, it would say what's inside.
+    expect((await dads()).items.map((i: any) => i.title)).toContain("AeroPress Go");
+    expect((await dads()).received).toEqual([]);
+    expect((await t.dad.call("GET", "/api/home")).json.toOpen).toBeUndefined();
+    expect((await t.dad.call("POST", `/api/claims/${id}/open`)).status).toBe(404);
+    await t.frankie.call("POST", `/api/claims/${id}/open`);
+    expect((await dads()).received).toMatchObject([{ title: "AeroPress Go", opening: { opened: true } }]);
+    expect((await dads()).items.map((i: any) => i.title)).not.toContain("AeroPress Go");
+    expect(JSON.stringify(await dads())).not.toMatch(/GRDN|tulip/);
+    expect((await t.dad.call("POST", `/api/claims/${id}/open`)).status).toBe(404);
+  });
+});
+
 describe("a gift kept to its givers (Only me)", () => {
   it("is seen by nobody else giving, and by the person it's for only from the reveal date", async () => {
     const t = await family();

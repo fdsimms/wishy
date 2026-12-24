@@ -25,7 +25,7 @@ export const pickOf = (choices: OccasionChoice[], g: { forName: string; revealOn
 export const pickBody = (p: ForPick) => (p.occasion === "date" ? { occasion: "date", on: p.on } : { occasion: p.occasion });
 
 /** What's missing from a pick, or "" when it can be sent. */
-export const pickProblem = (p: ForPick) => (p.occasion === "date" && !p.on ? "Pick the day they find out who got it." : "");
+export const pickProblem = (p: ForPick, theDay = false) => (p.occasion === "date" && !p.on ? (theDay ? "Pick the day they can open it." : "Pick the day they find out who got it.") : "");
 
 /** The occasions on a list, asked for when a screen doesn't have the list itself (a gift on Shopping). */
 export function useOccasions(listId: string, known?: OccasionChoice[]): { choices: OccasionChoice[] | null; error: string } {
@@ -37,8 +37,19 @@ export function useOccasions(listId: string, known?: OccasionChoice[]): { choice
   return { choices: known ?? loaded, error };
 }
 
-export function ForField({ id, name, choices, pick, onChange, label = "What's it for?" }: { id: string; name: string; choices: OccasionChoice[]; pick: ForPick; onChange: (p: ForPick) => void; label?: string }) {
+/** `theDay`: it's something to open in Wishy (WrapSheet), which its person sees on the day itself rather than after it. */
+export function ForField({ id, name, choices, pick, onChange, label = "What's it for?", theDay = false }: { id: string; name: string; choices: OccasionChoice[]; pick: ForPick; onChange: (p: ForPick) => void; label?: string; theDay?: boolean }) {
   const chosen = choices.find((c) => c.key === pick.occasion);
+  const day = chosen?.date ?? pick.on;
+  const says = theDay
+    ? day
+      ? `${name} can open it ${day === dayFromNow() ? "today" : `on ${longDate(day)}`}. Wishy emails them when it's there.`
+      : `Pick the day ${name} can open it. It can be today.`
+    : chosen
+      ? `${name} sees who got it after ${longDate(chosen.date)}.`
+      : pick.on
+        ? `${name} sees who got it on ${longDate(pick.on)}.`
+        : `${name} can't see it until then.`;
   const button = (key: string, title: string) => (
     <button key={key} type="button" className={pick.occasion === key ? "on" : ""} aria-pressed={pick.occasion === key} onClick={() => onChange({ ...pick, occasion: key })}>
       {title}
@@ -53,13 +64,11 @@ export function ForField({ id, name, choices, pick, onChange, label = "What's it
       </div>
       {pick.occasion === "date" && (
         <div className="field">
-          <label htmlFor={`${id}-on`}>The day {name} sees it</label>
-          <input id={`${id}-on`} type="date" value={pick.on} min={dayFromNow(1)} max={dayFromNow(365)} onChange={(e) => onChange({ ...pick, on: e.target.value })} />
+          <label htmlFor={`${id}-on`}>The day {name} {theDay ? "can open" : "sees"} it</label>
+          <input id={`${id}-on`} type="date" value={pick.on} min={dayFromNow(theDay ? 0 : 1)} max={dayFromNow(365)} onChange={(e) => onChange({ ...pick, on: e.target.value })} />
         </div>
       )}
-      <span className="hint">
-        {chosen ? `${name} sees who got it after ${longDate(chosen.date)}.` : pick.on ? `${name} sees who got it on ${longDate(pick.on)}.` : `${name} can't see it until then.`}
-      </span>
+      <span className="hint">{says}</span>
     </div>
   );
 }

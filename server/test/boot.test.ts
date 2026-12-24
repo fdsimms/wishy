@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it } from "vitest";
 import { createSession, createUser } from "../src/auth.ts";
+import { loadCodesKey } from "../src/codes.ts";
 import { openDb } from "../src/db.ts";
 
 // Vitest resolves imports its own way, so a package that loads there can still crash Node's real ESM
@@ -37,6 +38,9 @@ it("starts under plain Node, and clears out what has expired", async () => {
     });
     expect(result, out).toBe("listening");
     expect(sessions()).toBe(1);
+    // It makes its own key for gifts to open in Wishy, beside the database.
+    expect(loadCodesKey(join(dir, "codes.key")).length).toBe(32);
+    expect(out).not.toContain("Couldn't");
   } finally {
     child.kill();
     rmSync(dir, { recursive: true, force: true });

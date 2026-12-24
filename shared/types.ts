@@ -142,6 +142,11 @@ export interface ReceivedGift {
   /** YYYY-MM-DD the owner could first see it. */
   revealOn: string;
   thanked: boolean;
+  /**
+   * Set when it's something to open in Wishy: a gift card's code, a link or a note (server/src/openings.ts). Until it's
+   * opened, `title`, `category` and `image` are "": all they're told is who it's from. What's inside is never here.
+   */
+  opening?: { opened: boolean };
 }
 
 export interface Item {
@@ -263,6 +268,8 @@ export interface ListView {
   occasions: OccasionChoice[];
   /** For whoever changes the list: its person's birthday, Christmas and other occasions. */
   dates?: OccasionSettings;
+  /** Something can be wrapped for its person to open in Wishy: they use it themselves, and it isn't your own list. */
+  canWrap?: true;
   /** For the owner only: what they've been given, once each gift's day has come. Newest first. */
   received?: ReceivedGift[];
   /** The list's person's sizes and likes, for anyone getting them a gift. */
@@ -335,6 +342,8 @@ export interface HomeView {
   offers: { personId: string; name: string; from: string }[];
   /** The person whose lists share items with yours, or a request waiting on either of you. Absent when there is none. */
   partner?: Partner;
+  /** Gifts waiting for you to open them in Wishy, from their day on. Absent when there are none. */
+  toOpen?: ReceivedGift[];
 }
 
 /** Two people who can put an item on both their lists. `asked`: you asked and they haven't answered. `invited`: they asked you. */
@@ -383,6 +392,13 @@ export interface ShoppingGift {
   private: boolean;
   /** The owner took it off their list after this was claimed. */
   removed: boolean;
+  /**
+   * Set when it's something for its person to open in Wishy on `revealOn` (server/src/openings.ts). `mine`: you wrapped it,
+   * so you can change what's inside until it's opened. What's inside is never here.
+   */
+  opening?: { mine: boolean; openedOn: string | null; remindedOn: string | null };
+  /** Something to open could be put in it: it's for one person, who uses Wishy themselves. */
+  canWrap?: true;
 }
 
 export interface LinkPreview {

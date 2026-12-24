@@ -27,6 +27,8 @@ import { AboutFold, AboutSheet } from "../sheets/AboutSheet.tsx";
 import { BulkSheet } from "../sheets/BulkSheet.tsx";
 import { TakeButton } from "../sheets/ForSheet.tsx";
 import { OffListSheet } from "../sheets/GiftSheets.tsx";
+import { ToOpen } from "../sheets/OpenSheet.tsx";
+import { WrapSheet } from "../sheets/WrapSheet.tsx";
 import { GiftsGot } from "../sheets/GiftsGot.tsx";
 import { ItemSheet } from "../sheets/ItemSheet.tsx";
 import { ListSettingsSheet } from "../sheets/ListSettingsSheet.tsx";
@@ -39,7 +41,7 @@ type SheetState =
   | { kind: "item"; item?: Item; category?: string; link?: string }
   | { kind: "wish"; itemId: string }
   | { kind: "editIdea"; idea: SavedIdea }
-  | { kind: "bulk" | "share" | "offlist" | "idea" | "settings" | "about" | "paper" }
+  | { kind: "bulk" | "share" | "offlist" | "wrap" | "idea" | "settings" | "about" | "paper" }
   | null;
 
 /** What an edit sends to put a draft on the list as it is. */
@@ -438,6 +440,7 @@ export function ListScreen({ id, opens, tab: startTab, wish }: { id: string; ope
 
       {onWishes && (
         <div className="listbody">
+          {owner && <ToOpen gifts={view.received ?? []} onOpened={load} />}
           {owner && !arranging && <GiftsGot view={view} person={person} run={run} />}
           {owner && !arranging && !view.people.length && listed.length > 0 && (
             <div className="callout">
@@ -611,9 +614,16 @@ export function ListScreen({ id, opens, tab: startTab, wish }: { id: string; ope
             summary
             empty={`Nothing yet. Tap "I'll get this" on a wish, or add something that's not on the list.`}
             actions={
-              <button className="btn small" onClick={() => setSheet({ kind: "offlist" })}>
-                Add a gift not on the list
-              </button>
+              <>
+                <button className="btn small" onClick={() => setSheet({ kind: "offlist" })}>
+                  Add a gift not on the list
+                </button>
+                {view.canWrap && (
+                  <button className="btn small" onClick={() => setSheet({ kind: "wrap" })}>
+                    Send something to open
+                  </button>
+                )}
+              </>
             }
           />
           {/* Under your gifts: it's a choice you make once, and the gifts are what you came for. */}
@@ -654,6 +664,7 @@ export function ListScreen({ id, opens, tab: startTab, wish }: { id: string; ope
       {sheet?.kind === "share" && <ShareSheet view={view} onChanged={setView} onClose={() => setSheet(null)} />}
       {sheet?.kind === "settings" && <ListSettingsSheet view={view} onSaved={setView} onClose={() => setSheet(null)} />}
       {sheet?.kind === "offlist" && <OffListSheet view={view} onSaved={setView} onClose={() => setSheet(null)} />}
+      {sheet?.kind === "wrap" && <WrapSheet listId={view.id} name={ownerName} occasions={view.occasions} run={run} onClose={() => setSheet(null)} />}
       {sheet?.kind === "idea" && <SavedIdeaSheet person={view.owner} list={view} onSaved={load} onClose={() => setSheet(null)} />}
       {sheet?.kind === "editIdea" && <SavedIdeaSheet person={view.owner} idea={sheet.idea} onSaved={load} onClose={() => setSheet(null)} />}
     </div>
