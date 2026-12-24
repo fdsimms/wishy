@@ -1,6 +1,7 @@
+import { scryptSync } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { CALLBACK, ORIGIN, VERIFIER, connectClaude, mcpRequest, setup, token as oauthToken } from "./helpers.ts";
-import { normalizeEmail } from "../src/auth.ts";
+import { MAX_EMAILS_PER_DAY, checkPassword, createSession, issueLoginToken, normalizeEmail, setPassword, sweepSignIns } from "../src/auth.ts";
 
 const post = (app: ReturnType<typeof setup>["app"], path: string, body: unknown, origin = ORIGIN) =>
   app.request(path, { method: "POST", headers: { Origin: origin, "Content-Type": "application/json" }, body: JSON.stringify(body) });
@@ -109,6 +110,24 @@ describe("the limit on sign-in emails", () => {
     expect(mailer.sent).toHaveLength(5);
   });
 
+  it("sends one address no more than a day's worth, however they're spread out, and answers the same", async () => {
+    const t = setup();
+    // Every quarter of an hour for a day and a half, with the hourly sweep running too.
+    const sentAt: number[] = [];
+    const start = t.clock.now.getTime();
+    for (let i = 0; i < 36 * 4; i++) {
+      t.clock.now = new Date(start + i * 15 * 60_000);
+      if (i % 4 === 0) sweepSignIns(t.db, t.clock.now);
+      const before = t.mailer.sent.length;
+      expect((await post(t.app, "/api/auth/start", { email: "admin@example.com" })).status).toBe(200);
+      if (t.mailer.sent.length > before) sentAt.push(i / 4);
+    }
+    expect(sentAt.filter((h) => h < 24)).toHaveLength(MAX_EMAILS_PER_DAY);
+    // A day after the first ones, there's room again.
+    expect(sentAt.filter((h) => h >= 24).length).toBeGreaterThan(5);
+    for (const from of sentAt) expect(sentAt.filter((h) => h >= from && h < from + 24).length).toBeLessThanOrEqual(MAX_EMAILS_PER_DAY);
+  });
+
   it("isn't used up by invites from someone else", async () => {
     const t = setup();
     const frankie = t.person("Frankie");
@@ -163,6 +182,92 @@ describe("passwords", () => {
     expect(mailer.sent).toHaveLength(before + 1);
     clock.now = new Date(clock.now.getTime() + 16 * 60_000);
     expect((await post(app, "/api/auth/password", { email: "mom@example.com", password: "correct horse" })).status).toBe(200);
+  });
+});
+
+describe("checking passwords", () => {
+  it("still accepts one saved before hashing moved off the main thread", async () => {
+    const t = setup();
+    t.person("Mom");
+    const salt = Buffer.from("0123456789abcdef");
+    const stored = `scrypt$${salt.toString("base64url")}$${scryptSync("caf\u00e9 au lait", salt, 32).toString("base64url")}`;
+    t.db.prepare("UPDATE users SET password_hash = ? WHERE email = 'mom@example.com'").run(stored);
+    // The same letters, typed on a device that writes the accent apart.
+    expect((await post(t.app, "/api/auth/password", { email: "mom@example.com", password: "cafe\u0301 au lait" })).status).toBe(200);
+    expect((await post(t.app, "/api/auth/password", { email: "mom@example.com", password: "cafe au lait" })).status).toBe(401);
+  });
+
+  it("lets the server do other things meanwhile", async () => {
+    const t = setup();
+    const order: string[] = [];
+    const checking = Promise.resolve(checkPassword(t.db, "nobody@example.com", "a guess", t.clock.now)).then(() => order.push("password checked"));
+    setImmediate(() => order.push("something else"));
+    await checking;
+    expect(order).toEqual(["something else", "password checked"]);
+  });
+
+  it("counts every wrong one, even when they all come at once", async () => {
+    const t = setup();
+    const mom = t.person("Mom");
+    await mom.call("PUT", "/api/me/password", { password: "correct horse" });
+    const tries = await Promise.all(Array.from({ length: 12 }, () => post(t.app, "/api/auth/password", { email: "mom@example.com", password: "wrong horse" })));
+    expect(tries.map((r) => r.status)).toEqual(Array(12).fill(401));
+    // The tenth was the last for a quarter of an hour.
+    expect((await post(t.app, "/api/auth/password", { email: "mom@example.com", password: "correct horse" })).status).toBe(401);
+    t.clock.now = new Date(t.clock.now.getTime() + 16 * 60_000);
+    expect((await post(t.app, "/api/auth/password", { email: "mom@example.com", password: "correct horse" })).status).toBe(200);
+  });
+
+  it("doesn't accept the old one while it's being changed", async () => {
+    const t = setup();
+    const mom = t.person("Mom");
+    await mom.call("PUT", "/api/me/password", { password: "correct horse" });
+    const here = createSession(t.db, mom.id, t.clock.now);
+    const [, signedIn] = await Promise.all([setPassword(t.db, mom.id, "battery staple", here), checkPassword(t.db, "mom@example.com", "correct horse", t.clock.now)]);
+    expect(signedIn).toBeNull();
+    expect(await checkPassword(t.db, "mom@example.com", "battery staple", t.clock.now)).toBe(mom.id);
+  });
+
+  it("changes it once when two devices change it at the same moment, and signs the other one out", async () => {
+    const t = setup();
+    const mom = t.person("Mom");
+    const other = `wishy_session=${createSession(t.db, mom.id, t.clock.now)}`;
+    const put = (cookie: string, password: string) => t.app.request("/api/me/password", { method: "PUT", headers: { Cookie: cookie, Origin: ORIGIN, "Content-Type": "application/json" }, body: JSON.stringify({ password }) });
+    const [first, second] = await Promise.all([put(mom.cookie, "correct horse"), put(other, "battery staple")]);
+    expect([first.status, second.status].sort()).toEqual([200, 401]);
+    const [kept, out, password] = first.status === 200 ? [mom.cookie, other, "correct horse"] : [other, mom.cookie, "battery staple"];
+    expect((await t.app.request("/api/me", { headers: { Cookie: kept } })).status).toBe(200);
+    expect((await t.app.request("/api/me", { headers: { Cookie: out } })).status).toBe(401);
+    expect(await checkPassword(t.db, "mom@example.com", password, t.clock.now)).toBe(mom.id);
+  });
+});
+
+describe("the sweep of old sign-ins", () => {
+  it("clears sessions, links and codes that have run out, and nothing that still works", async () => {
+    const t = setup();
+    const mom = t.person("Mom");
+    const dad = t.person("Dad");
+    const day = 86400_000;
+    const start = t.clock.now.getTime();
+    const invite = issueLoginToken(t.db, dad.id, t.clock.now, 7 * day, mom.id);
+    issueLoginToken(t.db, dad.id, t.clock.now, 15 * 60_000);
+    const rows = () => ["sessions", "login_tokens"].map((table) => (t.db.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get() as { n: number }).n);
+    const sweepAt = (days: number) => {
+      t.clock.now = new Date(start + days * day);
+      sweepSignIns(t.db, t.clock.now);
+      return rows();
+    };
+    expect(rows()).toEqual([2, 2]);
+    // A code stops working in minutes, and is kept a day longer to count how many were sent.
+    expect(sweepAt(0.5)).toEqual([2, 2]);
+    expect(sweepAt(2)).toEqual([2, 1]);
+    expect(sweepAt(6.9)).toEqual([2, 1]);
+    expect((await post(t.app, "/api/auth/verify", { token: invite.token })).status).toBe(200);
+    expect(sweepAt(9)).toEqual([3, 0]);
+    expect(sweepAt(179)).toEqual([3, 0]);
+    expect((await mom.call("GET", "/api/me")).status).toBe(200);
+    // The two from the start, 180 days on. The one from the invite has a week left.
+    expect(sweepAt(181)).toEqual([1, 0]);
   });
 });
 

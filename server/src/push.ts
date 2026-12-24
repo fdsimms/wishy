@@ -1,7 +1,9 @@
+import { Agent } from "node:https";
 import { sendNotification } from "web-push";
 import type { DB } from "./db.ts";
 import { newId } from "./db.ts";
 import { HttpError } from "./errors.ts";
+import { mayConnect, publicLookup } from "./preview.ts";
 import { canView, getList, person } from "./views.ts";
 
 // Notifications on a phone or browser that asked for them ("Notify this device" in the account menu).
@@ -9,6 +11,9 @@ import { canView, getList, person } from "./views.ts";
 // list, and someone buying for a list hears about a new comment on it. Never the list's owner, and never
 // anything about who is getting what. The message is encrypted to the device, so the push services
 // (Apple, Google, Mozilla) that carry it can't read it.
+//
+// Where a device's notifications go is an address its browser gives, and any browser's service will do. The server connects to
+// it through the same guard as a page someone pastes (preview.ts), so it's never an address on a private network.
 
 export interface Push {
   title: string;
@@ -24,6 +29,15 @@ export interface PushSender {
   send(sub: { endpoint: string; p256dh: string; auth: string }, push: Push): Promise<boolean>;
 }
 
+const guarded = new Agent({ lookup: publicLookup });
+
+/** The address a browser gave for its notifications, when it's one the server may connect to. */
+function pushAddress(raw: string): URL | null {
+  if (raw.length > 1000 || !URL.canParse(raw)) return null;
+  const url = new URL(raw);
+  return url.protocol === "https:" && mayConnect(url) ? url : null;
+}
+
 /** Sends through the push services with this server's VAPID keys (`npx web-push generate-vapid-keys` makes a pair). */
 export class WebPushSender implements PushSender {
   publicKey: string;
@@ -35,11 +49,14 @@ export class WebPushSender implements PushSender {
     this.subject = subject;
   }
   async send(sub: { endpoint: string; p256dh: string; auth: string }, push: Push): Promise<boolean> {
+    // Checked again for one saved before this was, and dropped if it isn't one: nothing could ever be sent there.
+    if (!pushAddress(sub.endpoint)) return false;
     try {
       await sendNotification({ endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } }, JSON.stringify(push), {
         vapidDetails: { subject: this.subject, publicKey: this.publicKey, privateKey: this.privateKey },
         TTL: 24 * 3600,
         timeout: 10_000,
+        agent: guarded,
       });
       return true;
     } catch (e) {
@@ -63,7 +80,7 @@ export function subscribe(db: DB, userId: string, body: Record<string, unknown>,
   const endpoint = body.endpoint;
   const p256dh = keys?.p256dh;
   const auth = keys?.auth;
-  if (typeof endpoint !== "string" || typeof p256dh !== "string" || typeof auth !== "string" || !/^https:\/\//.test(endpoint) || endpoint.length > 1000 || p256dh.length > 200 || auth.length > 100) {
+  if (typeof endpoint !== "string" || typeof p256dh !== "string" || typeof auth !== "string" || !pushAddress(endpoint) || p256dh.length > 200 || auth.length > 100) {
     throw new HttpError(400, "Couldn't turn on notifications on this device. Try again.");
   }
   // The same device signing in as someone else becomes theirs, so the last person to turn it on is the one it tells.

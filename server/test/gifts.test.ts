@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { family } from "./helpers.ts";
+import { createSession } from "../src/auth.ts";
+import { ORIGIN, family } from "./helpers.ts";
 
 describe("claiming", () => {
   it("lets one person get a single item, and tells the next who got there first", async () => {
@@ -8,6 +9,19 @@ describe("claiming", () => {
     const second = await t.dad.call("POST", `/api/items/${t.itemId}/claim`);
     expect(second.status).toBe(409);
     expect(second.json.error).toBe("Mum is already getting this one, so we've updated the list.");
+  });
+
+  it("names who got there first the way the list does, and never by their whole email address", async () => {
+    const t = await family();
+    await t.frankie.call("POST", `/api/lists/${t.listId}/invite`, { email: "grandma@example.com" });
+    const grandma = t.db.prepare("SELECT id FROM users WHERE email = 'grandma@example.com'").get() as { id: string };
+    const cookie = `wishy_session=${createSession(t.db, grandma.id, t.clock.now)}`;
+    await t.app.request(`/api/items/${t.itemId}/claim`, { method: "POST", headers: { Cookie: cookie, Origin: ORIGIN } });
+    // She hasn't said her name yet.
+    const { status, json } = await t.dad.call("POST", `/api/items/${t.itemId}/claim`);
+    expect(status).toBe(409);
+    expect(json.error).toBe("grandma is already getting this one, so we've updated the list.");
+    expect((await t.dad.call("GET", `/api/lists/${t.listId}`)).json.items[0].claims[0].givers[0].name).toBe("grandma");
   });
 
   it("splits an item wanted several times between people", async () => {

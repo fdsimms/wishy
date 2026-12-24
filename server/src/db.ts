@@ -706,6 +706,19 @@ export const MIGRATIONS: (string | ((db: DB) => void))[] = [
   // Prices are now read for every wish, whether or not someone is getting it (server/src/prices.ts), so every wish starts from
   // the same point: not read yet.
   "DELETE FROM price_checks;",
+  // Everyone whose list a wish has been on, once it's been on more than one (partners): none of them ever sees who is
+  // getting it. It takes the place of items.was_also_list_id, which held only the latest list it came off, and nothing
+  // once that list was deleted. That column stays, unused, so the version before this one still runs on this database.
+  `
+  CREATE TABLE item_owners (
+    item_id TEXT NOT NULL REFERENCES items(id) ON DELETE CASCADE,
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    PRIMARY KEY (item_id, user_id)
+  );
+  INSERT INTO item_owners (item_id, user_id)
+    SELECT DISTINCT i.id, l.owner_id FROM items i JOIN lists l ON l.id IN (i.list_id, i.also_list_id, i.was_also_list_id)
+    WHERE i.also_list_id IS NOT NULL OR i.was_also_list_id IS NOT NULL;
+  `,
 ];
 
 export function openDb(path: string): DB {

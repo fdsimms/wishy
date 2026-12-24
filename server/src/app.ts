@@ -5,7 +5,7 @@ import { getCookie, setCookie, deleteCookie } from "hono/cookie";
 import type { DB } from "./db.ts";
 import { HttpError } from "./errors.ts";
 import { NoPush, notifyComment, subscribe as pushSubscribe, unsubscribe as pushUnsubscribe, type PushSender } from "./push.ts";
-import { type Mailer, drawBrokenEmail, drawDroppedEmail, drawEmail, accountDeletedEmail, groupInviteEmail, inviteEmail, itemChangedEmail, listDeletedEmail, passwordEmail, signInEmail, takeoverEmail } from "./mail.ts";
+import { type Mailer, sendOrLog, drawBrokenEmail, drawDroppedEmail, drawEmail, accountDeletedEmail, groupInviteEmail, inviteEmail, itemChangedEmail, listDeletedEmail, passwordEmail, signInEmail, takeoverEmail } from "./mail.ts";
 import * as auth from "./auth.ts";
 import * as act from "./actions.ts";
 import { aboutsFor, alsoListsOf, giftableList, getList, canView, budgetsOf, doneBuyingFor, isCurrentGift, groupsOf, homeView, listView, partnerOf, peopleOf, person, pronounsOf, savedIdeasOf, shoppingView, todayIn } from "./views.ts";
@@ -16,6 +16,7 @@ import { cancelDraw, drawsOf, drawsWith, needsMending, runDraw } from "./draws.t
 import { OAuthError, checkAuthorize, connectionsOf, denyRedirect, disconnect, issueCode } from "./oauth.ts";
 import { mountConnect } from "./connect.ts";
 import { mountPlans } from "./planRoutes.ts";
+import { PER_HOUR, clientOf, createLimiter } from "./limits.ts";
 import type { Me, PriceCheck, ShoppingView } from "../../shared/types.ts";
 
 export interface Config {
@@ -28,6 +29,10 @@ export interface Config {
   /** The time zone a list's reveal date is in. */
   tz: string;
   secureCookies: boolean;
+  /** Running on Fly, whose proxy says which connection a request came from (limits.ts). */
+  onFly?: boolean;
+  /** How often one connection can try to sign in (limits.ts). Only tests change it. */
+  perHour?: Partial<typeof PER_HOUR>;
   now?: () => Date;
   /** Sends notifications to phones and browsers. Absent means push is off. */
   push?: PushSender;
@@ -46,8 +51,13 @@ export function createApp(db: DB, mailer: Mailer, config: Config) {
 
   /** Emails nobody is waiting on (a change notice): a failure is logged, never shown. */
   const sendQuietly = (email: Parameters<Mailer["send"]>[0]) => {
-    mailer.send(email).catch((e) => console.error(`Couldn't send "${email.subject}":`, e));
+    void sendOrLog(mailer, email);
   };
+
+  const perHour = { ...PER_HOUR, ...config.perHour };
+  const limits = { emails: createLimiter(perHour.emails, now), codes: createLimiter(perHour.codes, now), passwords: createLimiter(perHour.passwords, now), apps: createLimiter(perHour.apps, now) };
+  /** The internet connection a request came from. The socket is the Node server's, so there's none in a test. */
+  const from = (c: Context) => clientOf(c.req.header("Fly-Client-IP"), (c.env as { incoming?: { socket?: { remoteAddress?: string } } } | undefined)?.incoming?.socket?.remoteAddress, !!config.onFly);
 
   app.onError((err, c) => {
     if (err instanceof HttpError) return c.json({ error: err.message }, err.status);
@@ -103,6 +113,9 @@ export function createApp(db: DB, mailer: Mailer, config: Config) {
   app.post("/api/auth/start", async (c) => {
     const b = await body(c);
     const email = auth.normalizeEmail(b.email);
+    if (!limits.emails.take(from(c))) {
+      throw new HttpError(429, "Too many sign-in emails were asked for from your internet connection. Wait an hour, then try again, or sign in with your password if you have one.");
+    }
     // Signing in on the way to connecting Claude or joining a plan: the link goes on to that page with the same request.
     // Only those two, so the email can't be made to send anyone anywhere else.
     const next = typeof b.next === "string" && b.next.length <= 2000 && /^(connect\?[\w.~%&=+-]*|join\/[\w-]+)$/.test(b.next) ? `/${b.next}` : "";
@@ -111,7 +124,7 @@ export function createApp(db: DB, mailer: Mailer, config: Config) {
     // Someone whose list others look after never signs in.
     if (user?.kept) user = undefined;
     // Unknown addresses get the same answer, so the page doesn't say who has an account.
-    // So does an address that's had too many emails this hour: saying so would tell anyone that it has an account.
+    // So does an address that's had too many emails this hour or today: saying so would tell anyone that it has an account.
     const issued = user ? issueQuietly(user.id) : undefined;
     if (user && issued) {
       const { token, code } = issued;
@@ -127,10 +140,16 @@ export function createApp(db: DB, mailer: Mailer, config: Config) {
 
   app.post("/api/auth/verify", async (c) => {
     const b = await body(c);
-    const userId =
-      typeof b.token === "string"
-        ? auth.redeemToken(db, b.token, now())
-        : auth.redeemCode(db, auth.normalizeEmail(b.email), String(b.code ?? ""), now());
+    const withCode = () => {
+      const email = auth.normalizeEmail(b.email);
+      if (!limits.codes.take(from(c))) {
+        throw new HttpError(429, "Too many codes that weren't right came from your internet connection. Tap the link in the newest email from Wishy instead, or wait an hour, then try again.");
+      }
+      const id = auth.redeemCode(db, email, String(b.code ?? ""), now());
+      if (id) limits.codes.giveBack(from(c));
+      return id;
+    };
+    const userId = typeof b.token === "string" ? auth.redeemToken(db, b.token, now()) : withCode();
     if (!userId) {
       throw new HttpError(
         401,
@@ -145,8 +164,13 @@ export function createApp(db: DB, mailer: Mailer, config: Config) {
 
   app.post("/api/auth/password", async (c) => {
     const b = await body(c);
-    const userId = auth.checkPassword(db, auth.normalizeEmail(b.email), b.password, now());
+    const email = auth.normalizeEmail(b.email);
+    if (!limits.passwords.take(from(c))) {
+      throw new HttpError(429, "Too many passwords that weren't right came from your internet connection. Get a sign-in link by email instead, or wait an hour, then try again.");
+    }
+    const userId = await auth.checkPassword(db, email, b.password, now());
     if (!userId) throw new HttpError(401, "That email or password isn't right. Try again, or get a sign-in link by email.");
+    limits.passwords.giveBack(from(c));
     startSession(c, userId);
     return c.json({ ok: true });
   });
@@ -206,7 +230,7 @@ export function createApp(db: DB, mailer: Mailer, config: Config) {
 
   app.put("/api/me/password", async (c) => {
     const u = me(c);
-    auth.setPassword(db, u.id, (await body(c)).password, getCookie(c, COOKIE));
+    await auth.setPassword(db, u.id, (await body(c)).password, getCookie(c, COOKIE));
     sendQuietly(passwordEmail(u.email, !!u.has_password, config.webUrl));
     return c.json({ ok: true });
   });
@@ -652,7 +676,7 @@ export function createApp(db: DB, mailer: Mailer, config: Config) {
     return c.json(connectionsOf(db, me(c).id));
   });
 
-  mountConnect(app, db, { apiUrl: config.apiUrl, webUrl: config.webUrl, now, deps: { db, today, viewOf, afterItemChange, afterItemRemoved } });
+  mountConnect(app, db, { apiUrl: config.apiUrl, webUrl: config.webUrl, now, deps: { db, today, viewOf, afterItemChange, afterItemRemoved }, mayRegister: (c) => limits.apps.take(from(c)) });
 
   return app;
 }

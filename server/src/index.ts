@@ -6,7 +6,8 @@ import { createApp } from "./app.ts";
 import { ensureAllLists } from "./actions.ts";
 import { todayIn } from "./views.ts";
 import { sendNewItemNotices } from "./watching.ts";
-import { LogMailer, ResendMailer, type Mailer } from "./mail.ts";
+import { LogMailer, ResendMailer, type Mailer, sendOrLog } from "./mail.ts";
+import { sweepSignIns } from "./auth.ts";
 import { dueReminders } from "./reminders.ts";
 import { watchPrices } from "./prices.ts";
 import { fetchPreview } from "./preview.ts";
@@ -45,6 +46,7 @@ const app = createApp(db, mailer, {
   adminEmails: new Set((env.ADMIN_EMAILS ?? "").split(",").map((e) => e.trim().toLowerCase()).filter(Boolean)),
   tz,
   secureCookies: webUrl.startsWith("https:"),
+  onFly: !!env.FLY_APP_NAME,
   push,
 });
 
@@ -72,6 +74,11 @@ const sweep = () => {
   } catch (e) {
     console.error("Couldn't clear expired Claude connections:", e);
   }
+  try {
+    sweepSignIns(db, new Date());
+  } catch (e) {
+    console.error("Couldn't clear old sign-ins:", e);
+  }
   // A copy of the database beside it, once a day (backups.ts). The check is every hour like the rest.
   try {
     const keep = Number(env.BACKUP_KEEP) > 0 ? Number(env.BACKUP_KEEP) : DEFAULT_KEEP;
@@ -82,7 +89,7 @@ const sweep = () => {
   }
   // Reminder emails, checked every hour like the lists.
   try {
-    for (const email of dueReminders(db, { webUrl, tz }, new Date())) mailer.send(email).catch((e) => console.error(`Couldn't send "${email.subject}":`, e));
+    for (const email of dueReminders(db, { webUrl, tz }, new Date())) void sendOrLog(mailer, email);
   } catch (e) {
     console.error("Couldn't work out reminder emails:", e);
   }
@@ -90,7 +97,7 @@ const sweep = () => {
   if (!readingPrices) {
     readingPrices = true;
     watchPrices(db, { now: new Date(), webUrl, tz, read: (url) => fetchPreview(url), push })
-      .then((emails) => emails.forEach((email) => mailer.send(email).catch((e) => console.error(`Couldn't send "${email.subject}":`, e))))
+      .then((emails) => emails.forEach((email) => void sendOrLog(mailer, email)))
       .catch((e) => console.error("Couldn't check prices:", e))
       .finally(() => {
         readingPrices = false;

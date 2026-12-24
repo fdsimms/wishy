@@ -135,7 +135,6 @@ interface ItemRow {
   draft: number;
   list_id: string;
   also_list_id: string | null;
-  was_also_list_id: string | null;
 }
 
 interface ClaimRow {
@@ -163,6 +162,14 @@ interface ClaimRow {
  */
 export function ownsList(db: DB, listId: string | null, viewerId: string): boolean {
   return !!listId && getList(db, listId)?.owner_id === viewerId;
+}
+
+/**
+ * True when a wish is on two lists, or has been, and one of them is the viewer's. It was theirs too, so they're told nothing about
+ * who is getting it, however long ago it came off their list and whoever's list it's on now.
+ */
+export function wasTheirs(db: DB, itemId: string, viewerId: string): boolean {
+  return !!db.prepare("SELECT 1 FROM item_owners WHERE item_id = ? AND user_id = ?").get(itemId, viewerId);
 }
 
 /**
@@ -215,7 +222,7 @@ export function listView(db: DB, list: ListRow, viewerId: string, today: string)
   // An item kept from some people is simply not there for anyone who isn't one of them: not in the list, not in any count.
   const itemRows = db
     .prepare(
-      `SELECT id, title, notes, price_cents, priority, category, qty, open_ended, exact, links, image, emoji, restricted, draft, list_id, also_list_id, was_also_list_id FROM items
+      `SELECT id, title, notes, price_cents, priority, category, qty, open_ended, exact, links, image, emoji, restricted, draft, list_id, also_list_id FROM items
        WHERE (list_id = ? OR also_list_id = ?) AND removed_at IS NULL ${edits ? "" : "AND draft = 0 AND (restricted = 0 OR id IN (SELECT item_id FROM item_audience WHERE user_id = ?))"}
        ORDER BY CASE WHEN list_id = ? THEN position ELSE also_position END, created_at, rowid`,
     )
@@ -280,8 +287,8 @@ export function listView(db: DB, list: ListRow, viewerId: string, today: string)
         .all(list.id, r.id) as { id: string }[];
       item.onlyFor = ids.map((x) => person(db, x.id));
     }
-    // Never for the owner, nor for the owner of the other list it's on, or was on: it's theirs too.
-    if (!isOwner && !ownsList(db, otherList ?? r.was_also_list_id, viewerId)) item.claims = current.filter((c) => c.item_id === r.id).map(toClaim);
+    // Never for the owner, nor for the owner of another list it's on, or was on: it's theirs too.
+    if (!isOwner && !wasTheirs(db, r.id, viewerId)) item.claims = current.filter((c) => c.item_id === r.id).map(toClaim);
     return item;
   });
 
@@ -479,18 +486,15 @@ export function homeView(db: DB, userId: string, today: string): HomeView {
   const shared = sharedRows.map((l) => {
     const keeper = isKeeper(db, l.owner_id, userId);
     const items = db
-      .prepare("SELECT id, qty, open_ended, list_id, also_list_id, was_also_list_id FROM items WHERE (list_id = ? OR also_list_id = ?) AND removed_at IS NULL AND draft = 0 AND (restricted = 0 OR ? OR id IN (SELECT item_id FROM item_audience WHERE user_id = ?))")
+      .prepare("SELECT id, qty, open_ended FROM items WHERE (list_id = ? OR also_list_id = ?) AND removed_at IS NULL AND draft = 0 AND (restricted = 0 OR ? OR id IN (SELECT item_id FROM item_audience WHERE user_id = ?))")
       .all(l.id, l.id, keeper ? 1 : 0, userId) as {
-      list_id: string;
-      also_list_id: string | null;
-      was_also_list_id: string | null;
       id: string;
       qty: number;
       open_ended: number;
     }[];
-    // An item that's also on this person's own list always counts, so the number can't tell them it was taken.
+    // An item that's also on this person's own list, or was, always counts, so the number can't tell them it was taken.
     const wanted = items.filter((i) => !isReceived(db, i, today));
-    const availableCount = wanted.filter((i) => i.open_ended || takenQty(db, i.id) < i.qty || ownsList(db, (i.list_id === l.id ? i.also_list_id : i.list_id) ?? i.was_also_list_id, userId)).length;
+    const availableCount = wanted.filter((i) => i.open_ended || takenQty(db, i.id) < i.qty || wasTheirs(db, i.id, userId)).length;
     const { n: newComments } = db
       .prepare(
         `SELECT COUNT(*) AS n FROM comments c WHERE c.list_id = ? AND c.user_id != ?

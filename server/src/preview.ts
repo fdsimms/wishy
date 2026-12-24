@@ -47,21 +47,32 @@ export function isPublicAddress(ip: string): boolean {
   return false;
 }
 
+/** A DNS lookup for a connection's own use that refuses a name with a private address. Shared with push.ts. */
+export function publicLookup(hostname: string, options: { all?: boolean }, callback: (...args: any[]) => void) {
+  // Node asks for one address or, when it tries IPv4 and IPv6 in turn, for all of them.
+  lookup(hostname, { ...options, all: true }, (err, addresses) => {
+    if (err) return callback(err);
+    const list = addresses as unknown as { address: string; family: number }[];
+    if (!list.length || list.some((a) => !isPublicAddress(a.address))) {
+      return callback(Object.assign(new Error("private address"), { code: "EPRIVATE" }));
+    }
+    if (options.all) callback(null, list);
+    else callback(null, list[0].address, list[0].family);
+  });
+}
+
+/**
+ * What the lookup never sees: a web address with an unusual port, or with a private address written straight into it, where
+ * there's no name to look up. False for either.
+ */
+export function mayConnect(url: URL): boolean {
+  if (url.port && url.port !== "80" && url.port !== "443") return false;
+  const literal = url.hostname.replace(/^\[|\]$/g, "");
+  return !isIP(literal) || isPublicAddress(literal);
+}
+
 const guarded = new Agent({
-  connect: {
-    // Node asks for one address or, when it tries IPv4 and IPv6 in turn, for all of them.
-    lookup(hostname: string, options: { all?: boolean }, callback: (...args: any[]) => void) {
-      lookup(hostname, { ...options, all: true }, (err, addresses) => {
-        if (err) return callback(err);
-        const list = addresses as unknown as { address: string; family: number }[];
-        if (!list.length || list.some((a) => !isPublicAddress(a.address))) {
-          return callback(Object.assign(new Error("private address"), { code: "EPRIVATE" }));
-        }
-        if (options.all) callback(null, list);
-        else callback(null, list[0].address, list[0].family);
-      });
-    },
-  },
+  connect: { lookup: publicLookup },
   headersTimeout: 8000,
   bodyTimeout: 8000,
 });
@@ -80,9 +91,7 @@ export async function fetchPreview(raw: string, dispatcher: Agent = guarded): Pr
   }
   for (let hop = 0; ; hop++) {
     if (url.protocol !== "https:" && url.protocol !== "http:") throw new HttpError(400, "That isn't a web link. It should start with https://");
-    if (dispatcher === guarded && url.port && url.port !== "80" && url.port !== "443") throw new HttpError(400, CANT_READ);
-    const literal = url.hostname.replace(/^\[|\]$/g, "");
-    if (dispatcher === guarded && isIP(literal) && !isPublicAddress(literal)) throw new HttpError(400, CANT_READ);
+    if (dispatcher === guarded && !mayConnect(url)) throw new HttpError(400, CANT_READ);
     let res;
     try {
       res = await fetch(url, {

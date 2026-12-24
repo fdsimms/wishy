@@ -1,4 +1,4 @@
-import type { Hono } from "hono";
+import type { Context, Hono } from "hono";
 import { cors } from "hono/cors";
 import { bodyLimit } from "hono/body-limit";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
@@ -12,7 +12,7 @@ import { type McpDeps, mcpServer } from "./mcp.ts";
  * the signed-in half ("Allow" on the web app's Connect page, and Settings' list of connections) is
  * under /api in app.ts, behind the same checks as the rest of the app.
  */
-export function mountConnect<E extends object>(app: Hono<E>, db: DB, opts: { apiUrl: string; webUrl: string; now: () => Date; deps: McpDeps }) {
+export function mountConnect<E extends object>(app: Hono<E>, db: DB, opts: { apiUrl: string; webUrl: string; now: () => Date; deps: McpDeps; mayRegister: (c: Context) => boolean }) {
   const { apiUrl, webUrl, now } = opts;
   const resource = `${apiUrl}/mcp`;
   const resourceMetadata = `${apiUrl}/.well-known/oauth-protected-resource/mcp`;
@@ -21,7 +21,9 @@ export function mountConnect<E extends object>(app: Hono<E>, db: DB, opts: { api
   const open = cors({ origin: "*", allowMethods: ["GET", "POST", "OPTIONS"], allowHeaders: ["Authorization", "Content-Type", "Mcp-Protocol-Version", "Mcp-Session-Id", "Last-Event-ID"], exposeHeaders: ["WWW-Authenticate", "Mcp-Session-Id"] });
   for (const path of ["/.well-known/*", "/oauth/register", "/oauth/token", "/mcp"]) app.use(path, open);
   const small = bodyLimit({ maxSize: 1_000_000, onError: (c) => c.json({ error: "invalid_request", error_description: "Request too large." }, 413) });
-  for (const path of ["/oauth/register", "/oauth/token", "/mcp"]) app.use(path, small);
+  for (const path of ["/oauth/token", "/mcp"]) app.use(path, small);
+  // A registration is a name and a few addresses.
+  app.use("/oauth/register", bodyLimit({ maxSize: 20_000, onError: (c) => c.json({ error: "invalid_client_metadata", error_description: "Request too large." }, 413) }));
 
   const oauthError = (e: unknown) => {
     if (e instanceof OAuthError) return new Response(JSON.stringify({ error: e.code, error_description: e.message }), { status: e.status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
@@ -47,6 +49,7 @@ export function mountConnect<E extends object>(app: Hono<E>, db: DB, opts: { api
 
   app.post("/oauth/register", async (c) => {
     try {
+      if (!opts.mayRegister(c)) throw new OAuthError("temporarily_unavailable", "Too many apps asked to connect to Wishy from the same place. Wait an hour, then connect again.", 429);
       const body = await c.req.json().catch(() => ({}));
       return c.json(registerClient(db, body && typeof body === "object" ? body : {}, now()), 201);
     } catch (e) {

@@ -19,6 +19,10 @@ export const ACCESS_SECONDS = 60 * 60;
 export const REFRESH_DAYS = 180;
 const CODE_MS = 5 * 60_000;
 const MAX_REDIRECTS = 5;
+/** How many clients nobody has allowed yet are kept at once. A few are normal: connecting registers one first, then asks the person. */
+export const MAX_WAITING = 500;
+/** A client nobody has let in, and that isn't about to be: no grant, and no code waiting to be traded for one. */
+const WAITING = `NOT EXISTS (SELECT 1 FROM oauth_grants WHERE client_id = oauth_clients.id) AND NOT EXISTS (SELECT 1 FROM oauth_codes WHERE client_id = oauth_clients.id)`;
 
 /** An OAuth error, in the RFC's terms: `code` is its `error`, the message its `error_description`. */
 export class OAuthError extends Error {
@@ -48,6 +52,16 @@ function redirectOk(raw: unknown): raw is string {
   }
 }
 
+/** Keeps the clients nobody has allowed to MAX_WAITING. The oldest go first, but not in their first hour, when someone may be about to allow them. */
+function makeRoom(db: DB, now: Date) {
+  const { n } = db.prepare(`SELECT COUNT(*) AS n FROM oauth_clients WHERE ${WAITING}`).get() as { n: number };
+  if (n < MAX_WAITING) return;
+  const { changes } = db
+    .prepare(`DELETE FROM oauth_clients WHERE id IN (SELECT id FROM oauth_clients WHERE created_at <= ? AND ${WAITING} ORDER BY created_at, rowid LIMIT ?)`)
+    .run(iso(new Date(now.getTime() - 3600_000)), n - MAX_WAITING + 1);
+  if (n - Number(changes) >= MAX_WAITING) throw new OAuthError("temporarily_unavailable", "Too many apps are waiting to be connected to Wishy. Wait an hour, then connect again.", 429);
+}
+
 export function registerClient(db: DB, body: Record<string, unknown>, now: Date) {
   const uris = body.redirect_uris;
   if (!Array.isArray(uris) || !uris.length || uris.length > MAX_REDIRECTS || !uris.every(redirectOk)) {
@@ -57,6 +71,7 @@ export function registerClient(db: DB, body: Record<string, unknown>, now: Date)
   if (method !== undefined && method !== "none") throw new OAuthError("invalid_client_metadata", "Only public clients are supported: token_endpoint_auth_method must be \"none\".");
   const name = typeof body.client_name === "string" && body.client_name.trim() ? body.client_name.trim().slice(0, 80) : "An app";
   const id = newId();
+  makeRoom(db, now);
   db.prepare("INSERT INTO oauth_clients (id, name, redirect_uris, created_at) VALUES (?, ?, ?, ?)").run(id, name, JSON.stringify(uris), iso(now));
   return {
     client_id: id,
@@ -216,8 +231,5 @@ export function sweepOAuth(db: DB, now: Date) {
   db.prepare("DELETE FROM oauth_codes WHERE expires_at <= ?").run(t);
   db.prepare("DELETE FROM oauth_tokens WHERE expires_at <= ?").run(t);
   db.prepare("DELETE FROM oauth_grants WHERE NOT EXISTS (SELECT 1 FROM oauth_tokens WHERE grant_id = oauth_grants.id)").run();
-  db.prepare(
-    `DELETE FROM oauth_clients WHERE created_at <= ? AND NOT EXISTS (SELECT 1 FROM oauth_grants WHERE client_id = oauth_clients.id)
-       AND NOT EXISTS (SELECT 1 FROM oauth_codes WHERE client_id = oauth_clients.id)`,
-  ).run(iso(new Date(now.getTime() - 86400_000)));
+  db.prepare(`DELETE FROM oauth_clients WHERE created_at <= ? AND ${WAITING}`).run(iso(new Date(now.getTime() - 86400_000)));
 }

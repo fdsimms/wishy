@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { openDb } from "../src/db.ts";
-import { createApp } from "../src/app.ts";
+import { type Config, createApp } from "../src/app.ts";
 import { LogMailer } from "../src/mail.ts";
 import { createSession, createUser } from "../src/auth.ts";
 
@@ -11,8 +11,8 @@ import { createSession, createUser } from "../src/auth.ts";
 export const UNDO_GIFTS_FOR_MANY =
   "DROP TABLE claim_also; ALTER TABLE claims DROP COLUMN private; ALTER TABLE claims ADD COLUMN also_list_id TEXT REFERENCES lists(id) ON DELETE SET NULL; CREATE INDEX claims_also_list ON claims(also_list_id);";
 
-/** Undoes the migration for plans. */
-export const UNDO_PLANS = "DROP TABLE plan_after; DROP TABLE plan_packed; DROP TABLE plan_own; DROP TABLE plan_bringers; DROP TABLE plan_bringing; DROP TABLE plan_needs; DROP TABLE plan_keys; DROP TABLE plan_people; DROP TABLE plans;";
+/** Undoes the migration for plans, and the ones after it. */
+export const UNDO_PLANS = "DROP TABLE item_owners; DROP TABLE plan_after; DROP TABLE plan_packed; DROP TABLE plan_own; DROP TABLE plan_bringers; DROP TABLE plan_bringing; DROP TABLE plan_needs; DROP TABLE plan_keys; DROP TABLE plan_people; DROP TABLE plans;";
 
 /**
  * Undoes every migration after the one for gifts for any number of people, newest first, so a test that runs
@@ -21,14 +21,14 @@ export const UNDO_PLANS = "DROP TABLE plan_after; DROP TABLE plan_packed; DROP T
  * has nothing to undo.)
  */
 export const UNDO_AFTER_GIFTS_FOR_MANY = UNDO_PLANS + " ALTER TABLE users DROP COLUMN birthday; ALTER TABLE users DROP COLUMN christmas; ALTER TABLE occasions DROP COLUMN on_date; ALTER TABLE occasions DROP COLUMN yearly; ALTER TABLE claims DROP COLUMN reveal_on; ALTER TABLE claims DROP COLUMN for_name; ALTER TABLE lists DROP COLUMN archived; ALTER TABLE buying_status DROP COLUMN done_until; ALTER TABLE draws DROP COLUMN name; DROP TABLE draw_out; ALTER TABLE users DROP COLUMN password_hash; ALTER TABLE users DROP COLUMN password_failures; ALTER TABLE users DROP COLUMN password_blocked_until; DROP TABLE price_drops_told; DROP TABLE price_checks; DROP TABLE settlements; DROP TABLE claim_put_in; ALTER TABLE users DROP COLUMN paper; ALTER TABLE users DROP COLUMN ribbon; DROP TABLE picture_fills;";
-export const AFTER_GIFTS_FOR_MANY = 9;
+export const AFTER_GIFTS_FOR_MANY = 10;
 
 export const WEB = "https://frankiesimms.com/wishy/";
 export const ORIGIN = "https://frankiesimms.com";
 export const API = "https://wishy-api.frankiesimms.com";
 
-/** A fresh app over an in-memory database, with a clock the test can move. */
-export function setup(start = new Date(2026, 11, 1, 12)) {
+/** A fresh app over an in-memory database, with a clock the test can move. `over` changes its settings. */
+export function setup(start = new Date(2026, 11, 1, 12), over: Partial<Config> = {}) {
   const db = openDb(":memory:");
   const mailer = new LogMailer(false);
   const clock = { now: start };
@@ -39,6 +39,7 @@ export function setup(start = new Date(2026, 11, 1, 12)) {
     tz: "America/New_York",
     secureCookies: true,
     now: () => clock.now,
+    ...over,
   });
 
   /** A signed-in person: `call` sends a request with their session cookie, as the web app would. */

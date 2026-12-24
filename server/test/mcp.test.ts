@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { MAX_WAITING } from "../src/oauth.ts";
 import { API, CALLBACK, VERIFIER, WEB, connectClaude, family, mcpRequest, mcpTool, setup, token } from "./helpers.ts";
 
 describe("connecting Claude", () => {
@@ -95,6 +96,46 @@ describe("connecting Claude", () => {
     const { tokens } = await connectClaude(t, frankie);
     t.clock.now = new Date(t.clock.now.getTime() + 61 * 60_000);
     expect((await mcpRequest(t, tokens.access_token as string, "tools/list")).status).toBe(401);
+  });
+});
+
+describe("apps waiting to be connected", () => {
+  const register = (t: ReturnType<typeof setup>, body: Record<string, unknown> = {}) =>
+    t.app.request("/oauth/register", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ client_name: "Claude", redirect_uris: [CALLBACK], ...body }) });
+  const kept = (t: ReturnType<typeof setup>) => (t.db.prepare("SELECT COUNT(*) AS n FROM oauth_clients").get() as { n: number }).n;
+
+  it("are kept to a number, oldest going first, and one that someone allowed always stays", async () => {
+    const t = setup(undefined, { perHour: { apps: 100_000 } });
+    const frankie = t.person("Frankie");
+    const connected = await connectClaude(t, frankie);
+    // One that was just allowed, and hasn't traded its code for tokens yet.
+    const allowed = ((await (await register(t)).json()) as { client_id: string }).client_id;
+    const { json } = await frankie.call("POST", "/api/oauth/answer", { query: { ...connected.query, client_id: allowed }, allow: true });
+    const code = new URL(json.redirect).searchParams.get("code")!;
+    const first = ((await (await register(t)).json()) as { client_id: string }).client_id;
+    for (let i = 1; i < MAX_WAITING; i++) expect((await register(t)).status).toBe(201);
+    expect(kept(t)).toBe(MAX_WAITING + 2);
+
+    // All of them could still be about to be allowed, so a new one waits instead.
+    const full = await register(t);
+    expect(full.status).toBe(429);
+    expect(await full.json()).toEqual({ error: "temporarily_unavailable", error_description: "Too many apps are waiting to be connected to Wishy. Wait an hour, then connect again." });
+    expect((await token(t, { grant_type: "authorization_code", code, code_verifier: VERIFIER, client_id: allowed, redirect_uri: CALLBACK })).status).toBe(200);
+
+    t.clock.now = new Date(t.clock.now.getTime() + 3600_000);
+    expect((await register(t)).status).toBe(201);
+    expect(kept(t)).toBe(MAX_WAITING + 2);
+    const ids = (t.db.prepare("SELECT id FROM oauth_clients").all() as { id: string }[]).map((r) => r.id);
+    expect(ids).not.toContain(first);
+    expect(ids).toEqual(expect.arrayContaining([connected.clientId, allowed]));
+    expect((await token(t, { grant_type: "refresh_token", refresh_token: connected.tokens.refresh_token as string })).status).toBe(200);
+  });
+
+  it("register with a name and addresses, and nothing much bigger", async () => {
+    const t = setup();
+    expect((await register(t, { client_uri: "https://claude.ai", logo_uri: "https://claude.ai/logo.png", contacts: ["help@example.com"] })).status).toBe(201);
+    expect((await register(t, { client_name: "x".repeat(30_000) })).status).toBe(413);
+    expect(kept(t)).toBe(1);
   });
 });
 

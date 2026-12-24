@@ -69,7 +69,8 @@ Wishlists for birthdays, Christmas and other occasions, for family and friends, 
   one item: whoever takes it, it's taken on both, and either of you can change it. Who sees it and drafts
   belong to the list it began on, so a shared item can't be a draft or kept for only some people. Taking it off your list leaves it on theirs, with its
   gifts; removing the partner puts each item back on the list it began on. Whoever watches the second list is emailed when an item goes onto it. (`shareWithPartner`, `handOver` in
-  `server/src/actions.ts`, `server/test/together.test.ts`.)
+  `server/src/actions.ts`, `server/test/together.test.ts`.) Everyone whose list an item has been on is remembered, so none of
+  them is ever shown who is getting it, even after a change of partner (`item_owners`, `wasTheirs` in `server/src/views.ts`).
 - Say your sizes (shirt, pants, shoes and so on), what you like and what not to get ("Your sizes and likes" on your list). Everyone who can
   see one of your lists sees it at the top of the list and on their Shopping page. Whoever looks after
   someone's list can fill it in for them.
@@ -180,7 +181,9 @@ Wishlists for birthdays, Christmas and other occasions, for family and friends, 
 - Delete a list from Edit list. Anyone who had marked gifts on it gets an email listing them.
 - Delete your account from the account menu. Your lists go (with the same email to anyone who'd
   marked gifts on them), you come off everyone else's lists and groups, gifts only you were getting
-  become available again, and ones you were splitting stay with the others.
+  become available again, and ones you were splitting stay with the others. A deleted account is still in the
+  daily copies of the database (below) until 14 newer ones have replaced them, about two weeks, and in Fly's snapshots of the
+  volume for up to 5 days after that.
 - A short tour, "How Wishy works", is offered on the home screen ("New to Wishy?", with "Take the tour" and
   "Not now") until someone has seen it or turned it down. It doesn't open over the app by itself. Eight steps, written for people who don't use many apps: make your
   list, share it, gifts stay a surprise, everyone's wrapping paper, pick a gift, Shopping. Each step after the first has a
@@ -218,7 +221,11 @@ machine running for that, since a suspended one runs no timers; the Wake workflo
 
 Signing in is by email: a link, or a 6-digit code from the same email for when it's opened on
 another device. It's invite-only. Only the addresses in `ADMIN_EMAILS`, and people someone has
-shared a list with, can get a sign-in email.
+shared a list with, can get a sign-in email. One address gets at most 5 an hour and 20 a day.
+
+Asking for sign-in emails, and codes and passwords that aren't right, are also counted for each internet connection by the hour
+(`server/src/limits.ts`), so nobody can keep trying them. The limits are far above what a houseful of people signing in at
+once needs, and the link in a sign-in email always works.
 
 People can also set a password (the account menu) to sign in with instead. Setting or changing it signs them out
 everywhere but where they did it, disconnects any AI assistant they connected, and emails them that it was done
@@ -284,6 +291,8 @@ fly secrets set --app wishy-api VAPID_PUBLIC_KEY=... VAPID_PRIVATE_KEY=... VAPID
 ```
 
 Without them the server says so at startup and the app doesn't offer notifications.
+
+`fly logs` says what kind of email couldn't be sent ("price drop"), and never its subject, which could name a gift.
 
 The server also copies the database once a day to `backups/` beside it on the volume (`server/src/backups.ts`),
 keeping the newest 14 (`BACKUP_KEEP` changes that), or fewer when the volume is short of room: it always leaves 100 MB free, so copies can't stop the app from saving. Those cover a bad migration, a mistaken delete or a damaged
