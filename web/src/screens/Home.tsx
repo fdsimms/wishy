@@ -14,6 +14,7 @@ import { PeopleGrid, peopleByGroup, sortPeople, type PeopleSort } from "../Peopl
 import { OfferedLists } from "../sheets/KeptSheets.tsx";
 import { DrawCards, SecretSantaSheet } from "../sheets/DrawSheets.tsx";
 import { hasSharedLink } from "../sharedLink.ts";
+import { ToOpen } from "../sheets/OpenSheet.tsx";
 import { PartnerRequest } from "../sheets/PartnerSheet.tsx";
 import { TourCard } from "../TourCard.tsx";
 import { useCollapsed } from "../collapse.ts";
@@ -83,6 +84,7 @@ export function Home() {
         )}
         {home && (
           <>
+            <ToOpen gifts={home.toOpen ?? []} onOpened={load} />
             <Start home={home} />
             <OfferedLists offers={home.offers} onChanged={load} />
             <GroupInvites groups={groups ?? []} onChanged={(gs) => { setGroups(gs); load(); }} />

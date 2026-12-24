@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { recipientsOf } from "../../../shared/shares.ts";
 import type { How, ShoppingGift } from "../../../shared/types.ts";
 import { NEXT_LABEL, STEP_SAYS, useGiftSteps, type GiftRun } from "../giftSteps.ts";
@@ -8,6 +9,7 @@ import { GiftProgress, HOW_OPTIONS, Icon, PriceInput, Sheet, dollars, filledIn, 
 import { iconFor } from "../wishIcon.tsx";
 import { ForField, pickBody, pickOf, pickProblem, useOccasions, type ForPick } from "./ForSheet.tsx";
 import { SeenBySelect } from "./GiftSheets.tsx";
+import { WrapSheet, openedText } from "./WrapSheet.tsx";
 
 /** What a gift says it's for: "Christmas", or the day its person finds out. */
 const forValue = (g: ShoppingGift) => g.forName || (g.revealOn ? `They see it ${longDate(g.revealOn)}` : "Not set");
@@ -23,6 +25,8 @@ export function GiftSheet({ gift: g, run, lastWrapped, onWish, inWish, onClose }
   /** The row that's open, one at a time. */
   const [editing, setEditing] = useState("");
   const [leaving, setLeaving] = useState(false);
+  /** Something to open in Wishy is being put in it, or changed. */
+  const [wrapping, setWrapping] = useState(false);
   const splitting = g.with.length > 0;
   const bought = g.status === "bought";
   const people = recipientsOf(g);
@@ -44,6 +48,13 @@ export function GiftSheet({ gift: g, run, lastWrapped, onWish, inWish, onClose }
     </div>
   );
 
+  const linkRow = (label: string) => (
+    <button className="linkrow" onClick={() => setWrapping(true)}>
+      <span className="linkrow-t">{label}</span>
+      <Icon name="chevron-right" className="chev" size={18} />
+    </button>
+  );
+
   return (
     <Sheet
       title={g.title}
@@ -53,7 +64,7 @@ export function GiftSheet({ gift: g, run, lastWrapped, onWish, inWish, onClose }
       action={
         leaving ? (
           <div className="inline-confirm">
-            <span>{splitting ? "Stop splitting it?" : g.offList ? "Remove this gift?" : "Are you not getting it after all?"} What you paid and its tracking are deleted.</span>
+            <span>{splitting ? "Stop splitting it?" : g.offList ? "Remove this gift?" : "Are you not getting it after all?"} {g.opening?.mine ? "What's inside is deleted." : "What you paid and its tracking are deleted."}</span>
             <div className="actions">
               <button className="btn small danger" onClick={leave}>
                 {leaveLabel}
@@ -87,7 +98,7 @@ export function GiftSheet({ gift: g, run, lastWrapped, onWish, inWish, onClose }
           <p className="lede">You're splitting it with {joinNames(g.with)}. They see what you change here.</p>
         ) : (
           <p className="lede">
-            Only you can see what you paid. {joinNames(people)} can't see any of this.
+            Only you can see what you paid. {joinNames(people)} can't see any of this{g.opening ? " until it's opened" : ""}.
           </p>
         )}
         {g.alsoFor && <p className="hint">It's for {joinNames(people)}.</p>}
@@ -95,11 +106,13 @@ export function GiftSheet({ gift: g, run, lastWrapped, onWish, inWish, onClose }
       </div>
       <div className="openstate">
         <b>{STEP_SAYS[stepOf(g.status, g.stage, g.how)]}</b>
-        <GiftProgress title={g.title} status={g.status} stage={g.stage} how={g.how} onPick={to} />
+        {g.opening ? <span>{openedText(g, g.for.name)}</span> : <GiftProgress title={g.title} status={g.status} stage={g.stage} how={g.how} onPick={to} />}
       </div>
       <div className="rows">
+        {g.opening?.mine && linkRow("Change what's inside")}
+        {g.canWrap && ["card", "ticket"].includes(iconFor(g.title, g.category)) && linkRow(`Send it for ${g.for.name} to open in Wishy`)}
         {row("for", "What it's for", forValue(g), <ForForm gift={g} onSave={save} />)}
-        {row(
+        {!g.opening && row(
           "how",
           "How you're getting it",
           HOW_OPTIONS.find((o) => o.value === g.how)?.label,
@@ -112,13 +125,13 @@ export function GiftSheet({ gift: g, run, lastWrapped, onWish, inWish, onClose }
           </div>,
         )}
         {bought && row("paid", g.putIn ? "What you put in" : "What you paid", paidValue(g, me.id), <PaidForm gift={g} onSave={save} />)}
-        {bought && g.how === "online" && g.tracking && (
+        {bought && !g.opening && g.how === "online" && g.tracking && (
           <a className="linkrow" href={trackingUrl(g.tracking)} target="_blank" rel="noopener noreferrer">
             <span className="linkrow-t">Track package</span>
             <Icon name="arrow-up-right" size={18} />
           </a>
         )}
-        {bought && g.how === "online" && row("tracking", g.tracking ? "Tracking number" : "Tracking", g.tracking ? "Change" : "Add it", <TrackingForm gift={g} onSave={save} />)}
+        {bought && !g.opening && g.how === "online" && row("tracking", g.tracking ? "Tracking number" : "Tracking", g.tracking ? "Change" : "Add it", <TrackingForm gift={g} onSave={save} />)}
         {g.offList && (
           <>
             {row("title", "What it is", g.title, <TextForm id="gift-title" label="What it is" initial={g.title} required="Say what you got first." onSave={(title) => save({ title })} />, true)}
@@ -129,6 +142,7 @@ export function GiftSheet({ gift: g, run, lastWrapped, onWish, inWish, onClose }
         )}
         {g.itemId && !inWish && <WishLink gift={g} onWish={onWish} />}
       </div>
+      {wrapping && createPortal(<WrapSheet listId={g.listId} name={g.for.name} gift={g} run={run} onClose={() => setWrapping(false)} />, document.body)}
     </Sheet>
   );
 }
@@ -171,9 +185,9 @@ function ForForm({ gift: g, onSave }: { gift: ShoppingGift; onSave: (body: objec
   const pick = changed ?? pickOf(choices, g);
   return (
     <>
-      <ForField id={`gift-for-${g.claimId}`} name={g.for.name} choices={choices} pick={pick} onChange={setPick} label="" />
+      <ForField id={`gift-for-${g.claimId}`} name={g.for.name} choices={choices} pick={pick} onChange={setPick} label="" theDay={!!g.opening} />
       {error && <p className="error">{error}</p>}
-      <SaveButton onClick={() => (pickProblem(pick) ? setError(pickProblem(pick)) : onSave(pickBody(pick)))} />
+      <SaveButton onClick={() => (pickProblem(pick, !!g.opening) ? setError(pickProblem(pick, !!g.opening)) : onSave(pickBody(pick)))} />
     </>
   );
 }

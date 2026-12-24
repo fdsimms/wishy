@@ -4,7 +4,7 @@ import { bodyLimit } from "hono/body-limit";
 import { getCookie, setCookie, deleteCookie } from "hono/cookie";
 import type { DB } from "./db.ts";
 import { HttpError } from "./errors.ts";
-import { NoPush, notifyComment, subscribe as pushSubscribe, unsubscribe as pushUnsubscribe, type PushSender } from "./push.ts";
+import { NoPush, notify, notifyComment, subscribe as pushSubscribe, unsubscribe as pushUnsubscribe, type PushSender } from "./push.ts";
 import { type Mailer, sendOrLog, drawBrokenEmail, drawDroppedEmail, drawEmail, accountDeletedEmail, groupInviteEmail, inviteEmail, itemChangedEmail, listDeletedEmail, passwordEmail, signInEmail, takeoverEmail } from "./mail.ts";
 import * as auth from "./auth.ts";
 import * as act from "./actions.ts";
@@ -16,6 +16,7 @@ import { cancelDraw, drawsOf, drawsWith, needsMending, runDraw } from "./draws.t
 import { OAuthError, checkAuthorize, connectionsOf, denyRedirect, disconnect, issueCode } from "./oauth.ts";
 import { mountConnect } from "./connect.ts";
 import { mountPlans } from "./planRoutes.ts";
+import { insideFor, openIt, remindToOpen, tellNewlyArrived, wrapGift, wrapNew } from "./openings.ts";
 import { PER_HOUR, clientOf, createLimiter } from "./limits.ts";
 import type { Me, PriceCheck, ShoppingView } from "../../shared/types.ts";
 
@@ -36,6 +37,8 @@ export interface Config {
   now?: () => Date;
   /** Sends notifications to phones and browsers. Absent means push is off. */
   push?: PushSender;
+  /** What's inside a gift to open in Wishy is encrypted with this (codes.ts). Without it, nothing can be wrapped or opened. */
+  codesKey?: Buffer | null;
 }
 
 const COOKIE = "wishy_session";
@@ -247,7 +250,7 @@ export function createApp(db: DB, mailer: Mailer, config: Config) {
     const name = u.name || u.email.split("@")[0];
     const pronouns = pronounsOf(db, u.id);
     const draws = drawsWith(db, u.id, today());
-    const told = act.deleteAccount(db, u.id);
+    const told = act.deleteAccount(db, u.id, today());
     tellRunners(draws, name);
     for (const [email, lists] of told) sendQuietly(accountDeletedEmail(email, name, lists, linkTo("shopping"), false, pronouns));
     deleteCookie(c, COOKIE, { path: "/", secure: config.secureCookies });
@@ -514,7 +517,7 @@ export function createApp(db: DB, mailer: Mailer, config: Config) {
     return c.json({ ok: true });
   });
   app.delete("/api/kept/:id", (c) => {
-    const { name, told } = act.removeKept(db, me(c).id, c.req.param("id"));
+    const { name, told } = act.removeKept(db, me(c).id, c.req.param("id"), today());
     for (const [email, lists] of told) sendQuietly(accountDeletedEmail(email, name, lists, linkTo("shopping"), true));
     return c.json({ ok: true });
   });
@@ -585,13 +588,43 @@ export function createApp(db: DB, mailer: Mailer, config: Config) {
 
   app.post("/api/claims/:id/leave", (c) => {
     const listId = claimList(c.req.param("id"), me(c).id);
-    act.leaveClaim(db, me(c).id, c.req.param("id"));
+    act.leaveClaim(db, me(c).id, c.req.param("id"), today());
     return c.json(viewOf(listId!, me(c).id));
   });
 
   app.patch("/api/claims/:id", async (c) => {
     act.updateClaim(db, me(c).id, c.req.param("id"), await body(c), today());
     return c.json(viewOf(claimList(c.req.param("id"), me(c).id)!, me(c).id));
+  });
+
+  // Something to open in Wishy (openings.ts). What's inside only ever travels in the answers to the two POSTs below that
+  // ask for it, never to a GET: the app keeps the answers to those on the device (web/src/offline.ts).
+  const telling = { webUrl: config.webUrl, tz: config.tz };
+
+  app.post("/api/lists/:id/wrapped", async (c) => {
+    wrapNew(db, config.codesKey, me(c).id, c.req.param("id"), await body(c), today());
+    // One for today is told about now, rather than at the next hourly check.
+    tellNewlyArrived(db, mailer, push, telling, now());
+    return c.json(viewOf(c.req.param("id"), me(c).id));
+  });
+
+  app.put("/api/claims/:id/inside", async (c) => {
+    wrapGift(db, config.codesKey, me(c).id, c.req.param("id"), await body(c), today());
+    tellNewlyArrived(db, mailer, push, telling, now());
+    return c.json(viewOf(claimList(c.req.param("id"), me(c).id)!, me(c).id));
+  });
+
+  app.post("/api/claims/:id/inside", (c) => c.json({ inside: insideFor(db, config.codesKey, me(c).id, c.req.param("id")) }));
+
+  app.post("/api/claims/:id/open", (c) => {
+    const { inside, first, byId } = openIt(db, config.codesKey, me(c).id, c.req.param("id"), today());
+    if (first && byId) void notify(db, push, byId, { title: "Your gift was opened", body: `${person(db, me(c).id).name} opened what you wrapped.`, url: linkTo("shopping") });
+    return c.json({ inside });
+  });
+
+  app.post("/api/claims/:id/remind", async (c) => {
+    await remindToOpen(db, mailer, push, telling, me(c).id, c.req.param("id"), today());
+    return c.json({ ok: true });
   });
 
   // Partners: two people who can put an item on both their lists. One asks, the other accepts.

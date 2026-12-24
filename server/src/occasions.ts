@@ -52,19 +52,20 @@ export function upcomingOf(db: DB, personId: string, listId: string, today: stri
 /**
  * What a gift is for and the first day its owner sees it, from a request: `occasion` is one of the keys
  * `upcomingOf` gives (the day after it), or "date" with `on`, the day the giver picks. Left out, it's the
- * next thing coming up.
+ * next thing coming up. A gift to open in Wishy (openings.ts) is seen on `"theDay"` itself, which can be today.
  */
-export function pickFor(db: DB, personId: string, listId: string, body: Record<string, unknown>, today: string): { forName: string; revealOn: string } {
+export function pickFor(db: DB, personId: string, listId: string, body: Record<string, unknown>, today: string, seen: "dayAfter" | "theDay" = "dayAfter"): { forName: string; revealOn: string } {
   const choices = upcomingOf(db, personId, listId, today);
   const key = body.occasion;
   if (key === "date") {
     const on = typeof body.on === "string" ? realDate(body.on) : null;
-    if (!on || on <= today || on > addDays(today, 366)) throw new HttpError(400, "Pick a day after today and within a year.");
+    const first = seen === "theDay" ? today : addDays(today, 1);
+    if (!on || on < first || on > addDays(today, 366)) throw new HttpError(400, `Pick ${seen === "theDay" ? "today or a day after it" : "a day after today"} and within a year.`);
     return { forName: "", revealOn: on };
   }
   const choice = key === undefined || key === null || key === "" ? choices[0] : choices.find((c) => c.key === key);
   if (!choice) {
     throw new HttpError(400, choices.length ? "That occasion has changed. Close this and open it again." : "Pick the day they find out who got it.");
   }
-  return { forName: choice.name, revealOn: addDays(choice.date, 1) };
+  return { forName: choice.name, revealOn: seen === "theDay" ? choice.date : addDays(choice.date, 1) };
 }

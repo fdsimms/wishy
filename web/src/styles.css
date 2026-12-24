@@ -272,6 +272,7 @@ a { color: inherit; text-underline-offset: 3px; }
 .iconchip { flex: none; display: grid; place-items: center; width: 28px; color: var(--ink); }
 .badge { display: inline-flex; align-items: center; gap: var(--s-1); align-self: flex-start; font-size: var(--fs-sm); font-weight: 700; }
 .linkrow { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); width: 100%; min-height: 60px; padding: 0; border: 0; background: none; color: inherit; text-align: left; text-decoration: none; }
+.rows > .linkrow { border-bottom: 1px solid var(--line); }
 .linkrow.add { justify-content: flex-start; gap: 10px; font-weight: 600; }
 @media (hover: hover) {
   :is(.listcard, .linkrow, .foldhead, .detailrow > button):hover :is(.rowtitle, .meta h3, .linkrow-t) { text-decoration: underline; text-decoration-thickness: 1px; }
@@ -668,9 +669,6 @@ body.is-busy { cursor: progress; }
   @keyframes ribv { from { transform: scaleY(0); } }
   @keyframes ribh { from { transform: scaleX(0); } }
   @keyframes ribb { 0%, 55% { transform: scale(0); } 80% { transform: scale(1.12); } }
-  .opening .wrapfill { animation: unwrap 0.45s ease-in forwards; }
-  .opening .fromlabel { opacity: 0; }
-  @keyframes unwrap { to { transform: translateY(-104%) rotate(-4deg); } }
   .bar > i, .steps button::before { transition: width 0.4s ease-out, background-color 0.3s; }
   .btn, .chip, .seg button { transition: background-color 0.15s, border-color 0.15s; }
   .btn:active:not(:disabled) { transform: scale(0.985); }

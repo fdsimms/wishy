@@ -3,6 +3,7 @@ import { Fold } from "../ListTabs.tsx";
 import { GiftPic } from "../papers.tsx";
 import { joinNames } from "../ui.tsx";
 import { iconFor } from "../wishIcon.tsx";
+import { openedText } from "./WrapSheet.tsx";
 import { WishRow } from "../WishRow.tsx";
 
 /** At the end of Shopping: what you gave each person before, so you don't give the same thing twice. */
@@ -23,7 +24,7 @@ export function PastGifts({ past }: { past: ShoppingGift[] }) {
                   key={g.claimId}
                   pic={<GiftPic person={p} wrap="wrapped" icon={iconFor(g.title, g.category)} />}
                   title={g.title}
-                  facts={[[g.forName, g.revealOn?.slice(0, 4)].filter(Boolean).join(" "), g.with.length > 0 && `With ${joinNames(g.with)}`]}
+                  facts={[[g.forName, g.revealOn?.slice(0, 4)].filter(Boolean).join(" "), g.with.length > 0 && `With ${joinNames(g.with)}`, g.opening && openedText(g, p.name)]}
                   secret
                 />
               ))}

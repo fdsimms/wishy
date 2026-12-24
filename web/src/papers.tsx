@@ -47,7 +47,7 @@ const ART: Record<PaperId, PaperArt> = {
 
 export const RIBBON_COLOR: Record<RibbonId, string> = { green: "#17544a", yellow: "#ffd25e", orange: "#f06543", navy: "#24306b", red: "#c92c1c", white: "#ffffff" };
 
-const fill = (paper: PaperId) => `url(#paper-${paper})`;
+export const paperFill = (paper: PaperId) => `url(#paper-${paper})`;
 
 /** The patterns, drawn once for the whole page (main.tsx). Everything else fills a shape with one of them. */
 export function PaperPatterns() {
@@ -75,13 +75,13 @@ export function paperColors(person: Whose): CSSProperties {
 /** A sheet of paper that fills whatever it's in. */
 export const PaperFill = ({ paper }: { paper: PaperId }) => (
   <svg className="paper" aria-hidden="true" width="100%" height="100%">
-    <rect width="100%" height="100%" fill={fill(paper)} />
+    <rect width="100%" height="100%" fill={paperFill(paper)} />
   </svg>
 );
 export const Paper = ({ person }: { person: Whose }) => <PaperFill paper={wrappingOf(person).paper} />;
 
 /** The bow where two ribbons cross, centered on 0,0 and about 40 across at scale 1. */
-function BowArt({ color, scale }: { color: string; scale: number }) {
+export function BowArt({ color, scale }: { color: string; scale: number }) {
   return (
     <g transform={`scale(${scale})`}>
       <g className="bowart">
@@ -120,7 +120,7 @@ function Parcel({ person, size, bow }: { person: Whose; size: number; bow: boole
   const color = RIBBON_COLOR[ribbon];
   return (
     <svg className="parcel" aria-hidden="true" viewBox={`0 0 ${v} ${v}`}>
-      <rect width={v} height={v} fill={fill(paper)} />
+      <rect width={v} height={v} fill={paperFill(paper)} />
       <rect x={v * 0.43} width={v * 0.14} height={v} fill={color} />
       <rect y={v * 0.43} width={v} height={v * 0.14} fill={color} />
       {bow && (
@@ -207,7 +207,7 @@ export function NameTag({ size, sub, children }: { size: "sm" | "lg"; sub?: Reac
 export function Avatar({ person, size = 40, round }: { person: Whose; size?: number; round?: boolean }) {
   return (
     <svg className={round ? "avatar round" : "avatar"} aria-hidden="true" viewBox="0 0 88 88" style={{ "--t": rem(size) } as CSSProperties}>
-      <rect width="88" height="88" fill={fill(wrappingOf(person).paper)} />
+      <rect width="88" height="88" fill={paperFill(wrappingOf(person).paper)} />
     </svg>
   );
 }

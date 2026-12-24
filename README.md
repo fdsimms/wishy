@@ -71,6 +71,17 @@ Wishlists for birthdays, Christmas and other occasions, for family and friends, 
   gifts; removing the partner puts each item back on the list it began on. Whoever watches the second list is emailed when an item goes onto it. (`shareWithPartner`, `handOver` in
   `server/src/actions.ts`, `server/test/together.test.ts`.) Everyone whose list an item has been on is remembered, so none of
   them is ever shown who is getting it, even after a change of partner (`item_owners`, `wasTheirs` in `server/src/views.ts`).
+- Send something to open: a gift card's code, a link, or just a note (a promise, like a weekend of babysitting). "Send
+  something to open" is under Your gifts on someone's list, under "More for" them on Shopping, and in the details of a gift
+  that is a gift card or tickets. It counts as a gift like any other, already bought and wrapped. Its person sees it on the day itself,
+  not the day after: they get an email from 9 AM (and a notification, if that's on) saying only who it's from, and it's at
+  the top of Home and of their list, in the giver's paper. If it's a wish from their list, the wish stays there until they open it, so it doesn't give it away. They tear the paper off with a finger or press "Open it", and
+  scratch off the code or press "Show the code". It stays under "Gifts you got", so the code is there when they're in the store.
+  The giver can change what's inside until it's opened, sees on Shopping when it was, and can send a
+  reminder after a week. Only the person it's for ever gets what's inside (and whoever wrapped it, until it's opened):
+  not the others buying for them, not an email, and not Claude. It's encrypted in the database. It's only for someone who signs in to Wishy themselves,
+  and Wishy can't check that a code works. (`server/src/openings.ts`, `server/src/codes.ts`, `web/src/sheets/WrapSheet.tsx`,
+  `web/src/sheets/OpenSheet.tsx`, `server/test/openings.test.ts`.)
 - Say your sizes (shirt, pants, shoes and so on), what you like and what not to get ("Your sizes and likes" on your list). Everyone who can
   see one of your lists sees it at the top of the list and on their Shopping page. Whoever looks after
   someone's list can fill it in for them.
@@ -152,7 +163,7 @@ Wishlists for birthdays, Christmas and other occasions, for family and friends, 
 - You can arrange your list so what you want most is at the top (More, "Arrange"): drag a wish, or use Up and Down.
 - **You never see any of that on your own list** until after the occasion each gift is for. Everyone you shared
   with does.
-- Then it's under "Gifts you got" on your list: a box to open for each new one, in its giver's paper, then every gift by who gave it, with a
+- Then it's under "Gifts you got" on your list: a box to open for each new one, in its giver's paper (tap it, or tear it with a finger), then every gift by who gave it, with a
   box to check once you've said thank you. Only you see it.
 - Gifts you've given move to "Gifts you gave before" on Shopping once their day has passed, by person, so you
   don't give the same thing twice.
@@ -181,7 +192,8 @@ Wishlists for birthdays, Christmas and other occasions, for family and friends, 
 - Delete a list from Edit list. Anyone who had marked gifts on it gets an email listing them.
 - Delete your account from the account menu. Your lists go (with the same email to anyone who'd
   marked gifts on them), you come off everyone else's lists and groups, gifts only you were getting
-  become available again, and ones you were splitting stay with the others. A deleted account is still in the
+  become available again, and ones you were splitting stay with the others. Something you sent to open in Wishy stays with
+  its person once its day has come. A deleted account is still in the
   daily copies of the database (below) until 14 newer ones have replaced them, about two weeks, and in Fly's snapshots of the
   volume for up to 5 days after that.
 - A short tour, "How Wishy works", is offered on the home screen ("New to Wishy?", with "Take the tour" and
@@ -298,6 +310,11 @@ The server also copies the database once a day to `backups/` beside it on the vo
 keeping the newest 14 (`BACKUP_KEEP` changes that), or fewer when the volume is short of room: it always leaves 100 MB free, so copies can't stop the app from saving. Those cover a bad migration, a mistaken delete or a damaged
 file, and `fly ssh sftp get /data/backups/wishy-YYYY-MM-DD.db` fetches one. They are on the same volume, so
 they don't help if the volume itself is lost.
+
+What's inside gifts to open in Wishy (gift card codes, links and notes) is encrypted with a key in `/data/codes.key`. The server
+makes it the first time it starts, so there's nothing to set up. It isn't in the daily copies on purpose, so a copy that
+gets out doesn't give anyone's codes away. A copy restored on the same volume works as it is. If you ever move the database to another
+server or volume, bring that file too (`fly ssh sftp get /data/codes.key`), or nothing wrapped before then can be opened.
 
 **3. DNS (Namecheap).** Domain List, `frankiesimms.com`, Manage, Advanced DNS. Add a CNAME record
 with host `wishy-api` and value `wishy-api.fly.dev` (`fly certs show wishy-api.frankiesimms.com`

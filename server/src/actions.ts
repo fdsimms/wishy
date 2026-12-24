@@ -2,7 +2,7 @@ import { type DB, newId, tx } from "./db.ts";
 import { HttpError } from "./errors.ts";
 import { withoutTracking } from "./tracking.ts";
 import { PICTURE_PATH } from "./pictures.ts";
-import { type ListRow, alsoListsOf, canEdit, canView, getList, giftableList, isKeeper, itemShownTo, itemVisibleTo, partnerOf, peopleOf, person, receivedQty, revealed, takenQty, isReceived, wasTheirs } from "./views.ts";
+import { type ListRow, alsoListsOf, canEdit, canView, getList, giftableList, isKeeper, itemShownTo, itemVisibleTo, openingOf, partnerOf, peopleOf, person, receivedQty, revealed, takenQty, isReceived, wasTheirs } from "./views.ts";
 import { announceItem } from "./watching.ts";
 import { setPutIn, dropPutIn } from "./settle.ts";
 import { addDays, pickFor, realDate, upcomingOf } from "./occasions.ts";
@@ -142,13 +142,13 @@ interface ClaimRow {
   reveal_on: string | null;
 }
 
-function claimRow(db: DB, claimId: string): ClaimRow {
+export function claimRow(db: DB, claimId: string): ClaimRow {
   const c = db.prepare("SELECT id, list_id, item_id, status, private, reveal_on FROM claims WHERE id = ?").get(claimId) as Omit<ClaimRow, "also"> | undefined;
   if (!c) throw new HttpError(404, "That gift isn't there anymore. Someone may have just removed it.");
   return { ...c, also: alsoListsOf(db, claimId) };
 }
 
-const isGiver = (db: DB, claimId: string, userId: string) => !!db.prepare("SELECT 1 FROM claim_givers WHERE claim_id = ? AND user_id = ?").get(claimId, userId);
+export const isGiver = (db: DB, claimId: string, userId: string) => !!db.prepare("SELECT 1 FROM claim_givers WHERE claim_id = ? AND user_id = ?").get(claimId, userId);
 
 // ===== lists =====
 
@@ -442,7 +442,7 @@ export function updateItem(db: DB, userId: string, itemId: string, body: Record<
     throw new HttpError(400, "A wish that's also on a partner's list can't be a draft or be kept for only some people. Take it off their list first.");
   }
   // The screen shows how many are still wanted: the ones already given are added back to what's kept.
-  const qty = f.openEnded ? f.qty : f.qty + receivedQty(db, itemId, today);
+  const qty = f.openEnded ? f.qty : f.qty + receivedQty(db, itemId, today, userId);
   tx(db, () => {
     // Only an item that's on the other list comes off it: one still waiting for the partner's new list keeps waiting.
     if (hosted && body.sharedWithPartner === false && item.also_list_id) unshare(db, itemId);
@@ -574,7 +574,7 @@ export function claimItem(db: DB, userId: string, itemId: string, body: Record<s
     // It was on their own list too. Refused whatever has been taken, so the refusal says nothing about that.
     if (wasTheirs(db, itemId, userId)) throw new HttpError(403, "This was on your list too, so you can't mark it as a gift.");
     if (!item.open_ended && takenQty(db, itemId) >= item.qty) {
-      if (receivedQty(db, itemId, today) >= item.qty) throw new HttpError(404, "That wish isn't on the list anymore.");
+      if (receivedQty(db, itemId, today, userId) >= item.qty) throw new HttpError(404, "That wish isn't on the list anymore.");
       const last = db
         .prepare("SELECT g.user_id AS id FROM claims c JOIN claim_givers g ON g.claim_id = c.id WHERE c.item_id = ? ORDER BY c.created_at DESC, c.rowid DESC LIMIT 1")
         .get(itemId) as { id: string } | undefined;
@@ -671,15 +671,25 @@ export function joinClaim(db: DB, userId: string, claimId: string) {
 }
 
 /** Takes the user off a gift. The gift goes away when nobody is left on it. */
-export function leaveClaim(db: DB, userId: string, claimId: string) {
+export function leaveClaim(db: DB, userId: string, claimId: string, today: string) {
   tx(db, () => {
     claimRow(db, claimId);
     if (!isGiver(db, claimId, userId)) throw new HttpError(403, "This isn't one of your gifts.");
+    const opening = openingOf(db, claimId);
+    // Someone may be counting on the code inside, so it's theirs once its day has come.
+    if (opening && revealed(opening.reveal_on, today)) throw new HttpError(400, `This is ${person(db, opening.to_id).name}'s now, so it can't be taken back.`);
+    if (opening?.by_id === userId) unwrap(db, claimId);
     db.prepare("DELETE FROM claim_givers WHERE claim_id = ? AND user_id = ?").run(claimId, userId);
     dropPutIn(db, userId, claimId);
     const { n } = db.prepare("SELECT COUNT(*) AS n FROM claim_givers WHERE claim_id = ?").get(claimId) as { n: number };
     if (n === 0) db.prepare("DELETE FROM claims WHERE id = ?").run(claimId);
   });
+}
+
+/** Takes what's to open back out of a gift, which is then an ordinary one again: seen the day after its occasion. */
+function unwrap(db: DB, claimId: string) {
+  db.prepare("DELETE FROM openings WHERE claim_id = ?").run(claimId);
+  db.prepare("UPDATE claims SET reveal_on = date(reveal_on, '+1 day') WHERE id = ? AND for_name != ''").run(claimId);
 }
 
 /** Changes a gift. All of it or none: a later field that's refused undoes the ones before it. */
@@ -690,6 +700,8 @@ export function updateClaim(db: DB, userId: string, claimId: string, body: Recor
 function changeClaim(db: DB, userId: string, claimId: string, body: Record<string, unknown>, today: string) {
   const c = claimRow(db, claimId);
   if (!isGiver(db, claimId, userId)) throw new HttpError(403, "This isn't one of your gifts.");
+  const opening = openingOf(db, claimId);
+  if (opening && [body.status, body.stage, body.how].some((v) => v !== undefined)) throw new HttpError(400, `This is already wrapped for ${person(db, opening.to_id).name} to open in Wishy.`);
   const status = body.status !== undefined ? oneOf<ClaimStatus>(body.status, ["getting", "bought"], "Status") : c.status;
   const current = db.prepare("SELECT stage, how FROM claims WHERE id = ?").get(claimId) as { stage: Stage | null; how: How };
   const how = body.how !== undefined ? oneOf<How>(body.how, HOWS, "How you're getting it") : current.how;
@@ -748,7 +760,7 @@ function changeClaim(db: DB, userId: string, claimId: string, body: Record<strin
   if (body.occasion !== undefined) {
     if (revealed(c.reveal_on, today)) throw new HttpError(400, "They can already see this gift, so what it's for can't change.");
     const list = giftingListOf(db, [c.list_id, ...c.also], userId);
-    const pick = pickFor(db, list.owner_id, list.id, body, today);
+    const pick = pickFor(db, list.owner_id, list.id, body, today, opening ? "theDay" : "dayAfter");
     db.prepare("UPDATE claims SET for_name = ?, reveal_on = ? WHERE id = ?").run(pick.forName, pick.revealOn, claimId);
   }
 }
@@ -776,9 +788,10 @@ function cleanTracking(v: unknown): string {
 /**
  * A gift that isn't on the list. A gift for several people (both Mom and Dad, or the whole family) is marked on one
  * list and says which other lists it's also for (`alsoListIds`; `alsoListId`, a single one, is what the app sent
- * before). `private` keeps it to its givers: nobody else giving to these people sees it.
+ * before). `private` keeps it to its givers: nobody else giving to these people sees it. `seen` is when the person
+ * it's for first sees it (pickFor).
  */
-export function addOffList(db: DB, userId: string, listId: string, body: Record<string, unknown>, today: string, status: ClaimStatus = "bought") {
+export function addOffList(db: DB, userId: string, listId: string, body: Record<string, unknown>, today: string, status: ClaimStatus = "bought", seen: "dayAfter" | "theDay" = "dayAfter") {
   const list = giftingList(db, listId, userId);
   const alsoIds = [...(Array.isArray(body.alsoListIds) ? body.alsoListIds : []), body.alsoListId].filter((id): id is string => typeof id === "string" && !!id);
   const also = [...new Set(alsoIds)].map((id) => giftingList(db, id, userId));
@@ -797,7 +810,7 @@ export function addOffList(db: DB, userId: string, listId: string, body: Record<
   return tx(db, () => {
     const id = newId();
     // What it's for goes by the person on the list it's marked on.
-    const pick = pickFor(db, list.owner_id, list.id, body, today);
+    const pick = pickFor(db, list.owner_id, list.id, body, today, seen);
     db.prepare("INSERT INTO claims (id, list_id, private, title, price_cents, note, qty, status, stage, how, for_name, reveal_on, created_at) VALUES (?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?)").run(
       id,
       listId,
@@ -1125,10 +1138,11 @@ export function deleteList(db: DB, userId: string, listId: string) {
  * Deletes a person and everything that's theirs: their lists, the groups they made, their place on
  * everyone else's lists and in their groups, their comments, ideas and budgets, and the ideas others
  * kept about them. A gift they were splitting stays with the others; one only they were giving goes,
- * so it's available again (and its list's owner is told nothing, as when anyone stops getting one).
+ * so it's available again (and its list's owner is told nothing, as when anyone stops getting one). The
+ * exception is something to open in Wishy whose day has come: it's the other person's now, and stays with them.
  * Returns, for each person who'd marked gifts on their lists, what those were, to tell them by email.
  */
-export function deleteAccount(db: DB, userId: string) {
+export function deleteAccount(db: DB, userId: string, today: string) {
   return tx(db, () => {
     const told = new Map<string, { list: string; gifts: string[] }[]>();
     // Anyone whose list only they looked after goes too, since nobody else could look after it.
@@ -1136,7 +1150,7 @@ export function deleteAccount(db: DB, userId: string) {
       .prepare("SELECT person_id FROM keepers k WHERE keeper_id = ? AND NOT EXISTS (SELECT 1 FROM keepers o WHERE o.person_id = k.person_id AND o.keeper_id != ?)")
       .all(userId, userId) as { person_id: string }[];
     for (const o of orphans) {
-      for (const [email, lists] of deleteAccount(db, o.person_id)) told.set(email, [...(told.get(email) ?? []), ...lists]);
+      for (const [email, lists] of deleteAccount(db, o.person_id, today)) told.set(email, [...(told.get(email) ?? []), ...lists]);
     }
     const lists = db.prepare("SELECT id FROM lists WHERE owner_id = ? ORDER BY created_at, rowid").all(userId) as { id: string }[];
     for (const { id } of lists) {
@@ -1145,11 +1159,14 @@ export function deleteAccount(db: DB, userId: string) {
     }
     db.prepare("DELETE FROM groups WHERE owner_id = ?").run(userId);
     leavePlans(db, userId);
-    // Gifts only they were giving. Shared ones lose just them (claim_givers cascades).
+    // Gifts only they were giving. Shared ones lose just them (claim_givers cascades), and whatever they had put in one.
     db.prepare(
       `DELETE FROM claims WHERE id IN (SELECT claim_id FROM claim_givers WHERE user_id = ?)
-         AND NOT EXISTS (SELECT 1 FROM claim_givers g WHERE g.claim_id = claims.id AND g.user_id != ?)`,
-    ).run(userId, userId);
+         AND NOT EXISTS (SELECT 1 FROM claim_givers g WHERE g.claim_id = claims.id AND g.user_id != ?)
+         AND NOT EXISTS (SELECT 1 FROM openings o WHERE o.claim_id = claims.id AND claims.reveal_on <= ?)`,
+    ).run(userId, userId, today);
+    const wrapped = db.prepare("SELECT o.claim_id FROM openings o JOIN claims c ON c.id = o.claim_id WHERE o.by_id = ? AND c.reveal_on > ?").all(userId, today) as { claim_id: string }[];
+    for (const { claim_id } of wrapped) unwrap(db, claim_id);
     for (const { claim_id } of db.prepare("SELECT claim_id FROM claim_put_in WHERE user_id = ?").all(userId) as { claim_id: string }[]) dropPutIn(db, userId, claim_id);
     db.prepare("UPDATE users SET invited_by = NULL WHERE invited_by = ?").run(userId);
     db.prepare("DELETE FROM users WHERE id = ?").run(userId);
@@ -1164,7 +1181,7 @@ export function deleteAccount(db: DB, userId: string) {
 export function reorderItems(db: DB, userId: string, listId: string, ids: unknown, today: string) {
   ownedList(db, listId, userId);
   const current = (db.prepare("SELECT id, qty, open_ended FROM items WHERE (list_id = ? OR also_list_id = ?) AND removed_at IS NULL").all(listId, listId) as { id: string; qty: number; open_ended: number }[])
-    .filter((r) => !isReceived(db, r, today))
+    .filter((r) => !isReceived(db, r, today, userId))
     .map((r) => r.id);
   const wanted = Array.isArray(ids) ? ids.map(String) : [];
   if (wanted.length !== current.length || new Set(wanted).size !== wanted.length || wanted.some((id) => !current.includes(id))) {
@@ -1383,7 +1400,7 @@ export function acceptKept(db: DB, userId: string, personId: string) {
 }
 
 /** Takes someone whose list you look after off Wishy: everything of theirs goes, as when anyone deletes their account. */
-export function removeKept(db: DB, userId: string, personId: string) {
+export function removeKept(db: DB, userId: string, personId: string, today: string) {
   const who = keptPerson(db, userId, personId);
-  return { name: who.name, told: deleteAccount(db, personId) };
+  return { name: who.name, told: deleteAccount(db, personId, today) };
 }

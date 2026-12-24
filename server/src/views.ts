@@ -26,14 +26,26 @@ export function todayIn(tz: string, now: Date): string {
  */
 export const revealed = (revealOn: string | null, today: string) => revealOn != null && today >= revealOn;
 
-/** How many of an item its owner has had: claims whose day has come. */
-export function receivedQty(db: DB, itemId: string, today: string): number {
-  const row = db.prepare("SELECT COALESCE(SUM(qty), 0) AS n FROM claims WHERE item_id = ? AND reveal_on IS NOT NULL AND reveal_on <= ?").get(itemId, today) as { n: number };
+/**
+ * How many of a wish have been given: claims whose day has come. One that's wrapped to open in Wishy doesn't count for the
+ * people whose wish it is (its list's owner, a partner's) until it's opened: a wish that left their list on Christmas
+ * morning would tell them what's inside. Everyone giving to them has it counted from the day.
+ */
+export function receivedQty(db: DB, itemId: string, today: string, viewerId: string): number {
+  const row = db
+    .prepare(
+      `SELECT COALESCE(SUM(c.qty), 0) AS n FROM claims c LEFT JOIN openings o ON o.claim_id = c.id
+       WHERE c.item_id = ? AND c.reveal_on IS NOT NULL AND c.reveal_on <= ? AND (o.claim_id IS NULL OR o.opened_on IS NOT NULL OR NOT (
+         EXISTS (SELECT 1 FROM items i JOIN lists l ON l.id IN (i.list_id, i.also_list_id) WHERE i.id = c.item_id AND l.owner_id = ?)
+         OR EXISTS (SELECT 1 FROM item_owners w WHERE w.item_id = c.item_id AND w.user_id = ?)))`,
+    )
+    .get(itemId, today, viewerId, viewerId) as { n: number };
   return row.n;
 }
 
 /** True for a wish that's been given in full, which is no longer on the list. One more than one person can get never is. */
-export const isReceived = (db: DB, item: { id: string; qty: number; open_ended: number }, today: string) => !item.open_ended && receivedQty(db, item.id, today) >= item.qty;
+export const isReceived = (db: DB, item: { id: string; qty: number; open_ended: number }, today: string, viewerId: string) =>
+  !item.open_ended && receivedQty(db, item.id, today, viewerId) >= item.qty;
 
 /** What this person has said about buying for this list. */
 export function buyingOf(db: DB, listId: string, userId: string, today: string): BuyingStatus {
@@ -195,6 +207,22 @@ export function privateHiddenFrom(db: DB, claim: { id: string; private: number }
   return !listIds.some((id) => getList(db, id)?.owner_id === viewerId);
 }
 
+/** Whether this person uses Wishy themselves, rather than having their list looked after for them. */
+export const signsIn = (db: DB, personId: string): boolean => (db.prepare("SELECT kept FROM users WHERE id = ?").get(personId) as { kept: number } | undefined)?.kept === 0;
+
+/** What's known about a gift that's something to open in Wishy (openings.ts), apart from what's inside it. */
+export interface OpeningRow {
+  to_id: string;
+  by_id: string | null;
+  opened_on: string | null;
+  reminded_on: string | null;
+  reveal_on: string | null;
+}
+
+export function openingOf(db: DB, claimId: string): OpeningRow | undefined {
+  return db.prepare("SELECT o.to_id, o.by_id, o.opened_on, o.reminded_on, c.reveal_on FROM openings o JOIN claims c ON c.id = o.claim_id WHERE o.claim_id = ?").get(claimId) as OpeningRow | undefined;
+}
+
 export function viewersOf(db: DB, listId: string) {
   return db
     .prepare(
@@ -259,7 +287,7 @@ export function listView(db: DB, list: ListRow, viewerId: string, today: string)
 
   // Gifts whose day has come are done with: they're counted out of the wish, and a wish given in full is gone.
   const current = claimRows.filter((c) => !revealed(c.reveal_on, today));
-  const items: Item[] = itemRows.filter((r) => !isReceived(db, r, today)).map((r) => {
+  const items: Item[] = itemRows.filter((r) => !isReceived(db, r, today, viewerId)).map((r) => {
     const item: Item = {
       id: r.id,
       title: r.title,
@@ -267,7 +295,7 @@ export function listView(db: DB, list: ListRow, viewerId: string, today: string)
       priceCents: r.price_cents,
       priority: r.priority,
       category: r.category,
-      qty: r.open_ended ? r.qty : r.qty - receivedQty(db, r.id, today),
+      qty: r.open_ended ? r.qty : r.qty - receivedQty(db, r.id, today, viewerId),
       openEnded: !!r.open_ended,
       exact: !!r.exact,
       links: JSON.parse(r.links) as Link[],
@@ -334,6 +362,7 @@ export function listView(db: DB, list: ListRow, viewerId: string, today: string)
     }));
   }
   if (gifts) {
+    if (signsIn(db, list.owner_id)) view.canWrap = true;
     view.offList = current
       .filter((c) => c.item_id == null)
       .flatMap((c): OffListGift[] => {
@@ -443,19 +472,38 @@ export function doneBuyingFor(db: DB, userId: string, today: string): string[] {
   return [...new Set(rows.map((r) => r.owner_id))];
 }
 
-/** The owner's gifts whose day has come, newest first. Gifts for several people, or on two lists, show for each of them. */
+/**
+ * The owner's gifts whose day has come, newest first. Gifts for several people, or on two lists, show for each of them.
+ * One that's something to open in Wishy is only for the person it was wrapped for, and says nothing but who it's from,
+ * until they've opened it (openings.ts).
+ */
 export function receivedOf(db: DB, userId: string, today: string): ReceivedGift[] {
   const rows = db
     .prepare(
-      `SELECT c.id, COALESCE(i.title, c.title) AS title, COALESCE(i.category, '') AS category, COALESCE(i.image, '') AS image, c.for_name, c.reveal_on, c.thanked_at FROM claims c LEFT JOIN items i ON i.id = c.item_id
-       WHERE c.reveal_on IS NOT NULL AND c.reveal_on <= ? AND (
-         c.list_id IN (SELECT id FROM lists WHERE owner_id = ?)
+      `SELECT c.id, COALESCE(i.title, c.title) AS title, COALESCE(i.category, '') AS category, COALESCE(i.image, '') AS image, c.for_name, c.reveal_on, c.thanked_at, o.claim_id AS opening, o.opened_on
+       FROM claims c LEFT JOIN items i ON i.id = c.item_id LEFT JOIN openings o ON o.claim_id = c.id
+       WHERE c.reveal_on IS NOT NULL AND c.reveal_on <= ? AND (o.claim_id IS NULL OR o.opened_on IS NOT NULL OR o.to_id = ?) AND (
+         o.to_id = ?
+         OR c.list_id IN (SELECT id FROM lists WHERE owner_id = ?)
          OR c.id IN (SELECT claim_id FROM claim_also WHERE list_id IN (SELECT id FROM lists WHERE owner_id = ?))
          OR i.also_list_id IN (SELECT id FROM lists WHERE owner_id = ?))
        ORDER BY c.reveal_on DESC, c.created_at, c.rowid`,
     )
-    .all(today, userId, userId, userId) as { id: string; title: string; category: MaybeCategory; image: string; for_name: string; reveal_on: string; thanked_at: string | null }[];
-  return rows.map((r) => ({ claimId: r.id, title: r.title, category: r.category, image: r.image, givers: giversOf(db, r.id), forName: r.for_name, revealOn: r.reveal_on, thanked: !!r.thanked_at }));
+    .all(today, userId, userId, userId, userId, userId) as { id: string; title: string; category: MaybeCategory; image: string; for_name: string; reveal_on: string; thanked_at: string | null; opening: string | null; opened_on: string | null }[];
+  return rows.map((r) => {
+    const closed = !!r.opening && !r.opened_on;
+    return {
+      claimId: r.id,
+      title: closed ? "" : r.title,
+      category: closed ? "" : r.category,
+      image: closed ? "" : r.image,
+      givers: giversOf(db, r.id),
+      forName: r.for_name,
+      revealOn: r.reveal_on,
+      thanked: !!r.thanked_at,
+      ...(r.opening ? { opening: { opened: !closed } } : {}),
+    };
+  });
 }
 
 export function homeView(db: DB, userId: string, today: string): HomeView {
@@ -471,7 +519,7 @@ export function homeView(db: DB, userId: string, today: string): HomeView {
   // A wish given in full is off the list, so it isn't counted.
   const mine = mineRows.map((l) => {
     const rows = db.prepare("SELECT id, qty, open_ended FROM items WHERE (list_id = ? OR also_list_id = ?) AND removed_at IS NULL AND draft = 0").all(l.id, l.id) as { id: string; qty: number; open_ended: number }[];
-    return { ...l, itemCount: rows.filter((r) => !isReceived(db, r, today)).length };
+    return { ...l, itemCount: rows.filter((r) => !isReceived(db, r, today, userId)).length };
   });
 
   const sharedRows = db
@@ -493,7 +541,7 @@ export function homeView(db: DB, userId: string, today: string): HomeView {
       open_ended: number;
     }[];
     // An item that's also on this person's own list, or was, always counts, so the number can't tell them it was taken.
-    const wanted = items.filter((i) => !isReceived(db, i, today));
+    const wanted = items.filter((i) => !isReceived(db, i, today, userId));
     const availableCount = wanted.filter((i) => i.open_ended || takenQty(db, i.id) < i.qty || wasTheirs(db, i.id, userId)).length;
     const { n: newComments } = db
       .prepare(
@@ -539,6 +587,7 @@ export function homeView(db: DB, userId: string, today: string): HomeView {
       upcoming.push({ ...o, person: person(db, l.owner), listId: l.id, mine: l.owner === userId, myGifts: l.myGifts });
     }
   }
+  const toOpen = receivedOf(db, userId, today).filter((g) => g.opening && !g.opening.opened);
   upcoming.sort((a, b) => a.date.localeCompare(b.date) || Number(b.mine) - Number(a.mine) || a.person.name.localeCompare(b.person.name));
 
   return {
@@ -553,6 +602,7 @@ export function homeView(db: DB, userId: string, today: string): HomeView {
       parcels: gifts.map((g) => ({ for: g.for, step: g.status === "getting" ? ("picked" as const) : g.stage === "wrapped" ? ("wrapped" as const) : ("bought" as const) })),
     },
     offers: keptOffers(db, userId),
+    ...(toOpen.length ? { toOpen } : {}),
     ...(partnerOf(db, userId) ? { partner: partnerOf(db, userId) } : {}),
   };
 }
@@ -571,13 +621,14 @@ export function shoppingView(db: DB, userId: string): ShoppingGift[] {
       `SELECT c.id, c.list_id, c.item_id, c.qty, c.status, c.stage, c.how, c.tracking, c.note, c.private,
          COALESCE(i.title, c.title) AS title, COALESCE(i.category, '') AS category, COALESCE(i.image, '') AS image, c.for_name, c.reveal_on,
          CASE WHEN c.item_id IS NULL THEN c.price_cents ELSE i.price_cents * c.qty END AS price_cents, c.paid_cents,
-         i.removed_at, i.restricted, i.draft,
+         i.removed_at, i.restricted, i.draft, o.claim_id AS opening, o.by_id, o.opened_on, o.reminded_on,
          EXISTS (SELECT 1 FROM item_audience a WHERE a.item_id = i.id AND a.user_id = g.user_id)
            OR EXISTS (SELECT 1 FROM keepers k WHERE k.person_id = l.owner_id AND k.keeper_id = g.user_id) AS in_audience
        FROM claim_givers g
        JOIN claims c ON c.id = g.claim_id
        JOIN lists l ON l.id = c.list_id
        LEFT JOIN items i ON i.id = c.item_id
+       LEFT JOIN openings o ON o.claim_id = c.id
        WHERE g.user_id = ?
        ORDER BY c.created_at, c.rowid`,
     )
@@ -601,6 +652,10 @@ export function shoppingView(db: DB, userId: string): ShoppingGift[] {
     removed_at: string | null;
     restricted: number | null;
     draft: number | null;
+    opening: string | null;
+    by_id: string | null;
+    opened_on: string | null;
+    reminded_on: string | null;
     in_audience: number;
   }[];
   return rows.map((r) => {
@@ -639,6 +694,11 @@ export function shoppingView(db: DB, userId: string): ShoppingGift[] {
       note: r.item_id == null ? r.note : "",
       private: !!r.private,
       removed,
+      ...(r.opening
+        ? { opening: { mine: r.by_id === userId, openedOn: r.opened_on, remindedOn: r.reminded_on } }
+        : !others.length && signsIn(db, main.owner_id)
+          ? { canWrap: true as const }
+          : {}),
     };
   });
 }
