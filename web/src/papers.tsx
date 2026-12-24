@@ -195,8 +195,10 @@ export function GiftArt({ person, wrap, icon, image, secret, fresh }: { person: 
 export function NameTag({ size, sub, children }: { size: "sm" | "lg"; sub?: ReactNode; children: ReactNode }) {
   return (
     <span className={`nametag ${size}`}>
-      <span className="nametag-name">{children}</span>
-      {sub && <span className="nametag-sub">{sub}</span>}
+      <span className="nametag-card">
+        <span className="nametag-name">{children}</span>
+        {sub && <span className="nametag-sub">{sub}</span>}
+      </span>
     </span>
   );
 }
