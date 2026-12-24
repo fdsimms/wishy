@@ -107,3 +107,35 @@ export function GroupsSkeleton() {
     </div>
   );
 }
+
+/** Plans: its title, and a plan or two. */
+export function PlansSkeleton() {
+  return (
+    <div className="narrowpage" role="status" aria-label="Loading your plans">
+      <div className="titlehead">
+        <SkeletonLine h={40} w="35%" />
+        <SkeletonLine h={23} w="70%" />
+      </div>
+      <div className="plantiles">
+        <div className="plantile">
+          <Skeleton h={128} r={6} />
+          <SkeletonLine h={21} w="50%" />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** One plan: the papers at the top, and a few things on its list. */
+export function PlanSkeleton() {
+  return (
+    <div className="planpage" role="status" aria-label="Loading the plan">
+      <div className="paperhead planhead">
+        <span className="paperhead-in skeleton" />
+      </div>
+      <div className="planbody">
+        <Rows />
+      </div>
+    </div>
+  );
+}

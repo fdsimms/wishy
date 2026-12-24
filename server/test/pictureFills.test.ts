@@ -3,7 +3,7 @@ import { DatabaseSync } from "node:sqlite";
 import { describe, expect, it } from "vitest";
 import { MIGRATIONS, openDb } from "../src/db.ts";
 import { FILLS_PER_SWEEP, fillPictures } from "../src/pictureFills.ts";
-import { family } from "./helpers.ts";
+import { UNDO_PLANS, family } from "./helpers.ts";
 
 const LINK = "https://www.rei.com/product/aeropress-go";
 const PICTURE = "https://cdn.example.com/aeropress.jpg";
@@ -91,7 +91,7 @@ describe("pictures for wishes added before links brought their own", () => {
     const path = `${process.env.TMPDIR ?? "/tmp"}/wishy-fills-${process.pid}.db`;
     t.db.exec(`VACUUM INTO '${path}'`);
     const old = new DatabaseSync(path);
-    old.exec(`DROP TABLE picture_fills; PRAGMA user_version = ${MIGRATIONS.length - 1}`);
+    old.exec(`${UNDO_PLANS} DROP TABLE picture_fills; PRAGMA user_version = ${MIGRATIONS.length - 2}`);
     old.close();
     const again = openDb(path);
     expect(again.prepare("SELECT item_id FROM picture_fills").all()).toEqual([{ item_id: t.itemId }]);

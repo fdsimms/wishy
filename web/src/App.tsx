@@ -5,7 +5,7 @@ import { useRoute } from "./route.ts";
 import { OfflineBar } from "./OfflineBar.tsx";
 import { TabBar } from "./TabBar.tsx";
 import { AccountContext, MeContext, NetworkBar, ShellBar, SlowNote, ToastProvider, TopBar } from "./ui.tsx";
-import { GroupsSkeleton, HomeSkeleton, ListSkeleton, ShoppingSkeleton } from "./skeletons.tsx";
+import { GroupsSkeleton, HomeSkeleton, ListSkeleton, PlanSkeleton, PlansSkeleton, ShoppingSkeleton } from "./skeletons.tsx";
 import { SignIn, NamePrompt } from "./screens/SignIn.tsx";
 import { Home } from "./screens/Home.tsx";
 import { ListScreen } from "./screens/ListScreen.tsx";
@@ -15,6 +15,11 @@ import { Groups } from "./screens/Groups.tsx";
 import { PeopleRail } from "./People.tsx";
 import { StopReminders } from "./screens/StopReminders.tsx";
 import { Connect } from "./screens/Connect.tsx";
+import { Plans } from "./screens/Plans.tsx";
+import { StartPlan } from "./screens/StartPlan.tsx";
+import { PlanScreen } from "./screens/PlanScreen.tsx";
+import { PlanAfter } from "./screens/PlanAfter.tsx";
+import { JoinPlan } from "./screens/JoinPlan.tsx";
 import { NameSheet } from "./sheets/NameSheet.tsx";
 import { PaperSheet } from "./sheets/PaperSheet.tsx";
 import { PasswordSheet, rememberPasswordOffered, shouldOfferPassword } from "./sheets/PasswordSheet.tsx";
@@ -119,6 +124,17 @@ export function App() {
     markTourSeen();
   };
 
+  // A plan's pages are the same with and without an account: someone can be on one with only its link.
+  const me = state.kind === "in" ? state.me : undefined;
+  const plan =
+    route.name === "plan" ? (
+      <PlanScreen key={route.id} id={route.id} signedIn={!!me} onSignedIn={load} />
+    ) : route.name === "planafter" ? (
+      <PlanAfter key={route.id} id={route.id} signedIn={!!me} onSignedIn={load} />
+    ) : route.name === "join" ? (
+      <JoinPlan key={route.link} link={route.link} name={me?.name} onSignedIn={load} />
+    ) : null;
+
   let screen;
   if (route.name === "stop-reminders") screen = <Page><StopReminders token={route.token} /></Page>;
   else if (route.name === "signin") screen = <Page><SignIn token={route.token} listId={route.listId} next={route.next} onSignedIn={load} /></Page>;
@@ -128,7 +144,7 @@ export function App() {
       <>
         <ShellBar phone={route.name === "home"} />
         <Page>
-          {route.name === "list" ? <ListSkeleton /> : route.name === "shopping" ? <ShoppingSkeleton /> : route.name === "groups" ? <GroupsSkeleton /> : <HomeSkeleton />}
+          {route.name === "list" ? <ListSkeleton /> : route.name === "shopping" ? <ShoppingSkeleton /> : route.name === "groups" ? <GroupsSkeleton /> : route.name === "plans" || route.name === "startplan" ? <PlansSkeleton /> : plan ? <PlanSkeleton /> : <HomeSkeleton />}
           <SlowNote onRetry={load} />
         </Page>
       </>
@@ -144,6 +160,7 @@ export function App() {
         </div>
       </Page>
     );
+  else if (state.kind === "out" && plan) screen = <Page>{plan}</Page>;
   else if (state.kind === "out") screen = <Page><SignIn onSignedIn={load} /></Page>;
   else if (!state.me.named) screen = <Page><NamePrompt me={state.me} suggested={state.me.suggestedName} onDone={load} /></Page>;
   else {
@@ -163,6 +180,12 @@ export function App() {
               <Shopping />
             ) : route.name === "groups" ? (
               <Groups />
+            ) : route.name === "plans" ? (
+              <Plans />
+            ) : route.name === "startplan" ? (
+              <StartPlan again={route.again} />
+            ) : plan ? (
+              plan
             ) : (
               <Home />
             )}

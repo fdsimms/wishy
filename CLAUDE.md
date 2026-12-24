@@ -56,10 +56,14 @@ Several branches change this app at once, and they keep colliding in the same fe
   When a feature gives an item or gift a second owner or recipient, that person is an owner too: add
   cases for them on every view they reach as a gifter (the other person's list, Home's counts, Your
   shopping, emails), not only their own list (`ownGiftHidden`).
+- **Plans are separate from wishlists, because people without an account see them.** Anyone with a plan's link can join
+  it, so nothing a plan answers with may come from a list, a gift or an account beyond someone's name and paper, no email
+  addresses included. Their rules are in `server/src/plans.ts` (everything but the link's own invite goes through `onPlan`); anything new gets a case in
+  `server/test/plans.test.ts`. The plan pages show who you are from `view.me`, never `useMe()`, which a guest doesn't have.
 - **"Fill in" fetches whatever a person pastes**, so `server/src/preview.ts` refuses private
   addresses inside the connection's own DNS lookup (Fly's internal network is one). Any new
   server-side fetch of a user-supplied address goes through `fetchPreview`'s guard.
-- **Every route that changes something checks permission in `server/src/actions.ts`**, not in the
+- **Every route that changes something checks permission in `server/src/actions.ts`** (a plan's in `plans.ts`), not in the
   web app. The app hides buttons; the server decides.
 - **Node runs the server's TypeScript directly** (type stripping): imports use `.ts` extensions,
   type-only imports use `import type`, and no enums, namespaces or constructor parameter properties.
@@ -86,7 +90,8 @@ Several branches change this app at once, and they keep colliding in the same fe
 - **Wrapping paper is the only decoration.** Everyone has a paper and a ribbon (`shared/papers.ts`, given out in
   turn by the server and changeable), and it's what says who something is for: their list's header, their tile on
   Home, the gifts people get them. A gift's picture says how far along it is: a dashed outline once picked, their
-  paper once bought, paper and ribbon once wrapped (`GiftPic`, `web/src/papers.tsx`; what to draw is `wrapOf`).
+  paper once bought, paper and ribbon once wrapped (`GiftPic`, `web/src/papers.tsx`; what to draw is `wrapOf`). On a plan, a
+  paper says who's bringing something, and everyone's side by side is the plan itself (`PaperStrips`, `web/src/PlanParts.tsx`).
   The page around it stays plain: a white ground, ink, one gray, hairlines between rows, no boxes around things and
   no shadow except on what floats (menus, messages). A callout is a gray panel. Don't add a second pattern, a
   new color or a seasonal look: every new bit of decoration makes the papers mean less.

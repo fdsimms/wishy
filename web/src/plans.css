@@ -1,0 +1,66 @@
+/*
+ * Plans (screens/Plans.tsx, PlanScreen.tsx, StartPlan.tsx, JoinPlan.tsx, PlanAfter.tsx). They're built from the same
+ * rows, papers and forms as the rest (styles.css); this is only what they add. A paper here says who's bringing
+ * something, and everyone's side by side is the plan itself.
+ */
+.paperstrips { position: absolute; inset: 0; display: flex; }
+.paperstrips > span { position: relative; flex: 1 1 0; min-width: 0; overflow: hidden; }
+.planpic.needed { border: 2px dashed var(--dash); color: var(--muted); }
+
+/* The top of a plan: the way back and what you can do in a row, then its name. They wrap when the words are large. */
+.paperhead.planhead { flex-direction: column; align-items: flex-start; justify-content: space-between; gap: var(--s-6); min-height: 196px; padding-top: calc(14px + env(safe-area-inset-top, 0px)); }
+.planbar { position: relative; z-index: 6; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--s-2); width: 100%; min-height: 44px; }
+.planbar .btn { border-radius: 22px; background: #fff; color: #17181c; }
+.planbar .roundbtn { margin-right: auto; text-decoration: none; }
+.planbar .moremenu .menu { left: auto; right: 0; transform-origin: top right; }
+@media (hover: hover) { .planbar .btn:hover:not(:disabled) { background: #f0f0ed; } }
+
+.planpage { max-width: 720px; margin: 0 auto; }
+.planbody { display: flex; flex-direction: column; gap: var(--s-6); padding-top: var(--s-5); }
+.plansection { display: flex; flex-direction: column; }
+.plansection > .callout { margin-top: var(--s-3); }
+.plansection > .field { padding: var(--s-3) 0 var(--s-1); }
+.plansection .nothing { padding: var(--s-2) 0 var(--s-3); }
+.planextra { margin-top: var(--s-4); }
+.plandetails { white-space: pre-wrap; overflow-wrap: anywhere; }
+.counthead { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 var(--s-3); }
+.planthing { color: var(--ink); font-weight: 400; }
+.planfood p { overflow-wrap: anywhere; }
+.ownrow { display: flex; align-items: center; gap: 14px; min-height: 54px; padding: var(--s-2) 0; border-bottom: 1px solid var(--line); cursor: pointer; }
+.ownrow input { flex: none; width: 24px; height: 24px; margin: 0; accent-color: var(--ink); }
+.ownrow input:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+.ownrow span { min-width: 0; overflow-wrap: anywhere; }
+.ownrow.packed { color: var(--muted); }
+
+.plantiles { display: flex; flex-direction: column; gap: var(--s-5); padding-bottom: var(--s-5); }
+.plantile { display: flex; flex-direction: column; gap: var(--s-2); text-decoration: none; }
+.plantile .person-paper { min-height: 8rem; }
+.plantile .nametag-name { white-space: normal; overflow-wrap: anywhere; }
+
+.planform { display: flex; flex-direction: column; gap: var(--s-5); }
+.planform .backhead { padding-bottom: 0; }
+.plandays { display: flex; flex-wrap: wrap; gap: var(--s-4) var(--s-3); }
+.plandays > * { flex: 1 1 14rem; min-width: 0; }
+.startlist { display: flex; flex-direction: column; gap: var(--s-2); min-width: 0; margin: 0; padding: 0; border: 0; }
+.startlist legend { margin-bottom: 6px; padding: 0; }
+.startcard { position: relative; display: flex; align-items: center; gap: var(--s-3); min-height: 68px; padding: var(--s-2) var(--s-4); border: 2px solid var(--outline); border-radius: var(--r); cursor: pointer; }
+.startcard:has(:checked) { border-color: var(--ink); }
+.startcard:has(:focus-visible) { outline: 3px solid var(--ink); outline-offset: 2px; }
+.startcard input { position: absolute; opacity: 0; }
+.startcard .wishicon { flex: none; width: 1.75rem; height: 1.75rem; }
+.startcard .spacer { display: flex; flex-direction: column; }
+.startcard b { font-weight: 600; overflow-wrap: anywhere; }
+.startcard:has(:checked) b { font-weight: 700; }
+
+.field input.short { max-width: 6rem; }
+.removable { display: flex; align-items: center; gap: var(--s-3); min-height: 60px; }
+.removable .spacer { display: flex; flex-direction: column; overflow-wrap: anywhere; }
+.removable .sheet-x { margin-right: -12px; }
+.planmessage { padding: var(--s-4); border-radius: var(--r); background: var(--soft); overflow-wrap: anywhere; user-select: all; -webkit-user-select: all; }
+.joinfacts { display: flex; flex-direction: column; }
+.afternotes { gap: var(--s-2) !important; }
+@media (min-width: 700px) {
+  .planhead .roundbtn { display: none; }
+  .planhead { margin: var(--s-5) 0 0; }
+  .planhead .paperhead-in { border-radius: 6px; }
+}
