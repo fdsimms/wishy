@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { planIconFor } from "../../web/src/planIcon.tsx";
-import { inviteMessage, planDates, saysAgain, saysBringing, saysNeeded } from "../../web/src/planText.ts";
+import { inviteMessage, nextPlan, planDates, saysAgain, saysBringing, saysNeeded, saysStillNeeded, saysYours } from "../../web/src/planText.ts";
 import { parse } from "../../web/src/route.ts";
 import { STARTERS } from "../../shared/plans.ts";
 
@@ -43,6 +43,26 @@ describe("starting the same again", () => {
     expect(saysAgain({ startsOn: "2026-06-12", copies: { forgot: 2 } })).toBe("The list from June 2026, plus the 2 things you forgot");
     expect(saysAgain({ startsOn: "2026-06-12", copies: { forgot: 1 } })).toBe("The list from June 2026, plus the thing you forgot");
     expect(saysAgain({ startsOn: "", copies: { forgot: 0 } })).toBe("The same list");
+  });
+});
+
+describe("your next plan on Home", () => {
+  const plan = (startsOn: string, over = false) => ({ startsOn, over });
+  it("is the soonest one with a day that isn't over", () => {
+    expect(nextPlan([plan("2027-02-07"), plan("2027-06-11"), plan(""), plan("2026-06-12", true)])?.startsOn).toBe("2027-02-07");
+  });
+  it("is never one with no day, or a past one", () => {
+    expect(nextPlan([plan(""), plan("2026-06-12", true)])).toBeUndefined();
+    expect(nextPlan([])).toBeUndefined();
+  });
+  it("says what you're bringing and what's still needed", () => {
+    expect(saysYours([])).toBe("");
+    expect(saysYours(["Chili"])).toBe("You're bringing Chili");
+    expect(saysYours(["Chili", "Ice", "Cups"])).toBe("You're bringing Chili, Ice and Cups");
+    expect(saysYours(["Chili", "Ice", "Cups", "Plates"])).toBe("You're bringing Chili, Ice and 2 more things");
+    expect(saysStillNeeded(0)).toBe("");
+    expect(saysStillNeeded(1)).toBe("1 thing is still needed");
+    expect(saysStillNeeded(5)).toBe("5 things are still needed");
   });
 });
 

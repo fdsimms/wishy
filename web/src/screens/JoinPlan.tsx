@@ -3,7 +3,7 @@ import { PLAN_MAX, type JoinAnswer, type PlanInvite } from "../../../shared/plan
 import { api, errorText } from "../api.ts";
 import { NameTag } from "../papers.tsx";
 import { PaperStrips } from "../PlanParts.tsx";
-import { planDates } from "../planText.ts";
+import { planDates, saysStillNeeded } from "../planText.ts";
 import { Skeleton, SkeletonLine, SlowNote, filledIn, useTitle } from "../ui.tsx";
 import { SignIn } from "./SignIn.tsx";
 
@@ -82,7 +82,7 @@ export function JoinPlan({ link, name: signedInAs, onSignedIn }: { link: string;
         <h1>{invite.organizer} invited you</h1>
         <p className="lede joinfacts">
           <span>{invite.over ? "This plan is over." : invite.coming === 1 ? "You're the first one here." : `${invite.coming} people are coming.`}</span>
-          {!invite.over && invite.stillNeeded > 0 && <span>{invite.stillNeeded === 1 ? "1 thing is still needed." : `${invite.stillNeeded} things are still needed.`}</span>}
+          {!invite.over && invite.stillNeeded > 0 && <span>{saysStillNeeded(invite.stillNeeded)}.</span>}
         </p>
       </div>
       {!signedInAs && (

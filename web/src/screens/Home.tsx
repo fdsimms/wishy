@@ -1,6 +1,8 @@
 import { useContext, useEffect, useState } from "react";
 import { GroupInvites } from "../sheets/GroupInvites.tsx";
 import { LIST_TITLE, type Draw, type Group, type HomeView } from "../../../shared/types.ts";
+import type { PlanSummary } from "../../../shared/plans.ts";
+import { NextPlan } from "../NextPlan.tsx";
 import { api, errorText, useLastAnswer } from "../api.ts";
 import { AccountContext, Icon, Nothing, SlowNote, ViewSelect, useMe, useTitle } from "../ui.tsx";
 import { ViewMenus } from "../ViewMenus.tsx";
@@ -20,8 +22,8 @@ import { useCollapsed } from "../collapse.ts";
 const MANY = 8;
 
 /**
- * Home: how long until the next occasion and how your gifts are coming along, anything waiting for an answer, and
- * the people whose lists you see. Everything about groups, a partner and lists you look after is on Groups and sharing.
+ * Home: how long until the next occasion and how your gifts are coming along, anything waiting for an answer, your
+ * next plan, and the people whose lists you see. Everything about groups, a partner and lists you look after is on Groups and sharing.
  */
 export function Home() {
   useTitle("");
@@ -30,6 +32,7 @@ export function Home() {
   const [error, setError] = useState("");
   const [groups, setGroups] = useLastAnswer<Group[]>("/api/groups");
   const [draws, setDraws] = useLastAnswer<Draw[]>("/api/draws");
+  const [plans, setPlans] = useLastAnswer<PlanSummary[]>("/api/plans");
   /** The draw names sheet is open. */
   const [santa, setSanta] = useState(false);
   const [sort, setSort] = useState<PeopleSort>("todo");
@@ -42,6 +45,7 @@ export function Home() {
     api<HomeView>("GET", "/api/home").then(setHome, (e) => setError(errorText(e)));
     api<Group[]>("GET", "/api/groups").then(setGroups, () => {});
     api<Draw[]>("GET", "/api/draws").then(setDraws, () => {});
+    api<PlanSummary[]>("GET", "/api/plans").then(setPlans, () => {});
   };
   useEffect(load, []);
 
@@ -84,6 +88,7 @@ export function Home() {
             <GroupInvites groups={groups ?? []} onChanged={(gs) => { setGroups(gs); load(); }} />
             <PartnerRequest partner={home.partner} onChanged={load} />
             <DrawCards draws={draws ?? []} onFix={() => setSanta(true)} />
+            <NextPlan plans={plans ?? []} />
             <YourLists home={home} onError={setError} />
             {people.length >= MANY && (
               <ViewMenus narrowed={show !== "all"}>

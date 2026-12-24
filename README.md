@@ -159,7 +159,8 @@ Wishlists for birthdays, Christmas and other occasions, for family and friends, 
 - Plans are lists for something you're doing together, any time of year: a potluck, a camping trip, a moving day. A
   plan has a name, a date if you like, who's coming, and what's needed. Tap "I'll bring it" beside anything on the
   list, and everyone sees who has it. Something like "Side dish" asks which dish. "Bring your own" is what each
-  person packs for themselves, and only you see what you've checked. People can say what they can't eat.
+  person packs for themselves, and only you see what you've checked. People can say what they can't eat. Your next plan
+  with a date is on Home, with what you're bringing (`web/src/NextPlan.tsx`).
 - Anyone with a plan's link can join it by typing their name, with no account. They see that plan and nothing else:
   no wishlists, gifts or email addresses. Whoever is organizing it can turn the link off or make a new one, take
   people off, and add someone who won't use the link, like a child. Starting a plan needs an account.
