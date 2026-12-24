@@ -1,6 +1,7 @@
 import { createHash, randomBytes, randomInt, scryptSync, timingSafeEqual } from "node:crypto";
 import { type DB, newId, tx } from "./db.ts";
 import { HttpError } from "./errors.ts";
+import { disconnectAll } from "./oauth.ts";
 import { nextPaper } from "./papers.ts";
 
 export const SESSION_DAYS = 180;
@@ -34,7 +35,8 @@ export interface UserRow {
 
 export function normalizeEmail(raw: unknown): string {
   const email = String(raw ?? "").trim().toLowerCase();
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 200) {
+  // The length first, so the pattern is only ever tried on something short.
+  if (email.length > 200 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     throw new HttpError(400, "That email address doesn't look right. Check it and try again.");
   }
   return email;
@@ -164,11 +166,19 @@ function passwordMatches(password: string, stored: string): boolean {
 // Checked for an address with no account too, so the answer takes as long either way.
 const NO_ACCOUNT = hashPassword(randomBytes(8).toString("hex"));
 
-/** Sets (or changes) someone's password. */
-export function setPassword(db: DB, userId: string, password: unknown) {
+/**
+ * Sets (or changes) someone's password. Anywhere else they were signed in is signed out, and the apps they connected
+ * (oauth.ts) are disconnected. `keep` is the session it was asked from, which stays signed in.
+ */
+export function setPassword(db: DB, userId: string, password: unknown, keep: string | undefined) {
   if (typeof password !== "string" || password.length < MIN_PASSWORD) throw new HttpError(400, `Use at least ${MIN_PASSWORD} characters for your password.`);
   if (password.length > MAX_PASSWORD) throw new HttpError(400, `Use ${MAX_PASSWORD} characters or fewer for your password.`);
-  db.prepare("UPDATE users SET password_hash = ?, password_failures = 0, password_blocked_until = '' WHERE id = ?").run(hashPassword(password), userId);
+  const hash = hashPassword(password);
+  tx(db, () => {
+    db.prepare("UPDATE users SET password_hash = ?, password_failures = 0, password_blocked_until = '' WHERE id = ?").run(hash, userId);
+    db.prepare("DELETE FROM sessions WHERE user_id = ? AND id_hash != ?").run(userId, sha256(keep ?? ""));
+    disconnectAll(db, userId);
+  });
 }
 
 /**

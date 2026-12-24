@@ -128,7 +128,7 @@ export function mcpServer(deps: McpDeps, userId: string): McpServer {
 
   server.registerTool(
     "list_people",
-    { title: "People", description: "Everyone you know on Wishy (ids for other tools), with their sizes, likes and what not to get, and your own.", annotations: read },
+    { title: "People", description: "Everyone you know on Wishy (ids for other tools), with the sizes, likes and what not to get of those whose list you can see, and your own.", annotations: read },
     () =>
       run(() => {
         const about = aboutsFor(db, userId);

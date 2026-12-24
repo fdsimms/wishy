@@ -6,6 +6,9 @@ on:
     branches: [main]
     paths: ["server/src/**", "shared/**", "Dockerfile", "fly.toml", "package*.json", ".github/workflows/deploy-api.yml"]
   workflow_dispatch:
+# All it needs from GitHub is the code, and so do the tests it calls.
+permissions:
+  contents: read
 concurrency:
   group: deploy-api
 jobs:
@@ -15,11 +18,14 @@ jobs:
     needs: test
     runs-on: ubuntu-latest
     env:
-      FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+      # Whether there's a token, for the steps to check. Only the deploy itself gets the token.
+      HAS_FLY_TOKEN: ${{ secrets.FLY_API_TOKEN != '' }}
     steps:
       - uses: actions/checkout@v4
-        if: env.FLY_API_TOKEN != ''
-      - uses: superfly/flyctl-actions/setup-flyctl@master
-        if: env.FLY_API_TOKEN != ''
+        if: env.HAS_FLY_TOKEN == 'true'
+      - uses: superfly/flyctl-actions/setup-flyctl@bbcd1a56a152a17ba6a0f72011ea586b7364cbaa # master, December 2026. Pinned because this job holds the deploy token.
+        if: env.HAS_FLY_TOKEN == 'true'
       - run: flyctl deploy --remote-only --ha=false
-        if: env.FLY_API_TOKEN != ''
+        if: env.HAS_FLY_TOKEN == 'true'
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}

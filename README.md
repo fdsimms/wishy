@@ -106,11 +106,14 @@ Wishlists for birthdays, Christmas and other occasions, for family and friends, 
   the store's page again and says today's price next to the one on the list, and whether the store says it's in or out
   of stock. It changes nothing on the list, and it needs no new setup (`POST /api/items/:id/check`,
   `web/src/PriceCheckButton.tsx`, `server/test/pricecheck.test.ts`). Some stores refuse, and it then says to open the link.
-- Hear when a gift costs less. Once a day the server reads the store page of each wish someone said they're getting and
-  hasn't bought, and emails them (and notifies, if that's on) when it's at least 5% and $1 below the price on the list or
-  the last drop they were told about. Only the people getting it are told, only until the gift's occasion, between 9 AM
-  and 9 PM, and not for anyone who turned reminder emails off. At most 25 pages a sweep, so a busy day is spread over the
-  hourly sweeps. Stores that refuse (Amazon) are tried again the next day. (`server/src/prices.ts`, `server/test/prices.test.ts`.)
+- Hear when a gift costs less. Once a day the server reads the store page of every wish with a price and a link, and emails
+  the people who said they're getting one and haven't bought it (and notifies, if that's on) when it's at least 5% and $1
+  below the price on the list, what it cost when they said they're getting it, or the last drop they were told about.
+  Only the people getting it are told, only until the gift's occasion, between 9 AM and 9 PM, and not for anyone who
+  turned reminder emails off. Every wish is read the same way, whether or not someone is getting it. Drafts, removed
+  wishes and lists put away aren't read. At most 25 pages a sweep, so a busy day is spread over the hourly sweeps (up to
+  300 pages a day). Stores that refuse (Amazon) are tried again the next day. (`server/src/prices.ts`,
+  `server/test/prices.test.ts`.)
 - Open Wishy with no signal, like in a store: a service worker (`web/public/sw.js`) keeps the app's own files, and the
   app keeps the last answer to each thing it read (`web/src/offline.ts`), so Home, Shopping and the lists you opened
   still show, under a "No connection" note. Nothing can be changed offline: those taps say they couldn't reach Wishy.
@@ -216,6 +219,10 @@ machine running for that, since a suspended one runs no timers; the Wake workflo
 Signing in is by email: a link, or a 6-digit code from the same email for when it's opened on
 another device. It's invite-only. Only the addresses in `ADMIN_EMAILS`, and people someone has
 shared a list with, can get a sign-in email.
+
+People can also set a password (the account menu) to sign in with instead. Setting or changing it signs them out
+everywhere but where they did it, disconnects any AI assistant they connected, and emails them that it was done
+(`setPassword` in `server/src/auth.ts`).
 
 ## How it's built
 

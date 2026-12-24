@@ -86,7 +86,7 @@ const sweep = () => {
   } catch (e) {
     console.error("Couldn't work out reminder emails:", e);
   }
-  // Prices of gifts people are getting, read from their stores once a day (prices.ts). One sweep at a time.
+  // Every wish's price, read from its store once a day, to tell the people getting it about a drop (prices.ts). One sweep at a time.
   if (!readingPrices) {
     readingPrices = true;
     watchPrices(db, { now: new Date(), webUrl, tz, read: (url) => fetchPreview(url), push })
