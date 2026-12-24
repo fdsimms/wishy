@@ -12,7 +12,6 @@
 .planbar { position: relative; z-index: 6; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--s-2); width: 100%; min-height: 44px; }
 .planbar .btn { border-radius: 22px; background: #fff; color: #17181c; }
 .planbar .roundbtn { margin-right: auto; text-decoration: none; }
-.planbar .moremenu .menu { left: auto; right: 0; transform-origin: top right; }
 @media (hover: hover) { .planbar .btn:hover:not(:disabled) { background: #f0f0ed; } }
 
 .planpage { max-width: 720px; margin: 0 auto; }
