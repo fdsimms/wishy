@@ -9,7 +9,7 @@ import { SavedIdeaRow } from "../IdeaRows.tsx";
 import { Fold } from "../ListTabs.tsx";
 import { NameTag, Paper } from "../papers.tsx";
 import { SettleUp } from "../SettleUp.tsx";
-import { shopCardId, ShoppingPeople } from "../ShoppingPeople.tsx";
+import { shopCardId, ShoppingPeople, useJump } from "../ShoppingPeople.tsx";
 import { ShoppingSkeleton } from "../skeletons.tsx";
 import { Icon, Nothing, SlowNote, ViewSelect, money, parsePrice, useTitle, useToast } from "../ui.tsx";
 import { ViewMenus } from "../ViewMenus.tsx";
@@ -39,6 +39,7 @@ export function Shopping() {
   const collapsedPeople = useCollapsed("shopping");
   const [peopleOrder, setPeopleOrder] = useState<"picked" | "name" | "left">("picked");
   const busy = useRef(false);
+  const jump = useJump();
 
   const load = () => {
     setError("");
@@ -195,10 +196,10 @@ export function Shopping() {
               </button>
             </p>
           )}
-          <ShoppingPeople people={nav} layout="rail" />
+          <ShoppingPeople people={nav} layout="rail" jump={jump} />
         </div>
         <div className="shopmain">
-          {people.length > 4 && <ShoppingPeople people={nav} layout="strip" />}
+          {people.length > 4 && <ShoppingPeople people={nav} layout="strip" jump={jump} />}
           {narrowing && people.length === 0 && <Nothing>No gifts match. Tap "Show all gifts" to see them all.</Nothing>}
           {people.length === 0 && saved.length === 0 && !narrowing && (
             <Nothing
