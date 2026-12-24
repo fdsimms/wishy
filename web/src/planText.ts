@@ -1,4 +1,4 @@
-import type { PlanBringing, PlanNeed, PlanPerson, PlanView } from "../../shared/plans.ts";
+import type { PlanBringing, PlanNeed, PlanPerson, PlanSummary, PlanView } from "../../shared/plans.ts";
 
 // What a plan says about its days, and about who's bringing what. server/test/planText.test.ts checks it.
 
@@ -50,6 +50,18 @@ export const nameOf = (b: Pick<PlanBringing, "what" | "needId">, needs: Pick<Pla
 
 /** How many of everything on the list nobody has said they're bringing. */
 export const stillNeeded = (needs: Pick<PlanNeed, "left">[]) => needs.reduce((n, x) => n + x.left, 0);
+
+/** "3 things are still needed", or "" when everything is taken. */
+export const saysStillNeeded = (n: number) => (n === 0 ? "" : n === 1 ? "1 thing is still needed" : `${n} things are still needed`);
+
+/** "You're bringing Chili and Ice", as many as fit on a line or two, or "" for nothing yet. */
+export const saysYours = (things: string[]) => (things.length ? `You're bringing ${things.length > 3 ? `${things.slice(0, 2).join(", ")} and ${things.length - 2} more things` : and(things)}` : "");
+
+/**
+ * The plan Home shows: the next one with a day, or the one going on now. One with no day stays on Plans, since it's
+ * never over and would be on Home for good. `plans` come soonest first, as /api/plans sends them.
+ */
+export const nextPlan = <T extends Pick<PlanSummary, "startsOn" | "over">>(plans: T[]): T | undefined => plans.find((p) => p.startsOn && !p.over);
 
 /** The message that goes with a plan's link. */
 export function inviteMessage(view: Pick<PlanView, "title" | "startsOn" | "endsOn">, url: string): string {

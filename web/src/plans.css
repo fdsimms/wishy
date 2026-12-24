@@ -37,6 +37,9 @@
 .plantile .person-paper { min-height: 8rem; }
 .plantile .nametag-name { white-space: normal; overflow-wrap: anywhere; }
 
+/* Your next plan on Home: everyone's papers, as small as a gift's picture. */
+.nextplan-pic { position: relative; flex: none; width: 3.25rem; height: 3.25rem; border-radius: 4px; overflow: hidden; }
+
 .planform { display: flex; flex-direction: column; gap: var(--s-5); }
 .planform .backhead { padding-bottom: 0; }
 .plandays { display: flex; flex-wrap: wrap; gap: var(--s-4) var(--s-3); }

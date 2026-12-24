@@ -3,7 +3,7 @@ import type { PlanSummary } from "../../../shared/plans.ts";
 import { api, errorText, useLastAnswer } from "../api.ts";
 import { NameTag } from "../papers.tsx";
 import { PaperStrips } from "../PlanParts.tsx";
-import { planDates } from "../planText.ts";
+import { planDates, saysStillNeeded, saysYours } from "../planText.ts";
 import { PlansSkeleton } from "../skeletons.tsx";
 import { Icon, Nothing, SlowNote, useTitle } from "../ui.tsx";
 
@@ -58,8 +58,8 @@ export function Plans() {
                 </span>
                 <span className="person-lines">
                   <span>{p.people.length === 1 ? "Only you so far" : `${p.people.length} people are coming`}</span>
-                  {p.stillNeeded > 0 && <b>{p.stillNeeded === 1 ? "1 thing is still needed" : `${p.stillNeeded} things are still needed`}</b>}
-                  {p.bringing.length > 0 && <span className="lede">You're bringing {list(p.bringing)}</span>}
+                  {p.stillNeeded > 0 && <b>{saysStillNeeded(p.stillNeeded)}</b>}
+                  {p.bringing.length > 0 && <span className="lede">{saysYours(p.bringing)}</span>}
                 </span>
               </a>
             ))}
@@ -87,10 +87,4 @@ export function Plans() {
       )}
     </div>
   );
-}
-
-/** "lasagna, ice and 2 more": as many as fit on a line or two. */
-function list(things: string[]): string {
-  if (things.length > 3) return `${things.slice(0, 2).join(", ")} and ${things.length - 2} more things`;
-  return things.length === 1 ? things[0] : `${things.slice(0, -1).join(", ")} and ${things.at(-1)}`;
 }
