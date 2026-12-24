@@ -26,7 +26,7 @@ function signedInByEmail() {
 /**
  * Email in and then a link or a 6-digit code back, or email and password for someone who set one. It opens on the
  * link, since most people have no password. With `token`, it's the link from an email:
- * it signs in straight away and goes to the shared list, if the link was an invite, or back to the Connect page if it was sent from there.
+ * it signs in straight away and goes to the shared list, if the link was an invite, or back to the Connect page or a plan if it was sent from there.
  */
 export function SignIn({ token, listId, next, onSignedIn }: { token?: string; listId?: string; next?: string; onSignedIn: () => void }) {
   const [step, setStep] = useState<"password" | "email" | "code" | "linking">(token ? "linking" : "email");
@@ -59,8 +59,8 @@ export function SignIn({ token, listId, next, onSignedIn }: { token?: string; li
     setBusy(true);
     setError("");
     try {
-      // On the Connect page, the link in the email goes back to it.
-      const here = parse(location.hash).name === "connect" ? location.hash.replace(/^#\/?/, "") : undefined;
+      // On the Connect page or a plan's link, the link in the email goes back to it.
+      const here = ["connect", "join"].includes(parse(location.hash).name) ? location.hash.replace(/^#\/?/, "") : undefined;
       await api("POST", "/api/auth/start", { email, next: here });
       setStep("code");
     } catch (err) {

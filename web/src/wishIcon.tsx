@@ -116,21 +116,26 @@ const WORDS: [WishIconName, string][] = [
   ["watch", "watch|watches|watch ?bands?"],
   ["clock", "clocks?|timers?"],
 ];
-const MATCHERS = WORDS.map(([icon, words]) => [icon, new RegExp(`\\b(?:${words})\\b`, "gi")] as const);
+/** Turns a table of icons and the words for them into what `named` looks through. planIcon.tsx has its own table. */
+export const matchers = <T extends string>(words: [T, string][]) => words.map(([icon, w]) => [icon, new RegExp(`\\b(?:${w})\\b`, "gi")] as const);
+const MATCHERS = matchers(WORDS);
 
 /** The categories that name one kind of thing. A book is a book whatever its title says ("The Hat"), and so is a gift card. */
 const BY_CATEGORY: Record<string, WishIconName> = { book: "book", giftcard: "card" };
 
 /** The icon for the last thing these words name ("book light" is a light), if they name any. */
-function named(words: string): WishIconName | undefined {
-  let best: { icon: WishIconName; end: number; length: number } | undefined;
-  for (const [icon, matcher] of MATCHERS)
+export function named<T extends string>(words: string, table: readonly (readonly [T, RegExp])[]): T | undefined {
+  let best: { icon: T; end: number; length: number } | undefined;
+  for (const [icon, matcher] of table)
     for (const m of words.matchAll(matcher)) {
       const end = m.index + m[0].length;
       if (!best || end > best.end || (end === best.end && m[0].length > best.length)) best = { icon, end, length: m[0].length };
     }
   return best?.icon;
 }
+
+/** The part of a name that says what it is: "Tent for 4" is a tent. */
+export const mainWords = (name: string) => name.split(/[,(:;]|\s[-–]\s|\b(?:with|for|from|by|in|to)\b/i)[0];
 
 /**
  * The icon for something with this name: its category if that settles it, else what the name says, up to a "with", "for"
@@ -141,9 +146,9 @@ export function iconFor(title: string, category: MaybeCategory = ""): WishIconNa
   const name = title.replace(/^amazon\.com\s*:\s*/i, "");
   return (
     BY_CATEGORY[category] ??
-    named(name.split(/[,(:;]|\s[-–]\s|\b(?:with|for|from|by|in|to)\b/i)[0]) ??
-    named(/\(([^)]*)\)/.exec(name)?.[1] ?? "") ??
-    (category === "experience" ? "ticket" : CATEGORIES.some((c) => c.id === category) ? undefined : named(category)) ??
+    named(mainWords(name), MATCHERS) ??
+    named(/\(([^)]*)\)/.exec(name)?.[1] ?? "", MATCHERS) ??
+    (category === "experience" ? "ticket" : CATEGORIES.some((c) => c.id === category) ? undefined : named(category, MATCHERS)) ??
     "gift"
   );
 }

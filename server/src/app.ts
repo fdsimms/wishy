@@ -15,6 +15,7 @@ import { MAX_PICTURE_BYTES, addPicture, pictureFor } from "./pictures.ts";
 import { cancelDraw, drawsOf, drawsWith, needsMending, runDraw } from "./draws.ts";
 import { OAuthError, checkAuthorize, connectionsOf, denyRedirect, disconnect, issueCode } from "./oauth.ts";
 import { mountConnect } from "./connect.ts";
+import { mountPlans } from "./planRoutes.ts";
 import type { Me, PriceCheck, ShoppingView } from "../../shared/types.ts";
 
 export interface Config {
@@ -102,9 +103,9 @@ export function createApp(db: DB, mailer: Mailer, config: Config) {
   app.post("/api/auth/start", async (c) => {
     const b = await body(c);
     const email = auth.normalizeEmail(b.email);
-    // Signing in on the way to connecting Claude: the link goes on to the Connect page with the same request.
-    // Only that page, so the email can't be made to send anyone anywhere else.
-    const next = typeof b.next === "string" && b.next.length <= 2000 && /^connect\?[\w.~%&=+-]*$/.test(b.next) ? `/${b.next}` : "";
+    // Signing in on the way to connecting Claude or joining a plan: the link goes on to that page with the same request.
+    // Only those two, so the email can't be made to send anyone anywhere else.
+    const next = typeof b.next === "string" && b.next.length <= 2000 && /^(connect\?[\w.~%&=+-]*|join\/[\w-]+)$/.test(b.next) ? `/${b.next}` : "";
     let user = auth.findUserByEmail(db, email);
     if (!user && config.adminEmails.has(email)) user = auth.createUser(db, email, now());
     // Someone whose list others look after never signs in.
@@ -163,6 +164,9 @@ export function createApp(db: DB, mailer: Mailer, config: Config) {
     if (!changes) throw new HttpError(404, "This link doesn't work. To stop reminder emails, sign in to Wishy, tap the circle with your wrapping paper at the top of Home and choose \"Stop reminder emails\".");
     return c.json({ ok: true });
   });
+
+  // Before the check for a signed-in user: someone can be on a plan with only its link.
+  mountPlans(app as unknown as Hono, { db, secureCookies: config.secureCookies, now, today: () => todayIn(config.tz, now()), body, userId: (c) => auth.sessionUser(db, getCookie(c, COOKIE), now())?.id });
 
   // Everything below needs a signed-in user.
   app.use("/api/*", async (c, next) => {

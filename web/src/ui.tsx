@@ -303,11 +303,11 @@ export function TopBar({ phone }: { phone?: boolean }) {
   );
 }
 
-/** The top of a page you went into from Home: a way back, and its title. */
-export function BackHead({ title }: { title: string }) {
+/** The top of a page you went into from Home, or from another page (`href` and what it's called): a way back, and its title. */
+export function BackHead({ title, href = "#/", from = "Home" }: { title: string; href?: string; from?: string }) {
   return (
     <div className="backhead">
-      <a className="backbtn" href="#/" aria-label="Back to Home">
+      <a className="backbtn" href={href} aria-label={`Back to ${from}`}>
         <Icon name="chevron-left" size={28} weight={2.2} />
       </a>
       <h1>{title}</h1>

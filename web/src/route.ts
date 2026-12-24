@@ -5,11 +5,18 @@ import { useEffect, useState } from "react";
 // with its sharing sheet up, for Home's "Share my list", and "/add" with the "Add a wish" form up, for Home's "Add a wish". "/gifts" and "/comments" open a gifter's list on that tab, and "/wish/<id>" with that wish open. #/connect?<OAuth request> is where the
 // server's /oauth/authorize sends someone connecting Claude: they sign in if they have to, then Allow or Cancel. #/add?url=<link> isn't a page: sharedLink.ts
 // takes the link before the app starts, and your list opens with "Add a wish" filled in.
+// Plans: #/plans, #/plans/new[/<the plan to start again>], #/plan/<id>[/after] and #/join/<the plan's link>. The last two
+// work without an account (App), and someone who signs in on the way to one comes back to it: #/signin/<token>/join/<link>.
 export type Route =
   | { name: "home" }
   | { name: "list"; id: string; open?: "share" | "add"; tab?: "gifts" | "comments"; wish?: string }
   | { name: "shopping" }
   | { name: "groups" }
+  | { name: "plans" }
+  | { name: "startplan"; again?: string }
+  | { name: "plan"; id: string }
+  | { name: "planafter"; id: string }
+  | { name: "join"; link: string }
   | { name: "signin"; token: string; listId?: string; next?: string }
   | { name: "stop-reminders"; token: string }
   | { name: "connect"; query: Record<string, string> };
@@ -21,8 +28,12 @@ export function parse(hash: string): Route {
   if (name === "list" && a) return { name: "list", id: a, open: b === "share" || b === "add" ? b : undefined, tab: b === "gifts" || b === "comments" ? b : undefined, wish: b === "wish" && c ? c : undefined };
   if (name === "shopping") return { name: "shopping" };
   if (name === "groups") return { name: "groups" };
+  if (name === "plans") return a === "new" ? { name: "startplan", again: b || undefined } : { name: "plans" };
+  if (name === "plan" && a) return { name: b === "after" ? "planafter" : "plan", id: a };
+  if (name === "join" && a) return { name: "join", link: a };
   // A sign-in link sent from the Connect page goes back to it: #/signin/<token>/connect?<request>.
   if (name === "signin" && a && b === "connect") return { name: "signin", token: a, next: `connect?${search}` };
+  if (name === "signin" && a && b === "join" && c) return { name: "signin", token: a, next: `join/${c}` };
   if (name === "signin" && a) return { name: "signin", token: a, listId: b || undefined };
   if (name === "stop-reminders" && a) return { name: "stop-reminders", token: a };
   return { name: "home" };

@@ -3,7 +3,7 @@ import { DatabaseSync } from "node:sqlite";
 import { describe, expect, it } from "vitest";
 import { PAPERS, wrappingOf } from "../../shared/papers.ts";
 import { MIGRATIONS, openDb } from "../src/db.ts";
-import { family, setup } from "./helpers.ts";
+import { UNDO_PLANS, family, setup } from "./helpers.ts";
 
 describe("wrapping paper", () => {
   it("gives everyone a different paper until all of them are taken", () => {
@@ -53,7 +53,7 @@ describe("wrapping paper", () => {
     t.db.exec(`VACUUM INTO '${path}'`);
     const old = new DatabaseSync(path);
     old.exec("ALTER TABLE users DROP COLUMN paper; ALTER TABLE users DROP COLUMN ribbon;");
-    old.exec(`DROP TABLE picture_fills; PRAGMA user_version = ${MIGRATIONS.length - 2}`);
+    old.exec(`${UNDO_PLANS} DROP TABLE picture_fills; PRAGMA user_version = ${MIGRATIONS.length - 3}`);
     old.close();
     const again = openDb(path);
     expect(again.prepare("SELECT name, paper, ribbon FROM users ORDER BY rowid").all()).toEqual([

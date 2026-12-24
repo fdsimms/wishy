@@ -612,6 +612,96 @@ export const MIGRATIONS: (string | ((db: DB) => void))[] = [
     SELECT i.id FROM items i JOIN lists l ON l.id = i.list_id
     WHERE i.image = '' AND i.links != '[]' AND i.removed_at IS NULL AND l.archived = 0;
   `,
+  // Plans (server/src/plans.ts): who's coming to a potluck or a trip and what everyone brings. Nothing here points at
+  // lists, items or claims. plan_people is someone's place on one plan: user_id for someone with an account (or someone
+  // looked after), else a name. plan_keys lets someone without an account back in, from the browser they joined in.
+  // plan_bringing.need_id is null for something that wasn't on the list; plan_own.for_id is null for what everyone packs.
+  `
+  CREATE TABLE plans (
+    id TEXT PRIMARY KEY,
+    owner_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    title TEXT NOT NULL,
+    starts_on TEXT NOT NULL DEFAULT '',
+    ends_on TEXT NOT NULL DEFAULT '',
+    details TEXT NOT NULL DEFAULT '',
+    link TEXT NOT NULL DEFAULT '',
+    too_much_last_time TEXT NOT NULL DEFAULT '[]',
+    created_at TEXT NOT NULL
+  );
+  CREATE INDEX plans_owner ON plans(owner_id);
+  CREATE UNIQUE INDEX plans_link ON plans(link) WHERE link != '';
+  CREATE TABLE plan_people (
+    id TEXT PRIMARY KEY,
+    plan_id TEXT NOT NULL REFERENCES plans(id) ON DELETE CASCADE,
+    user_id TEXT REFERENCES users(id) ON DELETE CASCADE,
+    name TEXT NOT NULL DEFAULT '',
+    paper TEXT NOT NULL DEFAULT '',
+    added_by TEXT REFERENCES plan_people(id) ON DELETE SET NULL,
+    food TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL,
+    UNIQUE (plan_id, user_id)
+  );
+  CREATE INDEX plan_people_user ON plan_people(user_id);
+  CREATE INDEX plan_people_added_by ON plan_people(added_by);
+  CREATE TABLE plan_keys (
+    person_id TEXT NOT NULL REFERENCES plan_people(id) ON DELETE CASCADE,
+    key_hash TEXT NOT NULL,
+    PRIMARY KEY (key_hash, person_id)
+  );
+  CREATE INDEX plan_keys_person ON plan_keys(person_id);
+  CREATE TABLE plan_needs (
+    id TEXT PRIMARY KEY,
+    plan_id TEXT NOT NULL REFERENCES plans(id) ON DELETE CASCADE,
+    title TEXT NOT NULL,
+    note TEXT NOT NULL DEFAULT '',
+    qty INTEGER NOT NULL DEFAULT 1,
+    asks INTEGER NOT NULL DEFAULT 0,
+    added_by TEXT REFERENCES plan_people(id) ON DELETE SET NULL,
+    created_at TEXT NOT NULL
+  );
+  CREATE INDEX plan_needs_plan ON plan_needs(plan_id);
+  CREATE TABLE plan_bringing (
+    id TEXT PRIMARY KEY,
+    plan_id TEXT NOT NULL REFERENCES plans(id) ON DELETE CASCADE,
+    need_id TEXT REFERENCES plan_needs(id) ON DELETE SET NULL,
+    what TEXT NOT NULL DEFAULT '',
+    qty INTEGER NOT NULL DEFAULT 1,
+    created_at TEXT NOT NULL
+  );
+  CREATE INDEX plan_bringing_plan ON plan_bringing(plan_id);
+  CREATE INDEX plan_bringing_need ON plan_bringing(need_id);
+  CREATE TABLE plan_bringers (
+    bringing_id TEXT NOT NULL REFERENCES plan_bringing(id) ON DELETE CASCADE,
+    person_id TEXT NOT NULL REFERENCES plan_people(id) ON DELETE CASCADE,
+    PRIMARY KEY (bringing_id, person_id)
+  );
+  CREATE INDEX plan_bringers_person ON plan_bringers(person_id);
+  CREATE TABLE plan_own (
+    id TEXT PRIMARY KEY,
+    plan_id TEXT NOT NULL REFERENCES plans(id) ON DELETE CASCADE,
+    for_id TEXT REFERENCES plan_people(id) ON DELETE CASCADE,
+    title TEXT NOT NULL,
+    added_by TEXT REFERENCES plan_people(id) ON DELETE SET NULL,
+    created_at TEXT NOT NULL
+  );
+  CREATE INDEX plan_own_plan ON plan_own(plan_id);
+  CREATE INDEX plan_own_for ON plan_own(for_id);
+  CREATE TABLE plan_packed (
+    own_id TEXT NOT NULL REFERENCES plan_own(id) ON DELETE CASCADE,
+    person_id TEXT NOT NULL REFERENCES plan_people(id) ON DELETE CASCADE,
+    PRIMARY KEY (own_id, person_id)
+  );
+  CREATE INDEX plan_packed_person ON plan_packed(person_id);
+  CREATE TABLE plan_after (
+    id TEXT PRIMARY KEY,
+    plan_id TEXT NOT NULL REFERENCES plans(id) ON DELETE CASCADE,
+    kind TEXT NOT NULL CHECK (kind IN ('forgot', 'extra')),
+    what TEXT NOT NULL,
+    by_id TEXT REFERENCES plan_people(id) ON DELETE SET NULL,
+    created_at TEXT NOT NULL
+  );
+  CREATE INDEX plan_after_plan ON plan_after(plan_id);
+  `,
 ];
 
 export function openDb(path: string): DB {

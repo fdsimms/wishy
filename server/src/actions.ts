@@ -7,6 +7,7 @@ import { announceItem } from "./watching.ts";
 import { setPutIn, dropPutIn } from "./settle.ts";
 import { addDays, pickFor, realDate, upcomingOf } from "./occasions.ts";
 import { nextPaper } from "./papers.ts";
+import { leavePlans, movePlans } from "./plans.ts";
 import { asPronouns } from "../../shared/pronouns.ts";
 import { isPaper, isRibbon } from "../../shared/papers.ts";
 import { ABOUT_FIELDS, CATEGORIES, CATEGORY_MAX, LIST_TITLE, type ClaimStatus, type How, type Link, type MaybeCategory, type Priority, type Stage, HOWS, STAGES, stageFor } from "../../shared/types.ts";
@@ -1138,6 +1139,7 @@ export function deleteAccount(db: DB, userId: string) {
       for (const [email, gifts] of giftsByEmail) told.set(email, [...(told.get(email) ?? []), { list: list.title, gifts }]);
     }
     db.prepare("DELETE FROM groups WHERE owner_id = ?").run(userId);
+    leavePlans(db, userId);
     // Gifts only they were giving. Shared ones lose just them (claim_givers cascades).
     db.prepare(
       `DELETE FROM claims WHERE id IN (SELECT claim_id FROM claim_givers WHERE user_id = ?)
@@ -1368,6 +1370,7 @@ export function acceptKept(db: DB, userId: string, personId: string) {
     const cols = ABOUT_FIELDS.map((f) => `about_${f.key}`);
     const theirs = db.prepare(`SELECT ${cols.join(", ")} FROM users WHERE id = ?`).get(personId) as Record<string, string>;
     for (const c of cols) if (theirs[c]) db.prepare(`UPDATE users SET ${c} = ? WHERE id = ? AND ${c} = ''`).run(theirs[c], userId);
+    movePlans(db, personId, userId);
     db.prepare("UPDATE users SET invited_by = NULL WHERE invited_by = ?").run(personId);
     db.prepare("DELETE FROM users WHERE id = ?").run(personId);
     return moved;

@@ -3,7 +3,7 @@ import { rmSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import { MIGRATIONS, openDb } from "../src/db.ts";
-import { AFTER_GIFTS_FOR_MANY, UNDO_AFTER_GIFTS_FOR_MANY, UNDO_GIFTS_FOR_MANY } from "./helpers.ts";
+import { AFTER_GIFTS_FOR_MANY, UNDO_AFTER_GIFTS_FOR_MANY, UNDO_GIFTS_FOR_MANY, UNDO_PLANS } from "./helpers.ts";
 
 /**
  * One short hash per entry of MIGRATIONS: of its SQL, or for a function, of the schema it leaves
@@ -74,6 +74,7 @@ const SHIPPED = [
   "900e24371911", // 39
   "f34514de86a9", // 40
   "890c05d4f539", // 41
+  "77c90ff9b239", // 42
 ];
 
 describe("MIGRATIONS", () => {
@@ -232,7 +233,8 @@ describe("the migration from a list for each Christmas to one list each", () => 
     old.exec(
       "ALTER TABLE users DROP COLUMN birthday; ALTER TABLE users DROP COLUMN christmas; ALTER TABLE occasions DROP COLUMN on_date; ALTER TABLE occasions DROP COLUMN yearly; ALTER TABLE claims DROP COLUMN reveal_on; ALTER TABLE claims DROP COLUMN for_name; ALTER TABLE lists DROP COLUMN archived; ALTER TABLE buying_status DROP COLUMN done_until; ALTER TABLE draws DROP COLUMN name; ALTER TABLE users DROP COLUMN paper; ALTER TABLE users DROP COLUMN ribbon; DROP TABLE picture_fills;",
     );
-    old.exec(`PRAGMA user_version = ${MIGRATIONS.length - 3}`);
+    old.exec(UNDO_PLANS);
+    old.exec(`PRAGMA user_version = ${MIGRATIONS.length - 4}`);
     old.close();
     const again = openDb(path);
     expect(again.prepare("SELECT id, reveal_on, for_name FROM claims ORDER BY id").all()).toEqual([

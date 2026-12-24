@@ -154,8 +154,17 @@ Wishlists for birthdays, Christmas and other occasions, for family and friends, 
   don't give the same thing twice.
 - Shopping: everything you're getting for everyone, what it all comes to, your share of each price, whether each
   gift is ordered, arrived or wrapped, and a budget per person that only you see.
-- Get around with the tab bar: Home, My list (your own list; Home when you have several) and
+- Get around with the tab bar: Home, My list (your own list; Home when you have several), Plans and
   Shopping. It's at the bottom of a phone's screen and in the top bar on a wider one (`web/src/TabBar.tsx`).
+- Plans are lists for something you're doing together, any time of year: a potluck, a camping trip, a moving day. A
+  plan has a name, a date if you like, who's coming, and what's needed. Tap "I'll bring it" beside anything on the
+  list, and everyone sees who has it. Something like "Side dish" asks which dish. "Bring your own" is what each
+  person packs for themselves, and only you see what you've checked. People can say what they can't eat.
+- Anyone with a plan's link can join it by typing their name, with no account. They see that plan and nothing else:
+  no wishlists, gifts or email addresses. Whoever is organizing it can turn the link off or make a new one, take
+  people off, and add someone who won't use the link, like a child. Starting a plan needs an account.
+- After a plan, write down what you forgot and what you had too much of. "Same as Lake trip" then starts the next one
+  with that list, the forgotten things on it, and a note of what there was too much of.
 - Add a store's link from another app. On Android, Wishy is in the Share menu once it's on the home screen. An iPhone
   doesn't offer that to web apps, so your list has "Add a link": copy the link (Share, then Copy), open Wishy,
   tap it, and "Add a wish" opens with the link and fills in the name and price (`web/src/CopiedLinkButton.tsx`).
@@ -219,6 +228,9 @@ shared a list with, can get a sign-in email.
   `web/public/licenses.txt`, published with the app.
 - The rule that keeps gifts a surprise is `seesGifts` in `server/src/views.ts`, and
   `server/test/visibility.test.ts` checks the owner's responses never contain gift details.
+- Plans keep to their own tables, routes (`server/src/planRoutes.ts`), rules (`server/src/plans.ts`) and types
+  (`shared/plans.ts`). They're the only part of the app that works without an account. A guest is known by a random key in a
+  cookie (`wishy_guest`, stored hashed). `server/test/plans.test.ts` checks that a guest gets nothing else.
 
 ## Working on it
 
