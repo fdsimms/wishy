@@ -76,6 +76,7 @@ const SHIPPED = [
   "890c05d4f539", // 41
   "77c90ff9b239", // 42
   "cbfd8eeca60f", // 43
+  "7862bbc83422", // 44
 ];
 
 describe("MIGRATIONS", () => {
@@ -203,6 +204,25 @@ describe("the migration for gifts for any number of people", () => {
   });
 });
 
+describe("the migration that remembers everyone whose list a wish has been on", () => {
+  it("starts with both people for a wish on two lists, or that came off one, and nobody for the rest", () => {
+    const db = openDb(":memory:");
+    const now = new Date().toISOString();
+    for (const id of ["ann", "ben"]) {
+      db.prepare("INSERT INTO users (id, email, name, created_at) VALUES (?, ?, ?, ?)").run(id, `${id}@example.com`, id, now);
+      db.prepare("INSERT INTO lists (id, owner_id, title, created_at) VALUES (?, ?, 'Wishlist', ?)").run(`${id}-list`, id, now);
+    }
+    const item = db.prepare("INSERT INTO items (id, list_id, also_list_id, was_also_list_id, title, priority, position, created_at, updated_at) VALUES (?, 'ann-list', ?, ?, 'x', 'like', 0, ?, ?)");
+    item.run("both", "ben-list", null, now, now);
+    item.run("was", null, "ben-list", now, now);
+    item.run("gone", null, "a-deleted-list", now, now);
+    item.run("ann-only", null, null, now, now);
+    db.exec("DROP TABLE item_owners");
+    db.exec(MIGRATIONS[44] as string);
+    expect(db.prepare("SELECT item_id || ' ' || user_id AS row FROM item_owners ORDER BY row").all().map((r) => (r as { row: string }).row)).toEqual(["both ann", "both ben", "gone ann", "was ann", "was ben"]);
+  });
+});
+
 describe("the migration from a list for each Christmas to one list each", () => {
   it("keeps every gift hidden until the day it was going to show, and puts away older Christmas lists", async () => {
     const { setup } = await import("./helpers.ts");
@@ -235,7 +255,7 @@ describe("the migration from a list for each Christmas to one list each", () => 
       "ALTER TABLE users DROP COLUMN birthday; ALTER TABLE users DROP COLUMN christmas; ALTER TABLE occasions DROP COLUMN on_date; ALTER TABLE occasions DROP COLUMN yearly; ALTER TABLE claims DROP COLUMN reveal_on; ALTER TABLE claims DROP COLUMN for_name; ALTER TABLE lists DROP COLUMN archived; ALTER TABLE buying_status DROP COLUMN done_until; ALTER TABLE draws DROP COLUMN name; ALTER TABLE users DROP COLUMN paper; ALTER TABLE users DROP COLUMN ribbon; DROP TABLE picture_fills;",
     );
     old.exec(UNDO_PLANS);
-    old.exec(`PRAGMA user_version = ${MIGRATIONS.length - 5}`);
+    old.exec(`PRAGMA user_version = ${MIGRATIONS.length - 6}`);
     old.close();
     const again = openDb(path);
     expect(again.prepare("SELECT id, reveal_on, for_name FROM claims ORDER BY id").all()).toEqual([

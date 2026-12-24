@@ -2,7 +2,7 @@ import { type DB, newId, tx } from "./db.ts";
 import { HttpError } from "./errors.ts";
 import { withoutTracking } from "./tracking.ts";
 import { PICTURE_PATH } from "./pictures.ts";
-import { type ListRow, alsoListsOf, canEdit, canView, getList, giftableList, isKeeper, itemShownTo, itemVisibleTo, ownsList, partnerOf, peopleOf, person, receivedQty, revealed, takenQty, isReceived } from "./views.ts";
+import { type ListRow, alsoListsOf, canEdit, canView, getList, giftableList, isKeeper, itemShownTo, itemVisibleTo, partnerOf, peopleOf, person, receivedQty, revealed, takenQty, isReceived, wasTheirs } from "./views.ts";
 import { announceItem } from "./watching.ts";
 import { setPutIn, dropPutIn } from "./settle.ts";
 import { addDays, pickFor, realDate, upcomingOf } from "./occasions.ts";
@@ -119,7 +119,6 @@ interface ItemRow {
   id: string;
   list_id: string;
   also_list_id: string | null;
-  was_also_list_id: string | null;
   title: string;
   qty: number;
   open_ended: number;
@@ -127,7 +126,7 @@ interface ItemRow {
 }
 
 function itemRow(db: DB, itemId: string): ItemRow {
-  const item = db.prepare("SELECT id, list_id, also_list_id, was_also_list_id, title, qty, open_ended, removed_at FROM items WHERE id = ?").get(itemId) as ItemRow | undefined;
+  const item = db.prepare("SELECT id, list_id, also_list_id, title, qty, open_ended, removed_at FROM items WHERE id = ?").get(itemId) as ItemRow | undefined;
   if (!item || item.removed_at) throw new HttpError(404, "That wish isn't on the list anymore.");
   return item;
 }
@@ -506,7 +505,9 @@ function shareWithPartner(db: DB, list: ListRow, itemId: string) {
   const { top } = db
     .prepare("SELECT COALESCE(MIN(CASE WHEN list_id = ? THEN position ELSE also_position END), 0) AS top FROM items WHERE (list_id = ? OR also_list_id = ?) AND removed_at IS NULL")
     .get(theirs, theirs, theirs) as { top: number };
-  db.prepare("UPDATE items SET also_list_id = ?, also_position = ?, was_also_list_id = NULL WHERE id = ?").run(theirs, top - 1, itemId);
+  db.prepare("UPDATE items SET also_list_id = ?, also_position = ? WHERE id = ?").run(theirs, top - 1, itemId);
+  // It's both of theirs from now on, even once it's off one of the lists, so neither ever sees who is getting it (wasTheirs).
+  for (const owner of [list.owner_id, pair.person.id]) db.prepare("INSERT OR IGNORE INTO item_owners (item_id, user_id) VALUES (?, ?)").run(itemId, owner);
   // It's new on their list, so whoever watches that list is told too.
   announceItem(db, theirs, itemId, now());
 }
@@ -514,14 +515,13 @@ function shareWithPartner(db: DB, list: ListRow, itemId: string) {
 /** Takes an item off the other list it was on. It stays on the list it began on, with everything claimed on it. */
 function unshare(db: DB, itemId: string) {
   db.prepare("DELETE FROM item_news WHERE item_id = ? AND list_id = (SELECT also_list_id FROM items WHERE id = ?)").run(itemId, itemId);
-  // The list it leaves is remembered, so its owner still can't see who is getting it (ownsList).
-  db.prepare("UPDATE items SET was_also_list_id = COALESCE(also_list_id, was_also_list_id), also_list_id = NULL, also_position = 0 WHERE id = ?").run(itemId);
+  db.prepare("UPDATE items SET also_list_id = NULL, also_position = 0 WHERE id = ?").run(itemId);
 }
 
 /** The list that began an item takes it off: it moves to the other list for good, and its gifts move with it. */
 function handOver(db: DB, itemId: string) {
   db.prepare("UPDATE claims SET list_id = (SELECT also_list_id FROM items WHERE id = ?) WHERE item_id = ?").run(itemId, itemId);
-  db.prepare("UPDATE items SET was_also_list_id = list_id, list_id = also_list_id, position = also_position, also_list_id = NULL, also_position = 0 WHERE id = ?").run(itemId);
+  db.prepare("UPDATE items SET list_id = also_list_id, position = also_position, also_list_id = NULL, also_position = 0 WHERE id = ?").run(itemId);
   // It was already on that list, so it's not new there.
   db.prepare("DELETE FROM item_news WHERE item_id = ?").run(itemId);
 }
@@ -558,7 +558,7 @@ export function endPartner(db: DB, userId: string) {
     if (!row) return;
     const owners = [row.requester_id, row.other_id];
     db.prepare("DELETE FROM item_news WHERE item_id IN (SELECT id FROM items WHERE also_list_id IN (SELECT id FROM lists WHERE owner_id IN (?, ?)) AND list_id IN (SELECT id FROM lists WHERE owner_id IN (?, ?))) AND list_id IN (SELECT id FROM lists WHERE owner_id IN (?, ?)) AND list_id != (SELECT list_id FROM items WHERE id = item_news.item_id)").run(...owners, ...owners, ...owners);
-    db.prepare("UPDATE items SET was_also_list_id = also_list_id, also_list_id = NULL, also_position = 0 WHERE also_list_id IN (SELECT id FROM lists WHERE owner_id IN (?, ?)) AND list_id IN (SELECT id FROM lists WHERE owner_id IN (?, ?))").run(...owners, ...owners);
+    db.prepare("UPDATE items SET also_list_id = NULL, also_position = 0 WHERE also_list_id IN (SELECT id FROM lists WHERE owner_id IN (?, ?)) AND list_id IN (SELECT id FROM lists WHERE owner_id IN (?, ?))").run(...owners, ...owners);
     db.prepare("DELETE FROM partners WHERE requester_id = ?").run(row.requester_id);
   });
 }
@@ -572,16 +572,13 @@ export function claimItem(db: DB, userId: string, itemId: string, body: Record<s
     // An item kept from you is, to you, exactly an item that isn't there: no different error, nothing about who has it.
     if (!itemVisibleTo(db, itemId, userId, list.owner_id)) throw new HttpError(404, "That wish isn't on the list anymore.");
     // It was on their own list too. Refused whatever has been taken, so the refusal says nothing about that.
-    if (ownsList(db, item.was_also_list_id, userId)) throw new HttpError(403, "This was on your list too, so you can't mark it as a gift.");
+    if (wasTheirs(db, itemId, userId)) throw new HttpError(403, "This was on your list too, so you can't mark it as a gift.");
     if (!item.open_ended && takenQty(db, itemId) >= item.qty) {
       if (receivedQty(db, itemId, today) >= item.qty) throw new HttpError(404, "That wish isn't on the list anymore.");
       const last = db
-        .prepare(
-          `SELECT COALESCE(u.name, u.suggested_name, u.email) AS name FROM claims c JOIN claim_givers g ON g.claim_id = c.id JOIN users u ON u.id = g.user_id
-           WHERE c.item_id = ? ORDER BY c.created_at DESC, c.rowid DESC LIMIT 1`,
-        )
-        .get(itemId) as { name: string } | undefined;
-      throw new HttpError(409, `${last?.name ?? "Someone"} is already getting ${item.qty > 1 ? "the last one" : "this one"}, so we've updated the list.`);
+        .prepare("SELECT g.user_id AS id FROM claims c JOIN claim_givers g ON g.claim_id = c.id WHERE c.item_id = ? ORDER BY c.created_at DESC, c.rowid DESC LIMIT 1")
+        .get(itemId) as { id: string } | undefined;
+      throw new HttpError(409, `${last ? person(db, last.id).name : "Someone"} is already getting ${item.qty > 1 ? "the last one" : "this one"}, so we've updated the list.`);
     }
     // Only a gift still to come is added to: one given before stays as it was.
     const mine = db
@@ -669,6 +666,7 @@ export function joinClaim(db: DB, userId: string, claimId: string) {
   // A gift its givers keep to themselves isn't there for anyone else, so nobody can join it.
   if ((c.item_id && !itemVisibleTo(db, c.item_id, userId, list.owner_id)) || (c.private && !isGiver(db, claimId, userId))) throw new HttpError(404, "That gift isn't there anymore. Someone may have just removed it.");
   if (isGiver(db, claimId, userId)) throw new HttpError(409, "You're already splitting this.");
+  if (c.item_id && wasTheirs(db, c.item_id, userId)) throw new HttpError(403, "This was on your list too, so you can't mark it as a gift.");
   db.prepare("INSERT INTO claim_givers (claim_id, user_id) VALUES (?, ?)").run(claimId, userId);
 }
 

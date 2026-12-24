@@ -1,4 +1,5 @@
-import { createHash, randomBytes, randomInt, scryptSync, timingSafeEqual } from "node:crypto";
+import { createHash, randomBytes, randomInt, scrypt, timingSafeEqual } from "node:crypto";
+import { promisify } from "node:util";
 import { type DB, newId, tx } from "./db.ts";
 import { HttpError } from "./errors.ts";
 import { disconnectAll } from "./oauth.ts";
@@ -13,6 +14,8 @@ const MAX_PASSWORD = 200;
 const MAX_PASSWORD_FAILURES = 10;
 const PASSWORD_BLOCK_MINUTES = 15;
 const MAX_EMAILS_PER_HOUR = 5;
+/** Sign-in emails to one address in 24 hours. Someone setting up a few devices, with several tries at each, needs about ten. */
+export const MAX_EMAILS_PER_DAY = 20;
 const MAX_INVITES_PER_HOUR = 60;
 
 const sha256 = (s: string) => createHash("sha256").update(s).digest("hex");
@@ -82,6 +85,8 @@ export function issueLoginToken(db: DB, userId: string, now: Date, ttlMs: number
   } else {
     const recent = db.prepare("SELECT COUNT(*) AS n FROM login_tokens WHERE user_id = ? AND invited_by IS NULL AND created_at > ?").get(userId, since) as { n: number };
     if (recent.n >= MAX_EMAILS_PER_HOUR) throw new HttpError(429, "Too many sign-in emails were sent to this address. Wait an hour, then try again.");
+    const day = db.prepare("SELECT COUNT(*) AS n FROM login_tokens WHERE user_id = ? AND invited_by IS NULL AND created_at > ?").get(userId, iso(addMs(now, -86400_000))) as { n: number };
+    if (day.n >= MAX_EMAILS_PER_DAY) throw new HttpError(429, "Too many sign-in emails were sent to this address today. Try again tomorrow.");
   }
   const token = randomBytes(24).toString("base64url");
   const code = String(randomInt(0, 1_000_000)).padStart(6, "0");
@@ -146,20 +151,40 @@ export function endSession(db: DB, raw: string | undefined) {
   if (raw) db.prepare("DELETE FROM sessions WHERE id_hash = ?").run(sha256(raw));
 }
 
-// ===== passwords =====
-
-const hashWith = (password: string, salt: Buffer) => scryptSync(password.normalize("NFKC"), salt, 32);
-
-function hashPassword(password: string): string {
-  const salt = randomBytes(16);
-  return `scrypt$${salt.toString("base64url")}$${hashWith(password, salt).toString("base64url")}`;
+/**
+ * Clears sessions that have run out, and sign-in links and codes a day after they stopped working (issueLoginToken counts the
+ * last day's). Run with the hourly sweep.
+ */
+export function sweepSignIns(db: DB, now: Date) {
+  db.prepare("DELETE FROM sessions WHERE expires_at <= ?").run(iso(now));
+  db.prepare("DELETE FROM login_tokens WHERE expires_at <= ?").run(iso(addMs(now, -86400_000)));
 }
 
-function passwordMatches(password: string, stored: string): boolean {
+// ===== passwords =====
+
+const scryptAsync = promisify(scrypt) as (password: string, salt: Buffer, length: number) => Promise<Buffer>;
+
+/**
+ * Hashing takes a while on purpose, so it runs beside everything else the server is doing. One at a time: each needs 16 MB,
+ * and the machine has one processor, so several at once wouldn't finish any sooner.
+ */
+let hashing: Promise<unknown> = Promise.resolve();
+function hashWith(password: string, salt: Buffer): Promise<Buffer> {
+  const mine = hashing.then(() => scryptAsync(password.normalize("NFKC"), salt, 32));
+  hashing = mine.catch(() => {});
+  return mine;
+}
+
+async function hashPassword(password: string): Promise<string> {
+  const salt = randomBytes(16);
+  return `scrypt$${salt.toString("base64url")}$${(await hashWith(password, salt)).toString("base64url")}`;
+}
+
+async function passwordMatches(password: string, stored: string): Promise<boolean> {
   const [kind, salt, hash] = stored.split("$");
   if (kind !== "scrypt" || !salt || !hash) return false;
   const want = Buffer.from(hash, "base64url");
-  const got = hashWith(password, Buffer.from(salt, "base64url"));
+  const got = await hashWith(password, Buffer.from(salt, "base64url"));
   return want.length === got.length && timingSafeEqual(want, got);
 }
 
@@ -168,13 +193,15 @@ const NO_ACCOUNT = hashPassword(randomBytes(8).toString("hex"));
 
 /**
  * Sets (or changes) someone's password. Anywhere else they were signed in is signed out, and the apps they connected
- * (oauth.ts) are disconnected. `keep` is the session it was asked from, which stays signed in.
+ * (oauth.ts) are disconnected. `keep` is the session it was asked from, which stays signed in, and has to be signed in still
+ * once the password is hashed: another device may have changed it in that moment.
  */
-export function setPassword(db: DB, userId: string, password: unknown, keep: string | undefined) {
+export async function setPassword(db: DB, userId: string, password: unknown, keep: string | undefined): Promise<void> {
   if (typeof password !== "string" || password.length < MIN_PASSWORD) throw new HttpError(400, `Use at least ${MIN_PASSWORD} characters for your password.`);
   if (password.length > MAX_PASSWORD) throw new HttpError(400, `Use ${MAX_PASSWORD} characters or fewer for your password.`);
-  const hash = hashPassword(password);
+  const hash = await hashPassword(password);
   tx(db, () => {
+    if (!db.prepare("SELECT 1 FROM sessions WHERE id_hash = ? AND user_id = ?").get(sha256(keep ?? ""), userId)) throw new HttpError(401, "Sign in to continue.");
     db.prepare("UPDATE users SET password_hash = ?, password_failures = 0, password_blocked_until = '' WHERE id = ?").run(hash, userId);
     db.prepare("DELETE FROM sessions WHERE user_id = ? AND id_hash != ?").run(userId, sha256(keep ?? ""));
     disconnectAll(db, userId);
@@ -186,14 +213,18 @@ export function setPassword(db: DB, userId: string, password: unknown, keep: str
  * no account, or no password, or one blocked for too many tries, so it doesn't say who has an account. After
  * MAX_PASSWORD_FAILURES wrong tries the password is refused for PASSWORD_BLOCK_MINUTES (the emailed link still works).
  */
-export function checkPassword(db: DB, email: string, password: unknown, now: Date): string | null {
+export async function checkPassword(db: DB, email: string, password: unknown, now: Date): Promise<string | null> {
   const pw = typeof password === "string" && password.length <= MAX_PASSWORD ? password : "";
-  const row = db.prepare("SELECT id, kept, password_hash, password_failures, password_blocked_until FROM users WHERE email = ?").get(email) as
-    | { id: string; kept: number; password_hash: string; password_failures: number; password_blocked_until: string }
-    | undefined;
-  const usable = !!row && !row.kept && row.password_hash !== "";
-  const matches = passwordMatches(pw, row && usable ? row.password_hash : NO_ACCOUNT);
-  if (!row) return null;
+  const find = () =>
+    db.prepare("SELECT id, kept, password_hash, password_failures, password_blocked_until FROM users WHERE email = ?").get(email) as
+      | { id: string; kept: number; password_hash: string; password_failures: number; password_blocked_until: string }
+      | undefined;
+  const asked = find();
+  const usable = !!asked && !asked.kept && asked.password_hash !== "";
+  const matches = await passwordMatches(pw, asked && usable ? asked.password_hash : await NO_ACCOUNT);
+  // Read again: other tries may have been counted meanwhile, or the password changed.
+  const row = find();
+  if (!row || row.password_hash !== asked?.password_hash) return null;
   if (row.password_blocked_until > iso(now)) return null;
   if (usable && matches) {
     if (row.password_failures) db.prepare("UPDATE users SET password_failures = 0, password_blocked_until = '' WHERE id = ?").run(row.id);

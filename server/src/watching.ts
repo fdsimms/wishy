@@ -1,5 +1,5 @@
 import type { DB } from "./db.ts";
-import { type Mailer, newItemsEmail } from "./mail.ts";
+import { type Mailer, newItemsEmail, sendOrLog } from "./mail.ts";
 import { type PushSender, notify } from "./push.ts";
 import { getList, canView, itemVisibleTo, person, pronounsOf } from "./views.ts";
 
@@ -59,12 +59,7 @@ export async function sendNewItemNotices(db: DB, mailer: Mailer, opts: { now: Da
 
   let sent = 0;
   for (const email of emails) {
-    try {
-      await mailer.send(email);
-      sent++;
-    } catch (e) {
-      console.error(`Couldn't send "${email.subject}":`, e);
-    }
+    if (await sendOrLog(mailer, email)) sent++;
   }
   return sent;
 }

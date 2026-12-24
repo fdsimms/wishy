@@ -497,6 +497,103 @@ describe("the second owner of a shared gift, looking at the other list", () => {
   });
 });
 
+// A wish that was once on someone's list too was their wish as well. However it came off, and wherever it is now, they're told
+// nothing about who is getting it on any list they can still see it on.
+describe("someone whose list a wish used to be on, looking at a list it's on now", () => {
+  async function friends() {
+    const t = setup();
+    const people = { ann: t.person("Ann"), ben: t.person("Ben"), cat: t.person("Cat"), kid: t.person("Kid") };
+    const lists: Record<string, string> = {};
+    for (const [name, who] of Object.entries(people)) {
+      if (name === "kid") continue;
+      lists[name] = (await who.call("POST", "/api/lists", { title: "Wishlist" })).json.id;
+      for (const other of Object.keys(people)) if (other !== name) await who.call("POST", `/api/lists/${lists[name]}/invite`, { email: `${other}@example.com` });
+    }
+    const partners = async (a: "ann" | "ben" | "cat", b: "ann" | "ben" | "cat") => {
+      expect((await people[a].call("POST", "/api/partner", { personId: people[b].id })).status).toBe(200);
+      expect((await people[b].call("POST", "/api/partner/accept")).status).toBe(200);
+    };
+    const share = (who: "ann" | "ben", id: string) => people[who].call("PATCH", `/api/items/${id}`, { title: "Couch", sharedWithPartner: true });
+    await partners("ann", "ben");
+    const { json } = await people.ann.call("POST", `/api/lists/${lists.ann}/items`, { title: "Couch", sharedWithPartner: true });
+    return { ...t, ...people, lists, partners, share, couch: json.items[0].id as string };
+  }
+  type T = Awaited<ReturnType<typeof friends>>;
+
+  /** What someone is told about the couch on a list, everywhere they could be told something. */
+  async function told(t: T, who: T["ben"], list: string) {
+    const claude = await connectClaude(t, who);
+    const wish = (view: { items: { id: string }[] }) => view.items.find((i) => i.id === t.couch) as { claims?: { id: string }[] };
+    const home = (await who.call("GET", "/api/home")).json.shared.find((l: { id: string }) => l.id === list);
+    return {
+      claims: wish((await who.call("GET", `/api/lists/${list}`)).json).claims,
+      fromClaude: wish((await claude.tool("get_list", { list_id: list })).data).claims,
+      wishes: home.itemCount,
+      available: home.availableCount,
+    };
+  }
+
+  /** Kid gets the couch, and nothing `who` can see or do about it on `lists` changes. */
+  async function neverTold(t: T, who: T["ben"], lists: string[]) {
+    const nothing = { claims: undefined, fromClaude: undefined, wishes: 1, available: 1 };
+    for (const list of lists) expect(await told(t, who, list)).toEqual(nothing);
+    const before = await who.call("POST", `/api/items/${t.couch}/claim`);
+    expect(before).toMatchObject({ status: 403, json: { error: "This was on your list too, so you can't mark it as a gift." } });
+    expect((await t.kid.call("POST", `/api/items/${t.couch}/claim`)).status).toBe(200);
+    for (const list of lists) {
+      expect(await told(t, who, list)).toEqual(nothing);
+      // Kid, who never had it on a list, sees all of it.
+      const kids = await told(t, t.kid, list);
+      expect(kids).toMatchObject({ claims: [{ mine: true }], fromClaude: [{ mine: true }], available: 0 });
+      expect((await who.call("POST", `/api/claims/${kids.claims![0].id}/join`)).status).toBe(403);
+    }
+    expect(await who.call("POST", `/api/items/${t.couch}/claim`)).toEqual(before);
+  }
+
+  it("is told nothing after the partnership ends", async () => {
+    const t = await friends();
+    await t.ben.call("DELETE", "/api/partner");
+    await neverTold(t, t.ben, [t.lists.ann]);
+  });
+
+  it("is told nothing once it's on a new partner's list, on either list", async () => {
+    const t = await friends();
+    await t.ben.call("DELETE", "/api/partner");
+    await t.partners("ann", "cat");
+    expect((await t.share("ann", t.couch)).status).toBe(200);
+    await neverTold(t, t.ben, [t.lists.ann, t.lists.cat]);
+    // Nor are the two it belongs to now.
+    expect((await told(t, t.cat, t.lists.ann)).claims).toBeUndefined();
+    expect((await told(t, t.ann, t.lists.cat)).claims).toBeUndefined();
+  });
+
+  it("is told nothing after a new partner takes it off again", async () => {
+    const t = await friends();
+    await t.ben.call("DELETE", "/api/partner");
+    await t.partners("ann", "cat");
+    await t.share("ann", t.couch);
+    expect((await t.cat.call("DELETE", `/api/items/${t.couch}`)).status).toBe(200);
+    await neverTold(t, t.ben, [t.lists.ann]);
+    expect((await told(t, t.cat, t.lists.ann)).claims).toBeUndefined();
+  });
+
+  it("is told nothing when it began on their list and has moved on twice", async () => {
+    const t = await friends();
+    // Ann takes it off, so it's Ben's now, and then it's on a new partner's list too.
+    await t.ann.call("DELETE", `/api/items/${t.couch}`);
+    await t.ann.call("DELETE", "/api/partner");
+    await t.partners("ben", "cat");
+    expect((await t.share("ben", t.couch)).status).toBe(200);
+    await neverTold(t, t.ann, [t.lists.ben, t.lists.cat]);
+  });
+
+  it("is told nothing after deleting the list it was on", async () => {
+    const t = await friends();
+    expect((await t.ann.call("DELETE", `/api/lists/${t.lists.ann}`)).status).toBe(200);
+    await neverTold(t, t.ann, [t.lists.ben]);
+  });
+});
+
 describe("a gift kept to its givers (Only me)", () => {
   it("is seen by nobody else giving, and by the person it's for only from the reveal date", async () => {
     const t = await family();

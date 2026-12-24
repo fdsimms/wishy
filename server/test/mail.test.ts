@@ -1,4 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { readFileSync, readdirSync } from "node:fs";
+import { describe, expect, it, vi } from "vitest";
+import { sendNewItemNotices } from "../src/watching.ts";
+import { WEB, family } from "./helpers.ts";
 import { groupInviteEmail, inviteEmail, itemChangedEmail, listDeletedEmail, senderFor, signInEmail } from "../src/mail.ts";
 
 describe("emails", () => {
@@ -58,5 +61,34 @@ describe("emails", () => {
     expect(senderFor(from, "Frankie")).toBe('"Frankie (via Wishy)" <wishy@frankiesimms.com>');
     expect(senderFor(from, 'Evil" <x@y.com>,\r\nBcc: z@z.com')).toBe('"Evil x@y.comBcc: z@z.com (via Wishy)" <wishy@frankiesimms.com>');
     expect(senderFor(from, '"<>')).toBe(from);
+  });
+});
+
+describe("an email that can't be sent", () => {
+  it("is logged by its kind, and never by its subject, which can name a gift", async () => {
+    const t = await family();
+    await t.mum.call("POST", `/api/items/${t.itemId}/claim`);
+    await t.dad.call("PUT", `/api/lists/${t.listId}/buying`, { watching: true });
+    const logged: string[] = [];
+    const log = vi.spyOn(console, "error").mockImplementation((...args) => void logged.push(args.map(String).join(" ")));
+    try {
+      t.mailer.send = async () => {
+        throw new Error("no answer");
+      };
+      await t.frankie.call("PATCH", `/api/items/${t.itemId}`, { title: "AeroPress Go", priceCents: 3000, priority: "really" });
+      await t.frankie.call("POST", `/api/lists/${t.listId}/items`, { title: "Wool socks" });
+      const later = new Date(t.clock.now.getTime() + 3600_000);
+      expect(await sendNewItemNotices(t.db, t.mailer, { now: later, webUrl: WEB })).toBe(0);
+    } finally {
+      log.mockRestore();
+    }
+    expect(logged).toEqual([`Couldn't send a "wish changed" email: Error: no answer`, `Couldn't send a "new wishes" email: Error: no answer`]);
+  });
+
+  it("isn't logged any other way", () => {
+    // LogMailer, in mail.ts, prints whole emails: it's for a computer with no email service set up.
+    for (const file of readdirSync("server/src").filter((f) => f !== "mail.ts")) {
+      for (const line of readFileSync(`server/src/${file}`, "utf8").split("\n")) if (/console\.\w+\(/.test(line)) expect(line, file).not.toMatch(/subject/);
+    }
   });
 });

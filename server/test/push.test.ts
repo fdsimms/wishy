@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { notify, type Push, type PushSender } from "../src/push.ts";
+import { createECDH, randomBytes } from "node:crypto";
+import { generateVAPIDKeys } from "web-push";
+import { notify, type Push, type PushSender, WebPushSender } from "../src/push.ts";
 import { sendNewItemNotices } from "../src/watching.ts";
 import { LogMailer } from "../src/mail.ts";
 import { createApp } from "../src/app.ts";
@@ -53,6 +55,34 @@ describe("notifications", () => {
     const t = await withPush();
     expect((await t.call.mum("POST", "/api/push/subscribe", { endpoint: "http://x.example.com", keys: { p256dh: "p", auth: "a" } })).status).toBe(400);
     expect((await t.call.mum("POST", "/api/push/subscribe", { endpoint: "https://x.example.com" })).status).toBe(400);
+  });
+
+  it("can go through any browser's service, but not to a private address or an unusual port", async () => {
+    const t = await withPush();
+    const subscribe = async (endpoint: string) => (await t.call.mum("POST", "/api/push/subscribe", { endpoint, keys: { p256dh: "p", auth: "a" } })).status;
+    for (const ok of [
+      "https://web.push.apple.com/QAbc",
+      "https://fcm.googleapis.com/fcm/send/abc:def",
+      "https://updates.push.services.mozilla.com/wpush/v2/abc",
+      "https://wns2-bl2p.notify.windows.com/w/?token=abc",
+      "https://push.a-small-browser.example/abc",
+    ])
+      expect(await subscribe(ok), ok).toBe(200);
+    for (const no of ["https://127.0.0.1/x", "https://2130706433/x", "https://10.0.0.4/x", "https://[::1]/x", "https://[fdaa::3]/x", "https://[::ffff:127.0.0.1]/x", "https://push.example.com:8080/x", "https://", "ftp://push.example.com/x"])
+      expect(await subscribe(no), no).toBe(400);
+  });
+
+  it("are never sent to a name with a private address, or to one saved before that was checked", async () => {
+    const vapid = generateVAPIDKeys();
+    const sender = new WebPushSender(vapid.publicKey, vapid.privateKey, "mailto:wishy@example.com");
+    const device = createECDH("prime256v1");
+    const keys = { p256dh: device.generateKeys("base64url"), auth: randomBytes(16).toString("base64url") };
+    const push = { title: "Hello", body: "Hello", url: WEB };
+    // Refused while the name is looked up, so nothing connects.
+    await expect(sender.send({ endpoint: "https://localhost/x", ...keys }, push)).rejects.toMatchObject({ code: "EPRIVATE" });
+    // There's no name to look up in these. The device is dropped.
+    expect(await sender.send({ endpoint: "https://127.0.0.1/x", ...keys }, push)).toBe(false);
+    expect(await sender.send({ endpoint: "https://localhost:8443/x", ...keys }, push)).toBe(false);
   });
 
   it("go to the other gifters on a new comment, never to the commenter or the list's owner", async () => {

@@ -3,6 +3,8 @@ import { PRONOUN_WORDS, type Pronouns } from "../../shared/pronouns.ts";
 
 export interface Email {
   to: string;
+  /** What sort of email it is ("price drop"), for the server's log. Never anything about who it's for or what's in it. */
+  kind: string;
   subject: string;
   /** The plain version, for mail apps that don't show HTML (and for tests). */
   text: string;
@@ -28,6 +30,20 @@ export function senderFor(from: string, name?: string): string {
 
 export interface Mailer {
   send(email: Email): Promise<void>;
+}
+
+/**
+ * Sends an email nobody is waiting on. One that fails is logged by its kind and never its subject: a subject can name a gift, and
+ * whoever runs the server reads the log and has a wishlist too. Answers whether it was sent.
+ */
+export async function sendOrLog(mailer: Mailer, email: Email): Promise<boolean> {
+  try {
+    await mailer.send(email);
+    return true;
+  } catch (e) {
+    console.error(`Couldn't send a "${email.kind}" email:`, e);
+    return false;
+  }
 }
 
 /** Sends through Resend's HTTP API (https://resend.com/docs/api-reference/emails/send-email). */
@@ -90,7 +106,7 @@ const FOOTER = "Wishy: wishlists for family and friends, with gifts kept a surpr
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
 /** `personal`: a note from one person to another (an invite), so no slogan under it. */
-function compose(to: string, subject: string, heading: string, blocks: Block[], personal = false): Email {
+function compose(kind: string, to: string, subject: string, heading: string, blocks: Block[], personal = false): Email {
   const text = [
     heading,
     ...blocks.map((b) =>
@@ -118,6 +134,7 @@ function compose(to: string, subject: string, heading: string, blocks: Block[], 
 
   return {
     to,
+    kind,
     subject,
     text,
     html: `<!doctype html>
@@ -138,7 +155,7 @@ ${personal ? "" : `<p style="max-width:504px;margin:16px auto 0;text-align:left;
 // ===== The emails =====
 
 export function signInEmail(to: string, link: string, code: string): Email {
-  return compose(to, `Your Wishy sign-in code is ${code}`, "Sign in to Wishy", [
+  return compose("sign-in", to, `Your Wishy sign-in code is ${code}`, "Sign in to Wishy", [
     { button: "Sign in", href: link },
     { p: "On a different device? Type this code on the sign-in page instead:" },
     { code },
@@ -149,7 +166,7 @@ export function signInEmail(to: string, link: string, code: string): Email {
 /** Tells someone their password was set, or changed when they had one, in case it wasn't them. */
 export function passwordEmail(to: string, had: boolean, home: string): Email {
   const done = had ? "changed" : "set";
-  return compose(to, `Your Wishy password was ${done}`, `Your password was ${done}`, [
+  return compose("password changed", to, `Your Wishy password was ${done}`, `Your password was ${done}`, [
     { p: `The password for your Wishy account was just ${done}. Everywhere else you were signed in to Wishy is now signed out, and any AI assistant you connected is disconnected.` },
     { p: "If this was you, there's nothing more to do." },
     { p: `If it wasn't you, open Wishy and get a sign-in link by email. Then tap the circle with your wrapping paper at the top of Home, choose "Change password" and pick a new one.` },
@@ -166,6 +183,7 @@ export function inviteEmail(to: string, fromName: string, listTitle: string, lin
   const whose = forName ? `${forName}'s` : `${fromName}'s`;
   return {
     ...compose(
+      "invite",
       to,
       `${fromName} shared a wishlist with you`,
       forName ? `${fromName} shared ${forName}'s wishlist with you` : `${fromName} shared ${w.possessive} wishlist with you`,
@@ -190,6 +208,7 @@ export function inviteEmail(to: string, fromName: string, listTitle: string, lin
 export function takeoverEmail(to: string, fromName: string, link: string, home: string, fromEmail?: string): Email {
   return {
     ...compose(
+      "list offer",
       to,
       `${fromName} started a wishlist for you on Wishy`,
       `${fromName} started a wishlist for you`,
@@ -209,6 +228,7 @@ export function takeoverEmail(to: string, fromName: string, link: string, home: 
 export function groupInviteEmail(to: string, fromName: string, groupName: string, autoShare: boolean, link: string, home: string, fromEmail?: string, pronouns: Pronouns = "they"): Email {
   return {
     ...compose(
+      "group invite",
       to,
       `${fromName} added you to "${groupName}" on Wishy`,
       `${fromName} added you to "${groupName}"`,
@@ -230,7 +250,7 @@ export function groupInviteEmail(to: string, fromName: string, groupName: string
 
 export function listDeletedEmail(to: string, ownerName: string, listTitle: string, gifts: string[], shopping: string, pronouns: Pronouns = "they"): Email {
   const their = PRONOUN_WORDS[pronouns].possessive;
-  return compose(to, `${ownerName} deleted ${their} list "${listTitle}"`, `${ownerName} deleted ${their} list`, [
+  return compose("list deleted", to, `${ownerName} deleted ${their} list "${listTitle}"`, `${ownerName} deleted ${their} list`, [
     { p: `${ownerName} deleted ${their} wishlist "${listTitle}" on Wishy, so it's gone from "Shopping" too. Here's what you'd marked on it, in case you need it:` },
     { items: gifts },
     { button: "Open your shopping", href: shopping },
@@ -242,7 +262,7 @@ export function accountDeletedEmail(to: string, ownerName: string, lists: { list
   const their = PRONOUN_WORDS[pronouns].possessive;
   const several = lists.length > 1;
   const gone = `${several ? "s are" : " is"} gone, and the gifts you'd marked on ${several ? "them" : "it"} are gone from "Shopping". Here's what they were, in case you need them:`;
-  return compose(to, kept ? `${ownerName}'s wishlist was taken off Wishy` : `${ownerName} deleted ${their} Wishy account`, kept ? `${ownerName}'s list is gone` : `${ownerName} deleted ${their} account`, [
+  return compose("account deleted", to, kept ? `${ownerName}'s wishlist was taken off Wishy` : `${ownerName} deleted ${their} Wishy account`, kept ? `${ownerName}'s list is gone` : `${ownerName} deleted ${their} account`, [
     { p: kept ? `${ownerName}'s wishlist was taken off Wishy by the person who looked after it, so the list${gone}` : `${ownerName} deleted ${their} Wishy account, so ${their} wishlist${gone}` },
     { items: lists.flatMap((l) => l.gifts.map((g) => (several ? `${g} (on "${l.list}")` : g))) },
     { button: "Open your shopping", href: shopping },
@@ -256,6 +276,7 @@ export const drawName = (occasion: string) => (occasion === "Christmas" ? "Secre
 export function drawEmail(to: string, ownerName: string, groupName: string, occasion: string, receiver: string, budget: string, link: string, kind: "first" | "again" | "changed", fromEmail?: string): Email {
   return {
     ...compose(
+      "name drawn",
       to,
       kind === "changed" ? `Your ${drawName(occasion)} name for "${groupName}" changed` : `${drawName(occasion)}: ${ownerName} drew names for "${groupName}"`,
       `You're getting a gift for ${receiver}`,
@@ -281,6 +302,7 @@ export function drawEmail(to: string, ownerName: string, groupName: string, occa
 export function drawDroppedEmail(to: string, ownerName: string, groupName: string, occasion: string, receiver: string, fromEmail?: string): Email {
   return {
     ...compose(
+      "name drawing changed",
       to,
       `You're not in the ${drawName(occasion)} for "${groupName}" anymore`,
       `You don't need to get a gift for ${receiver}`,
@@ -294,7 +316,7 @@ export function drawDroppedEmail(to: string, ownerName: string, groupName: strin
 
 /** To whoever runs a drawing, when someone in it left the group or Wishy and that left people without a name. */
 export function drawBrokenEmail(to: string, leaver: string, groupName: string, occasion: string, link: string): Email {
-  return compose(to, `Your ${drawName(occasion)} for "${groupName}" needs fixing`, `${leaver} isn't in "${groupName}" anymore`, [
+  return compose("name drawing needs fixing", to, `Your ${drawName(occasion)} for "${groupName}" needs fixing`, `${leaver} isn't in "${groupName}" anymore`, [
     { p: `You drew names for "${groupName}", and ${leaver} has left since then. Someone in the group now has nobody to buy for, and someone has nobody buying for them.` },
     { p: `Open Wishy and tap "Fix the names" at the top of your home screen. As few people as possible get a new name, and only they are emailed.` },
     { button: "Open Wishy", href: link },
@@ -306,7 +328,7 @@ export function drawBrokenEmail(to: string, leaver: string, groupName: string, o
 const stopNote = (stop: string) => ({ note: `You get a few of these reminders before birthdays, Christmas and other occasions. To stop them, open this link: ${stop}` });
 
 export function emptyListEmail(to: string, listTitle: string, sharedWith: string, link: string, stop: string): Email {
-  return compose(to, "Your wishlist is empty", "Your list is empty", [
+  return compose("empty list reminder", to, "Your wishlist is empty", "Your list is empty", [
     { p: `You've shared your list "${listTitle}" with ${sharedWith}, but there's nothing on it yet. Add a few things you'd like, so they know what to get you.` },
     { button: "Add to my list", href: link },
     stopNote(stop),
@@ -315,7 +337,7 @@ export function emptyListEmail(to: string, listTitle: string, sharedWith: string
 
 export function weeklyNewEmail(to: string, lists: { owner: string; items: string[] }[], link: string, stop: string): Email {
   const one = lists.length === 1;
-  return compose(to, one ? `New on ${lists[0].owner}'s list` : `New wishes on ${lists.length} lists`, one ? `New on ${lists[0].owner}'s list` : "New on lists shared with you", [
+  return compose("weekly new wishes", to, one ? `New on ${lists[0].owner}'s list` : `New wishes on ${lists.length} lists`, one ? `New on ${lists[0].owner}'s list` : "New on lists shared with you", [
     ...lists.flatMap((l) => [{ p: `${l.owner} added:` }, { items: l.items }]),
     { button: "Open Wishy", href: link },
     stopNote(stop),
@@ -329,7 +351,7 @@ export function notBoughtEmail(to: string, gifts: { title: string; for: string; 
   const done = made === 0 ? "bought" : made === n ? "started" : "bought or started";
   const it = n === 1 ? "it" : "them";
   const day = (ymd: string) => new Date(`${ymd}T00:00:00Z`).toLocaleDateString("en-US", { month: "long", day: "numeric", timeZone: "UTC" });
-  return compose(to, `${n} ${n === 1 ? "gift" : "gifts"} you haven't ${done} yet`, "Coming up soon", [
+  return compose("not bought yet reminder", to, `${n} ${n === 1 ? "gift" : "gifts"} you haven't ${done} yet`, "Coming up soon", [
     { p: `You said you're getting ${n === 1 ? "this gift" : "these gifts"}, but ${n === 1 ? "it isn't" : "they aren't"} marked as ${done} yet:` },
     // A day the giver picked has no name, and is the day the person finds out rather than the occasion.
     { items: gifts.map((g) => `${g.title}, for ${g.for}${g.forName ? ` (${g.forName}, ${day(g.date)})` : ""}`) },
@@ -344,7 +366,7 @@ export const price = (c: number) => `$${(c / 100).toFixed(c % 100 ? 2 : 0)}`;
 
 /** A wish someone said they're getting costs less at its store today than they last knew (prices.ts). */
 export function priceDropEmail(to: string, gift: { title: string; for: string; store: string; url: string }, now: number, was: number, link: string, stop: string): Email {
-  return compose(to, `"${gift.title}" is ${price(now)} today`, "A gift you're getting costs less", [
+  return compose("price drop", to, `"${gift.title}" is ${price(now)} today`, "A gift you're getting costs less", [
     { p: `"${gift.title}", for ${gift.for}, is ${price(now)} at ${gift.store} today. It was ${price(was)}.` },
     { p: "Prices change often, so check the store's page before you buy." },
     { button: `Open ${gift.store}`, href: gift.url },
@@ -356,11 +378,11 @@ export function priceDropEmail(to: string, gift: { title: string; for: string; s
 export function itemChangedEmail(to: string, ownerName: string, itemTitle: string, removed: boolean, link: string, pronouns: Pronouns = "they"): Email {
   const their = PRONOUN_WORDS[pronouns].possessive;
   return removed
-    ? compose(to, `${ownerName} took "${itemTitle}" off ${their} list`, `${ownerName} took something off ${their} list`, [
+    ? compose("wish changed", to, `${ownerName} took "${itemTitle}" off ${their} list`, `${ownerName} took something off ${their} list`, [
         { p: `${ownerName} removed "${itemTitle}" from ${their} wishlist. You'd marked it as a gift you're getting, so you may want to cancel or return it.` },
         { button: "Open your shopping", href: link },
       ])
-    : compose(to, `${ownerName} changed "${itemTitle}" on ${their} list`, `${ownerName} changed something on ${their} list`, [
+    : compose("wish changed", to, `${ownerName} changed "${itemTitle}" on ${their} list`, `${ownerName} changed something on ${their} list`, [
         { p: `${ownerName} edited "${itemTitle}", which you've marked as a gift you're getting. Check the size, color or link before you buy or wrap it.` },
         { button: `Open ${ownerName}'s list`, href: link },
       ]);
@@ -373,6 +395,7 @@ export function newItemsEmail(to: string, ownerName: string, listTitle: string, 
   const more = titles.length - shown.length;
   const one = titles.length === 1;
   return compose(
+    "new wishes",
     to,
     one ? `${ownerName} added "${titles[0]}" to ${their} list` : `${ownerName} added ${titles.length} wishes to ${their} list`,
     `${ownerName} added to ${their} list`,
