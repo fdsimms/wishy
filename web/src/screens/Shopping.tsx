@@ -239,7 +239,7 @@ export function Shopping() {
                     <NameTag size="sm">{p.name}</NameTag>
                   )}
                   <button className="roundbtn no-print" aria-expanded={!folded} aria-label={`${folded ? "Show" : "Hide"} everything for ${p.name}`} onClick={toggle}>
-                    <Icon name={folded ? "chevron-right" : "chevron-down"} size={22} weight={2.2} />
+                    <Icon name="chevron-down" size={22} weight={2.2} className={folded ? "" : "flip"} />
                   </button>
                 </div>
                 <div className="bandline">

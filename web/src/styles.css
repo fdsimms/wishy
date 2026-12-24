@@ -404,7 +404,10 @@ details.more.choices[open] > summary + * { margin-top: var(--s-2); }
 .budget { display: flex; flex-direction: column; scroll-margin-top: calc(64px + env(safe-area-inset-top, 0px)); }
 .band { position: relative; display: flex; align-items: center; justify-content: space-between; min-height: 64px; padding: 10px; border-radius: 6px; }
 .band-in { position: absolute; inset: 0; border-radius: inherit; overflow: hidden; }
-.band > a { position: relative; min-width: 0; text-decoration: none; }
+/* A link in a band covers all of it, so tapping the paper opens their list. The round button sits above it. */
+.band > a { min-width: 0; text-decoration: none; }
+.band > a::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
+.band > a > .nametag { position: relative; }
 .band > .nametag { position: relative; }
 .band > .roundbtn { position: relative; left: auto; }
 .band > .roundbtn .icon { margin: 0; }
