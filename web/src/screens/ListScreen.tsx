@@ -9,7 +9,6 @@ import { CopiedLinkButton } from "../CopiedLinkButton.tsx";
 import { DoneBuyingNote } from "../DoneBuyingNote.tsx";
 import { GifterNote } from "../GifterNote.tsx";
 import { GiftRow } from "../GiftRow.tsx";
-import type { GiftRun } from "../giftSteps.ts";
 import { GiftsFor, lastWrappedText } from "../GiftsFor.tsx";
 import { SavedIdeaRow, SharedIdeaRow } from "../IdeaRows.tsx";
 import { Fold, ListTabs, type ListTab } from "../ListTabs.tsx";
@@ -157,8 +156,11 @@ export function ListScreen({ id, opens, tab: startTab, wish }: { id: string; ope
     busy.current = true;
     try {
       const next = await api<ListView>(method, path, body);
-      if (next.id === id) setView(next);
+      if (next?.id === id) setView(next);
       if (done) toast(done);
+      // A gift or wish that's on two lists can be answered with the other one, and a saved idea's changes are
+      // answered with only those ideas. This list is asked for again then, or it would show what it did before.
+      if (next?.id !== id) await api<ListView>("GET", `/api/lists/${id}`).then(setView, (e) => toast(errorText(e)));
       return true;
     } catch (e) {
       toast(errorText(e));
@@ -168,13 +170,6 @@ export function ListScreen({ id, opens, tab: startTab, wish }: { id: string; ope
     } finally {
       busy.current = false;
     }
-  };
-
-  /** For the ideas kept just for you, whose changes answer with those ideas rather than the list: makes the change, then reloads. */
-  const runThenLoad: GiftRun = async (method, path, body, done) => {
-    const ok = await run(method, path, body, done);
-    if (ok) load();
-    return ok;
   };
 
   /**
@@ -563,7 +558,7 @@ export function ListScreen({ id, opens, tab: startTab, wish }: { id: string; ope
                   {ideaCount > 0 && (
                     <div className="items">
                       {view.ideas?.map((d) => <SharedIdeaRow key={d.id} idea={d} run={run} owner={person} listId={view.id} occasions={view.occasions} />)}
-                      {view.saved?.map((s) => <SavedIdeaRow key={s.id} idea={s} run={runThenLoad} onEdit={() => setSheet({ kind: "editIdea", idea: s })} />)}
+                      {view.saved?.map((s) => <SavedIdeaRow key={s.id} idea={s} run={run} onEdit={() => setSheet({ kind: "editIdea", idea: s })} />)}
                     </div>
                   )}
                   <button className="btn small start no-print" onClick={() => setSheet({ kind: "idea" })}>
@@ -645,7 +640,6 @@ export function ListScreen({ id, opens, tab: startTab, wish }: { id: string; ope
               view={view}
               gift={giftFor(it)}
               run={run}
-              onSaved={load}
               lastWrapped={giftFor(it) && lastWrappedText(myGifts, giftFor(it)!, ownerName)}
               onEdit={editor ? () => setEditing(it) : undefined}
               onClose={() => setSheet(null)}
