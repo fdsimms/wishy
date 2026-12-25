@@ -26,18 +26,17 @@ function greeting(g: ReceivedGift, name: string) {
 
 /**
  * Opening it: their paper round a card, torn off with a finger or by the button, then a gift card's code under foil.
- * What's inside is asked for as the paper starts to come off, and only then has it been opened. One that was opened
- * before shows everything straight away: they've come for the code.
+ * What's inside is asked for as the paper starts to come off, and only then has it been opened. From then on it's with
+ * their gift cards and vouchers (screens/Cards.tsx), which is where they come back to it.
  */
 export function OpenSheet({ gift: g, onClose }: { gift: ReceivedGift; onClose: () => void }) {
   const me = useMe();
   const from = giversOf(g, me.id);
-  const again = !!g.opening?.opened;
   const paper = useRef<TearHandle>(null);
   const asking = useRef<Promise<boolean> | null>(null);
   const [inside, setInside] = useState<Inside | null>(null);
-  const [wrapped, setWrapped] = useState(!again);
-  const [codeShown, setCodeShown] = useState(again);
+  const [wrapped, setWrapped] = useState(true);
+  const [codeShown, setCodeShown] = useState(false);
   const [copied, setCopied] = useState("");
   const [error, setError] = useState("");
 
@@ -52,24 +51,21 @@ export function OpenSheet({ gift: g, onClose }: { gift: ReceivedGift; onClose: (
         asking.current = null;
         setError(errorText(e));
         // It isn't opened, so it goes back in its paper to try again.
-        setWrapped(!again);
+        setWrapped(true);
         paper.current?.mend();
         return false;
       },
     ));
   const start = async () => {
     setError("");
-    if ((await ask()) && !again) paper.current?.rip();
+    if (await ask()) paper.current?.rip();
   };
-  useEffect(() => {
-    if (again) void ask();
-  }, []);
 
   const open = !wrapped && !!inside;
   // The button that opened it turns into a link, so whoever pressed it with a keyboard is put on the link.
   const link = useRef<HTMLAnchorElement>(null);
   useEffect(() => {
-    if (open && !again && document.activeElement === document.body) link.current?.focus({ preventScroll: true });
+    if (open && document.activeElement === document.body) link.current?.focus({ preventScroll: true });
   }, [open]);
   const copy = async () => {
     try {
@@ -81,11 +77,9 @@ export function OpenSheet({ gift: g, onClose }: { gift: ReceivedGift; onClose: (
     setTimeout(() => setCopied(""), 2500);
   };
   const button = !open ? (
-    again && !error ? null : (
-      <button className="btn primary" onClick={start}>
-        {error ? "Try again" : "Open it"}
-      </button>
-    )
+    <button className="btn primary" onClick={start}>
+      {error ? "Try again" : "Open it"}
+    </button>
   ) : inside.kind === "card" ? (
     <button className="btn primary" onClick={codeShown ? copy : () => setCodeShown(true)}>
       {codeShown ? copied || "Copy the code" : "Show the code"}
@@ -101,8 +95,8 @@ export function OpenSheet({ gift: g, onClose }: { gift: ReceivedGift; onClose: (
   );
 
   return (
-    <Sheet title={again ? g.title : greeting(g, me.name)} onClose={onClose} closeLabel="Close" action={button}>
-      <p className="lede">{again ? `From ${from}` : `${g.givers.length ? from : "Someone"} sent you something to open.`}</p>
+    <Sheet title={greeting(g, me.name)} onClose={onClose} closeLabel="Close" action={button}>
+      <p className="lede">{g.givers.length ? from : "Someone"} sent you something to open.</p>
       <div className={wrapped ? "opening tinted shut" : "opening tinted"} style={paperColors(paperOf(g, me))} onClick={wrapped ? start : undefined}>
         <div className="opening-in" {...(open ? {} : { inert: "", "aria-hidden": true })}>
           {!wrapped && !inside && !error && <p className="hint">Loading…</p>}
@@ -118,10 +112,9 @@ export function OpenSheet({ gift: g, onClose }: { gift: ReceivedGift; onClose: (
       {wrapped ? (
         !wantsStill() && <p className="hint tearhint">Or tear the paper with your finger.</p>
       ) : (
-        open &&
-        !again && (
+        open && (
           <p className="hint">
-            {g.givers.length > 0 && `${from} can see that you opened it. `}You can come back to it any time from "Gifts you got" on your list.
+            {g.givers.length > 0 && `${from} can see that you opened it. `}It's under "Gift cards and vouchers" on Home whenever you want to use it.
           </p>
         )
       )}
@@ -138,6 +131,12 @@ function InsideCard({ inside: i }: { inside: Inside }) {
         <span>{i.kind === "card" ? (i.amount ? i.what : "Gift card") : i.kind === "link" ? "For you" : "A promise"}</span>
         <strong className={words ? "words" : undefined}>{words ? i.what : i.amount}</strong>
       </div>
+      {i.uses && <p>You can use it {i.uses} times.</p>}
+      {i.kind === "card" && i.link && (
+        <a href={i.link} target="_blank" rel="noopener noreferrer">
+          Go to the website to use it
+        </a>
+      )}
       {i.note && <p className="insidenote">{i.note}</p>}
     </>
   );

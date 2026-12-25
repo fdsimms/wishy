@@ -601,6 +601,7 @@ export function homeView(db: DB, userId: string, today: string): HomeView {
       saved: (db.prepare("SELECT COUNT(*) AS n FROM saved_ideas WHERE user_id = ?").get(userId) as { n: number }).n,
       parcels: gifts.map((g) => ({ for: g.for, step: g.status === "getting" ? ("picked" as const) : g.stage === "wrapped" ? ("wrapped" as const) : ("bought" as const) })),
     },
+    cardsToUse: (db.prepare("SELECT COUNT(*) AS n FROM cards c JOIN card_people p ON p.card_id = c.id WHERE p.user_id = ? AND c.remaining > 0").get(userId) as { n: number }).n,
     offers: keptOffers(db, userId),
     ...(toOpen.length ? { toOpen } : {}),
     ...(partnerOf(db, userId) ? { partner: partnerOf(db, userId) } : {}),
