@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { keepOpened } from "../src/openings.ts";
 import { deleteAccount } from "../src/actions.ts";
-import { connectClaude, family } from "./helpers.ts";
+import { sweepCardPhotos } from "../src/cards.ts";
+import { ORIGIN, connectClaude, family } from "./helpers.ts";
 
 // Gift cards and vouchers to use later (server/src/cards.ts). Mum and Dad share a book of vouchers Frankie gave them.
 // How to use it has to reach only them (and Frankie, while it's still only what Frankie put in), and nothing the app
@@ -108,6 +109,101 @@ describe("one added for other people", () => {
     expect((await page(t.frankie)).added).toEqual([]);
     expect(await inside(t.frankie, t.id)).toEqual(NOT_THERE);
     expect((await inside(t.dad, t.id)).json.inside.note).toBe("The book is in my desk");
+  });
+});
+
+describe("photos of it", () => {
+  /** A made-up JPEG with words in it, to look for where it shouldn't be. */
+  const jpeg = (words: string) => new Uint8Array([0xff, 0xd8, 0xff, 0xe0, ...Buffer.from(words)]);
+  type App = Awaited<ReturnType<typeof family>>;
+  const send = (t: App, who: Who, path: string, body?: Uint8Array) => t.app.request(path, { method: "POST", headers: { Cookie: who.cookie, Origin: ORIGIN }, body });
+  const upload = async (t: App, who: Who, words: string) => ((await (await send(t, who, "/api/card-photos", jpeg(words))).json()) as { id: string }).id;
+  const words = async (res: Response) => Buffer.from(await res.arrayBuffer()).subarray(4).toString();
+  const count = (t: App) => (t.db.prepare("SELECT COUNT(*) AS n FROM card_photos").get() as { n: number }).n;
+
+  /** Frankie adds the vouchers for Mum and Dad, with a photo of the front and the back. */
+  async function photographed() {
+    const t = await family();
+    const front = await upload(t, t.frankie, "FRONT 4471");
+    const back = await upload(t, t.frankie, "BACK 8813");
+    const { json } = await t.frankie.call("POST", "/api/cards", { ...BOOK, forIds: [t.mum.id, t.dad.id], addPhotos: [front, back] });
+    return { ...t, front, back, id: json.added[0].id as string };
+  }
+
+  it("are shown, in order, to the people who have it and whoever added it, and nobody else", async () => {
+    const t = await photographed();
+    for (const who of [t.mum, t.dad, t.frankie]) {
+      expect((await inside(who, t.id)).json.photos).toEqual([t.front, t.back]);
+      const res = await send(t, who, `/api/cards/${t.id}/photos/${t.front}`);
+      expect(res.headers.get("Content-Type")).toBe("image/jpeg");
+      expect(res.headers.get("Cache-Control")).toBe("no-store");
+      expect(await words(res)).toBe("FRONT 4471");
+    }
+    expect((await send(t, t.stranger, `/api/cards/${t.id}/photos/${t.front}`)).status).toBe(404);
+    // Asking through a card of their own doesn't get it either, or a wish's picture address.
+    const { json } = await t.stranger.call("POST", "/api/cards", { title: "Mine", kind: "once" });
+    expect((await send(t, t.stranger, `/api/cards/${json.cards[0].id}/photos/${t.front}`)).status).toBe(404);
+    expect((await t.mum.call("GET", `/api/pictures/${t.front}`)).status).toBe(404);
+  });
+
+  it("are encrypted, and in nothing the app keeps on a device, emails or tells Claude", async () => {
+    const t = await photographed();
+    for (const { data } of t.db.prepare("SELECT data FROM card_photos").all() as { data: Uint8Array }[]) expect(Buffer.from(data).toString("latin1")).not.toMatch(/FRONT|BACK/);
+    const about = new RegExp(`${t.front}|${t.back}|card-photos|/photos/`);
+    for (const who of [t.mum, t.frankie]) for (const path of ["/api/cards", "/api/home", "/api/shopping"]) expect(JSON.stringify((await who.call("GET", path)).json)).not.toMatch(about);
+    // Never the answer to a GET, which the browser or the app could keep.
+    expect((await t.app.request(`/api/cards/${t.id}/photos/${t.front}`, { headers: { Cookie: t.mum.cookie } })).status).toBe(404);
+    expect(JSON.stringify(t.mailer.sent)).not.toMatch(about);
+    const claude = await connectClaude(t, t.mum);
+    expect((await claude.tool("get_home")).text).not.toMatch(about);
+  });
+
+  it("can be added and removed without undoing what someone else did meanwhile, which makes it only theirs", async () => {
+    const t = await photographed();
+    const mums = await upload(t, t.mum, "SEAT MAP");
+    const dads = await upload(t, t.dad, "RECEIPT");
+    await t.mum.call("PATCH", `/api/cards/${t.id}`, { addPhotos: [mums], dropPhotos: [t.back] });
+    expect((await t.dad.call("PATCH", `/api/cards/${t.id}`, { addPhotos: [dads], dropPhotos: [t.back] })).status).toBe(200);
+    expect((await inside(t.dad, t.id)).json.photos).toEqual([t.front, mums, dads]);
+    expect((await send(t, t.dad, `/api/cards/${t.id}/photos/${t.back}`)).status).toBe(404);
+    expect((await page(t.frankie)).added).toEqual([]);
+    expect((await send(t, t.frankie, `/api/cards/${t.id}/photos/${mums}`)).status).toBe(404);
+    // The same save sent again, because its answer never arrived.
+    expect((await t.mum.call("PATCH", `/api/cards/${t.id}`, { addPhotos: [mums] })).status).toBe(200);
+    expect((await inside(t.mum, t.id)).json.photos).toHaveLength(3);
+  });
+
+  it("can only be ones you added yourself, and only six", async () => {
+    const t = await photographed();
+    const theirs = await upload(t, t.stranger, "NOT YOURS");
+    const refused = await t.mum.call("PATCH", `/api/cards/${t.id}`, { title: "Changed", addPhotos: [theirs] });
+    expect(refused.json.error).toBe("One of the photos didn't save. Remove it and add it again.");
+    // Nor one that's on someone's card already.
+    expect((await t.stranger.call("POST", "/api/cards", { title: "Mine", kind: "once", addPhotos: [t.front] })).status).toBe(400);
+    expect((await page(t.stranger)).cards).toEqual([]);
+    const more = await Promise.all([1, 2, 3, 4, 5].map((n) => upload(t, t.mum, `PAGE ${n}`)));
+    expect((await t.mum.call("PATCH", `/api/cards/${t.id}`, { addPhotos: more })).json.error).toBe("It can have up to 6 photos. Remove one first.");
+    expect((await t.mum.call("PATCH", `/api/cards/${t.id}`, { addPhotos: more, dropPhotos: [t.back] })).status).toBe(200);
+    expect((await inside(t.mum, t.id)).json.photos).toHaveLength(6);
+    expect((await page(t.mum)).cards[0].title).toBe("Baseball vouchers");
+    expect((await send(t, t.mum, "/api/card-photos", new Uint8Array([1, 2, 3, 4]))).status).toBe(400);
+  });
+
+  it("are deleted with it, and when the form was closed without saving", async () => {
+    const t = await photographed();
+    await upload(t, t.mum, "NEVER SAVED");
+    sweepCardPhotos(t.db, t.clock.now);
+    expect(count(t)).toBe(3);
+    sweepCardPhotos(t.db, new Date(t.clock.now.getTime() + 25 * 60 * 60 * 1000));
+    expect(count(t)).toBe(2);
+    // Whoever took them deleting their account leaves the ones on Mum and Dad's card, and takes the one on nothing.
+    await upload(t, t.frankie, "NEVER SAVED");
+    deleteAccount(t.db, t.frankie.id, "2026-12-01");
+    expect(count(t)).toBe(2);
+    await t.mum.call("DELETE", `/api/cards/${t.id}`);
+    expect(await words(await send(t, t.dad, `/api/cards/${t.id}/photos/${t.back}`))).toBe("BACK 8813");
+    await t.dad.call("DELETE", `/api/cards/${t.id}`);
+    expect(count(t)).toBe(0);
   });
 });
 

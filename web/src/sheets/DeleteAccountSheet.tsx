@@ -49,7 +49,7 @@ export function DeleteAccountSheet({ onDeleted, onClose }: { onDeleted: () => vo
         {lists.length > 0 && <li>Your {lists.length === 1 ? "list" : "lists"}, {yourLists}, will be deleted. Anyone who marked a gift on {lists.length === 1 ? "it" : "one"} gets an email listing what they'd marked.</li>}
         <li>You'll be taken off everyone else's lists and out of their groups. Groups you made are deleted.</li>
         <li>Gifts you said you're getting become available again. If you were splitting one, the others keep it. Anything you sent that can already be opened stays with them.</li>
-        <li>Your gift cards and vouchers are deleted, with their codes and links, unless you share them with someone. So is anything you haven't opened yet. Copy any you still need first.</li>
+        <li>Your gift cards and vouchers are deleted, with their codes, links and photos, unless you share them with someone. So is anything you haven't opened yet. Copy any you still need first.</li>
         <li>Your comments, ideas and budgets are deleted.</li>
       </ul>
       <p className="hint">If someone shares a list with you again, you can come back with a new account.</p>

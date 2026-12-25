@@ -16,7 +16,7 @@ import { cancelDraw, drawsOf, drawsWith, needsMending, runDraw } from "./draws.t
 import { OAuthError, checkAuthorize, connectionsOf, denyRedirect, disconnect, issueCode } from "./oauth.ts";
 import { mountConnect } from "./connect.ts";
 import { mountPlans } from "./planRoutes.ts";
-import { addCard, cardsOf, dropCard, insideOf, tellCardAdded, updateCard, useCard } from "./cards.ts";
+import { addCard, addPhoto, cardsOf, dropCard, insideOf, photoOf, tellCardAdded, updateCard, useCard } from "./cards.ts";
 import { insideFor, openIt, remindToOpen, tellNewlyArrived, wrapGift, wrapNew } from "./openings.ts";
 import { PER_HOUR, clientOf, createLimiter } from "./limits.ts";
 import type { Me, PriceCheck, ShoppingView } from "../../shared/types.ts";
@@ -663,7 +663,15 @@ export function createApp(db: DB, mailer: Mailer, config: Config) {
     return c.json(cardsOf(db, me(c).id));
   });
 
-  app.post("/api/cards/:id/inside", (c) => c.json({ inside: insideOf(db, config.codesKey, me(c).id, c.req.param("id")) }));
+  app.post("/api/cards/:id/inside", (c) => c.json(insideOf(db, config.codesKey, me(c).id, c.req.param("id"))));
+
+  // A photo of one, which can show its code: added as the raw bytes of one JPEG, and shown only in the answer to a POST.
+  app.post("/api/card-photos", async (c) => c.json({ id: addPhoto(db, config.codesKey, me(c).id, new Uint8Array(await c.req.arrayBuffer()), now()) }));
+
+  app.post("/api/cards/:id/photos/:photoId", (c) => {
+    const bytes = photoOf(db, config.codesKey, me(c).id, c.req.param("id"), c.req.param("photoId"));
+    return c.body(bytes, 200, { "Content-Type": "image/jpeg", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" });
+  });
 
   app.delete("/api/cards/:id", (c) => {
     dropCard(db, me(c).id, c.req.param("id"));

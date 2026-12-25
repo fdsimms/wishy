@@ -12,7 +12,7 @@ export const UNDO_GIFTS_FOR_MANY =
   "DROP TABLE claim_also; ALTER TABLE claims DROP COLUMN private; ALTER TABLE claims ADD COLUMN also_list_id TEXT REFERENCES lists(id) ON DELETE SET NULL; CREATE INDEX claims_also_list ON claims(also_list_id);";
 
 /** Undoes the migration for plans, and the ones after it. */
-export const UNDO_PLANS = "DROP TABLE card_people; DROP TABLE cards; DROP TABLE plan_news; DROP TABLE plan_asks; DROP TABLE openings; DROP TABLE item_owners; DROP TABLE plan_after; DROP TABLE plan_packed; DROP TABLE plan_own; DROP TABLE plan_bringers; DROP TABLE plan_bringing; DROP TABLE plan_needs; DROP TABLE plan_keys; DROP TABLE plan_people; DROP TABLE plans;";
+export const UNDO_PLANS = "DROP TABLE card_photos; DROP TABLE card_people; DROP TABLE cards; DROP TABLE plan_news; DROP TABLE plan_asks; DROP TABLE openings; DROP TABLE item_owners; DROP TABLE plan_after; DROP TABLE plan_packed; DROP TABLE plan_own; DROP TABLE plan_bringers; DROP TABLE plan_bringing; DROP TABLE plan_needs; DROP TABLE plan_keys; DROP TABLE plan_people; DROP TABLE plans;";
 
 /**
  * Undoes every migration after the one for gifts for any number of people, newest first, so a test that runs

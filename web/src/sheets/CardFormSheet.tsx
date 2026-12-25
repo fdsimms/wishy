@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
-import { type AddedCard, CARD_FROM_MAX, CARD_NOTE_MAX, CARD_TITLE_MAX, type Card, type CardInside, type CardKind, type CardsView, USES_MAX } from "../../../shared/cards.ts";
+import { type AddedCard, CARD_FROM_MAX, CARD_NOTE_MAX, CARD_TITLE_MAX, type Card, type CardInside, type CardKind, type CardOpened, type CardsView, USES_MAX } from "../../../shared/cards.ts";
 import { CODE_MAX, LINK_MAX } from "../../../shared/openings.ts";
 import type { Person } from "../../../shared/types.ts";
 import { api, errorText } from "../api.ts";
+import { type NewPhoto, PhotosField } from "../CardPhotos.tsx";
 import { withHttps } from "../cardText.ts";
 import { PeoplePicker, PriceInput, Sheet, dollars, filledIn, joinNames, parsePrice, useMe, useToast } from "../ui.tsx";
 
@@ -11,7 +12,7 @@ const KINDS: { value: CardKind; label: string }[] = [
   { value: "uses", label: "Several uses" },
   { value: "once", label: "One use" },
 ];
-const EMPTY: CardInside = { code: "", link: "", note: "" };
+const EMPTY: CardOpened = { inside: { code: "", link: "", note: "" }, photos: [] };
 
 /**
  * Adds a gift card or voucher, for you or for someone you gave it to, or changes one you have (`card`) or one you added
@@ -20,23 +21,23 @@ const EMPTY: CardInside = { code: "", link: "", note: "" };
 export function CardFormSheet({ card, added, onView, onClose }: { card?: Card; added?: AddedCard; onView: (v: CardsView) => void; onClose: () => void }) {
   const old = card ?? added;
   const title = added ? `For ${joinNames(added.for)}` : card ? "Change it or share it" : "Add a gift card or voucher";
-  const [inside, setInside] = useState<CardInside | null>(old ? null : EMPTY);
+  const [opened, setOpened] = useState<CardOpened | null>(old ? null : EMPTY);
   const [people, setPeople] = useState<Person[] | null>(added ? [] : null);
   const [error, setError] = useState("");
   useEffect(() => {
-    if (old) api<{ inside: CardInside }>("POST", `/api/cards/${old.id}/inside`).then((r) => setInside(r.inside), (e) => setError(errorText(e)));
+    if (old) api<CardOpened>("POST", `/api/cards/${old.id}/inside`).then(setOpened, (e) => setError(errorText(e)));
     if (!added) api<Person[]>("GET", "/api/people").then((all) => setPeople(all.filter((p) => !p.kept)), (e) => setError(errorText(e)));
   }, []);
-  if (!inside || !people)
+  if (!opened || !people)
     return (
       <Sheet title={title} onClose={onClose}>
         {error ? <p className="error">{error}</p> : <p className="hint">Loading…</p>}
       </Sheet>
     );
-  return <CardForm {...{ title, card, added, inside, people, onView, onClose }} />;
+  return <CardForm {...{ title, card, added, opened, people, onView, onClose }} />;
 }
 
-function CardForm({ title: heading, card, added, inside, people, onView, onClose }: { title: string; card?: Card; added?: AddedCard; inside: CardInside; people: Person[]; onView: (v: CardsView) => void; onClose: () => void }) {
+function CardForm({ title: heading, card, added, opened: { inside, photos }, people, onView, onClose }: { title: string; card?: Card; added?: AddedCard; opened: CardOpened; people: Person[]; onView: (v: CardsView) => void; onClose: () => void }) {
   const me = useMe();
   const toast = useToast();
   const old = card ?? added;
@@ -45,6 +46,9 @@ function CardForm({ title: heading, card, added, inside, people, onView, onClose
   const [amount, setAmount] = useState(card?.kind === "money" ? dollars(card.left) : "");
   const [count, setCount] = useState(card?.kind === "uses" ? String(card.left) : "");
   const [how, setHow] = useState(inside);
+  const [kept, setKept] = useState(photos);
+  const [taken, setTaken] = useState<NewPhoto[]>([]);
+  const [adding, setAdding] = useState(false);
   const [useBy, setUseBy] = useState(old?.useBy ?? "");
   const [from, setFrom] = useState(card?.from ?? "");
   const had = card ? [me.id, ...card.others.map((p) => p.id)] : [];
@@ -70,12 +74,15 @@ function CardForm({ title: heading, card, added, inside, people, onView, onClose
     setSaving(true);
     try {
       // Only what was changed is sent, so what someone else used meanwhile isn't put back.
+      const addPhotos = taken.map((p) => p.id);
       const body = !old
-        ? { title, kind, left, useBy, from, inside: now, forIds }
+        ? { title, kind, left, useBy, from, inside: now, forIds, addPhotos }
         : {
             ...(title.trim() !== old.title ? { title } : {}),
             ...(useBy !== (old.useBy ?? "") ? { useBy } : {}),
             ...(changed ? { inside: now } : {}),
+            ...(addPhotos.length ? { addPhotos } : {}),
+            ...(kept.length < photos.length ? { dropPhotos: photos.filter((p) => !kept.includes(p)) } : {}),
             ...(card && from.trim() !== card.from ? { from } : {}),
             ...(card && (kind !== card.kind || (kind !== "once" && left !== card.left)) ? { kind, left } : {}),
             ...(card && forIds.length > had.length ? { addIds: forIds.filter((id) => !had.includes(id)) } : {}),
@@ -95,7 +102,7 @@ function CardForm({ title: heading, card, added, inside, people, onView, onClose
       title={heading}
       onClose={onClose}
       action={
-        <button className="btn primary" onClick={save} disabled={saving}>
+        <button className="btn primary" onClick={save} disabled={saving || adding}>
           Save
         </button>
       }
@@ -130,6 +137,7 @@ function CardForm({ title: heading, card, added, inside, people, onView, onClose
           )}
         </>
       )}
+      <PhotosField cardId={old?.id} kept={kept} added={taken} onKept={setKept} onAdded={setTaken} onBusy={setAdding} />
       <div className="field">
         <label htmlFor="card-link">Website to use it (optional)</label>
         <input id="card-link" inputMode="url" value={how.link} maxLength={LINK_MAX} onChange={(e) => setHow({ ...how, link: e.target.value })} placeholder="e.g. https://ballpark.example/vouchers" autoCapitalize="off" autoCorrect="off" autoComplete="off" spellCheck={false} />

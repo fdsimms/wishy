@@ -84,14 +84,14 @@ Wishlists for birthdays, Christmas and other occasions, for family and friends, 
   and Wishy can't check that a code works. (`server/src/openings.ts`, `server/src/codes.ts`, `web/src/sheets/WrapSheet.tsx`,
   `web/src/sheets/OpenSheet.tsx`, `server/test/openings.test.ts`.)
 - Keep your gift cards and vouchers together ("Gift cards and vouchers" on Home): what's left on each, the last day to use
-  it, who it's from, and how to use it (a website, a code, a note like "The book is in the desk drawer"). What you open in
+  it, who it's from, and how to use it (a website, a code, a note like "The book is in the desk drawer", and up to six photos, like the front and back). What you open in
   Wishy goes there by itself, and "Add one" is for the ones on paper or in an email. Each is dollars, several uses or one
   use, and "I used one" or "I spent some of it" keeps count. Used up ones fold away at the bottom.
   Several people can have the same one, like Mom and Dad's book of vouchers: "Share it" puts it on their page too, and
   what either uses comes off for both. You can also add one straight to someone you gave it to. They're emailed that it's there, see it
   right away (it isn't a surprise, unlike something to open), and you can fix what you put in it until one of them changes it. You're never
-  told how much they've used. The code, the website and the note are encrypted, and only sent to someone who has it when they open it.
-  (`server/src/cards.ts`, `web/src/screens/Cards.tsx`, `web/src/sheets/CardSheet.tsx`, `server/test/cards.test.ts`.)
+  told how much they've used. The code, the website, the note and the photos are encrypted, and only sent to someone who has it (or whoever added it, while they can still fix it) when they open it.
+  (`server/src/cards.ts`, `web/src/screens/Cards.tsx`, `web/src/sheets/CardSheet.tsx`, `web/src/CardPhotos.tsx`, `server/test/cards.test.ts`.)
 - Say your sizes (shirt, pants, shoes and so on), what you like and what not to get ("Your sizes and likes" on your list). Everyone who can
   see one of your lists sees it at the top of the list and on their Shopping page. Whoever looks after
   someone's list can fill it in for them.
@@ -334,7 +334,7 @@ keeping the newest 14 (`BACKUP_KEEP` changes that), or fewer when the volume is 
 file, and `fly ssh sftp get /data/backups/wishy-YYYY-MM-DD.db` fetches one. They are on the same volume, so
 they don't help if the volume itself is lost.
 
-What's inside gifts to open in Wishy, and how to use the gift cards and vouchers people keep (codes, links and notes), is encrypted with a key in `/data/codes.key`. The server
+What's inside gifts to open in Wishy, and how to use the gift cards and vouchers people keep (codes, links, notes and photos), is encrypted with a key in `/data/codes.key`. The server
 makes it the first time it starts, so there's nothing to set up. It isn't in the daily copies on purpose, so a copy that
 gets out doesn't give anyone's codes away. A copy restored on the same volume works as it is. If you ever move the database to another
 server or volume, bring that file too (`fly ssh sftp get /data/codes.key`), or nothing wrapped before then can be opened.

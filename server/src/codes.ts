@@ -18,23 +18,30 @@ export function loadCodesKey(path: string): Buffer {
   return key;
 }
 
-/** Encrypts `text` for one row: `row` (its id) is part of the check, so what's inside one gift can't be read as another's. */
-export function seal(key: Buffer, row: string, text: string): string {
+/** Encrypts `data` for one row: `row` (its id) is part of the check, so what's inside one gift can't be read as another's. */
+export function sealBytes(key: Buffer, row: string, data: Uint8Array): Buffer {
   const iv = randomBytes(12);
   const cipher = createCipheriv("aes-256-gcm", key, iv).setAAD(Buffer.from(row));
-  const data = Buffer.concat([cipher.update(text, "utf8"), cipher.final()]);
-  return `1.${Buffer.concat([iv, cipher.getAuthTag(), data]).toString("base64url")}`;
+  const body = Buffer.concat([cipher.update(data), cipher.final()]);
+  return Buffer.concat([iv, cipher.getAuthTag(), body]);
 }
 
-/** What `seal` was given, or null when this key didn't seal it for this row. */
-export function unseal(key: Buffer, row: string, sealed: string): string | null {
+/** What `sealBytes` was given, or null when this key didn't seal it for this row. */
+export function unsealBytes(key: Buffer, row: string, sealed: Uint8Array): Buffer | null {
   try {
-    const [version, body] = sealed.split(".");
-    if (version !== "1") return null;
-    const bytes = Buffer.from(body, "base64url");
-    const decipher = createDecipheriv("aes-256-gcm", key, bytes.subarray(0, 12), { authTagLength: 16 }).setAAD(Buffer.from(row)).setAuthTag(bytes.subarray(12, 28));
-    return Buffer.concat([decipher.update(bytes.subarray(28)), decipher.final()]).toString("utf8");
+    const decipher = createDecipheriv("aes-256-gcm", key, sealed.subarray(0, 12), { authTagLength: 16 }).setAAD(Buffer.from(row)).setAuthTag(sealed.subarray(12, 28));
+    return Buffer.concat([decipher.update(sealed.subarray(28)), decipher.final()]);
   } catch {
     return null;
   }
+}
+
+/** `sealBytes` for text, as text. */
+export const seal = (key: Buffer, row: string, text: string): string => `1.${sealBytes(key, row, Buffer.from(text, "utf8")).toString("base64url")}`;
+
+/** What `seal` was given, or null when this key didn't seal it for this row. */
+export function unseal(key: Buffer, row: string, sealed: string): string | null {
+  const [version, body] = sealed.split(".");
+  if (version !== "1" || !body) return null;
+  return unsealBytes(key, row, Buffer.from(body, "base64url"))?.toString("utf8") ?? null;
 }

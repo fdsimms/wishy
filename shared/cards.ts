@@ -42,6 +42,14 @@ export interface CardInside {
   note: string;
 }
 
+/** What opening one answers with: how to use it, and the ids of its photos, each asked for by itself. */
+export interface CardOpened {
+  inside: CardInside;
+  photos: string[];
+}
+
+/** Photos of one card or voucher: the front, the back, and a few of what's in a book. */
+export const PHOTOS_MAX = 6;
 export const CARD_TITLE_MAX = 100;
 export const CARD_FROM_MAX = 60;
 export const CARD_NOTE_MAX = 1000;

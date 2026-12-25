@@ -14,6 +14,7 @@ import { watchPrices } from "./prices.ts";
 import { fetchPreview } from "./preview.ts";
 import { fillPictures } from "./pictureFills.ts";
 import { sweepPictures } from "./pictures.ts";
+import { sweepCardPhotos } from "./cards.ts";
 import { sweepOAuth } from "./oauth.ts";
 import { backUp, DEFAULT_KEEP } from "./backups.ts";
 import { NoPush, WebPushSender, type PushSender, notify as notifyDevices } from "./push.ts";
@@ -86,6 +87,11 @@ const sweep = () => {
     sweepPictures(db, new Date());
   } catch (e) {
     console.error("Couldn't clear unused pictures:", e);
+  }
+  try {
+    sweepCardPhotos(db, new Date());
+  } catch (e) {
+    console.error("Couldn't clear unused photos of gift cards and vouchers:", e);
   }
   try {
     sweepOAuth(db, new Date());

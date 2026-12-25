@@ -11,10 +11,15 @@ export const PICTURE_PATH = /^\/api\/pictures\/[A-Za-z0-9_-]{8,32}$/;
 
 const isJpeg = (b: Uint8Array) => b.length > 3 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff;
 
-/** Keeps an uploaded picture and answers with the path to put in an item's `image`. Only JPEG: the web app converts every photo to one, which also drops its location data. */
-export function addPicture(db: DB, userId: string, bytes: Uint8Array, now: Date): string {
+/** Refuses an upload that isn't one JPEG of a reasonable size. */
+export function needJpeg(bytes: Uint8Array) {
   if (!bytes.length || bytes.length > MAX_PICTURE_BYTES) throw new HttpError(400, "That picture is too big. Try a smaller one.");
   if (!isJpeg(bytes)) throw new HttpError(400, "That doesn't look like a photo. Try a JPEG, PNG or HEIC picture.");
+}
+
+/** Keeps an uploaded picture and answers with the path to put in an item's `image`. Only JPEG: the web app converts every photo to one, which also drops its location data. */
+export function addPicture(db: DB, userId: string, bytes: Uint8Array, now: Date): string {
+  needJpeg(bytes);
   const id = newId();
   db.prepare("INSERT INTO pictures (id, user_id, data, created_at) VALUES (?, ?, ?, ?)").run(id, userId, bytes, now.toISOString());
   return `/api/pictures/${id}`;

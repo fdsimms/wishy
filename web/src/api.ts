@@ -95,8 +95,8 @@ export async function api<T>(method: string, path: string, body?: unknown): Prom
   }
 }
 
-/** Sends a photo's bytes (one JPEG from `shrinkPhoto`) and answers with the path to keep as an item's picture. */
-export async function uploadPicture(jpeg: Blob): Promise<string> {
+/** A POST of a photo, or for one, which `api` can't do because it isn't JSON. Answers only when it went well. */
+async function postPhoto(path: string, jpeg?: Blob): Promise<Response> {
   inflight++;
   emit();
   try {
@@ -108,7 +108,7 @@ export async function uploadPicture(jpeg: Blob): Promise<string> {
       const stop = new AbortController();
       const timer = setTimeout(() => stop.abort(), GIVE_UP_AFTER_MS);
       try {
-        res = await fetch(BASE + "/api/pictures", { method: "POST", credentials: "include", signal: stop.signal, headers: { "Content-Type": "image/jpeg" }, body: jpeg });
+        res = await fetch(BASE + path, { method: "POST", credentials: "include", signal: stop.signal, headers: jpeg && { "Content-Type": "image/jpeg" }, body: jpeg });
       } catch {
         // Fall through to the next try.
       } finally {
@@ -116,13 +116,21 @@ export async function uploadPicture(jpeg: Blob): Promise<string> {
       }
     }
     if (!res) throw new ApiError(0, "Couldn't reach Wishy. Check your connection and try again.");
-    const json = (await res.json().catch(() => ({}))) as { image?: string; error?: string };
-    if (!res.ok || !json.image) throw new ApiError(res.status, json.error ?? "Something went wrong. Try again in a minute.");
-    return json.image;
+    if (!res.ok) throw new ApiError(res.status, ((await res.json().catch(() => ({}))) as { error?: string }).error ?? "Something went wrong. Try again in a minute.");
+    return res;
   } finally {
     inflight--;
     emit();
   }
 }
+
+/** Sends a photo's bytes (one JPEG from `shrinkPhoto`) and answers with the path to keep as an item's picture. */
+export const uploadPicture = async (jpeg: Blob) => ((await (await postPhoto("/api/pictures", jpeg)).json()) as { image: string }).image;
+
+/** The same for a photo of a gift card or voucher, which answers with its id. */
+export const uploadCardPhoto = async (jpeg: Blob) => ((await (await postPhoto("/api/card-photos", jpeg)).json()) as { id: string }).id;
+
+/** One photo of a gift card or voucher. It can show the code, so it's never kept on the device (server/src/cards.ts). */
+export const cardPhoto = async (cardId: string, id: string) => (await postPhoto(`/api/cards/${cardId}/photos/${id}`)).blob();
 
 export const errorText = (e: unknown) => (e instanceof Error ? e.message : "Something went wrong. Try again in a minute.");

@@ -1,12 +1,13 @@
 import { type DB, newId, tx } from "./db.ts";
 import { HttpError } from "./errors.ts";
 import { connected, sweepCards, text } from "./actions.ts";
-import { seal, unseal } from "./codes.ts";
+import { seal, sealBytes, unseal, unsealBytes } from "./codes.ts";
 import { type Mailer, cardAddedEmail, sendOrLog } from "./mail.ts";
 import { realDate } from "./occasions.ts";
+import { needJpeg } from "./pictures.ts";
 import { type PushSender, notify } from "./push.ts";
 import { person } from "./views.ts";
-import { type AddedCard, type Card, CARD_FROM_MAX, CARD_KINDS, CARD_NOTE_MAX, CARD_TITLE_MAX, type CardInside, type CardKind, type CardsView, MONEY_MAX, USES_MAX } from "../../shared/cards.ts";
+import { type AddedCard, type Card, CARD_FROM_MAX, CARD_KINDS, CARD_NOTE_MAX, CARD_TITLE_MAX, type CardInside, type CardKind, type CardOpened, type CardsView, MONEY_MAX, PHOTOS_MAX, USES_MAX } from "../../shared/cards.ts";
 import { CODE_MAX, type Inside, LINK_MAX, amountCents, insideTitle } from "../../shared/openings.ts";
 
 // Gift cards and vouchers: what someone has been given to use later, how to use each one and what's left on it. One
@@ -15,7 +16,8 @@ import { CODE_MAX, type Inside, LINK_MAX, amountCents, insideTitle } from "../..
 //
 // - Several people can have the same one (Mom and Dad's book of vouchers). They all see it, use it up and change it.
 // - The code, the link and the note are encrypted like what's inside a gift to open, and only `insideOf` hands them
-//   out: never a list of them, Home, an email, a notification or an MCP tool.
+//   out: never a list of them, Home, an email, a notification or an MCP tool. Its photos are the same (`photoOf`), since
+//   a photo of a card shows its code. That's why they aren't kept with the pictures on wishes (pictures.ts).
 // - Whoever added one for someone else can correct what they put in it (`added_by`), until one of the people it's for
 //   changes that themselves. From then on it's only theirs. They're never told how much of it has been used.
 //
@@ -92,6 +94,48 @@ function insideFrom(v: unknown): CardInside {
   return { code: text(b.code, "The code", CODE_MAX), link: cleanLink(b.link), note: text(b.note, "How to use it", CARD_NOTE_MAX) };
 }
 
+// ===== photos =====
+
+const photoRow = (id: string) => `cardphoto:${id}`;
+const photosOn = (db: DB, cardId: string) => (db.prepare("SELECT id FROM card_photos WHERE card_id = ? ORDER BY created_at, rowid").all(cardId) as { id: string }[]).map((r) => r.id);
+
+/** Keeps a photo someone just took. It's only theirs, and on nothing, until the form they added it in is saved. */
+export function addPhoto(db: DB, key: Key, userId: string, bytes: Uint8Array, now: Date): string {
+  needJpeg(bytes);
+  const id = newId();
+  db.prepare("INSERT INTO card_photos (id, added_by, data, created_at) VALUES (?, ?, ?, ?)").run(id, userId, sealBytes(needKey(key, "save this"), photoRow(id), bytes), now.toISOString());
+  return id;
+}
+
+/** Takes off and puts on the photos a form says to, by id, so one someone else added meanwhile stays. Answers whether anything changed. */
+function changePhotos(db: DB, userId: string, cardId: string, add: unknown, drop: unknown): boolean {
+  const ids = (v: unknown) => (Array.isArray(v) ? [...new Set(v.map(String))] : []);
+  let changes = 0;
+  for (const id of ids(drop)) changes += Number(db.prepare("DELETE FROM card_photos WHERE id = ? AND card_id = ?").run(id, cardId).changes);
+  const has = photosOn(db, cardId);
+  // One that's on it already is from a save whose answer didn't get back.
+  for (const id of ids(add).filter((p) => !has.includes(p))) {
+    const put = db.prepare("UPDATE card_photos SET card_id = ? WHERE id = ? AND card_id IS NULL AND added_by = ?").run(cardId, id, userId);
+    if (!put.changes) throw new HttpError(400, "One of the photos didn't save. Remove it and add it again.");
+    changes++;
+  }
+  if (photosOn(db, cardId).length > PHOTOS_MAX) throw new HttpError(400, `It can have up to ${PHOTOS_MAX} photos. Remove one first.`);
+  return changes > 0;
+}
+
+/** One photo's bytes, for whoever `insideOf` answers. */
+export function photoOf(db: DB, key: Key, userId: string, cardId: string, id: string): Uint8Array {
+  cardFor(db, cardId, userId);
+  const row = db.prepare("SELECT data FROM card_photos WHERE id = ? AND card_id = ?").get(id, cardId) as { data: Uint8Array } | undefined;
+  if (!row) throw new HttpError(404, "That photo isn't there anymore.");
+  const bytes = unsealBytes(needKey(key, "show this"), photoRow(id), row.data);
+  if (!bytes) throw new HttpError(502, "Wishy can't read this photo.");
+  return new Uint8Array(bytes);
+}
+
+/** Deletes photos on no card once they're a day old: the form they were added in was closed without saving. */
+export const sweepCardPhotos = (db: DB, now: Date) => void db.prepare("DELETE FROM card_photos WHERE card_id IS NULL AND created_at < ?").run(new Date(now.getTime() - 24 * 60 * 60 * 1000).toISOString());
+
 function insert(db: DB, key: Key, c: { title: string; kind: CardKind; left: number; useBy: string | null; from: string; inside: CardInside; addedBy: string | null; people: string[] }): string {
   const id = newId();
   db.prepare("INSERT INTO cards (id, title, kind, remaining, use_by, from_name, inside, added_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)").run(
@@ -139,7 +183,10 @@ export function addCard(db: DB, key: Key, userId: string, body: Record<string, u
   const title = text(body.title, "What it is", CARD_TITLE_MAX, true);
   const kind = kindOf(body.kind);
   const card = { title, kind, left: leftOf(kind, body.left, 1), useBy: useByOf(body.useBy), from: mine ? text(body.from, "Who it's from", CARD_FROM_MAX) : person(db, userId).name, inside: insideFrom(body.inside) };
-  tx(db, () => insert(db, key, { ...card, addedBy: mine ? null : userId, people: [...(mine ? [userId] : []), ...others] }));
+  tx(db, () => {
+    const id = insert(db, key, { ...card, addedBy: mine ? null : userId, people: [...(mine ? [userId] : []), ...others] });
+    changePhotos(db, userId, id, body.addPhotos, undefined);
+  });
   return { title, told: others };
 }
 
@@ -155,8 +202,9 @@ export function updateCard(db: DB, key: Key, userId: string, id: string, body: R
     const useBy = body.useBy === undefined ? c.use_by : useByOf(body.useBy);
     const from = body.from === undefined ? c.from_name : text(body.from, "Who it's from", CARD_FROM_MAX);
     const inside = body.inside === undefined ? c.inside : sealed(key, id, insideFrom(body.inside));
-    // Theirs from here on: whoever added it would otherwise read what they've written in it.
-    const theirs = c.has && (title !== c.title || body.useBy !== undefined || body.inside !== undefined);
+    const photos = changePhotos(db, userId, id, body.addPhotos, body.dropPhotos);
+    // Theirs from here on: whoever added it would otherwise read what they've written in it, or see their photos.
+    const theirs = c.has && (title !== c.title || body.useBy !== undefined || body.inside !== undefined || photos);
     db.prepare("UPDATE cards SET title = ?, kind = ?, remaining = ?, use_by = ?, from_name = ?, inside = ?, added_by = ?, used_up_on = ? WHERE id = ?").run(title, kind, left, useBy, from, inside, theirs ? null : c.added_by, left ? null : (c.used_up_on ?? today), id);
     const before = peopleOn(db, id);
     const told = body.addIds === undefined ? [] : connected(db, userId, body.addIds, "here", true).filter((u) => !before.includes(u));
@@ -179,11 +227,11 @@ export function useCard(db: DB, userId: string, id: string, amount: unknown, tod
 }
 
 /** How to use it, for the people who have it, and for whoever added it while they can still correct it. */
-export function insideOf(db: DB, key: Key, userId: string, id: string): CardInside {
+export function insideOf(db: DB, key: Key, userId: string, id: string): CardOpened {
   const c = cardFor(db, id, userId);
   const json = unseal(needKey(key, "show this"), rowId(id), c.inside);
   if (json == null) throw new HttpError(502, `Wishy can't read this one.${c.from_name ? ` Ask ${c.from_name} to send it to you another way.` : ""}`);
-  return JSON.parse(json) as CardInside;
+  return { inside: JSON.parse(json) as CardInside, photos: photosOn(db, id) };
 }
 
 /** Takes it off this person's own. Anyone else who has it keeps it, and with nobody left it's deleted. */

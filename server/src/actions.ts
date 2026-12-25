@@ -1176,8 +1176,10 @@ export function deleteAccount(db: DB, userId: string, today: string, at = new Da
   });
 }
 
-/** Deletes the gift cards and vouchers (cards.ts) nobody has: the last person took it off theirs, or deleted their account. */
-export const sweepCards = (db: DB) => void db.prepare("DELETE FROM cards WHERE NOT EXISTS (SELECT 1 FROM card_people p WHERE p.card_id = cards.id)").run();
+/** Deletes the gift cards and vouchers (cards.ts) nobody has: the last person took it off theirs, or deleted their account. So are photos on no card from an account that's gone. */
+export const sweepCards = (db: DB) =>
+  db.exec(`DELETE FROM cards WHERE NOT EXISTS (SELECT 1 FROM card_people p WHERE p.card_id = cards.id);
+    DELETE FROM card_photos WHERE card_id IS NULL AND added_by IS NULL;`);
 
 // ===== order of items (the owner's) =====
 
