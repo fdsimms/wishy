@@ -1,23 +1,30 @@
 import { useEffect, useState } from "react";
-import type { PlanBringing, PlanNeed, PlanOwn, PlanPerson, PlanView } from "../../../shared/plans.ts";
+import type { PlanAsk, PlanBringing, PlanNeed, PlanOwn, PlanPerson, PlanView } from "../../../shared/plans.ts";
 import { api, ApiError, errorText, useLastAnswer } from "../api.ts";
 import { MoreMenu, type MoreItem } from "../MoreMenu.tsx";
 import { Avatar, NameTag } from "../papers.tsx";
+import { PlanAnswers, PlanWhere } from "../PlanAnswers.tsx";
 import { Choices, CountHead, PaperStrips, PlanPic, type RunPlan } from "../PlanParts.tsx";
 import { planIconFor } from "../planIcon.tsx";
-import { nameOf, planDates, saysBringing, saysNeeded, stillNeeded } from "../planText.ts";
+import { and, nameOf, saysAsked, saysBringing, saysCount, saysNeeded, stillNeeded, waitingFor } from "../planText.ts";
+import { planWhen } from "../../../shared/planWhen.ts";
 import { go } from "../route.ts";
-import { AddPersonSheet, BringSheet, BringingSheet, EditPlanSheet, LeavePlanSheet, NeedSheet, OwnSheet, PersonSheet, SharePlanSheet } from "../sheets/PlanSheets.tsx";
+import { AddNeedSheet, OwnSheet } from "../sheets/PlanAddSheets.tsx";
+import { AskedSheet, PlanAskSheet, askedFor, canAsk } from "../sheets/PlanAskSheets.tsx";
+import { PlanInviteSheet } from "../sheets/PlanInviteSheet.tsx";
+import { AddPersonSheet, BringSheet, BringingSheet, CantComeSheet, EditPlanSheet, NeedSheet, PersonSheet, SharePlanSheet } from "../sheets/PlanSheets.tsx";
 import { PlanSkeleton } from "../skeletons.tsx";
 import { Icon, Nothing, SlowNote, useTitle, useToast } from "../ui.tsx";
 import { WishRow } from "../WishRow.tsx";
 import { SignIn } from "./SignIn.tsx";
 
 type Open =
-  | { kind: "need"; need?: PlanNeed }
-  | { kind: "bring"; need?: PlanNeed }
+  | { kind: "need"; need: PlanNeed }
+  | { kind: "bring"; need?: PlanNeed; ask?: PlanAsk }
   | { kind: "bringing"; bringing: PlanBringing }
-  | { kind: "own" | "add" | "edit" | "leave" | "share" }
+  | { kind: "ask"; need?: PlanNeed }
+  | { kind: "asked"; ask: PlanAsk }
+  | { kind: "addneed" | "own" | "add" | "edit" | "cant" | "share" | "invite" }
   | { kind: "person"; person: PlanPerson };
 
 /** Loads a plan and keeps it fresh: other people change it, so it's read again whenever you come back to the page. */
@@ -97,29 +104,38 @@ export function PlanScreen({ id, signedIn, onSignedIn }: { id: string; signedIn:
   };
   const close = () => setOpen(null);
   const sheet = { view, onSaved: setView, onClose: close };
-  const left = () => {
-    close();
-    toast("You're off the plan.");
-    go(view.guest ? (view.link ? `join/${view.link}` : "") : "plans");
-  };
+  const coming = view.people.filter((p) => !p.coming);
+  const me = view.people.find((p) => p.id === view.me)!;
+  /** Someone who can't come takes it off their own plans, too. */
+  const takeOff = () =>
+    api("DELETE", `/api/plans/${id}/people/${view.me}`).then(
+      () => {
+        toast(`${view.title} is off your plans`);
+        go("plans");
+      },
+      (e) => toast(errorText(e)),
+    );
 
   // Nobody to share it with until there's something on it to pick from.
   const alone = view.organizer && view.people.length === 1 && view.needs.length > 0 && !view.over;
+  // Everyone with an account looks after the list together.
+  const editable = !view.guest && !view.over && me.coming !== "no" && view.needs.length + view.own.length > 0;
   const more: MoreItem[] = [
-    ...(view.organizer ? [{ label: "Change the name or date", icon: "pencil" as const, onClick: () => setOpen({ kind: "edit" }) }] : []),
+    ...(editable ? [{ label: "Edit the list", icon: "checklist" as const, href: `#/plan/${id}/edit` }] : []),
+    ...(view.organizer ? [{ label: "Change the name, date or place", icon: "pencil" as const, onClick: () => setOpen({ kind: "edit" }) }] : []),
     { label: "Notes for next time", icon: "lightbulb", href: `#/plan/${id}/after` },
     ...(view.guest ? [] : [{ label: "Start another one like it", icon: "copy" as const, href: `#/plans/new/${id}` }]),
-    ...(view.organizer || view.over ? [] : [{ label: "I can't come", icon: "log-out" as const, onClick: () => setOpen({ kind: "leave" }) }]),
+    ...(view.organizer || view.over || me.coming ? [] : [{ label: "I can't come", icon: "log-out" as const, onClick: () => setOpen({ kind: "cant" }) }]),
   ];
   const tabs = [
     { id: "bring" as const, label: "What to bring" },
-    { id: "who" as const, label: `${view.over ? "Who came" : "Who's coming"} (${view.people.length})` },
+    { id: "who" as const, label: `${view.over ? "Who came" : "Who's coming"} (${coming.length})` },
   ];
   return (
     <div className="planpage">
       <header className="paperhead planhead">
         <div className="paperhead-in">
-          <PaperStrips people={view.people} />
+          <PaperStrips people={coming} />
         </div>
         <div className="planbar">
           {!view.guest && (
@@ -135,7 +151,7 @@ export function PlanScreen({ id, signedIn, onSignedIn }: { id: string; signedIn:
           )}
           <MoreMenu label="More" items={more} />
         </div>
-        <NameTag size="lg" sub={planDates(view) || undefined}>
+        <NameTag size="lg" sub={planWhen(view) || undefined}>
           <h1>{view.title}</h1>
         </NameTag>
       </header>
@@ -148,17 +164,22 @@ export function PlanScreen({ id, signedIn, onSignedIn }: { id: string; signedIn:
       </div>
       {error && <p className="error">{error.message}</p>}
       <div className="planbody">
+        <PlanAnswers view={view} run={run} onBring={(ask) => setOpen({ kind: "bring", need: view.needs.find((n) => n.id === ask.needId), ask })} onOff={takeOff} />
         {tab === "bring" ? <BringTab view={view} run={run} alone={alone} onOpen={setOpen} /> : <WhoTab view={view} onOpen={setOpen} />}
       </div>
 
-      {open?.kind === "need" && <NeedSheet {...sheet} need={open.need} />}
-      {open?.kind === "bring" && <BringSheet {...sheet} need={open.need} />}
+      {open?.kind === "need" && <NeedSheet {...sheet} need={open.need} onAsk={canAsk(view) ? () => setOpen({ kind: "ask", need: open.need }) : undefined} />}
+      {open?.kind === "addneed" && <AddNeedSheet {...sheet} />}
+      {open?.kind === "bring" && <BringSheet {...sheet} need={open.need} ask={open.ask} />}
+      {open?.kind === "ask" && <PlanAskSheet {...sheet} need={open.need} />}
+      {open?.kind === "asked" && <AskedSheet {...sheet} ask={open.ask} onBring={(need) => setOpen({ kind: "bring", need })} onNeed={(need) => setOpen({ kind: "need", need })} />}
       {open?.kind === "bringing" && <BringingSheet {...sheet} bringing={open.bringing} onNeed={(need) => setOpen({ kind: "need", need })} />}
       {open?.kind === "own" && <OwnSheet {...sheet} packer={view.me} />}
       {open?.kind === "add" && <AddPersonSheet {...sheet} />}
       {open?.kind === "person" && <PersonSheet {...sheet} person={open.person} />}
-      {open?.kind === "share" && <SharePlanSheet {...sheet} />}
-      {open?.kind === "leave" && <LeavePlanSheet view={view} onLeft={left} onClose={close} />}
+      {open?.kind === "share" && <SharePlanSheet {...sheet} onPeople={view.guest ? undefined : () => setOpen({ kind: "invite" })} />}
+      {open?.kind === "invite" && <PlanInviteSheet {...sheet} onLink={() => setOpen({ kind: "share" })} />}
+      {open?.kind === "cant" && <CantComeSheet {...sheet} />}
       {open?.kind === "edit" && (
         <EditPlanSheet
           {...sheet}
@@ -175,7 +196,8 @@ export function PlanScreen({ id, signedIn, onSignedIn }: { id: string; signedIn:
 /** What everyone's bringing: what's still needed first, then what's taken, extras, and what each person brings for themselves. */
 function BringTab({ view, run, alone, onOpen }: { view: PlanView; run: RunPlan; alone: boolean; onOpen: (o: Open) => void }) {
   const live = !view.over;
-  const needed = stillNeeded(view.needs);
+  // Someone who can't come sees how it's going, without anything to pick, pack or answer.
+  const here = live && view.people.find((p) => p.id === view.me)!.coming !== "no";
   // One black button on the page: whichever comes next.
   const next = view.over ? "after" : view.needs.length === 0 ? "need" : alone ? "invite" : "extra";
   const black = (what: typeof next) => (next === what ? "btn primary" : "btn");
@@ -207,6 +229,27 @@ function BringTab({ view, run, alone, onOpen }: { view: PlanView; run: RunPlan; 
       />
     );
   };
+  /** Something someone's been asked to bring and hasn't answered. Yours is answered at the top of the page. */
+  const askedRow = (a: PlanAsk) => {
+    const need = view.needs.find((n) => n.id === a.needId);
+    const title = saysAsked(a, view.needs);
+    const mine = a.personId === view.me;
+    return (
+      <WishRow
+        key={a.id}
+        pic={<PlanPic icon={planIconFor(need?.title ?? "")} by={[]} />}
+        title={title}
+        facts={[mine ? "You've been asked to bring it" : `Waiting for ${view.people.find((p) => p.id === a.personId)?.name ?? "someone"} to answer`]}
+        onOpen={here && !mine ? () => onOpen({ kind: "asked", ask: a }) : undefined}
+        end={here && !mine && <Icon name="chevron-right" className="chev" />}
+      />
+    );
+  };
+  /** Who said they can't when the organizer asked. Only the organizer is told. */
+  const saysCant = (n: PlanNeed) => {
+    const names = (view.asks ?? []).filter((a) => a.no && a.needId === n.id).map((a) => view.people.find((p) => p.id === a.personId)?.name ?? "Someone");
+    return live && names.length > 0 && `${and(names)} can't bring it`;
+  };
   const extras = view.bringing.filter((b) => !b.needId);
   return (
     <>
@@ -222,16 +265,17 @@ function BringTab({ view, run, alone, onOpen }: { view: PlanView; run: RunPlan; 
       {alone && (
         <div className="callout">
           <h3>Nobody else is on this plan yet</h3>
-          <p>Send everyone the link so they can see the list and pick what they're bringing.</p>
+          <p>Invite people so they can see the list and pick what they're bringing.</p>
           <button className={`${black("invite")} start`} onClick={() => onOpen({ kind: "share" })}>
             Invite people
           </button>
         </div>
       )}
+      <PlanWhere view={view} />
       {view.details && <p className="plandetails">{view.details}</p>}
 
       <section className="plansection">
-        <CountHead title={view.over ? "What we needed" : "What we need"} count={view.needs.length > 0 && live && (needed ? `${needed} still needed` : "We have everything")} />
+        <CountHead title={view.over ? "What we needed" : "What we need"} count={view.needs.length > 0 && live && saysCount(view)} />
         {view.needs.length === 0 && <Nothing>{live ? "Nothing is on the list yet. Add what you need, and everyone can pick what they're bringing." : "Nothing was on the list."}</Nothing>}
         {view.needs
           .filter((n) => n.left > 0)
@@ -240,11 +284,11 @@ function BringTab({ view, run, alone, onOpen }: { view: PlanView; run: RunPlan; 
               key={n.id}
               pic={<PlanPic icon={planIconFor(n.title)} by={[]} />}
               title={n.title}
-              facts={[n.note, saysNeeded(n, view.over)]}
+              facts={[n.note, saysNeeded(n, view.over), saysCant(n)]}
               onOpen={n.canChange && live ? () => onOpen({ kind: "need", need: n }) : undefined}
               openLabel={`Change ${n.title} on the list`}
               end={
-                live && (
+                here && (
                   <button className="btn small" aria-label={`I'll bring it: ${n.title}`} onClick={() => take(n)}>
                     I'll bring it
                   </button>
@@ -252,18 +296,31 @@ function BringTab({ view, run, alone, onOpen }: { view: PlanView; run: RunPlan; 
               }
             />
           ))}
+        {live && waitingFor(view).map(askedRow)}
         {view.needs.flatMap((n) => view.bringing.filter((b) => b.needId === n.id)).map(bringingRow)}
         {live &&
           (next === "need" ? (
-            <button className="btn primary start" onClick={() => onOpen({ kind: "need" })}>
+            <button className="btn primary start" onClick={() => onOpen({ kind: "addneed" })}>
               Add something we need
             </button>
           ) : (
-            <button className="linkrow add" onClick={() => onOpen({ kind: "need" })}>
+            <button className="linkrow add" onClick={() => onOpen({ kind: "addneed" })}>
               <Icon name="plus" size={22} weight={2.2} />
               <span className="linkrow-t">Add something we need</span>
             </button>
           ))}
+        {here && !view.guest && view.needs.length > 0 && (
+          <a className="linkrow add" href={`#/plan/${view.id}/edit`}>
+            <Icon name="pencil" size={22} />
+            <span className="linkrow-t">Edit the list</span>
+          </a>
+        )}
+        {canAsk(view) && stillNeeded(view.needs) > 0 && (
+          <button className="linkrow add" onClick={() => onOpen({ kind: "ask" })}>
+            <Icon name="users" size={22} />
+            <span className="linkrow-t">Ask people to bring things</span>
+          </button>
+        )}
         {live && view.tooMuchLastTime.length > 0 && (
           <div className="callout">
             <h3>Last time there was too much of</h3>
@@ -276,12 +333,12 @@ function BringTab({ view, run, alone, onOpen }: { view: PlanView; run: RunPlan; 
         )}
       </section>
 
-      {(live || extras.length > 0) && (
+      {(here || extras.length > 0) && (
         <section className="plansection">
           <CountHead title="Extras" />
-          {live && !extras.length && <p className="hint">Anything you'd like to bring that isn't on the list.</p>}
+          {here && !extras.length && <p className="hint">Anything you'd like to bring that isn't on the list.</p>}
           {extras.map(bringingRow)}
-          {live && (
+          {here && (
             <button className={`${black("extra")} planextra`} onClick={() => onOpen({ kind: "bring" })}>
               I'm bringing something else
             </button>
@@ -289,9 +346,9 @@ function BringTab({ view, run, alone, onOpen }: { view: PlanView; run: RunPlan; 
         </section>
       )}
 
-      {live && <Packing view={view} run={run} onAdd={() => onOpen({ kind: "own" })} />}
+      {here && <Packing view={view} run={run} onAdd={() => onOpen({ kind: "own" })} />}
 
-      {live && <Food view={view} onChange={() => onOpen({ kind: "person", person: view.people.find((p) => p.id === view.me)! })} />}
+      {here && <Food view={view} onChange={() => onOpen({ kind: "person", person: view.people.find((p) => p.id === view.me)! })} />}
     </>
   );
 }
@@ -364,31 +421,47 @@ function Food({ view, onChange }: { view: PlanView; onChange: () => void }) {
   );
 }
 
-/** Everyone on the plan and what each is bringing. */
+/** Everyone on the plan and what each is bringing: who's coming, then who hasn't answered and who can't. */
 function WhoTab({ view, onOpen }: { view: PlanView; onOpen: (o: Open) => void }) {
+  const row = (p: PlanPerson) => {
+    const me = p.id === view.me;
+    const bringing = view.bringing.filter((b) => b.by.includes(p.id));
+    const asked = view.over ? "" : askedFor(view, p.id);
+    const can = p.yours || p.removable;
+    return (
+      <WishRow
+        key={p.id}
+        pic={<Avatar person={p} size={52} />}
+        title={me ? `${p.name} (you)` : p.name}
+        facts={[
+          p.organizer ? "Organizing it" : p.byLink ? "Joined with the link" : p.added && p.yours && "You say what they're bringing",
+          ...bringing.map((b) => <b key={b.id} className="planthing">{nameOf(b, view.needs)}</b>),
+          asked,
+          !bringing.length && !asked && !p.coming && !view.over && "Nothing yet",
+        ]}
+        onOpen={can && !view.over ? () => onOpen({ kind: "person", person: p }) : undefined}
+        openLabel={me ? "Change what it says about you" : `Change ${p.name}`}
+        end={can && !view.over && <Icon name="chevron-right" className="chev" />}
+      />
+    );
+  };
+  const some = (title: string, people: PlanPerson[]) =>
+    people.length > 0 && (
+      <div className="plansection">
+        <CountHead title={title} count={people.length} />
+        {people.map(row)}
+      </div>
+    );
+  const asked = view.people.filter((p) => p.coming === "asked");
+  const cant = view.people.filter((p) => p.coming === "no");
+  const coming = view.people.filter((p) => !p.coming);
   return (
-    <section className="plansection">
-      {view.people.map((p) => {
-        const me = p.id === view.me;
-        const bringing = view.bringing.filter((b) => b.by.includes(p.id));
-        const can = p.yours || p.removable;
-        return (
-          <WishRow
-            key={p.id}
-            pic={<Avatar person={p} size={52} />}
-            title={me ? `${p.name} (you)` : p.name}
-            facts={[
-              p.organizer ? "Organizing it" : p.byLink ? "Joined with the link" : p.added && p.yours && "You say what they're bringing",
-              ...(bringing.length ? bringing.map((b) => <b key={b.id} className="planthing">{nameOf(b, view.needs)}</b>) : [view.over ? "" : "Nothing yet"]),
-            ]}
-            onOpen={can && !view.over ? () => onOpen({ kind: "person", person: p }) : undefined}
-            openLabel={me ? "Change what it says about you" : `Change ${p.name}`}
-            end={can && !view.over && <Icon name="chevron-right" className="chev" />}
-          />
-        );
-      })}
+    <section className="plansection whotab">
+      {asked.length + cant.length ? some("Coming", coming) : coming.map(row)}
+      {some(view.over ? "Didn't answer" : "Haven't answered yet", asked)}
+      {some(view.over ? "Couldn't come" : "Can't come", cant)}
       {!view.over && (
-        <>
+        <div className="plansection">
           <button className="linkrow add" onClick={() => onOpen({ kind: "add" })}>
             <Icon name="plus" size={22} weight={2.2} />
             <span className="linkrow-t">Add someone who won't use the link</span>
@@ -396,7 +469,7 @@ function WhoTab({ view, onOpen }: { view: PlanView; onOpen: (o: Open) => void })
           <button className="btn primary planextra" onClick={() => onOpen({ kind: "share" })}>
             Invite people
           </button>
-        </>
+        </div>
       )}
     </section>
   );

@@ -1,6 +1,7 @@
 import type { PlanSummary } from "../../shared/plans.ts";
+import { planWhen } from "../../shared/planWhen.ts";
 import { PaperStrips } from "./PlanParts.tsx";
-import { nextPlan, planDates, saysStillNeeded, saysYours } from "./planText.ts";
+import { nextPlan, saysStillNeeded, saysYours } from "./planText.ts";
 import { Icon } from "./ui.tsx";
 
 /** On Home: the next plan you're on, when it is and what you said you'd bring. Nothing when no plan with a day is coming up. */
@@ -19,7 +20,7 @@ export function NextPlan({ plans }: { plans: PlanSummary[] }) {
           </span>
           <span className="meta">
             <span className="rowtitle">{plan.title}</span>
-            <span className="sub">{planDates(plan)}</span>
+            <span className="sub">{planWhen(plan)}</span>
             {yours && <span className="sub">{yours}</span>}
             {needed && <span className="sub">{needed}</span>}
           </span>
