@@ -1,19 +1,8 @@
-import type { PlanBringing, PlanNeed, PlanPerson, PlanSummary, PlanView } from "../../shared/plans.ts";
+import { PLAN_MAX, type PlanAsk, type PlanBringing, type PlanNeed, type PlanPerson, type PlanSummary, type PlanView } from "../../shared/plans.ts";
+import { planWhen } from "../../shared/planWhen.ts";
 
-// What a plan says about its days, and about who's bringing what. server/test/planText.test.ts checks it.
-
-const day = (ymd: string, year: boolean) => {
-  const [y, m, d] = ymd.split("-").map(Number);
-  return new Date(y, m - 1, d).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", ...(year ? { year: "numeric" } : {}) });
-};
-
-/** "Sunday, February 7", or "Friday, June 11 to Sunday, June 13". The year is only said when it isn't this one or the next. "" with no day. */
-export function planDates({ startsOn, endsOn }: { startsOn: string; endsOn: string }, now = new Date()): string {
-  if (!startsOn) return "";
-  const away = Number(startsOn.slice(0, 4)) - now.getFullYear();
-  const year = away < 0 || away > 1;
-  return endsOn ? `${day(startsOn, false)} to ${day(endsOn, year)}` : day(startsOn, year);
-}
+// What a plan says about who's coming, who's bringing what and what's still needed. When it is comes from
+// shared/planWhen.ts, which its emails use too. server/test/planText.test.ts checks it.
 
 /** What starting a plan the same as an earlier one gives you, saying which one: "The list from June 2026, plus the 2 things you forgot". */
 export function saysAgain(p: { startsOn: string; copies: { forgot: number } }): string {
@@ -23,7 +12,8 @@ export function saysAgain(p: { startsOn: string; copies: { forgot: number } }): 
   return forgot ? `${list}, plus the ${forgot === 1 ? "thing" : `${forgot} things`} you forgot` : list;
 }
 
-const and = (names: string[]) => (names.length < 2 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`);
+/** "Ben", "Ben and Cora", "Ben, Cora and Dee". */
+export const and = (names: string[]) => (names.length < 2 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`);
 
 /** Everyone bringing something, you first, by the names you'd use. */
 const bringers = (b: Pick<PlanBringing, "by">, view: { me: string; people: Pick<PlanPerson, "id" | "name">[] }) =>
@@ -58,13 +48,56 @@ export const saysStillNeeded = (n: number) => (n === 0 ? "" : n === 1 ? "1 thing
 export const saysYours = (things: string[]) => (things.length ? `You're bringing ${things.length > 3 ? `${things.slice(0, 2).join(", ")} and ${things.length - 2} more things` : and(things)}` : "");
 
 /**
- * The plan Home shows: the next one with a day, or the one going on now. One with no day stays on Plans, since it's
+ * The plan Home shows: the next one you're going to with a day, or the one going on now. One with no day stays on Plans, since it's
  * never over and would be on Home for good. `plans` come soonest first, as /api/plans sends them.
  */
-export const nextPlan = <T extends Pick<PlanSummary, "startsOn" | "over">>(plans: T[]): T | undefined => plans.find((p) => p.startsOn && !p.over);
+export const nextPlan = <T extends Pick<PlanSummary, "startsOn" | "over" | "coming">>(plans: T[]): T | undefined => plans.find((p) => p.startsOn && !p.over && !p.coming);
 
-/** The message that goes with a plan's link. */
-export function inviteMessage(view: Pick<PlanView, "title" | "startsOn" | "endsOn">, url: string): string {
-  const dates = planDates(view);
-  return `${view.title}${dates ? ` is ${dates}` : ""}. See who's coming and pick what you're bringing here: ${url}`;
+/** The message that goes with a plan's link, with when and where each on a line of its own. */
+export function inviteMessage(view: Pick<PlanView, "title" | "startsOn" | "endsOn" | "startsAt" | "place">, url: string): string {
+  const when = planWhen(view);
+  return [view.title, when && `When: ${when}`, view.place && `Where: ${view.place}`, `See who's coming and pick what you're bringing here: ${url}`].filter(Boolean).join("\n");
+}
+
+/** Where a tap on the place goes: a map of it, or the link itself when that's what they typed (a video call, say). */
+export const placeLink = (place: string) => (/^https?:\/\/\S+$/i.test(place) ? place : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(place)}`);
+
+/** What the list still needs, in a few words at the end of its heading. Someone who's been asked and hasn't answered isn't a yes yet. */
+export function saysCount(view: Pick<PlanView, "needs" | "asks">): string {
+  const needed = stillNeeded(view.needs);
+  const waiting = waitingFor(view).length;
+  return needed ? `${needed} still needed` : waiting ? `Waiting for ${waiting} ${waiting === 1 ? "answer" : "answers"}` : "We have everything";
+}
+
+/** The things people have been asked to bring and haven't answered, everyone's or one person's. */
+export const waitingFor = (view: Pick<PlanView, "asks">, personId?: string): PlanAsk[] => (view.asks ?? []).filter((a) => !a.no && (!personId || a.personId === personId));
+
+/** What someone's been asked for, with how many when it's more than one: "Folding chairs (4)". */
+export const saysAsked = (a: Pick<PlanAsk, "needId" | "qty">, needs: Pick<PlanNeed, "id" | "title">[]) => {
+  const title = needs.find((n) => n.id === a.needId)?.title ?? "Something";
+  return a.qty > 1 ? `${title} (${a.qty})` : title;
+};
+
+// ===== adding several at once =====
+
+/** The lines of a typed or pasted list, without the blank ones or the bullet, number or checkbox in front of each. */
+export const linesIn = (text: string): string[] =>
+  text
+    .split(/\r?\n/)
+    .map((line) => line.replace(/^\s*(?:(?:[-*•▪◦‣·\u2013\u2014]|\d+[.)]|\[[ xX]?\]|[☐☑✓✔])\s+)+/, "").replace(/\s+/g, " ").trim())
+    .filter(Boolean);
+
+/** A typed or pasted list as things a plan needs. How many goes at either end with an x: "Chairs x6", "6x chairs". */
+export const thingsIn = (text: string): { title: string; qty: number }[] =>
+  linesIn(text).map((line) => {
+    const [, qty, title] = /^(\d{1,2})\s?[x×]\s(.+)$/i.exec(line) ?? [];
+    if (Number(qty)) return { title, qty: Number(qty) };
+    const [, name, many] = /^(.+?),?\s[x×]\s?(\d{1,2})$/i.exec(line) ?? [];
+    return Number(many) ? { title: name, qty: Number(many) } : { title: line, qty: 1 };
+  });
+
+/** Why a list can't be added, or "" when it can. It names the line, since there may be thirty. */
+export function tooLong(titles: string[]): string {
+  const long = titles.find((t) => t.length > PLAN_MAX.need);
+  return long ? `This line is too long: "${long.slice(0, 40).trim()}…". Make it ${PLAN_MAX.need} letters or fewer, or put each thing on its own line.` : "";
 }

@@ -3,6 +3,7 @@ import { GroupInvites } from "../sheets/GroupInvites.tsx";
 import { LIST_TITLE, type Draw, type Group, type HomeView } from "../../../shared/types.ts";
 import type { PlanSummary } from "../../../shared/plans.ts";
 import { NextPlan } from "../NextPlan.tsx";
+import { PlanWaiting } from "../PlanAnswers.tsx";
 import { api, errorText, useLastAnswer } from "../api.ts";
 import { AccountContext, Icon, Nothing, SlowNote, ViewSelect, useMe, useTitle } from "../ui.tsx";
 import { ViewMenus } from "../ViewMenus.tsx";
@@ -90,6 +91,7 @@ export function Home() {
             <GroupInvites groups={groups ?? []} onChanged={(gs) => { setGroups(gs); load(); }} />
             <PartnerRequest partner={home.partner} onChanged={load} />
             <DrawCards draws={draws ?? []} onFix={() => setSanta(true)} />
+            <PlanWaiting plans={plans ?? []} onAnswered={load} />
             <NextPlan plans={plans ?? []} />
             <YourLists home={home} onError={setError} />
             {people.length >= MANY && (

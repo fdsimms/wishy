@@ -1,52 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { ORIGIN, family, setup } from "./helpers.ts";
-import type { JoinAnswer, PlanInvite, PlanSummary, PlanView } from "../../shared/plans.ts";
-
-type T = ReturnType<typeof setup>;
-type Call = (method: string, path: string, body?: unknown) => Promise<{ status: number; json: any }>;
-
-/** A browser nobody is signed in on: it keeps the cookies it's given, like a real one. */
-function browser(t: T, start: Record<string, string> = {}) {
-  const jar = new Map(Object.entries(start));
-  const call: Call = async (method, path, body) => {
-    const res = await t.app.request(path, {
-      method,
-      headers: { Cookie: [...jar].map(([k, v]) => `${k}=${v}`).join("; "), Origin: ORIGIN, "Content-Type": "application/json" },
-      body: body === undefined ? undefined : JSON.stringify(body),
-    });
-    for (const c of res.headers.getSetCookie()) {
-      const [pair] = c.split(";");
-      jar.set(pair.slice(0, pair.indexOf("=")), pair.slice(pair.indexOf("=") + 1));
-    }
-    return { status: res.status, json: await res.json() };
-  };
-  return { call, jar };
-}
-
-const names = (v: PlanView) => v.people.map((p) => p.name);
-const personIn = (v: PlanView, name: string) => v.people.find((p) => p.name === name)!;
-const needIn = (v: PlanView, title: string) => v.needs.find((n) => n.title === title)!;
-/** "Lasagna by Mum, Dad": what's being brought, and who by. */
-const brought = (v: PlanView) => v.bringing.map((b) => `${b.qty > 1 ? `${b.qty} ` : ""}${b.what || v.needs.find((n) => n.id === b.needId)?.title} by ${b.by.map((id) => v.people.find((p) => p.id === id)!.name).join(", ")}`);
-
-/** Frankie's potluck, on the day before it, with a way to look at it as anyone. */
-async function potluck(over: Record<string, unknown> = {}) {
-  const t = setup();
-  const frankie = t.person("Frankie");
-  const mum = t.person("Mum");
-  const started = await frankie.call("POST", "/api/plans", { title: "Potluck at Mum's", startsOn: "2026-12-06", starter: "potluck", ...over });
-  expect(started.status).toBe(200);
-  const id = started.json.id as string;
-  const see = async (who: { call: Call }) => (await who.call("GET", `/api/plans/${id}`)).json as PlanView;
-  const link = (await see(frankie)).link!;
-  const join = async (who: { call: Call }, body: unknown = {}) => (await who.call("POST", `/api/plan-links/${link}/join`, body)).json as JoinAnswer;
-  const guest = async (name: string) => {
-    const b = browser(t);
-    expect(await join(b, { name })).toEqual({ id });
-    return b;
-  };
-  return { ...t, frankie, mum, id, link, see, join, guest };
-}
+import { type Call, askIn, brought, browser, names, needIn, personIn, potluck } from "./planHelpers.ts";
+import type { PlanInvitable, PlanInvite, PlanSummary, PlanView } from "../../shared/plans.ts";
 
 describe("starting a plan", () => {
   it("begins with a starter list, and whoever started it is coming", async () => {
@@ -511,5 +466,302 @@ describe("what someone can't eat", () => {
     // Someone without an account can fix their name here, but not to somebody else's.
     expect((await jo.call("PATCH", `/api/plans/${p.id}/people/${v.me}`, { name: "Frankie" })).status).toBe(409);
     expect(names((await jo.call("PATCH", `/api/plans/${p.id}/people/${v.me}`, { name: "Joanna" })).json)).toEqual(["Frankie", "Joanna"]);
+  });
+});
+
+describe("when and where", () => {
+  it("has a time and a place, on the plan and on its invitation", async () => {
+    const p = await potluck({ startsAt: "15:00", place: "12 Elm Street" });
+    const jo = browser(p);
+    for (const seen of [await p.see(p.frankie), (await jo.call("GET", `/api/plan-links/${p.link}`)).json, (await p.frankie.call("GET", "/api/plans")).json[0]]) {
+      expect(seen).toMatchObject({ startsOn: "2026-12-06", startsAt: "15:00", place: "12 Elm Street" });
+    }
+    // Taking the day away takes the time with it.
+    const { json } = await p.frankie.call("PATCH", `/api/plans/${p.id}`, { title: "Potluck", startsOn: "", startsAt: "" });
+    expect(json).toMatchObject({ startsOn: "", startsAt: "", place: "12 Elm Street" });
+  });
+
+  it("keeps them when the app from before they were here changes something else", async () => {
+    const p = await potluck({ startsAt: "15:00", place: "12 Elm Street" });
+    const change = (body: Record<string, unknown>) => p.frankie.call("PATCH", `/api/plans/${p.id}`, body);
+    expect((await change({ title: "Potluck", startsOn: "2026-12-07", endsOn: "", details: "" })).json).toMatchObject({ startsOn: "2026-12-07", startsAt: "15:00", place: "12 Elm Street" });
+    expect((await change({ title: "Potluck", startsOn: "", endsOn: "", details: "" })).json).toMatchObject({ startsOn: "", startsAt: "" });
+  });
+
+  it("refuses a time that isn't one, or one with no day", async () => {
+    const p = await potluck();
+    for (const body of [{ startsAt: "3pm" }, { startsAt: "24:00" }, { startsAt: 15 }, { startsOn: "", startsAt: "15:00" }]) {
+      expect((await p.frankie.call("PATCH", `/api/plans/${p.id}`, { title: "Potluck", startsOn: "2026-12-06", ...body })).status, JSON.stringify(body)).toBe(400);
+    }
+  });
+});
+
+describe("adding several at once", () => {
+  it("adds all of them, or none when one isn't right", async () => {
+    const p = await potluck({ starter: "" });
+    const add = (needs: unknown) => p.frankie.call("POST", `/api/plans/${p.id}/needs`, { needs });
+    expect((await add([{ title: "Chairs", qty: 6 }, { title: "x".repeat(81) }])).status).toBe(400);
+    expect((await p.see(p.frankie)).needs).toEqual([]);
+    expect((await add([{ title: "Chairs", qty: 6 }, { title: "Ice" }])).json.needs.map((n: { title: string; qty: number }) => [n.title, n.qty])).toEqual([["Chairs", 6], ["Ice", 1]]);
+    for (const needs of [[], "Ice", [null]]) expect((await add(needs)).status, JSON.stringify(needs)).toBe(400);
+
+    const own = await p.frankie.call("POST", `/api/plans/${p.id}/own`, { things: [{ title: "Towel" }, { title: "Sunscreen" }] });
+    expect(own.json.own.map((o: { title: string }) => o.title)).toEqual(["Towel", "Sunscreen"]);
+  });
+});
+
+describe("inviting people on Wishy", () => {
+  it("puts them on the plan until they answer, and emails them a link that opens it", async () => {
+    const p = await potluck({ startsAt: "15:00", place: "12 Elm Street" });
+    const people = (await p.frankie.call("GET", `/api/plans/${p.id}/invites`)).json as PlanInvitable;
+    expect(people.people.map((x) => [x.name, x.on])).toEqual([["Mum", undefined]]);
+    const { status, json } = await p.invite(p.mum);
+    expect(status).toBe(200);
+    expect(personIn(json, "Mum")).toMatchObject({ coming: "asked" });
+    expect(((await p.frankie.call("GET", `/api/plans/${p.id}/invites`)).json as PlanInvitable).people[0].on).toBe("asked");
+
+    const [email] = p.mailer.sent.splice(0);
+    expect(email).toMatchObject({ to: "mum@example.com", subject: "Frankie invited you to Potluck at Mum's", fromName: "Frankie" });
+    expect(email.text).toContain("- When: Sunday, December 6 at 3 PM\n- Where: 12 Elm Street");
+    expect(email.text).toMatch(new RegExp(`#/signin/[\\w-]+/plan/${p.id}\\n`));
+    // People on a plan may not know each other, so an email about one never has anyone's address in it.
+    expect(email.replyTo).toBeUndefined();
+    expect(JSON.stringify(email)).not.toContain("frankie@example.com");
+
+    // Not one of the people coming yet, and the plan says who's waiting on them.
+    expect((await browser(p).call("GET", `/api/plan-links/${p.link}`)).json.coming).toBe(1);
+    expect((await p.see(p.mum)).invitedBy).toBe("Frankie");
+    expect((await p.mum.call("GET", "/api/plans")).json[0]).toMatchObject({ coming: "asked", invitedBy: "Frankie", people: [{ name: "Frankie" }] });
+
+    // Asking again doesn't email them again.
+    await p.invite(p.mum);
+    expect(p.mailer.sent).toEqual([]);
+  });
+
+  it("is only for people you know there, by someone with an account who's on the plan", async () => {
+    const p = await potluck();
+    const stranger = p.person("Stranger");
+    expect((await p.invite(stranger)).status).toBe(403);
+    expect((await p.invite(p.mum, stranger)).status).toBe(403);
+    expect((await p.invite()).status).toBe(400);
+    expect(names(await p.see(p.frankie))).toEqual(["Frankie"]);
+    // Neither somebody with only the link, nor somebody who isn't on it.
+    const jo = await p.guest("Jo");
+    for (const who of [jo, stranger]) {
+      expect((await who.call("GET", `/api/plans/${p.id}/invites`)).status).toBeGreaterThanOrEqual(401);
+      expect((await who.call("POST", `/api/plans/${p.id}/invites`, { userIds: [p.mum.id] })).status).toBeGreaterThanOrEqual(401);
+    }
+    expect(p.mailer.sent).toEqual([]);
+  });
+
+  it("offers your groups, and never an email address", async () => {
+    const t = await family();
+    const id = (await t.frankie.call("POST", "/api/plans", { title: "Lake trip" })).json.id;
+    expect((await t.frankie.call("POST", "/api/groups", { name: "Family", userIds: [t.mum.id, t.dad.id] })).status).toBe(200);
+    const answer = (await t.frankie.call("GET", `/api/plans/${id}/invites`)).json as PlanInvitable;
+    expect(answer.people.map((x) => x.name)).toEqual(["Dad", "Mum"]);
+    expect(answer.groups).toEqual([{ id: expect.any(String), name: "Family", people: expect.arrayContaining([t.mum.id, t.dad.id]) }]);
+    expect(JSON.stringify(answer)).not.toContain("@");
+  });
+
+  it("leaves nobody on the plan without an email when too many were sent", async () => {
+    const p = await potluck();
+    for (let i = 0; i < 5; i++) {
+      expect((await p.invite(p.mum)).status).toBe(200);
+      await p.frankie.call("DELETE", `/api/plans/${p.id}/people/${personIn(await p.see(p.frankie), "Mum").id}`);
+    }
+    expect((await p.invite(p.mum)).status).toBe(429);
+    expect(names(await p.see(p.frankie))).toEqual(["Frankie"]);
+  });
+});
+
+describe("saying if you're coming", () => {
+  it("is yes, no, or yes after all, and a no stays on the plan", async () => {
+    const p = await potluck();
+    await p.invite(p.mum);
+    const say = (coming: unknown) => p.mum.call("PUT", `/api/plans/${p.id}/coming`, { coming });
+    expect((await say("yes")).status).toBe(400);
+    expect(personIn((await say(true)).json, "Mum").coming).toBeUndefined();
+    expect(personIn((await say(false)).json, "Mum").coming).toBe("no");
+    expect(personIn(await p.see(p.frankie), "Mum").coming).toBe("no");
+    expect((await p.mum.call("GET", "/api/plans")).json[0]).toMatchObject({ coming: "no", people: [{ name: "Frankie" }] });
+    // Opening the link again and joining is a yes too.
+    await p.join(p.mum);
+    expect(personIn(await p.see(p.frankie), "Mum").coming).toBeUndefined();
+  });
+
+  it("puts what they were bringing back on the list, with whoever they'd added", async () => {
+    const p = await potluck();
+    const jo = await p.guest("Jo");
+    const v = (await jo.call("POST", `/api/plans/${p.id}/people`, { name: "Sam" })).json as PlanView;
+    await jo.call("POST", `/api/plans/${p.id}/bringing`, { needId: needIn(v, "Main dish").id });
+    await jo.call("POST", `/api/plans/${p.id}/bringing`, { needId: needIn(v, "Dessert").id, personId: personIn(v, "Sam").id });
+    const gone = (await jo.call("PUT", `/api/plans/${p.id}/coming`, { coming: false })).json as PlanView;
+    expect(gone.bringing).toEqual([]);
+    expect([personIn(gone, "Jo").coming, personIn(gone, "Sam").coming]).toEqual(["no", "no"]);
+    // Bringing something says they're coming.
+    const back = (await jo.call("POST", `/api/plans/${p.id}/bringing`, { needId: needIn(v, "Dessert").id })).json as PlanView;
+    expect([personIn(back, "Jo").coming, personIn(back, "Sam").coming]).toEqual([undefined, undefined]);
+  });
+
+  it("isn't a question for whoever is organizing", async () => {
+    const p = await potluck();
+    expect((await p.frankie.call("PUT", `/api/plans/${p.id}/coming`, { coming: false })).status).toBe(403);
+  });
+});
+
+describe("asking someone to bring something", () => {
+  const start = async () => {
+    const p = await potluck();
+    await p.join(p.mum);
+    const jo = await p.guest("Jo");
+    const v = await p.see(p.frankie);
+    const ask = (who: { call: Call }, name: string, title: string, qty = 1) => who.call("POST", `/api/plans/${p.id}/asks`, { asks: [{ needId: needIn(v, title).id, personId: personIn(v, name).id, qty }] });
+    const answer = async (who: { call: Call }, name: string, title: string, body: unknown) => who.call("POST", `/api/plans/${p.id}/asks/${askIn(await p.see(p.frankie), name, title).id}/answer`, body);
+    return { ...p, jo, ask, answer };
+  };
+
+  it("waits for them, and a yes is them bringing it", async () => {
+    const p = await start();
+    const asked = (await p.ask(p.frankie, "Mum", "Main dish")).json as PlanView;
+    expect(askIn(asked, "Mum", "Main dish")).toMatchObject({ qty: 1 });
+    // Neither being brought nor still needed until they answer.
+    expect(needIn(asked, "Main dish").left).toBe(0);
+    expect(asked.bringing).toEqual([]);
+    expect((await p.mum.call("GET", "/api/plans")).json[0].asked).toEqual({ by: "Frankie", what: ["Main dish"] });
+    expect((await p.answer(p.jo, "Mum", "Main dish", { yes: true })).status).toBe(403);
+    const yes = (await p.answer(p.mum, "Mum", "Main dish", { yes: true, what: "Lasagna" })).json as PlanView;
+    expect(brought(yes)).toEqual(["Lasagna by Mum"]);
+    expect(yes.asks).toEqual([]);
+  });
+
+  it("puts a no back on the list, and tells only whoever asked", async () => {
+    const p = await start();
+    await p.ask(p.frankie, "Mum", "Main dish");
+    const no = (await p.answer(p.mum, "Mum", "Main dish", { yes: false })).json as PlanView;
+    expect(no.asks).toEqual([]);
+    expect(needIn(no, "Main dish").left).toBe(1);
+    expect((await p.see(p.jo)).asks).toEqual([]);
+    const seen = await p.see(p.frankie);
+    expect(askIn(seen, "Mum", "Main dish").no).toBe(true);
+    // They can change their mind, and be asked again.
+    await p.ask(p.frankie, "Mum", "Main dish");
+    expect((await p.see(p.frankie)).asks).toHaveLength(1);
+    expect(askIn(await p.see(p.frankie), "Mum", "Main dish").no).toBeUndefined();
+    await p.frankie.call("DELETE", `/api/plans/${p.id}/asks/${askIn(await p.see(p.frankie), "Mum", "Main dish").id}`);
+    expect((await p.see(p.frankie)).asks).toEqual([]);
+  });
+
+  it("is only for the organizer, and for no more than is needed", async () => {
+    const p = await start();
+    expect((await p.ask(p.mum, "Jo", "Main dish")).status).toBe(403);
+    expect((await p.ask(p.jo, "Mum", "Main dish")).status).toBe(403);
+    expect((await p.ask(p.frankie, "Mum", "Main dish", 2)).status).toBe(409);
+    await p.ask(p.frankie, "Mum", "Main dish");
+    expect((await p.ask(p.frankie, "Jo", "Main dish")).status).toBe(409);
+    await p.ask(p.frankie, "Mum", "Side dish");
+    expect((await p.ask(p.frankie, "Mum", "Side dish")).status).toBe(409);
+    expect((await p.mum.call("DELETE", `/api/plans/${p.id}/asks/${askIn(await p.see(p.frankie), "Mum", "Main dish").id}`)).status).toBe(403);
+    // Someone who can't come isn't asked, and what they'd been asked for is needed again.
+    const v = (await p.mum.call("PUT", `/api/plans/${p.id}/coming`, { coming: false })).json as PlanView;
+    expect(needIn(v, "Main dish").left).toBe(1);
+    expect((await p.ask(p.frankie, "Mum", "Main dish")).status).toBe(409);
+  });
+
+  it("asks for all of them or none, and someone who can't answer is just bringing it", async () => {
+    const p = await start();
+    const v = (await p.frankie.call("POST", `/api/plans/${p.id}/people`, { name: "Sam" })).json as PlanView;
+    const one = (name: string, title: string) => ({ needId: needIn(v, title).id, personId: personIn(v, name).id });
+    expect((await p.frankie.call("POST", `/api/plans/${p.id}/asks`, { asks: [one("Mum", "Main dish"), one("Jo", "Main dish")] })).status).toBe(409);
+    expect((await p.see(p.frankie)).asks).toEqual([]);
+    const done = (await p.frankie.call("POST", `/api/plans/${p.id}/asks`, { asks: [one("Mum", "Main dish"), one("Sam", "Dessert"), one("Frankie", "Drinks")] })).json as PlanView;
+    expect(brought(done)).toEqual(["Dessert by Sam", "Drinks by Frankie"]);
+    expect(done.asks).toHaveLength(1);
+  });
+
+  it("stops asking once someone else is bringing it", async () => {
+    const p = await start();
+    await p.ask(p.frankie, "Mum", "Main dish");
+    const v = await p.see(p.jo);
+    await p.jo.call("POST", `/api/plans/${p.id}/bringing`, { needId: needIn(v, "Main dish").id });
+    const after = await p.see(p.frankie);
+    expect(brought(after)).toEqual(["Main dish by Jo"]);
+    expect(after.asks).toEqual([]);
+    expect((await p.mum.call("GET", "/api/plans")).json[0].asked).toBeUndefined();
+  });
+});
+
+describe("editing the whole list", () => {
+  const titles = (v: PlanView) => v.needs.map((n) => (n.qty > 1 ? `${n.title} x${n.qty}` : n.title));
+  const edit = (p: { id: string }, who: { call: Call }, body: unknown) => who.call("PUT", `/api/plans/${p.id}/list`, body);
+
+  it("saves names, how many, the order, what's new and what's gone in one go", async () => {
+    const p = await potluck({ starter: "" });
+    await p.frankie.call("POST", `/api/plans/${p.id}/needs`, { needs: [{ title: "Cups", note: "paper ones" }, { title: "Ice" }, { title: "Chairs", qty: 4 }, { title: "Pie", asks: true }] });
+    const [cups, ice, chairs, pie] = (await p.see(p.frankie)).needs;
+    const { status, json } = await edit(p, p.frankie, { needs: [{ id: pie.id }, { title: "Napkins", qty: 2 }, { id: cups.id, title: "Mugs", qty: 6 }, { id: chairs.id }], offNeeds: [ice.id] });
+    expect(status).toBe(200);
+    expect(titles(json)).toEqual(["Pie", "Napkins x2", "Mugs x6", "Chairs x4"]);
+    // What the page doesn't show stays as it was.
+    expect(needIn(json, "Mugs")).toMatchObject({ id: cups.id, note: "paper ones" });
+    expect(needIn(json, "Pie").asks).toBe(true);
+    // The next thing added goes at the end.
+    expect(titles((await p.frankie.call("POST", `/api/plans/${p.id}/needs`, { title: "Forks" })).json)).toEqual(["Pie", "Napkins x2", "Mugs x6", "Chairs x4", "Forks"]);
+  });
+
+  it("keeps what others did meanwhile", async () => {
+    const p = await potluck({ starter: "" });
+    await p.join(p.mum);
+    await p.frankie.call("POST", `/api/plans/${p.id}/needs`, { needs: [{ title: "Cups" }, { title: "Ice" }, { title: "Pie" }] });
+    const [cups, ice, pie] = (await p.see(p.frankie)).needs;
+    // While Frankie is editing, Mum adds one, takes two off and says she's bringing the pie.
+    await p.mum.call("POST", `/api/plans/${p.id}/needs`, { title: "Salad" });
+    await p.mum.call("DELETE", `/api/plans/${p.id}/needs/${cups.id}`);
+    await p.mum.call("DELETE", `/api/plans/${p.id}/needs/${ice.id}`);
+    await p.mum.call("POST", `/api/plans/${p.id}/bringing`, { needId: pie.id });
+    const { json } = await edit(p, p.frankie, { needs: [{ id: ice.id }, { id: cups.id, title: "Paper cups", qty: 1 }], offNeeds: [pie.id] });
+    expect(titles(json)).toEqual(["Paper cups", "Salad"]);
+    expect(brought(json)).toEqual(["Pie by Mum"]);
+  });
+
+  it("lets go of what's been asked for past what's needed now", async () => {
+    const p = await potluck({ starter: "" });
+    await p.join(p.mum);
+    await p.frankie.call("POST", `/api/plans/${p.id}/needs`, { title: "Chairs", qty: 6 });
+    const before = await p.see(p.frankie);
+    const chairs = needIn(before, "Chairs");
+    await p.frankie.call("POST", `/api/plans/${p.id}/asks`, { needId: chairs.id, personId: personIn(before, "Mum").id, qty: 5 });
+    const { json } = await edit(p, p.frankie, { needs: [{ id: chairs.id, title: "Chairs", qty: 2 }] });
+    expect(json.asks).toMatchObject([{ needId: chairs.id, qty: 2 }]);
+  });
+
+  it("edits what everyone brings for themselves too, and never anyone's own packing", async () => {
+    const p = await potluck({ starter: "" });
+    await p.join(p.mum);
+    const mum = personIn(await p.see(p.mum), "Mum").id;
+    await p.mum.call("POST", `/api/plans/${p.id}/own`, { title: "Her pills", forId: mum });
+    await p.frankie.call("POST", `/api/plans/${p.id}/own`, { things: [{ title: "Towel" }, { title: "Hat" }] });
+    const hers = (await p.see(p.mum)).own.find((o) => o.title === "Her pills")!.id;
+    const [towel, hat] = (await p.see(p.frankie)).own;
+    await p.mum.call("PUT", `/api/plans/${p.id}/own/${towel.id}/packed`, { packed: true });
+    const { json } = await edit(p, p.frankie, { own: [{ id: hat.id }, { id: towel.id, title: "Beach towel" }, { title: "Sunscreen" }], offOwn: [hers] });
+    expect(json.own.map((o: { title: string }) => o.title)).toEqual(["Hat", "Beach towel", "Sunscreen"]);
+    const own = (await p.see(p.mum)).own;
+    expect(own.map((o) => o.title)).toEqual(["Hat", "Beach towel", "Sunscreen", "Her pills"]);
+    expect(own.find((o) => o.title === "Beach towel")!.packed).toEqual([mum]);
+    // Trying to change hers by its id says nothing about it, and changes nothing of hers.
+    await edit(p, p.frankie, { own: [{ id: hers, title: "Mine now" }] });
+    expect((await p.see(p.mum)).own.some((o) => o.id === hers && o.title === "Her pills")).toBe(true);
+  });
+
+  it("saves nothing when one thing isn't right, and is only for people with an account on the plan", async () => {
+    const p = await potluck({ starter: "" });
+    await p.frankie.call("POST", `/api/plans/${p.id}/needs`, { needs: [{ title: "Cups" }, { title: "Ice" }] });
+    const [cups, ice] = (await p.see(p.frankie)).needs;
+    expect((await edit(p, p.frankie, { needs: [{ id: ice.id, title: "Bag of ice", qty: 1 }, { title: "x".repeat(81) }], offNeeds: [cups.id] })).status).toBe(400);
+    expect((await edit(p, p.frankie, { needs: "Cups" })).status).toBe(400);
+    expect(titles(await p.see(p.frankie))).toEqual(["Cups", "Ice"]);
+    expect((await edit(p, await p.guest("Jo"), { offNeeds: [cups.id] })).status).toBe(403);
+    expect((await edit(p, p.mum, { offNeeds: [cups.id] })).status).toBe(404);
   });
 });

@@ -1,5 +1,5 @@
 /*
- * Plans (screens/Plans.tsx, PlanScreen.tsx, StartPlan.tsx, JoinPlan.tsx, PlanAfter.tsx). They're built from the same
+ * Plans (screens/Plans.tsx, PlanScreen.tsx, StartPlan.tsx, JoinPlan.tsx, PlanAfter.tsx, and sheets/Plan*.tsx). They're built from the same
  * rows, papers and forms as the rest (styles.css); this is only what they add. A paper here says who's bringing
  * something, and everyone's side by side is the plan itself.
  */
@@ -17,10 +17,15 @@
 .planpage { max-width: 720px; margin: 0 auto; }
 .planbody { display: flex; flex-direction: column; gap: var(--s-6); padding-top: var(--s-5); }
 .plansection { display: flex; flex-direction: column; }
+.whotab .plansection + .plansection { margin-top: var(--s-5); }
+.whotab > .wish + .plansection { margin-top: 0; }
 .plansection > .callout { margin-top: var(--s-3); }
 .plansection > .field { padding: var(--s-3) 0 var(--s-1); }
 .plansection .nothing { padding: var(--s-2) 0 var(--s-3); }
 .planextra { margin-top: var(--s-4); }
+.planwhere { margin-top: calc(-1 * var(--s-3)); border-top: 0; }
+.planwhere .spacer { display: flex; flex-direction: column; overflow-wrap: anywhere; }
+.planwhere .linkrow { gap: 14px; }
 .plandetails { white-space: pre-wrap; overflow-wrap: anywhere; }
 .counthead { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 var(--s-3); }
 .planthing { color: var(--ink); font-weight: 400; }
@@ -31,6 +36,8 @@
 .ownrow span { min-width: 0; overflow-wrap: anywhere; }
 .ownrow.packed { color: var(--muted); }
 
+.planwaiting { display: flex; flex-direction: column; gap: var(--s-3); }
+.planwaiting:not(:empty) { padding-bottom: var(--s-5); }
 .plantiles { display: flex; flex-direction: column; gap: var(--s-5); padding-bottom: var(--s-5); }
 .plantile { display: flex; flex-direction: column; gap: var(--s-2); text-decoration: none; }
 .plantile .person-paper { min-height: 8rem; }
@@ -58,8 +65,35 @@
 .removable { display: flex; align-items: center; gap: var(--s-3); min-height: 60px; }
 .removable .spacer { display: flex; flex-direction: column; overflow-wrap: anywhere; }
 .removable .sheet-x { margin-right: -12px; }
-.planmessage { padding: var(--s-4); border-radius: var(--r); background: var(--soft); overflow-wrap: anywhere; user-select: all; -webkit-user-select: all; }
+.planmessage { white-space: pre-line; padding: var(--s-4); border-radius: var(--r); background: var(--soft); overflow-wrap: anywhere; user-select: all; -webkit-user-select: all; }
 .joinfacts { display: flex; flex-direction: column; }
+/* Something you've been asked to bring, with your answer beside it, or under it when there isn't room. */
+/* A line of a list being edited: its handle, its name, how many and an X. How many and the X go under the name when there isn't room. */
+.planedit { display: flex; flex-direction: column; gap: var(--s-6); padding-top: var(--s-5); }
+.editrow { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); padding: var(--s-2) 0; border-bottom: 1px solid var(--line); background: var(--bg); }
+.editrow.off { justify-content: space-between; min-height: 67px; }
+.editrow.off > .spacer { flex: 1 1 9rem; display: flex; flex-direction: column; color: var(--muted); overflow-wrap: anywhere; }
+.editrow.dragging { z-index: 3; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2); }
+.editrow.drop-above::before, .editrow.drop-below::after { content: ""; position: absolute; left: 0; right: 0; height: 3px; background: var(--ink); }
+.editrow.drop-above::before { top: -2px; }
+.editrow.drop-below::after { bottom: -2px; }
+.editgrip { flex: none; display: grid; place-items: center; width: 32px; min-height: 48px; margin-left: -6px; padding: 0; border: 0; background: none; color: var(--muted); }
+.editrow .edittitle { flex: 1 1 7rem; width: auto; min-width: 0; }
+.editend { display: flex; align-items: center; margin: 0 -14px 0 auto; }
+.editrow .editqty { width: calc(28px + 2ch); min-width: 3.2rem; text-align: center; }
+.editmore { flex: 1 0 100%; display: flex; flex-direction: column; gap: var(--s-1); padding-left: 34px; }
+.editmore.actions { flex-direction: row; margin-top: 0; max-width: none; }
+.editbar { position: sticky; bottom: 0; z-index: 5; margin: 0 calc(-1 * var(--side)); padding: var(--s-3) var(--side) calc(var(--s-3) + env(safe-area-inset-bottom, 0px)); border-top: 1px solid var(--line); background: var(--bg); }
+.editbar .actions { margin-top: 0; }
+.askrow { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2) var(--s-3); padding: var(--s-2) 0; }
+.askrow + .askrow { border-top: 1px solid var(--line); }
+.askrow > .spacer { flex: 1 1 9rem; display: flex; flex-direction: column; overflow-wrap: anywhere; }
+.askrow > .actions { margin-top: 0; }
+.askpick { display: flex; flex-direction: column; gap: var(--s-3); }
+.askpick + .askpick { margin-top: var(--s-1); }
+.sheetform { display: flex; flex-direction: column; gap: var(--s-5); }
+.linkrow.add > .spacer { display: flex; flex-direction: column; }
+.linkrow.add .hint { font-weight: 400; }
 .afternotes { gap: var(--s-2) !important; }
 @media (min-width: 700px) {
   .planhead .roundbtn { display: none; }
