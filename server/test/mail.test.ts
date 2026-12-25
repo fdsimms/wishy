@@ -78,7 +78,7 @@ describe("an email that can't be sent", () => {
       await t.frankie.call("PATCH", `/api/items/${t.itemId}`, { title: "AeroPress Go", priceCents: 3000, priority: "really" });
       await t.frankie.call("POST", `/api/lists/${t.listId}/items`, { title: "Wool socks" });
       const later = new Date(t.clock.now.getTime() + 3600_000);
-      expect(await sendNewItemNotices(t.db, t.mailer, { now: later, webUrl: WEB })).toBe(0);
+      expect(await sendNewItemNotices(t.db, t.mailer, { now: later, tz: "America/New_York", webUrl: WEB })).toBe(0);
     } finally {
       log.mockRestore();
     }

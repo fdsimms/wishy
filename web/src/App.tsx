@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Me } from "../../shared/types.ts";
-import { api, ApiError, errorText, forgetAnswers } from "./api.ts";
+import { api, ApiError, errorText, forgetAnswers, signOut } from "./api.ts";
 import { useRoute } from "./route.ts";
 import { OfflineBar } from "./OfflineBar.tsx";
 import { TabBar } from "./TabBar.tsx";
@@ -96,10 +96,10 @@ export function App() {
       hideGifts,
       setHideGifts,
       signOut: async () => {
-        // Forgotten first: with no signal the request fails, and the next person must not find these.
+        // Forgotten first: with no signal the rest takes a while, and the next person must not find these.
         forgetAnswers();
         await forgetPush();
-        await api("POST", "/api/auth/signout").catch(() => {});
+        await signOut();
         setState({ kind: "out" });
       },
     }),
@@ -149,6 +149,8 @@ export function App() {
         </Page>
       </>
     );
+  // A plan opens for someone with only its link, and with no signal as it was last seen, even when who they are can't be asked.
+  else if ((state.kind === "out" || state.kind === "error") && plan) screen = <Page>{plan}</Page>;
   else if (state.kind === "error")
     screen = (
       <Page>
@@ -160,7 +162,6 @@ export function App() {
         </div>
       </Page>
     );
-  else if (state.kind === "out" && plan) screen = <Page>{plan}</Page>;
   else if (state.kind === "out") screen = <Page><SignIn onSignedIn={load} /></Page>;
   else if (!state.me.named) screen = <Page><NamePrompt me={state.me} suggested={state.me.suggestedName} onDone={load} /></Page>;
   else {

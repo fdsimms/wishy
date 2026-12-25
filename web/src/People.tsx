@@ -1,10 +1,11 @@
 import { useEffect } from "react";
 import type { HomeView } from "../../shared/types.ts";
 import { api, useLastAnswer } from "./api.ts";
+import { useComingBack } from "./comingBack.ts";
 import { Hero } from "./Hero.tsx";
-import { daysUntil } from "./occasionDates.ts";
+import { daysUntil, longDate } from "./occasionDates.ts";
 import { Avatar, NameTag, Paper } from "./papers.tsx";
-import { Icon, longDate } from "./ui.tsx";
+import { Icon } from "./ui.tsx";
 
 export type SharedList = HomeView["shared"][number];
 
@@ -90,9 +91,11 @@ export function sortPeople(lists: SharedList[], sort: PeopleSort, upcoming: Home
 export function PeopleRail({ listId }: { listId: string }) {
   const [home, setHome] = useLastAnswer<HomeView>("/api/home");
   // Asked again for each list, so the line under someone follows what was just picked for them.
-  useEffect(() => {
+  const load = () => {
     if (matchMedia("(min-width: 1000px)").matches) api<HomeView>("GET", "/api/home").then(setHome, () => {});
-  }, [listId]);
+  };
+  useEffect(load, [listId]);
+  useComingBack(load);
   return (
     <aside className="rail no-print">
       {home && (

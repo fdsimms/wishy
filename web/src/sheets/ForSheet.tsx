@@ -2,8 +2,8 @@ import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import type { ListView, OccasionChoice } from "../../../shared/types.ts";
 import { api, errorText } from "../api.ts";
-import { dayFromNow, occasionTitle } from "../occasionDates.ts";
-import { Sheet, longDate } from "../ui.tsx";
+import { dayFromNow, occasionTitle, longDate } from "../occasionDates.ts";
+import { Sheet } from "../ui.tsx";
 
 // "What's it for?": the occasion a gift is for, which decides when its person finds out who got it.
 

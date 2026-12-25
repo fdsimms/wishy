@@ -31,6 +31,8 @@ export interface McpDeps {
   /** Emails whoever is getting an item that was just changed or removed, as the app's routes do. */
   afterItemChange: (r: ReturnType<typeof act.updateItem>) => void;
   afterItemRemoved: (r: ReturnType<typeof act.removeItem>) => void;
+  /** Notifies whoever is buying for the list that someone commented on it, as the app's route does. */
+  afterComment: (listId: string, commenterId: string) => void;
 }
 
 export const INSTRUCTIONS = `Wishy is a wishlist app for one family and their friends: birthdays, Christmas and other occasions. You act as the signed-in person: you see and change exactly what they can in the app.
@@ -407,6 +409,7 @@ export function mcpServer(deps: McpDeps, userId: string): McpServer {
     ({ list_id, text }) =>
       run(() => {
         act.addComment(db, userId, list_id, { body: text });
+        deps.afterComment(list_id, userId);
         return ok("Posted.");
       }),
   );

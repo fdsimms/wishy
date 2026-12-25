@@ -2,10 +2,9 @@ import { useState } from "react";
 import { REMIND_AFTER } from "../../shared/openings.ts";
 import type { ShoppingGift } from "../../shared/types.ts";
 import type { GiftRun } from "./giftSteps.ts";
-import { daysUntil } from "./occasionDates.ts";
+import { daysUntil, longDate } from "./occasionDates.ts";
 import { GiftPic } from "./papers.tsx";
 import { WrapSheet, openedText } from "./sheets/WrapSheet.tsx";
-import { longDate } from "./ui.tsx";
 import { iconFor } from "./wishIcon.tsx";
 import { WishRow } from "./WishRow.tsx";
 

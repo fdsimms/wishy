@@ -1,5 +1,4 @@
 import type { OccasionChoice } from "../../shared/types.ts";
-import { longDate } from "./ui.tsx";
 
 // How an occasion and its date are said.
 
@@ -7,6 +6,12 @@ const local = (ymd: string) => {
   const [y, m, d] = ymd.split("-").map(Number);
   return new Date(y, m - 1, d);
 };
+
+/** "December 26" from "2026-12-26", read as a local date, or "December 26, 2027" when it isn't this year. */
+export function longDate(ymd: string, now = new Date()): string {
+  const [y, m, d] = ymd.split("-").map(Number);
+  return new Date(y, m - 1, d).toLocaleDateString("en-US", { month: "long", day: "numeric", ...(y === now.getFullYear() ? {} : { year: "numeric" }) });
+}
 
 /** Today in the phone's own time zone, or `plus` days from it, as YYYY-MM-DD. */
 export function dayFromNow(plus = 0, now = new Date()): string {
@@ -29,4 +34,14 @@ export function occasionTitle(o: Pick<OccasionChoice, "key" | "name">, who: stri
 export function forText(g: { forName: string; revealOn: string | null }): string {
   if (g.forName) return `For ${g.forName}`;
   return g.revealOn ? `They see it ${longDate(g.revealOn)}` : "";
+}
+
+/**
+ * The year a gift was for, or "". Its person usually sees it the day after the occasion, so one for a birthday on
+ * December 31 is first seen in the year after. A day the giver picked, and something to open in Wishy, are the day itself.
+ */
+export function giftYear(g: { forName: string; revealOn: string | null; opening?: unknown }): string {
+  if (!g.revealOn) return "";
+  const [y, m, d] = g.revealOn.split("-").map(Number);
+  return String(new Date(y, m - 1, g.forName && !g.opening ? d - 1 : d).getFullYear());
 }

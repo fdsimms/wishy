@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { setup, WEB } from "./helpers.ts";
+import { watchPrices } from "../src/prices.ts";
 import { sendNewItemNotices } from "../src/watching.ts";
 
 // Gifts for two people, like Mom and Dad: a gift one person gives to both, and an item that partners
@@ -342,7 +343,7 @@ describe("shared items and the rest of the app", () => {
     await t.mom.call("PATCH", `/api/items/${lamp}`, { title: "Lamp", sharedWithPartner: false });
     t.clock.now = new Date(t.clock.now.getTime() + 11 * 60_000);
     t.mailer.sent.length = 0;
-    expect(await sendNewItemNotices(t.db, t.mailer, { now: t.clock.now, webUrl: WEB })).toBe(1);
+    expect(await sendNewItemNotices(t.db, t.mailer, { now: t.clock.now, tz: "America/New_York", webUrl: WEB })).toBe(1);
     const mail = JSON.stringify(t.mailer.sent[0]);
     expect(mail).toContain("Couch");
     expect(mail).not.toContain("Lamp");
@@ -415,5 +416,21 @@ describe("deleting a list that a gift for two people was marked on", () => {
       expect(t.mailer.sent).toEqual([]);
       expect(JSON.stringify((await (gone === "momList" ? t.dad : t.mom).call("GET", `/api/lists/${lists[left]}`)).json)).not.toContain("Weekend away");
     }
+  });
+});
+
+describe("an item on both lists that costs less", () => {
+  it("sends the giver to the list they can open", async () => {
+    const t = await couple();
+    await partners(t);
+    const view = (await t.mom.call("POST", `/api/lists/${t.momList}/items`, { title: "Couch", priceCents: 90000, links: [{ url: "https://store.example.com/couch" }], sharedWithPartner: true })).json;
+    const cousin = t.person("Cousin");
+    await t.dad.call("POST", `/api/lists/${t.dadList}/invite`, { email: "cousin@example.com" });
+    await cousin.call("POST", `/api/items/${idOf(view, "Couch")}/claim`);
+    const [mail] = await watchPrices(t.db, { now: new Date("2026-12-01T17:00:00Z"), webUrl: WEB, tz: "America/New_York", read: async () => ({ priceCents: 50000 }) });
+    expect(mail.to).toBe("cousin@example.com");
+    expect(mail.text).toContain(`#/list/${t.dadList}`);
+    expect(mail.text).toContain("Dad");
+    expect(mail.text).not.toContain("Mom");
   });
 });

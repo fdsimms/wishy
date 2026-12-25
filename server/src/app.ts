@@ -8,7 +8,7 @@ import { NoPush, notify, notifyComment, subscribe as pushSubscribe, unsubscribe 
 import { type Mailer, sendOrLog, drawBrokenEmail, drawDroppedEmail, drawEmail, accountDeletedEmail, groupInviteEmail, inviteEmail, itemChangedEmail, listDeletedEmail, passwordEmail, signInEmail, takeoverEmail } from "./mail.ts";
 import * as auth from "./auth.ts";
 import * as act from "./actions.ts";
-import { aboutsFor, alsoListsOf, giftableList, getList, canView, budgetsOf, doneBuyingFor, isCurrentGift, groupsOf, homeView, listView, partnerOf, peopleOf, person, pronounsOf, savedIdeasOf, shoppingView, todayIn } from "./views.ts";
+import { aboutsFor, alsoListsOf, giftableList, getList, canView, budgetsOf, doneBuyingFor, isCurrentGift, groupsOf, homeView, listView, partnerOf, peopleOf, person, pronounsOf, savedIdeasOf, shoppingView, todayIn, viewableList } from "./views.ts";
 import { owedOf, settleUp } from "./settle.ts";
 import { fetchPreview } from "./preview.ts";
 import { MAX_PICTURE_BYTES, addPicture, pictureFor } from "./pictures.ts";
@@ -414,9 +414,12 @@ export function createApp(db: DB, mailer: Mailer, config: Config) {
     act.reorderItems(db, me(c).id, c.req.param("id"), (await body(c)).itemIds, today());
     return c.json(viewOf(c.req.param("id"), me(c).id));
   });
+  const afterComment = (listId: string, commenterId: string) => {
+    notifyComment(db, push, listId, commenterId, config.webUrl, today()).catch((e) => console.error("Couldn't send comment notifications:", e));
+  };
   app.post("/api/lists/:id/comments", async (c) => {
     act.addComment(db, me(c).id, c.req.param("id"), await body(c));
-    notifyComment(db, push, c.req.param("id"), me(c).id, config.webUrl).catch((e) => console.error("Couldn't send comment notifications:", e));
+    afterComment(c.req.param("id"), me(c).id);
     return c.json(viewOf(c.req.param("id"), me(c).id));
   });
   app.delete("/api/comments/:id", (c) => {
@@ -543,7 +546,7 @@ export function createApp(db: DB, mailer: Mailer, config: Config) {
   const afterItemChange = ({ item, claimers, dropped }: ReturnType<typeof act.updateItem>) => {
     const gone = new Set(dropped.map((u) => u.id));
     for (const u of claimers) {
-      sendQuietly(gone.has(u.id) ? itemChangedEmail(u.email, ownerName(item.list_id), item.title, true, linkTo("shopping"), ownerPronouns(item.list_id)) : itemChangedEmail(u.email, ownerName(item.list_id), item.title, false, linkTo(`list/${[item.list_id, item.also_list_id].find((id) => id && canView(db, getList(db, id)!, u.id)) ?? item.list_id}`), ownerPronouns(item.list_id)));
+      sendQuietly(gone.has(u.id) ? itemChangedEmail(u.email, ownerName(item.list_id), item.title, true, linkTo("shopping"), ownerPronouns(item.list_id)) : itemChangedEmail(u.email, ownerName(item.list_id), item.title, false, linkTo(`list/${viewableList(db, u.id, item.list_id, item.also_list_id)}`), ownerPronouns(item.list_id)));
     }
   };
   const afterItemRemoved = ({ item, claimers }: ReturnType<typeof act.removeItem>) => {
@@ -566,19 +569,18 @@ export function createApp(db: DB, mailer: Mailer, config: Config) {
   // Each answers with the list as the gifter now sees it, so the screen shows anyone else's claim too.
 
   // The list to answer with: the one a gift is on, or for a gift on several lists, the first of them this person can see.
-  const viewable = (userId: string, ...ids: (string | null | undefined)[]) => {
-    const lists = ids.filter((id): id is string => !!id);
-    return lists.find((id) => canView(db, getList(db, id)!, userId)) ?? lists[0];
-  };
   const claimList = (claimId: string, userId: string) => {
     const row = db.prepare("SELECT list_id FROM claims WHERE id = ?").get(claimId) as { list_id: string } | undefined;
-    return row && viewable(userId, row.list_id, ...alsoListsOf(db, claimId));
+    return row && viewableList(db, userId, row.list_id, ...alsoListsOf(db, claimId));
   };
+  // Your gift is still yours to change on Shopping once its list isn't shared with you anymore. There's no list to answer
+  // with then, and a 404 would say the change wasn't made when it was.
+  const listOrOk = (listId: string, userId: string) => (canView(db, getList(db, listId)!, userId) ? viewOf(listId, userId) : { ok: true });
 
   app.post("/api/items/:id/claim", async (c) => {
     act.claimItem(db, me(c).id, c.req.param("id"), await body(c), today());
     const row = db.prepare("SELECT list_id, also_list_id FROM items WHERE id = ?").get(c.req.param("id")) as { list_id: string; also_list_id: string | null };
-    return c.json(viewOf(viewable(me(c).id, row.list_id, row.also_list_id)!, me(c).id));
+    return c.json(viewOf(viewableList(db, me(c).id, row.list_id, row.also_list_id), me(c).id));
   });
 
   app.post("/api/claims/:id/join", (c) => {
@@ -589,12 +591,12 @@ export function createApp(db: DB, mailer: Mailer, config: Config) {
   app.post("/api/claims/:id/leave", (c) => {
     const listId = claimList(c.req.param("id"), me(c).id);
     act.leaveClaim(db, me(c).id, c.req.param("id"), today());
-    return c.json(viewOf(listId!, me(c).id));
+    return c.json(listOrOk(listId!, me(c).id));
   });
 
   app.patch("/api/claims/:id", async (c) => {
     act.updateClaim(db, me(c).id, c.req.param("id"), await body(c), today());
-    return c.json(viewOf(claimList(c.req.param("id"), me(c).id)!, me(c).id));
+    return c.json(listOrOk(claimList(c.req.param("id"), me(c).id)!, me(c).id));
   });
 
   // Something to open in Wishy (openings.ts). What's inside only ever travels in the answers to the two POSTs below that
@@ -611,7 +613,7 @@ export function createApp(db: DB, mailer: Mailer, config: Config) {
   app.put("/api/claims/:id/inside", async (c) => {
     wrapGift(db, config.codesKey, me(c).id, c.req.param("id"), await body(c), today());
     tellNewlyArrived(db, mailer, push, telling, now());
-    return c.json(viewOf(claimList(c.req.param("id"), me(c).id)!, me(c).id));
+    return c.json(listOrOk(claimList(c.req.param("id"), me(c).id)!, me(c).id));
   });
 
   app.post("/api/claims/:id/inside", (c) => c.json({ inside: insideFor(db, config.codesKey, me(c).id, c.req.param("id")) }));
@@ -709,7 +711,7 @@ export function createApp(db: DB, mailer: Mailer, config: Config) {
     return c.json(connectionsOf(db, me(c).id));
   });
 
-  mountConnect(app, db, { apiUrl: config.apiUrl, webUrl: config.webUrl, now, deps: { db, today, viewOf, afterItemChange, afterItemRemoved }, mayRegister: (c) => limits.apps.take(from(c)) });
+  mountConnect(app, db, { apiUrl: config.apiUrl, webUrl: config.webUrl, now, deps: { db, today, viewOf, afterItemChange, afterItemRemoved, afterComment }, mayRegister: (c) => limits.apps.take(from(c)) });
 
   return app;
 }

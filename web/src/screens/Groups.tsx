@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import type { Draw, Group, HomeView } from "../../../shared/types.ts";
 import { api, errorText, useLastAnswer } from "../api.ts";
+import { useComingBack } from "../comingBack.ts";
 import { GroupBlock, GroupSheet } from "../sheets/GroupsSheet.tsx";
 import { DrawCards, SecretSantaSheet } from "../sheets/DrawSheets.tsx";
 import { KeptLists, NewKeptSheet } from "../sheets/KeptSheets.tsx";
@@ -30,6 +31,7 @@ export function Groups() {
     api<Draw[]>("GET", "/api/draws").then(setDraws, () => {});
   };
   useEffect(load, []);
+  useComingBack(load);
 
   if (!home || !groups)
     return error ? (

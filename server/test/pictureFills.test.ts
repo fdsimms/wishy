@@ -91,7 +91,7 @@ describe("pictures for wishes added before links brought their own", () => {
     const path = `${process.env.TMPDIR ?? "/tmp"}/wishy-fills-${process.pid}.db`;
     t.db.exec(`VACUUM INTO '${path}'`);
     const old = new DatabaseSync(path);
-    old.exec(`${UNDO_PLANS} DROP TABLE picture_fills; PRAGMA user_version = ${MIGRATIONS.length - 5}`);
+    old.exec(`${UNDO_PLANS} DROP TABLE picture_fills; PRAGMA user_version = ${MIGRATIONS.length - 6}`);
     old.close();
     const again = openDb(path);
     expect(again.prepare("SELECT item_id FROM picture_fills").all()).toEqual([{ item_id: t.itemId }]);

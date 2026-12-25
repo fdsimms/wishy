@@ -4,7 +4,7 @@ import type { DB } from "./db.ts";
 import { newId } from "./db.ts";
 import { HttpError } from "./errors.ts";
 import { mayConnect, publicLookup } from "./preview.ts";
-import { canView, getList, person } from "./views.ts";
+import { DONE_BUYING, canView, getList, person } from "./views.ts";
 
 // Notifications on a phone or browser that asked for them ("Notify this device" in the account menu).
 // They say the same as the emails already do, to the same people: a watcher hears about new things on a
@@ -112,17 +112,17 @@ export async function notify(db: DB, sender: PushSender, userId: string, push: P
  * Tells the people buying for a list that someone commented. That is whoever can see the list, other than the
  * commenter and the list's owner (who never gets comments), and who has a gift on it or is watching it.
  */
-export async function notifyComment(db: DB, sender: PushSender, listId: string, commenterId: string, webUrl: string) {
+export async function notifyComment(db: DB, sender: PushSender, listId: string, commenterId: string, webUrl: string, today: string) {
   const list = getList(db, listId);
   if (!list || !sender.publicKey) return;
   const people = db
     .prepare(
       `SELECT DISTINCT user_id FROM (
          SELECT g.user_id FROM claims c JOIN claim_givers g ON g.claim_id = c.id WHERE c.list_id = ?
-         UNION SELECT user_id FROM buying_status WHERE list_id = ? AND watching_since IS NOT NULL AND done_at IS NULL
+         UNION SELECT b.user_id FROM buying_status b WHERE b.list_id = ? AND b.watching_since IS NOT NULL AND NOT ${DONE_BUYING}
        )`,
     )
-    .all(listId, listId) as { user_id: string }[];
+    .all(listId, listId, today) as { user_id: string }[];
   const who = person(db, commenterId).name;
   for (const { user_id } of people) {
     if (user_id === commenterId || user_id === list.owner_id || !canView(db, list, user_id)) continue;

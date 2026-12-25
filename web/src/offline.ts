@@ -32,6 +32,15 @@ export function savedAnswer<T>(path: string, now = Date.now()): T | undefined {
   }
 }
 
+/** Forgets one answer, when the server says it's no longer theirs to see. */
+export function forgetSavedAnswer(path: string) {
+  try {
+    localStorage.removeItem(PREFIX + path);
+  } catch {
+    // Nothing to forget if storage isn't available.
+  }
+}
+
 export function forgetSavedAnswers() {
   try {
     for (let i = localStorage.length - 1; i >= 0; i--) {
@@ -40,6 +49,30 @@ export function forgetSavedAnswers() {
     }
   } catch {
     // Nothing to forget if storage isn't available.
+  }
+}
+
+// Someone who signs out with no signal is still signed in as far as the server and the browser's cookie know. So it's
+// remembered here until the server has been told (api.ts), or the next person to open Wishy would be let in as them.
+const SIGNING_OUT = "wishy-signing-out";
+/** The same, where the browser keeps nothing: it lasts as long as the page does. */
+let signingOut = false;
+
+export function setSignOutWaiting(on: boolean) {
+  signingOut = on;
+  try {
+    if (on) localStorage.setItem(SIGNING_OUT, "1");
+    else localStorage.removeItem(SIGNING_OUT);
+  } catch {
+    // Storage switched off: `signingOut` above still holds until the page is closed.
+  }
+}
+
+export function signOutWaiting(): boolean {
+  try {
+    return signingOut || localStorage.getItem(SIGNING_OUT) === "1";
+  } catch {
+    return signingOut;
   }
 }
 

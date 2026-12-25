@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { forgetSavedAnswers, saveAnswer, savedAnswer, setOffline } from "./offline.ts";
+import { forgetSavedAnswer, forgetSavedAnswers, saveAnswer, savedAnswer, setOffline, setSignOutWaiting, signOutWaiting } from "./offline.ts";
 
 // The server lives on its own subdomain; the session cookie is sent because both are frankiesimms.com.
 export const BASE = (import.meta.env.VITE_API_URL as string | undefined) ?? "http://localhost:8787";
@@ -51,13 +51,35 @@ export function useLastAnswer<T>(path: string) {
 /** Longest we wait for an answer. The slowest thing the server does (reading a store's page) takes about 10 seconds. */
 const GIVE_UP_AFTER_MS = 30_000;
 
+const SIGN_OUT = "/api/auth/signout";
+let tellingServer: Promise<unknown> | undefined;
+
+/**
+ * Signs out. With no signal the server can't be told yet, so it's told before anything else is asked of it, even after
+ * the app is closed and opened again: nothing more is ever sent as the person who signed out.
+ */
+export async function signOut(): Promise<void> {
+  forgetAnswers();
+  setSignOutWaiting(true);
+  await finishSignOut().catch(() => {});
+}
+
+function finishSignOut(): Promise<unknown> {
+  tellingServer ??= api("POST", SIGN_OUT)
+    .then(() => setSignOutWaiting(false))
+    .finally(() => (tellingServer = undefined));
+  return tellingServer;
+}
+
 export async function api<T>(method: string, path: string, body?: unknown): Promise<T> {
+  if (path !== SIGN_OUT && signOutWaiting()) await finishSignOut();
   inflight++;
   emit();
   const stop = new AbortController();
   const timer = setTimeout(() => stop.abort(), GIVE_UP_AFTER_MS);
   try {
     let res: Response;
+    let json: unknown;
     try {
       res = await fetch(BASE + path, {
         method,
@@ -65,6 +87,13 @@ export async function api<T>(method: string, path: string, body?: unknown): Prom
         signal: stop.signal,
         headers: body === undefined ? undefined : { "Content-Type": "application/json" },
         body: body === undefined ? undefined : JSON.stringify(body),
+      });
+      if (path.startsWith("/api/auth/") || (method === "DELETE" && path === "/api/me")) forgetAnswers();
+      // An answer can start and be cut off partway, which is no connection either. A refusal's words matter less than
+      // its status, so one without any is still a refusal.
+      json = await res.json().catch((e) => {
+        if (res.ok) throw e;
+        return {};
       });
     } catch {
       // With no signal, a read can show what it showed last time. Nothing that changes anything does.
@@ -76,11 +105,10 @@ export async function api<T>(method: string, path: string, body?: unknown): Prom
       throw new ApiError(0, "Couldn't reach Wishy. Check your connection and try again.");
     }
     setOffline(false);
-    const json = await res.json().catch(() => ({}));
-    if (path.startsWith("/api/auth/") || (method === "DELETE" && path === "/api/me")) forgetAnswers();
     if (!res.ok) {
-      // Signed out, or the thing is gone: don't show the old answer next time.
+      // Signed out, or the thing is gone: don't show the old answer next time, with a connection or without one.
       if (method === "GET") lastAnswers.delete(path);
+      if (method === "GET" && [401, 403, 404].includes(res.status)) forgetSavedAnswer(path);
       throw new ApiError(res.status, (json as { error?: string }).error ?? "Something went wrong. Try again in a minute.");
     }
     if (method === "GET") {

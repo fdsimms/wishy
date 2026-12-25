@@ -2,7 +2,7 @@ import type { DB } from "./db.ts";
 import { type Email, price, priceDropEmail } from "./mail.ts";
 import { type PushSender, notify } from "./push.ts";
 import { stopLink } from "./reminders.ts";
-import { getList, itemVisibleTo, person } from "./views.ts";
+import { getList, itemVisibleTo, person, viewableList } from "./views.ts";
 
 // Watching prices. Once a day, the server reads the store page of every wish with a price and a link (the same read as
 // "Check price now", through fetchPreview's guard), and tells the people getting one when it costs less than they last
@@ -101,9 +101,8 @@ export async function watchPrices(db: DB, opts: PriceWatchOptions): Promise<Emai
       .prepare("SELECT title, list_id, also_list_id FROM items WHERE id = ? AND links = ? AND removed_at IS NULL AND draft = 0")
       .get(id, links) as { title: string; list_id: string; also_list_id: string | null } | undefined;
     if (!item) continue;
-    const list = getList(db, item.list_id)!;
+    const host = getList(db, item.list_id)!;
     const partner = item.also_list_id ? getList(db, item.also_list_id)?.owner_id : undefined;
-    const owner = person(db, list.owner_id);
     const store = new URL(url).hostname.replace(/^www\./, "");
     const givers = db
       .prepare(
@@ -114,11 +113,13 @@ export async function watchPrices(db: DB, opts: PriceWatchOptions): Promise<Emai
       .all(id, today) as { id: string; email: string; was: number }[];
     for (const g of givers) {
       // Someone the wish has since been kept from (or who now owns it, through a partner) hears nothing.
-      if (g.id === list.owner_id || g.id === partner || !itemVisibleTo(db, id, g.id, list.owner_id)) continue;
+      if (g.id === host.owner_id || g.id === partner || !itemVisibleTo(db, id, g.id, host.owner_id)) continue;
       if (!isDrop(cents, g.was)) continue;
       db.prepare("UPDATE price_drops_told SET cents = ? WHERE item_id = ? AND user_id = ?").run(cents, id, g.id);
+      // A wish on two partners' lists: the one this person can open.
+      const list = getList(db, viewableList(db, g.id, item.list_id, item.also_list_id))!;
       const link = `${opts.webUrl}#/list/${list.id}`;
-      emails.push(priceDropEmail(g.email, { title: item.title, for: owner.name, store, url }, cents, g.was, link, stopLink(db, opts.webUrl, g.id)));
+      emails.push(priceDropEmail(g.email, { title: item.title, for: person(db, list.owner_id).name, store, url }, cents, g.was, link, stopLink(db, opts.webUrl, g.id)));
       if (opts.push) await notify(db, opts.push, g.id, { title: `${item.title} costs less`, body: `${price(cents)} at ${store} today`, url: link });
     }
   }

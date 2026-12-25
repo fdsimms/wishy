@@ -141,7 +141,7 @@ setInterval(sweep, 60 * 60 * 1000).unref();
 let lastNotify = 0;
 const notify = () => {
   lastNotify = Date.now();
-  sendNewItemNotices(db, mailer, { now: new Date(), webUrl, push }).catch((e) => console.error("Couldn't send new-item emails:", e));
+  sendNewItemNotices(db, mailer, { now: new Date(), tz, webUrl, push }).catch((e) => console.error("Couldn't send new-item emails:", e));
 };
 setInterval(notify, 5 * 60 * 1000).unref();
 

@@ -49,7 +49,8 @@ describe("backUp", () => {
   it("deletes the oldest copies to make room, and never the newest", () => {
     const { dir, db } = setup();
     for (const day of ["2026-12-01", "2026-12-02", "2026-12-03"]) backUp(db, dir, day);
-    const size = statSync(join(dir, "wishy-2026-12-01.db")).size;
+    // What a copy needs is measured from the live database, which can take a page more or less than a copy of it.
+    const { size } = db.prepare("SELECT page_count * page_size AS size FROM pragma_page_count, pragma_page_size").get() as { size: number };
     // One byte short of what a copy needs, so one old copy has to go.
     expect(backUp(db, dir, "2026-12-04", 14, () => size + ROOM - 1)).not.toBeNull();
     expect(readdirSync(dir).sort()).toEqual(["wishy-2026-12-02.db", "wishy-2026-12-03.db", "wishy-2026-12-04.db"]);

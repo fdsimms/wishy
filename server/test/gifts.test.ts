@@ -373,3 +373,17 @@ describe("emails about a wish that changed", () => {
     expect(t.mailer.sent).toHaveLength(1);
   });
 });
+
+describe("a gift on a list that isn't shared with you anymore", () => {
+  it("can still be changed and dropped, and says it was", async () => {
+    const t = await family();
+    const { json } = await t.mum.call("POST", `/api/items/${t.itemId}/claim`);
+    const claim = json.items[0].claims[0].id as string;
+    expect((await t.frankie.call("PUT", `/api/lists/${t.listId}/viewers`, { userIds: [t.dad.id] })).status).toBe(200);
+    expect((await t.mum.call("GET", `/api/lists/${t.listId}`)).status).toBe(404);
+    expect(await t.mum.call("PATCH", `/api/claims/${claim}`, { status: "bought" })).toEqual({ status: 200, json: { ok: true } });
+    expect((await t.mum.call("GET", "/api/shopping")).json.gifts[0]).toMatchObject({ status: "bought" });
+    expect(await t.mum.call("POST", `/api/claims/${claim}/leave`)).toEqual({ status: 200, json: { ok: true } });
+    expect((await t.mum.call("GET", "/api/shopping")).json.gifts).toEqual([]);
+  });
+});

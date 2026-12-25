@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import type { PlanBringing, PlanNeed, PlanOwn, PlanPerson, PlanView } from "../../../shared/plans.ts";
 import { api, ApiError, errorText, useLastAnswer } from "../api.ts";
+import { useComingBack } from "../comingBack.ts";
 import { MoreMenu, type MoreItem } from "../MoreMenu.tsx";
 import { Avatar, NameTag } from "../papers.tsx";
 import { Choices, CountHead, PaperStrips, PlanPic, type RunPlan } from "../PlanParts.tsx";
@@ -28,12 +29,8 @@ export function usePlan(id: string) {
     setError(null);
     api<PlanView>("GET", `/api/plans/${id}`).then(setView, (e) => setError({ message: errorText(e), out: e instanceof ApiError && (e.status === 401 || e.status === 404) }));
   };
-  useEffect(() => {
-    load();
-    const back = () => document.visibilityState === "visible" && load();
-    document.addEventListener("visibilitychange", back);
-    return () => document.removeEventListener("visibilitychange", back);
-  }, [id]);
+  useEffect(load, [id]);
+  useComingBack(load);
   return { view, setView, error, load };
 }
 

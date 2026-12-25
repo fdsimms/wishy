@@ -2,9 +2,9 @@ import { useEffect, useState } from "react";
 import type { Draw, Group, Person } from "../../../shared/types.ts";
 import { api, errorText } from "../api.ts";
 import { go } from "../route.ts";
-import { dayFromNow } from "../occasionDates.ts";
+import { dayFromNow, longDate } from "../occasionDates.ts";
 import { Avatar } from "../papers.tsx";
-import { PeoplePicker, Sheet, longDate, useMe, useToast } from "../ui.tsx";
+import { PeoplePicker, Sheet, useMe, useToast } from "../ui.tsx";
 
 // Drawing names (Secret Santa at Christmas) in a group, so each person gets one other person to buy a gift for. Whoever made
 // the group runs it, from Groups and sharing. Everyone sees their own name on Home, and nobody else's.

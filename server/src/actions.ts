@@ -1366,14 +1366,14 @@ export function acceptKept(db: DB, userId: string, personId: string) {
       }
       const room = (db.prepare("SELECT COALESCE(MAX(position) + 1, 0) AS n FROM items WHERE list_id = ?").get(t.id) as { n: number }).n;
       db.prepare("UPDATE items SET list_id = ?, position = position + ? WHERE list_id = ?").run(t.id, room, k.id);
-      for (const table of ["claims", "ideas", "comments", "occasions", "item_news"]) db.prepare(`UPDATE ${table} SET list_id = ? WHERE list_id = ?`).run(t.id, k.id);
+      for (const table of ["claims", "ideas", "comments", "occasions", "item_news", "item_listed"]) db.prepare(`UPDATE ${table} SET list_id = ? WHERE list_id = ?`).run(t.id, k.id);
       // A gift for several people, one of whom was this list: deleting the list below would drop them from it. A gift
       // that was already for both lists, or that was just moved onto t, keeps the one place.
       db.prepare("UPDATE OR IGNORE claim_also SET list_id = ? WHERE list_id = ?").run(t.id, k.id);
       db.prepare("DELETE FROM claim_also WHERE list_id = ? AND claim_id IN (SELECT id FROM claims WHERE list_id = ?)").run(t.id, t.id);
       db.prepare("INSERT OR IGNORE INTO list_viewers (list_id, user_id, added_at) SELECT ?, user_id, added_at FROM list_viewers WHERE list_id = ?").run(t.id, k.id);
       db.prepare("INSERT OR IGNORE INTO list_reads (list_id, user_id, seen_at) SELECT ?, user_id, seen_at FROM list_reads WHERE list_id = ?").run(t.id, k.id);
-      db.prepare("INSERT OR IGNORE INTO buying_status (list_id, user_id, watching_since, done_at) SELECT ?, user_id, watching_since, done_at FROM buying_status WHERE list_id = ?").run(t.id, k.id);
+      db.prepare("INSERT OR IGNORE INTO buying_status (list_id, user_id, watching_since, done_at, done_until) SELECT ?, user_id, watching_since, done_at, done_until FROM buying_status WHERE list_id = ?").run(t.id, k.id);
       db.prepare("DELETE FROM lists WHERE id = ?").run(k.id);
       moved.push(t.id);
     }
@@ -1387,7 +1387,9 @@ export function acceptKept(db: DB, userId: string, personId: string) {
     db.prepare("UPDATE OR IGNORE budgets SET for_user_id = ? WHERE for_user_id = ?").run(userId, personId);
     db.prepare("DELETE FROM budgets WHERE user_id = for_user_id").run();
     // Their dates, where they haven't said their own.
-    db.prepare("UPDATE users SET birthday = (SELECT birthday FROM users WHERE id = ?) WHERE id = ? AND birthday = ''").run(personId, userId);
+    db.prepare(
+      "UPDATE users SET birthday = k.birthday, christmas = MIN(users.christmas, k.christmas) FROM (SELECT birthday, christmas FROM users WHERE id = ?) AS k WHERE users.id = ? AND users.birthday = ''",
+    ).run(personId, userId);
     // Sizes and likes filled in for them, where they haven't said anything themselves.
     const cols = ABOUT_FIELDS.map((f) => `about_${f.key}`);
     const theirs = db.prepare(`SELECT ${cols.join(", ")} FROM users WHERE id = ?`).get(personId) as Record<string, string>;

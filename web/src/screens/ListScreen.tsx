@@ -1,6 +1,7 @@
 import { useContext, useEffect, useRef, useState } from "react";
 import type { Item, ListView, SavedIdea } from "../../../shared/types.ts";
 import { ApiError, api, errorText, useLastAnswer } from "../api.ts";
+import { useComingBack } from "../comingBack.ts";
 import { AboutList } from "../AboutList.tsx";
 import { BuyingCard } from "../BuyingCard.tsx";
 import { CategoryGroups } from "../CategoryGroups.tsx";
@@ -111,14 +112,17 @@ export function ListScreen({ id, opens, tab: startTab, wish }: { id: string; ope
   useTitle(view ? (view.isOwner ? "My list" : `${view.owner.name}'s list`) : "A wishlist");
 
   const [failedStatus, setFailedStatus] = useState(0);
+  const failed = (e: unknown) => {
+    setError(errorText(e));
+    setFailedStatus(e instanceof ApiError ? e.status : 0);
+  };
   const load = () => {
     setError("");
-    api<ListView>("GET", `/api/lists/${id}`).then(setView, (e) => {
-      setError(errorText(e));
-      setFailedStatus(e instanceof ApiError ? e.status : 0);
-    });
+    api<ListView>("GET", `/api/lists/${id}`).then(setView, failed);
   };
   useEffect(load, [id]);
+  // The list that's showing stays up, with whatever is open over it, unless it's no longer there.
+  useComingBack(() => api<ListView>("GET", `/api/lists/${id}`).then(setView, (e) => (!view || (e instanceof ApiError && e.status === 404)) && failed(e)));
 
   // Opened from Home's "Share my list" or "Add a wish": put that sheet up once the list is here, and
   // take "/share" or "/add" off the address so going back or reloading doesn't put it up again.
