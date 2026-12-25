@@ -24,14 +24,18 @@ export function StopReminders({ token }: { token: string }) {
       {state === "working" ? (
         <Loading label="Turning off reminder emails" className="stack">
           <h1>
-            <Words n={18} />
+            <Words n={9} />
+            <br />
+            <Words n={12} />
             <br />
             <Words n={14} />
           </h1>
           <p className="hint">
-            <Words n={52} />
+            <Words n={38} />
             <br />
-            <Words n={40} />
+            <Words n={36} />
+            <br />
+            <Words n={28} />
           </p>
         </Loading>
       ) : state === "done" ? (

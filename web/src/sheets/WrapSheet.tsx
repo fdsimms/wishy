@@ -65,7 +65,7 @@ const InsideShape = () => (
         ))}
       </div>
     </div>
-    {[8, 5].map((n) => (
+    {[5, 8, 4, 12].map((n) => (
       <div key={n} className="field">
         <span className="fieldlabel">
           <Words n={n} />
