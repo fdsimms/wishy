@@ -3,6 +3,7 @@ import { PLAN_MAX, type PlanView } from "../../../shared/plans.ts";
 import { api, errorText } from "../api.ts";
 import { useDragOrder } from "../dragOrder.ts";
 import { CountHead } from "../PlanParts.tsx";
+import { PlanEditSkeleton } from "../planSkeletons.tsx";
 import { and, linesIn, saysBringing, thingsIn, tooLong, waitingFor } from "../planText.ts";
 import { Icon, useTitle, useToast } from "../ui.tsx";
 import { PlanMissing, usePlan } from "./PlanScreen.tsx";
@@ -36,7 +37,7 @@ export function PlanEdit({ id, signedIn, onSignedIn }: { id: string; signedIn: b
   useEffect(() => {
     if (guest) location.replace(`#/plan/${id}`);
   }, [guest, id]);
-  if (!view || error?.out) return <PlanMissing error={error} load={load} signedIn={signedIn} onSignedIn={onSignedIn} />;
+  if (!view || error?.out) return <PlanMissing error={error} load={load} signedIn={signedIn} onSignedIn={onSignedIn} shape={<PlanEditSkeleton />} />;
   return guest ? null : <Editor view={view} />;
 }
 

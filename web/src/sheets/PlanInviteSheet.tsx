@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import type { PlanInvitable, PlanView } from "../../../shared/plans.ts";
 import { api, errorText } from "../api.ts";
+import { GroupsShape, PeopleShape } from "../sheetSkeletons.tsx";
 import { Icon, PeoplePicker, PickRow, Sheet, SlowNote } from "../ui.tsx";
 import { useSave, type SheetProps } from "./PlanSheets.tsx";
 
@@ -34,14 +35,21 @@ export function PlanInviteSheet({ onLink, ...props }: SheetProps & { onLink: () 
       title="Invite people on Wishy"
       onClose={onClose}
       action={
-        free.size > 0 && (
-          <button className="btn primary" onClick={submit} disabled={saving}>
+        (free.size > 0 || (!known && !error)) && (
+          <button className="btn primary" onClick={known ? submit : undefined} disabled={saving}>
             {saving ? "Sending…" : picked.length > 1 ? `Invite ${picked.length} people` : picked.length ? `Invite ${nameOf(picked[0])}` : "Invite them"}
           </button>
         )
       }
     >
-      {!known && !error && <SlowNote />}
+      {!known && !error && (
+        <>
+          <p className="lede">Each person gets an email and says if they're coming.</p>
+          <GroupsShape />
+          <PeopleShape chosen={new Set(view.people.map((p) => p.id))} />
+          <SlowNote />
+        </>
+      )}
       {known && (
         <p className="lede">
           {free.size ? "Each person gets an email and says if they're coming." : known.people.length ? "Everyone you know on Wishy is already on this plan. Send anyone else the link." : "You don't know anyone on Wishy yet. Send people the link instead. They don't need an account."}

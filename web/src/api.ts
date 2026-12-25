@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { forgetSavedAnswer, forgetSavedAnswers, saveAnswer, savedAnswer, setOffline, setSignOutWaiting, signOutWaiting } from "./offline.ts";
+import { startWork } from "./pressed.ts";
 
 // The server lives on its own subdomain; the session cookie is sent because both are frankiesimms.com.
 export const BASE = (import.meta.env.VITE_API_URL as string | undefined) ?? "http://localhost:8787";
@@ -48,6 +49,12 @@ export function useLastAnswer<T>(path: string) {
   return [value, setValue] as const;
 }
 
+/**
+ * What GET `path` last answered, here or on this device before, for drawing a page that's still loading: who a list
+ * belongs to, how many rows it has. Only for that: what a page says comes from the server (`useLastAnswer`).
+ */
+export const seenAnswer = <T>(path: string) => (lastAnswers.get(path) as T | undefined) ?? savedAnswer<T>(path);
+
 /** Longest we wait for an answer. The slowest thing the server does (reading a store's page) takes about 10 seconds. */
 const GIVE_UP_AFTER_MS = 30_000;
 
@@ -73,6 +80,7 @@ function finishSignOut(): Promise<unknown> {
 
 export async function api<T>(method: string, path: string, body?: unknown): Promise<T> {
   if (path !== SIGN_OUT && signOutWaiting()) await finishSignOut();
+  const done = startWork(method !== "GET");
   inflight++;
   emit();
   const stop = new AbortController();
@@ -120,11 +128,13 @@ export async function api<T>(method: string, path: string, body?: unknown): Prom
     clearTimeout(timer);
     inflight--;
     emit();
+    done();
   }
 }
 
 /** A POST of a photo, or for one, which `api` can't do because it isn't JSON. Answers only when it went well. */
 async function postPhoto(path: string, jpeg?: Blob): Promise<Response> {
+  const done = startWork(true);
   inflight++;
   emit();
   try {
@@ -149,6 +159,7 @@ async function postPhoto(path: string, jpeg?: Blob): Promise<Response> {
   } finally {
     inflight--;
     emit();
+    done();
   }
 }
 

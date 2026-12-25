@@ -6,6 +6,7 @@ import { NEXT_LABEL, STEP_SAYS, useGiftSteps, type GiftRun } from "../giftSteps.
 import { longDate } from "../occasionDates.ts";
 import { GiftArt, wrapOf } from "../papers.tsx";
 import { TaxHelper } from "../TaxHelper.tsx";
+import { ForShape } from "../sheetSkeletons.tsx";
 import { GiftProgress, HOW_OPTIONS, Icon, PriceInput, Sheet, dollars, filledIn, joinNames, money, parsePrice, stepOf, trackingUrl, useMe } from "../ui.tsx";
 import { iconFor } from "../wishIcon.tsx";
 import { ForField, pickBody, pickOf, pickProblem, useOccasions, type ForPick } from "./ForSheet.tsx";
@@ -182,7 +183,15 @@ function ForForm({ gift: g, onSave }: { gift: ShoppingGift; onSave: (body: objec
   const { choices, error: failed } = useOccasions(g.listId);
   const [changed, setPick] = useState<ForPick | null>(null);
   const [error, setError] = useState("");
-  if (!choices) return failed ? <p className="error">{failed}</p> : <p className="hint">Loading…</p>;
+  if (!choices)
+    return failed ? (
+      <p className="error">{failed}</p>
+    ) : (
+      <>
+        <ForShape label="" />
+        <SaveButton onClick={() => {}} />
+      </>
+    );
   const pick = changed ?? pickOf(choices, g);
   return (
     <>

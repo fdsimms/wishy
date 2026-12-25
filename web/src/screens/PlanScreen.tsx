@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import type { PlanAsk, PlanBringing, PlanNeed, PlanOwn, PlanPerson, PlanView } from "../../../shared/plans.ts";
 import { api, ApiError, errorText, useLastAnswer } from "../api.ts";
 import { useComingBack } from "../comingBack.ts";
@@ -14,7 +14,7 @@ import { AddNeedSheet, OwnSheet } from "../sheets/PlanAddSheets.tsx";
 import { AskedSheet, PlanAskSheet, askedFor, canAsk } from "../sheets/PlanAskSheets.tsx";
 import { PlanInviteSheet } from "../sheets/PlanInviteSheet.tsx";
 import { AddPersonSheet, BringSheet, BringingSheet, CantComeSheet, EditPlanSheet, NeedSheet, PersonSheet, SharePlanSheet } from "../sheets/PlanSheets.tsx";
-import { PlanSkeleton } from "../skeletons.tsx";
+import { PlanSkeleton } from "../planSkeletons.tsx";
 import { Icon, Nothing, SlowNote, useTitle, useToast } from "../ui.tsx";
 import { WishRow } from "../WishRow.tsx";
 import { SignIn } from "./SignIn.tsx";
@@ -41,14 +41,14 @@ export function usePlan(id: string) {
   return { view, setView, error, load };
 }
 
-/** A plan that couldn't be shown: not on it (with a way to sign in, for someone who's signed out), or no connection. */
-export function PlanMissing({ error, load, signedIn, onSignedIn }: { error: { message: string; out: boolean } | null; load: () => void; signedIn: boolean; onSignedIn: () => void }) {
+/** A plan that's still loading (`shape` is the page's), or couldn't be shown: not on it (with a way to sign in, for someone who's signed out), or no connection. */
+export function PlanMissing({ error, load, signedIn, onSignedIn, shape }: { error: { message: string; out: boolean } | null; load: () => void; signedIn: boolean; onSignedIn: () => void; shape: ReactNode }) {
   const [signingIn, setSigningIn] = useState(false);
   if (signingIn) return <SignIn onSignedIn={onSignedIn} />;
   if (!error)
     return (
       <>
-        <PlanSkeleton />
+        {shape}
         <SlowNote onRetry={load} />
       </>
     );
@@ -85,7 +85,7 @@ export function PlanScreen({ id, signedIn, onSignedIn }: { id: string; signedIn:
   const [tab, setTab] = useState<"bring" | "who">("bring");
   const [open, setOpen] = useState<Open | null>(null);
   useTitle(view?.title ?? "Plan");
-  if (!view || error?.out) return <PlanMissing error={error} load={load} signedIn={signedIn} onSignedIn={onSignedIn} />;
+  if (!view || error?.out) return <PlanMissing error={error} load={load} signedIn={signedIn} onSignedIn={onSignedIn} shape={<PlanSkeleton id={id} guest={!signedIn} />} />;
 
   const run: RunPlan = async (method, path, body, said) => {
     try {

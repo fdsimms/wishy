@@ -4,6 +4,7 @@ import { comingUp } from "../../../shared/occasions.ts";
 import type { ListView, OccasionChoice } from "../../../shared/types.ts";
 import { api, errorText } from "../api.ts";
 import { dayFromNow, occasionTitle, longDate } from "../occasionDates.ts";
+import { ForShape } from "../sheetSkeletons.tsx";
 import { Sheet } from "../ui.tsx";
 
 // "What's it for?": the occasion a gift is for, which decides when its person finds out who got it.
@@ -76,9 +77,10 @@ export function ForField({ id, name, choices, pick, onChange, label = "What's it
   );
 }
 
-/** Asks what a gift is for before taking it. `onPick` answers true once it's taken. */
-export function ForSheet({ title, name, choices, button, onPick, onClose }: { title: string; name: string; choices: OccasionChoice[]; button: string; onPick: (body: ReturnType<typeof pickBody>) => Promise<boolean>; onClose: () => void }) {
-  const [pick, setPick] = useState(() => startPick(choices));
+/** Asks what a gift is for before taking it. `choices` is null while the list's occasions load, and `failed` why they didn't. `onPick` answers true once it's taken. */
+export function ForSheet({ title, name, choices, failed, button, onPick, onClose }: { title: string; name: string; choices: OccasionChoice[] | null; failed?: string; button: string; onPick: (body: ReturnType<typeof pickBody>) => Promise<boolean>; onClose: () => void }) {
+  const [picked, setPick] = useState<ForPick | null>(null);
+  const pick = picked ?? startPick(choices ?? []);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
   const save = async () => {
@@ -93,12 +95,14 @@ export function ForSheet({ title, name, choices, button, onPick, onClose }: { ti
       title={title}
       onClose={onClose}
       action={
-        <button className="btn primary" onClick={save} disabled={saving}>
-          {button}
-        </button>
+        !failed && (
+          <button className="btn primary" onClick={choices ? save : undefined} disabled={saving}>
+            {button}
+          </button>
+        )
       }
     >
-      <ForField id="gift-for" name={name} choices={choices} pick={pick} onChange={setPick} />
+      {choices ? <ForField id="gift-for" name={name} choices={choices} pick={pick} onChange={setPick} /> : failed ? <p className="error">{failed}</p> : <ForShape />}
       {error && <p className="error">{error}</p>}
     </Sheet>
   );
@@ -118,13 +122,8 @@ export function TakeButton({ label, title, name, listId, choices, onPick }: { la
   );
 }
 
-/** ForSheet, once the list's occasions are here. */
-function Loaded({ listId, choices: known, ...props }: Omit<Parameters<typeof ForSheet>[0], "choices"> & { listId: string; choices?: OccasionChoice[] }) {
+/** ForSheet, asking for the list's occasions when the screen it's on doesn't have them. */
+function Loaded({ listId, choices: known, ...props }: Omit<Parameters<typeof ForSheet>[0], "choices" | "failed"> & { listId: string; choices?: OccasionChoice[] }) {
   const { choices, error } = useOccasions(listId, known);
-  if (choices) return <ForSheet {...props} choices={choices} />;
-  return (
-    <Sheet title={props.title} onClose={props.onClose}>
-      {error ? <p className="error">{error}</p> : <p className="hint">Loading…</p>}
-    </Sheet>
-  );
+  return <ForSheet {...props} choices={choices} failed={error} />;
 }

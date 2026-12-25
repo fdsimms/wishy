@@ -1,10 +1,11 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import type { HomeView } from "../../shared/types.ts";
 import { api, useLastAnswer } from "./api.ts";
 import { useComingBack } from "./comingBack.ts";
 import { Hero } from "./Hero.tsx";
 import { daysUntil, longDate } from "./occasionDates.ts";
 import { Avatar, NameTag, Paper } from "./papers.tsx";
+import { RailSkeleton } from "./skeletons.tsx";
 import { Icon } from "./ui.tsx";
 
 export type SharedList = HomeView["shared"][number];
@@ -90,14 +91,16 @@ export function sortPeople(lists: SharedList[], sort: PeopleSort, upcoming: Home
 /** Beside someone's list on a wide window: Home's top and the same people, so you can go from one to the next. Hidden by styles.css on anything narrower. */
 export function PeopleRail({ listId }: { listId: string }) {
   const [home, setHome] = useLastAnswer<HomeView>("/api/home");
+  const [failed, setFailed] = useState(false);
   // Asked again for each list, so the line under someone follows what was just picked for them.
   const load = () => {
-    if (matchMedia("(min-width: 1000px)").matches) api<HomeView>("GET", "/api/home").then(setHome, () => {});
+    if (matchMedia("(min-width: 1000px)").matches) api<HomeView>("GET", "/api/home").then(setHome, () => setFailed(true));
   };
   useEffect(load, [listId]);
   useComingBack(load);
   return (
     <aside className="rail no-print">
+      {!home && !failed && <RailSkeleton listId={listId} />}
       {home && (
         <div className="rail-in">
           <Hero home={home} />

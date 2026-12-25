@@ -4,8 +4,8 @@ import { api, ApiError, errorText, forgetAnswers, signOut } from "./api.ts";
 import { useRoute } from "./route.ts";
 import { OfflineBar } from "./OfflineBar.tsx";
 import { TabBar } from "./TabBar.tsx";
-import { AccountContext, MeContext, NetworkBar, ShellBar, SlowNote, ToastProvider, TopBar } from "./ui.tsx";
-import { CardsSkeleton, GroupsSkeleton, HomeSkeleton, ListSkeleton, PlanSkeleton, PlansSkeleton, ShoppingSkeleton } from "./skeletons.tsx";
+import { AccountContext, MeContext, NetworkBar, ToastProvider, TopBar } from "./ui.tsx";
+import { Starting } from "./Starting.tsx";
 import { SignIn, NamePrompt } from "./screens/SignIn.tsx";
 import { Home } from "./screens/Home.tsx";
 import { ListScreen } from "./screens/ListScreen.tsx";
@@ -144,15 +144,7 @@ export function App() {
   else if (route.name === "signin") screen = <Page><SignIn token={route.token} listId={route.listId} next={route.next} onSignedIn={load} /></Page>;
   else if (state.kind === "loading")
     // Before we know who you are: the page's shape, so nothing jumps, and a note if it takes a while.
-    screen = (
-      <>
-        <ShellBar phone={route.name === "home"} />
-        <Page>
-          {route.name === "list" ? <ListSkeleton /> : route.name === "shopping" ? <ShoppingSkeleton /> : route.name === "groups" ? <GroupsSkeleton /> : route.name === "cards" ? <CardsSkeleton /> : route.name === "plans" || route.name === "startplan" ? <PlansSkeleton /> : plan ? <PlanSkeleton /> : <HomeSkeleton />}
-          <SlowNote onRetry={load} />
-        </Page>
-      </>
-    );
+    screen = <Starting route={route} onRetry={load} />;
   // A plan opens for someone with only its link, and with no signal as it was last seen, even when who they are can't be asked.
   else if ((state.kind === "out" || state.kind === "error") && plan) screen = <Page>{plan}</Page>;
   else if (state.kind === "error")

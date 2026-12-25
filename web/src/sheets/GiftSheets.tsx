@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import type { HomeView, How, ListView, Person } from "../../../shared/types.ts";
-import { api, errorText } from "../api.ts";
+import { api, errorText, seenAnswer } from "../api.ts";
 import { ForField, pickBody, pickProblem, startPick, type ForPick } from "./ForSheet.tsx";
 import { HOW_OPTIONS, PeoplePicker, PriceInput, Sheet, filledIn, joinNames, parsePrice, useToast } from "../ui.tsx";
 
@@ -34,7 +34,7 @@ export function OffListSheet({ view, onSaved, onClose }: { view: ListView; onSav
   const [onlyMe, setOnlyMe] = useState(false);
   // A gift can be for more than one person, like Mom and Dad, or the whole family. The others are picked from the
   // lists you can see, one per person.
-  const [lists, setLists] = useState<HomeView["shared"]>([]);
+  const [lists, setLists] = useState<HomeView["shared"]>(() => seenAnswer<HomeView>("/api/home")?.shared ?? []);
   const [alsoIds, setAlsoIds] = useState<string[]>([]);
   useEffect(() => {
     api<HomeView>("GET", "/api/home").then((h) => setLists(h.shared), () => {});
@@ -45,6 +45,7 @@ export function OffListSheet({ view, onSaved, onClose }: { view: ListView; onSav
   const recipients = [view.owner, ...also.map((l) => l.owner)];
   const isRecipient = (id: string) => recipients.some((p) => p.id === id);
   const splitters = withIds.filter((id) => !isRecipient(id));
+  const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
   const save = async () => {
@@ -52,11 +53,14 @@ export function OffListSheet({ view, onSaved, onClose }: { view: ListView; onSav
     const priceCents = parsePrice(price);
     if (priceCents === undefined) return setError("That doesn't look like a price. Try 30 or 29.99.");
     if (pickProblem(pick)) return setError(pickProblem(pick));
+    setSaving(true);
+    setError("");
     try {
       onSaved(await api<ListView>("POST", `/api/lists/${view.id}/offlist`, { title, priceCents, note, how, withUserIds: splitters, alsoListIds: also.map((l) => l.id), private: onlyMe, ...pickBody(pick) }));
       toast(onlyMe ? `Added. Only you${splitters.length ? " and the people splitting it" : ""} can see it.` : "Added. Everyone else can see it now.");
       onClose();
     } catch (e) {
+      setSaving(false);
       setError(errorText(e));
     }
   };
@@ -66,7 +70,7 @@ export function OffListSheet({ view, onSaved, onClose }: { view: ListView; onSav
       title="A gift not on the list"
       onClose={onClose}
       action={
-        <button className="btn primary" onClick={save}>
+        <button className="btn primary" onClick={save} disabled={saving}>
           Save
         </button>
       }

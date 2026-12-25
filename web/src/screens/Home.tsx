@@ -9,7 +9,7 @@ import { api, errorText, useLastAnswer } from "../api.ts";
 import { AccountContext, Icon, Nothing, SlowNote, ViewSelect, useMe, useTitle } from "../ui.tsx";
 import { ViewMenus } from "../ViewMenus.tsx";
 import { go } from "../route.ts";
-import { HeroSkeleton, PeopleSkeleton } from "../skeletons.tsx";
+import { HeroSkeleton, HomeMainSkeleton } from "../skeletons.tsx";
 import { canInstall } from "../install.ts";
 import { Hero } from "../Hero.tsx";
 import { PeopleGrid, peopleByGroup, sortPeople, type PeopleSort } from "../People.tsx";
@@ -82,7 +82,7 @@ export function Home() {
         )}
         {!home && !error && (
           <>
-            <PeopleSkeleton />
+            <HomeMainSkeleton />
             <SlowNote onRetry={load} />
           </>
         )}

@@ -4,6 +4,7 @@ import { api, errorText } from "../api.ts";
 import { NameTag } from "../papers.tsx";
 import { PaperStrips } from "../PlanParts.tsx";
 import { planWhen } from "../../../shared/planWhen.ts";
+import { PlanAfterSkeleton } from "../planSkeletons.tsx";
 import { Removable } from "../sheets/PlanSheets.tsx";
 import { filledIn, useTitle } from "../ui.tsx";
 import { PlanMissing, usePlan } from "./PlanScreen.tsx";
@@ -12,7 +13,7 @@ import { PlanMissing, usePlan } from "./PlanScreen.tsx";
 export function PlanAfter({ id, signedIn, onSignedIn }: { id: string; signedIn: boolean; onSignedIn: () => void }) {
   const { view, setView, error, load } = usePlan(id);
   useTitle(view ? `Notes on ${view.title}` : "Notes");
-  if (!view || error?.out) return <PlanMissing error={error} load={load} signedIn={signedIn} onSignedIn={onSignedIn} />;
+  if (!view || error?.out) return <PlanMissing error={error} load={load} signedIn={signedIn} onSignedIn={onSignedIn} shape={<PlanAfterSkeleton id={id} />} />;
   return (
     <div className="welcome">
       <div className="welcomehead">

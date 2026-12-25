@@ -187,7 +187,9 @@ export function ItemSheet({ listId, item, link: startLink, category: startCatego
           placeholder="e.g. https://etsy.com/..."
         />
         {filling ? (
-          <span className="filled">Reading the page…</span>
+          <span className="filled waiting" role="status">
+            Reading the page…
+          </span>
         ) : (
           fillNote && (
             <span className="filled" role="status">

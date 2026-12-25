@@ -5,7 +5,8 @@ import type { Person } from "../../../shared/types.ts";
 import { api, errorText } from "../api.ts";
 import { type NewPhoto, PhotosField } from "../CardPhotos.tsx";
 import { withHttps } from "../cardText.ts";
-import { PeoplePicker, PriceInput, Sheet, dollars, filledIn, joinNames, parsePrice, useMe, useToast } from "../ui.tsx";
+import { InputShape, PeopleShape } from "../sheetSkeletons.tsx";
+import { PeoplePicker, PriceInput, Sheet, dollars, filledIn, joinNames, parsePrice, still, useMe, useToast } from "../ui.tsx";
 
 const KINDS: { value: CardKind; label: string }[] = [
   { value: "money", label: "Dollars" },
@@ -24,22 +25,27 @@ export function CardFormSheet({ card, added, onView, onClose }: { card?: Card; a
   const [opened, setOpened] = useState<CardOpened | null>(old ? null : EMPTY);
   const [people, setPeople] = useState<Person[] | null>(added ? [] : null);
   const [error, setError] = useState("");
+  /** Why there's nobody to pick, said where they'd be: the rest of the form works without them. */
+  const [noPeople, setNoPeople] = useState("");
   useEffect(() => {
     if (old) api<CardOpened>("POST", `/api/cards/${old.id}/inside`).then(setOpened, (e) => setError(errorText(e)));
-    if (!added) api<Person[]>("GET", "/api/people").then((all) => setPeople(all.filter((p) => !p.kept)), (e) => setError(errorText(e)));
+    if (!added) api<Person[]>("GET", "/api/people").then((all) => setPeople(all.filter((p) => !p.kept)), (e) => setNoPeople(errorText(e)));
   }, []);
-  if (!opened || !people)
+  if (error)
     return (
       <Sheet title={title} onClose={onClose}>
-        {error ? <p className="error">{error}</p> : <p className="hint">Loading…</p>}
+        <p className="error">{error}</p>
       </Sheet>
     );
-  return <CardForm {...{ title, card, added, opened, people, onView, onClose }} />;
+  return <CardForm {...{ title, card, added, opened, people, noPeople, onView, onClose }} />;
 }
 
-function CardForm({ title: heading, card, added, opened: { inside, photos }, people, onView, onClose }: { title: string; card?: Card; added?: AddedCard; opened: CardOpened; people: Person[]; onView: (v: CardsView) => void; onClose: () => void }) {
+/** `opened` and `people` are null while they load: what's inside, and who it could be for, are gray until then. */
+function CardForm({ title: heading, card, added, opened, people: known, noPeople, onView, onClose }: { title: string; card?: Card; added?: AddedCard; opened: CardOpened | null; people: Person[] | null; noPeople: string; onView: (v: CardsView) => void; onClose: () => void }) {
   const me = useMe();
   const toast = useToast();
+  const { inside, photos } = opened ?? EMPTY;
+  const people = known ?? [];
   const old = card ?? added;
   const [title, setTitle] = useState(old?.title ?? "");
   const [kind, setKind] = useState<CardKind>(card?.kind ?? "money");
@@ -48,6 +54,13 @@ function CardForm({ title: heading, card, added, opened: { inside, photos }, peo
   const [how, setHow] = useState(inside);
   const [kept, setKept] = useState(photos);
   const [taken, setTaken] = useState<NewPhoto[]>([]);
+  // What's inside goes into its fields once, when it arrives. They can't be typed in before that.
+  const [filled, setFilled] = useState(!!opened);
+  if (opened && !filled) {
+    setFilled(true);
+    setHow(inside);
+    setKept(photos);
+  }
   const [adding, setAdding] = useState(false);
   const [useBy, setUseBy] = useState(old?.useBy ?? "");
   const [from, setFrom] = useState(card?.from ?? "");
@@ -102,7 +115,7 @@ function CardForm({ title: heading, card, added, opened: { inside, photos }, peo
       title={heading}
       onClose={onClose}
       action={
-        <button className="btn primary" onClick={save} disabled={saving || adding}>
+        <button className="btn primary" onClick={opened ? save : undefined} disabled={saving || adding}>
           Save
         </button>
       }
@@ -137,18 +150,25 @@ function CardForm({ title: heading, card, added, opened: { inside, photos }, peo
           )}
         </>
       )}
-      <PhotosField cardId={old?.id} kept={kept} added={taken} onKept={setKept} onAdded={setTaken} onBusy={setAdding} />
+      {!opened && (
+        <span className="sr-only" role="status">
+          Loading what's inside
+        </span>
+      )}
+      <div {...(opened ? {} : still)}>
+        <PhotosField cardId={old?.id} kept={kept} added={taken} onKept={setKept} onAdded={setTaken} onBusy={setAdding} />
+      </div>
       <div className="field">
         <label htmlFor="card-link">Website to use it (optional)</label>
-        <input id="card-link" inputMode="url" value={how.link} maxLength={LINK_MAX} onChange={(e) => setHow({ ...how, link: e.target.value })} placeholder="e.g. https://ballpark.example/vouchers" autoCapitalize="off" autoCorrect="off" autoComplete="off" spellCheck={false} />
+        {opened ? <input id="card-link" inputMode="url" value={how.link} maxLength={LINK_MAX} onChange={(e) => setHow({ ...how, link: e.target.value })} placeholder="e.g. https://ballpark.example/vouchers" autoCapitalize="off" autoCorrect="off" autoComplete="off" spellCheck={false} /> : <InputShape n={26} />}
       </div>
       <div className="field">
         <label htmlFor="card-code">Code (optional)</label>
-        <input id="card-code" value={how.code} maxLength={CODE_MAX} onChange={(e) => setHow({ ...how, code: e.target.value })} placeholder="e.g. GRDN 4471 0926 8813" autoCapitalize="off" autoCorrect="off" autoComplete="off" spellCheck={false} />
+        {opened ? <input id="card-code" value={how.code} maxLength={CODE_MAX} onChange={(e) => setHow({ ...how, code: e.target.value })} placeholder="e.g. GRDN 4471 0926 8813" autoCapitalize="off" autoCorrect="off" autoComplete="off" spellCheck={false} /> : <InputShape n={18} />}
       </div>
       <div className="field">
         <label htmlFor="card-note">How to use it (optional)</label>
-        <textarea id="card-note" value={how.note} maxLength={CARD_NOTE_MAX} onChange={(e) => setHow({ ...how, note: e.target.value })} placeholder="e.g. Trade one for a ticket at the ticket window. The book is in the desk drawer." />
+        {opened ? <textarea id="card-note" value={how.note} maxLength={CARD_NOTE_MAX} onChange={(e) => setHow({ ...how, note: e.target.value })} placeholder="e.g. Trade one for a ticket at the ticket window. The book is in the desk drawer." /> : <InputShape n={40} tall />}
       </div>
       <div className="field">
         <label htmlFor="card-useby">Last day to use it (optional)</label>
@@ -160,10 +180,14 @@ function CardForm({ title: heading, card, added, opened: { inside, photos }, peo
           <input id="card-from" value={from} maxLength={CARD_FROM_MAX} onChange={(e) => setFrom(e.target.value)} placeholder="e.g. Aunt Jo" />
         </div>
       )}
-      {!added && people.length > 0 && (
+      {!added && (!known || people.length > 0) && (
         <div className="field">
           <span className="fieldlabel">{card ? "Who has it?" : "Who is it for?"}</span>
-          {picking ? (
+          {picking && noPeople ? (
+            <p className="error">{noPeople}</p>
+          ) : picking && !known ? (
+            <PeopleShape />
+          ) : picking ? (
             <PeoplePicker label={card ? "Who has it?" : "Who is it for?"} people={everyone} chosen={forIds} onToggle={(id, on) => setForIds(on ? [...forIds, id] : forIds.filter((x) => x !== id))} />
           ) : (
             <div className="row wrapok">

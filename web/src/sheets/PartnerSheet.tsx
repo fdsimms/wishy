@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import type { HomeView, Partner, Person } from "../../../shared/types.ts";
 import { api, errorText } from "../api.ts";
 import { Avatar } from "../papers.tsx";
+import { PeopleShape } from "../sheetSkeletons.tsx";
 import { PeoplePicker, Sheet, useToast } from "../ui.tsx";
 
 // A partner is one person you put items on both lists with, like a husband or wife. One of you asks and the
@@ -43,6 +44,7 @@ export function PickPartnerSheet({ onDone, onClose }: { onDone: () => void; onCl
         Pick someone you share lists with, like your husband or wife. Once they say yes, either of you can put a wish on both your lists, so it only gets bought once.
         Neither of you sees who is getting what before the day your own list shows you what you were given.
       </p>
+      {!people && !error && <PeopleShape />}
       {people && people.length === 0 && <p className="hint">You don't share lists with anyone yet. Share your list with them first, then come back.</p>}
       {people && people.length > 0 && (
         <PeoplePicker

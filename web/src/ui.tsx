@@ -220,17 +220,13 @@ export function Skeleton({ h = 16, w, r }: { h?: number; w?: number | string; r?
 }
 
 /**
- * A gray bar where a line of text will be. It takes the line's full height (h), so nothing moves when
- * the text arrives, but draws the bar only as tall as the letters, so lines stacked under each other
- * have space between them the way text does.
+ * A gray bar where about `n` letters of words will be. It goes in the element the words will be in, so its line is as
+ * tall as theirs at any text size, and it's only as tall as the letters.
  */
-export function SkeletonLine({ h, w }: { h: number; w?: number | string }) {
-  return (
-    <div className="skeleton-line" style={{ height: h, width: w }}>
-      <div className="skeleton" />
-    </div>
-  );
-}
+export const Words = ({ n }: { n: number }) => <span className="skeleton wordbar" style={{ width: `${n * 0.5}em` }} />;
+
+/** For the parts of a loading page that look real but do nothing yet: they can't be tapped or read out. React 18 has no `inert` of its own. */
+export const still = { inert: "", "aria-hidden": true } as object;
 
 /**
  * Under a screen that's loading. It says nothing for the first few seconds. After that it explains,
@@ -264,12 +260,14 @@ export function NetworkBar() {
   return busy && show ? <div className="netbar" role="progressbar" aria-label="Working" /> : null;
 }
 
-/** The header before we know who you are: the name, and a gray circle where you'll be. */
-export function ShellBar({ phone }: { phone?: boolean }) {
+/** The header before we know who you are: the name, and a gray circle where you'll be, or everything on it for whoever it was last time (`seen`). */
+export function ShellBar({ phone, seen }: { phone?: boolean; seen?: Me }) {
+  const route = useRoute();
   return (
     <header className={phone ? "topbar" : "topbar wideonly"}>
       <span className="brand">Wishy</span>
-      <Skeleton h={34} w={34} r={17} />
+      {seen && <TabBar route={route} place="top" />}
+      <span className="who">{seen ? <Avatar person={seen} size={34} round /> : <Skeleton h={34} w={34} r={17} />}</span>
     </header>
   );
 }
