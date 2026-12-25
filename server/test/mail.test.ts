@@ -1,8 +1,8 @@
 import { readFileSync, readdirSync } from "node:fs";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { sendNewItemNotices } from "../src/watching.ts";
 import { WEB, family } from "./helpers.ts";
-import { groupInviteEmail, inviteEmail, itemChangedEmail, listDeletedEmail, senderFor, signInEmail } from "../src/mail.ts";
+import { ResendMailer, sendOrLog, groupInviteEmail, inviteEmail, itemChangedEmail, listDeletedEmail, senderFor, signInEmail } from "../src/mail.ts";
 
 describe("emails", () => {
   it("say the same thing in plain text and HTML, with the link in both", () => {
@@ -89,6 +89,69 @@ describe("an email that can't be sent", () => {
     // LogMailer, in mail.ts, prints whole emails: it's for a computer with no email service set up.
     for (const file of readdirSync("server/src").filter((f) => f !== "mail.ts")) {
       for (const line of readFileSync(`server/src/${file}`, "utf8").split("\n")) if (/console\.\w+\(/.test(line)) expect(line, file).not.toMatch(/subject/);
+    }
+  });
+});
+
+describe("sending through Resend", () => {
+  /** Resend as its docs describe it: `perSecond` requests a second, the rest refused with how many seconds to wait. */
+  function resend(perSecond: number, answer: (attempt: number) => Response | Error | null = () => null) {
+    vi.useFakeTimers({ now: new Date(2026, 11, 25, 9) });
+    const taken: number[] = [];
+    const got: { to: string; key: string | null }[] = [];
+    let attempts = 0;
+    vi.stubGlobal("fetch", async (_url: string, init: RequestInit) => {
+      const special = answer(++attempts);
+      if (special instanceof Error) throw special;
+      if (special) return special;
+      if (taken.filter((t) => t > Date.now() - 1000).length >= perSecond) return new Response("Too many requests", { status: 429, headers: { "retry-after": "1" } });
+      taken.push(Date.now());
+      got.push({ to: (JSON.parse(String(init.body)) as { to: string[] }).to[0], key: new Headers(init.headers).get("Idempotency-Key") });
+      return new Response("{}", { status: 200 });
+    });
+    return { got, attempts: () => attempts, mailer: new ResendMailer("re_test", "Wishy <wishy@example.com>") };
+  }
+  const to = (i: number) => ({ to: `p${i}@example.com`, kind: "test", subject: "Something to open", text: "Hi" });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it("reaches everyone when many go out at once", async () => {
+    for (const perSecond of [10, 2]) {
+      vi.spyOn(console, "error").mockImplementation(() => undefined);
+      const r = resend(perSecond);
+      const sent = Promise.all(Array.from({ length: 24 }, (_, i) => sendOrLog(r.mailer, to(i))));
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(await sent, `${perSecond} a second`).toEqual(Array(24).fill(true));
+      expect(new Set(r.got.map((g) => g.to)).size).toBe(24);
+    }
+  });
+
+  it("tries again when there's no answer or Resend has a problem, with a key that keeps it to one copy", async () => {
+    const keys: (string | null)[] = [];
+    const r = resend(10, (n) => (n === 1 ? new TypeError("fetch failed") : n === 2 ? new Response("oops", { status: 503 }) : null));
+    const inner = globalThis.fetch;
+    vi.stubGlobal("fetch", (url: string, init: RequestInit) => {
+      keys.push(new Headers(init.headers).get("Idempotency-Key"));
+      return inner(url, init);
+    });
+    const sent = r.mailer.send(to(1));
+    await vi.advanceTimersByTimeAsync(30_000);
+    await sent;
+    expect(keys).toHaveLength(3);
+    expect(keys[0]).toBeTruthy();
+    expect(new Set(keys).size).toBe(1);
+  });
+
+  it("gives up at once on an email Resend won't take, or a wait nobody would sit through", async () => {
+    for (const answer of [new Response("bad address", { status: 422 }), new Response("daily limit", { status: 429, headers: { "retry-after": "3600" } })]) {
+      const r = resend(10, () => answer);
+      const sent = r.mailer.send(to(1)).then(() => "sent", (e: Error) => e.message);
+      await vi.advanceTimersByTimeAsync(100);
+      expect(await sent).toContain(`Resend answered ${answer.status}`);
+      expect(r.attempts()).toBe(1);
     }
   });
 });
