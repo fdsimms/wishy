@@ -113,6 +113,12 @@ Several branches change this app at once, and they keep colliding in the same fe
   A wish with no picture gets a drawing guessed from its name (`web/src/wishIcon.tsx`). A bar's length always matches the number
   next to it. Type and spacing come from the scales at the top of `web/src/styles.css` (`--fs-*`, one typeface, a
   4px grid `--s-*`); use them instead of new values.
+- **Nothing waits on the server without showing it.** A page draws its own shape until its answer is here
+  (`web/src/skeletons.tsx`; plans in `planSkeletons.tsx`, sheets in `sheetSkeletons.tsx`), built from the page's own classes:
+  the words, buttons and tabs that never change are real, names and papers come from the last answer (`seenAnswer`), and
+  only what's still loading is gray (`Words`). Change a page's layout and change its shape. Home's is also written out in
+  `web/index.html`. What's inside a gift or a card is always gray: it's never kept. A pressed `.btn` gets its ring by
+  itself (`web/src/pressed.ts`); words that say what's happening ("Adding…") get the `waiting` class.
 - **Check a UI change at 320px, at 390px, on a wide window, in dark mode and with large text** (`html { font-size:
   24px }`). A row's button moves under its words when there isn't room (`.wish` in `styles.css`), so don't give a row
   a fixed width.

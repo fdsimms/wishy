@@ -4,7 +4,8 @@ import { api, errorText } from "../api.ts";
 import { CardPhotos, type OpenPhoto, PhotoSheet } from "../CardPhotos.tsx";
 import { isOver, saysLeft, saysUseBy } from "../cardText.ts";
 import { dayFromNow } from "../occasionDates.ts";
-import { PriceInput, Sheet, joinNames, money, parsePrice, useToast } from "../ui.tsx";
+import { Loading } from "../skeletons.tsx";
+import { PriceInput, Sheet, Words, joinNames, money, parsePrice, still, useToast } from "../ui.tsx";
 
 /**
  * One of your gift cards or vouchers: what's left, how to use it, and a button for when you have. How to use it is
@@ -91,7 +92,10 @@ export function CardSheet({ card: c, onView, onEdit, onClose }: { card: Card; on
             </a>
           ) : inside?.code ? (
             copyButton("btn primary")
-          ) : undefined
+          ) : inside || error ? undefined : (
+            // Nearly every one has a website or a code, so the button for it has its place from the start.
+            <span className="btn primary skeleton" {...still} />
+          )
         }
       >
         <div>
@@ -119,7 +123,16 @@ export function CardSheet({ card: c, onView, onEdit, onClose }: { card: Card; on
             )}
           </div>
         )}
-        {!inside && !error && <p className="hint">Loading…</p>}
+        {!inside && !error && (
+          <Loading label="Loading how to use it" className="stack">
+            <h3>
+              <Words n={6} />
+            </h3>
+            <p className="checkcode">
+              <Words n={16} />
+            </p>
+          </Loading>
+        )}
         {inside?.code && (
           <div className="stack">
             <h3>Code</h3>

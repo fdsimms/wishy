@@ -218,10 +218,9 @@ export function ListScreen({ id, opens, tab: startTab, wish }: { id: string; ope
     );
   if (!view)
     return (
-      <div className="listpage">
-        <ListSkeleton />
+      <ListSkeleton id={id} tab={tab} onTab={showTab}>
         <SlowNote onRetry={load} />
-      </div>
+      </ListSkeleton>
     );
 
   const owner = view.isOwner;

@@ -4,6 +4,7 @@ import { api, errorText } from "../api.ts";
 import { go } from "../route.ts";
 import { Avatar } from "../papers.tsx";
 import { personLine } from "../People.tsx";
+import { PeopleShape } from "../sheetSkeletons.tsx";
 import { Icon, PeoplePicker, Sheet, filledIn, useMe, useToast } from "../ui.tsx";
 
 // Lists kept for someone who doesn't use Wishy themselves, like a young child or a grandparent. The people
@@ -12,14 +13,17 @@ import { Icon, PeoplePicker, Sheet, filledIn, useMe, useToast } from "../ui.tsx"
 /** Makes a list for someone who won't use Wishy, and opens it. */
 export function NewKeptSheet({ onClose }: { onClose: () => void }) {
   const [name, setName] = useState("");
+  const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const create = async () => {
     if (!filledIn(name, "kept-name", "Type their name first.", setError)) return;
+    setSaving(true);
     try {
       const { listId } = await api<{ listId: string }>("POST", "/api/kept", { name });
       onClose();
       go(`list/${listId}`);
     } catch (e) {
+      setSaving(false);
       setError(errorText(e));
     }
   };
@@ -28,7 +32,7 @@ export function NewKeptSheet({ onClose }: { onClose: () => void }) {
       title="A list for someone else"
       onClose={onClose}
       action={
-        <button className="btn primary" onClick={create}>
+        <button className="btn primary" onClick={create} disabled={saving}>
           Make their list
         </button>
       }
@@ -170,13 +174,13 @@ export function KeptSettings({ view, onChanged }: { view: ListView; onChanged: (
   const me = useMe();
   const toast = useToast();
   const who = view.owner;
-  const [people, setPeople] = useState<Person[]>([]);
+  const [people, setPeople] = useState<Person[] | null>(null);
   const [keepers, setKeepers] = useState<string[]>(() => [me.id, ...view.people.filter((p) => p.keeper).map((p) => p.id)]);
   const [name, setName] = useState(who.name);
   const [confirm, setConfirm] = useState(false);
   const [error, setError] = useState("");
   useEffect(() => {
-    api<Person[]>("GET", "/api/people").then((ps) => setPeople(ps.filter((p) => !p.kept)), () => {});
+    api<Person[]>("GET", "/api/people").then((ps) => setPeople(ps.filter((p) => !p.kept)), () => setPeople([]));
   }, []);
 
   const reload = async () => onChanged(await api<ListView>("GET", `/api/lists/${view.id}`));
@@ -230,10 +234,11 @@ export function KeptSettings({ view, onChanged }: { view: ListView; onChanged: (
         <span className="hint">They can add to it and share it. Changes are saved as you make them.</span>
         <PeoplePicker
           label={`Who looks after ${who.name}'s list`}
-          people={[{ id: me.id, name: `${me.name} (you)` }, ...people]}
+          people={[{ id: me.id, name: `${me.name} (you)` }, ...(people ?? [])]}
           chosen={keepers}
           onToggle={(id, on) => saveKeepers(on ? [...keepers, id] : keepers.filter((x) => x !== id))}
         />
+        {!people && <PeopleShape under chosen={new Set(keepers)} />}
       </div>
       <InviteKept view={view} onChanged={reload} />
       <div className="field">

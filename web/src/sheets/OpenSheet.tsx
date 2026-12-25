@@ -7,7 +7,7 @@ import { daysUntil } from "../occasionDates.ts";
 import { GiftPic, paperColors } from "../papers.tsx";
 import { ScratchCode } from "../ScratchCode.tsx";
 import { TearPaper, wantsStill, type TearHandle } from "../TearPaper.tsx";
-import { Sheet, joinNames, useMe } from "../ui.tsx";
+import { Sheet, Words, joinNames, useMe } from "../ui.tsx";
 
 // A gift card's code, a link or a note that someone wrapped for you to open here (server/src/openings.ts).
 
@@ -99,7 +99,16 @@ export function OpenSheet({ gift: g, onClose }: { gift: ReceivedGift; onClose: (
       <p className="lede">{g.givers.length ? from : "Someone"} sent you something to open.</p>
       <div className={wrapped ? "opening tinted shut" : "opening tinted"} style={paperColors(paperOf(g, me))} onClick={wrapped ? start : undefined}>
         <div className="opening-in" {...(open ? {} : { inert: "", "aria-hidden": true })}>
-          {!wrapped && !inside && !error && <p className="hint">Loading…</p>}
+          {!wrapped && !inside && !error && (
+            <div className="insidecard">
+              <span>
+                <Words n={9} />
+              </span>
+              <strong>
+                <Words n={4} />
+              </strong>
+            </div>
+          )}
           {inside && <InsideCard inside={inside} />}
           {inside?.kind === "card" && <ScratchCode code={inside.code} shown={codeShown} onScratched={() => setCodeShown(true)} />}
         </div>

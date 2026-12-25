@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { api, errorText } from "../api.ts";
 import { go } from "../route.ts";
-import { Logo, useTitle } from "../ui.tsx";
+import { Loading } from "../skeletons.tsx";
+import { Logo, Words, useTitle } from "../ui.tsx";
 
 /** The "stop these emails" link from a reminder. Works without signing in. */
 export function StopReminders({ token }: { token: string }) {
@@ -21,7 +22,18 @@ export function StopReminders({ token }: { token: string }) {
     <div className="center">
       <Logo size={36} />
       {state === "working" ? (
-        <p className="hint">One moment…</p>
+        <Loading label="Turning off reminder emails" className="stack">
+          <h1>
+            <Words n={18} />
+            <br />
+            <Words n={14} />
+          </h1>
+          <p className="hint">
+            <Words n={52} />
+            <br />
+            <Words n={40} />
+          </p>
+        </Loading>
       ) : state === "done" ? (
         <>
           <h1>You won't get reminder emails anymore</h1>

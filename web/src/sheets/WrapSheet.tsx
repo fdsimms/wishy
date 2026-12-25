@@ -6,7 +6,9 @@ import { api, errorText } from "../api.ts";
 import type { GiftRun } from "../giftSteps.ts";
 import { withHttps } from "../cardText.ts";
 import { dayFromNow, longDate } from "../occasionDates.ts";
-import { Sheet, filledIn, money } from "../ui.tsx";
+import { InputShape, ForShape } from "../sheetSkeletons.tsx";
+import { Loading } from "../skeletons.tsx";
+import { Sheet, Words, filledIn, money, still } from "../ui.tsx";
 import { ForField, pickBody, pickOf, pickProblem, startPick, useOccasions, type ForPick } from "./ForSheet.tsx";
 
 const KINDS: { value: OpeningKind; label: string }[] = [
@@ -41,27 +43,65 @@ export function WrapSheet({ listId, name, occasions, gift, run, onClose }: { lis
       );
   }, []);
   const title = changing ? "Change what's inside" : `Something for ${name} to open`;
-  if (!start || !choices)
+  if (failed || (!start && error))
     return (
       <Sheet title={title} onClose={onClose}>
-        {error || failed ? <p className="error">{error || failed}</p> : <p className="hint">Loading…</p>}
+        <p className="error">{error || failed}</p>
       </Sheet>
     );
   return <WrapForm title={title} start={start} choices={choices} firstError={error} {...{ listId, name, gift, run, onClose }} />;
 }
 
-function WrapForm({ title, start, choices, firstError, listId, name, gift, run, onClose }: { title: string; start: Inside; choices: OccasionChoice[]; firstError: string; listId: string; name: string; gift?: ShoppingGift; run: GiftRun; onClose: () => void }) {
+/** What's inside, before it's known what kind of thing it is. */
+const InsideShape = () => (
+  <Loading label="Loading what's inside" className="sheetform">
+    <div className="field" {...still}>
+      <span className="fieldlabel">What is it?</span>
+      <div className="seg">
+        {KINDS.map((k) => (
+          <button key={k.value} type="button">
+            {k.label}
+          </button>
+        ))}
+      </div>
+    </div>
+    {[8, 5].map((n) => (
+      <div key={n} className="field">
+        <span className="fieldlabel">
+          <Words n={n} />
+        </span>
+        <InputShape n={n * 2} />
+      </div>
+    ))}
+    <div className="field">
+      <span className="fieldlabel">Note (optional)</span>
+      <InputShape n={24} tall />
+    </div>
+  </Loading>
+);
+
+/** `start` is null while what's inside loads, and `choices` while the list's occasions do. */
+function WrapForm({ title, start, choices, firstError, listId, name, gift, run, onClose }: { title: string; start: Inside | null; choices: OccasionChoice[] | null; firstError: string; listId: string; name: string; gift?: ShoppingGift; run: GiftRun; onClose: () => void }) {
   const changing = !!gift?.opening;
-  const [form, setForm] = useState(start);
-  const [uses, setUses] = useState(start.uses ? String(start.uses) : "");
-  const [pick, setPick] = useState<ForPick>(() => (gift ? pickOf(choices, gift) : startPick(choices)));
+  const [form, setForm] = useState(start ?? EMPTY);
+  const [uses, setUses] = useState(start?.uses ? String(start.uses) : "");
+  const [picked, setPick] = useState<ForPick | null>(null);
+  const pick = picked ?? (gift ? pickOf(choices ?? [], gift) : startPick(choices ?? []));
   const [checking, setChecking] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(firstError);
+  // What's inside goes into its fields once, when it arrives.
+  const [filled, setFilled] = useState(!!start);
+  if (start && !filled) {
+    setFilled(true);
+    setForm(start);
+    setUses(start.uses ? String(start.uses) : "");
+    setError(firstError);
+  }
   const { kind } = form;
   const set = (change: Partial<Inside>) => setForm({ ...form, ...change });
   const whatLabel = { card: "Store", link: "What it is", note: "What you're giving" }[kind];
-  const day = pick.occasion === "date" ? pick.on : (choices.find((c) => c.key === pick.occasion)?.date ?? "");
+  const day = pick.occasion === "date" ? pick.on : (choices?.find((c) => c.key === pick.occasion)?.date ?? "");
 
   const save = async () => {
     setSaving(true);
@@ -77,6 +117,7 @@ function WrapForm({ title, start, choices, firstError, listId, name, gift, run, 
     if (kind === "card" && !filledIn(form.code, "wrap-code", "Put in the code first.", setError)) return;
     if (kind === "link" && !filledIn(form.link, "wrap-link", "Paste the link first.", setError)) return;
     if (kind !== "note" && form.link.trim() && !/^https?:\/\/\S+\.\S+$/i.test(withHttps(form.link))) return setError("That isn't a link. It should start with https://");
+    if (!changing && !choices) return;
     if (!changing && pickProblem(pick, true)) return setError(pickProblem(pick, true));
     if (kind === "note") return void save();
     setChecking(true);
@@ -112,12 +153,14 @@ function WrapForm({ title, start, choices, firstError, listId, name, gift, run, 
       title={title}
       onClose={onClose}
       action={
-        <button className="btn primary" onClick={next} disabled={saving}>
+        <button className="btn primary" onClick={start ? next : undefined} disabled={saving}>
           {kind !== "note" ? "Next" : changing ? "Save" : "Wrap it"}
         </button>
       }
     >
       <p className="lede">Send a gift card, a link or a promise. It stays wrapped until {name} opens it in Wishy.</p>
+      {!start && <InsideShape />}
+      {start && <>
       <div className="field">
         <span className="fieldlabel">What is it?</span>
         <div className="seg" role="group" aria-label="What is it?">
@@ -161,7 +204,8 @@ function WrapForm({ title, start, choices, firstError, listId, name, gift, run, 
         <label htmlFor="wrap-note">Note (optional)</label>
         <textarea id="wrap-note" value={form.note} maxLength={INSIDE_NOTE_MAX} onChange={(e) => set({ note: e.target.value })} placeholder="e.g. For your garden. Love, Sam" />
       </div>
-      {!changing && <ForField id="wrap-for" name={name} choices={choices} pick={pick} onChange={setPick} theDay />}
+      </>}
+      {!changing && (choices ? <ForField id="wrap-for" name={name} choices={choices} pick={pick} onChange={setPick} theDay /> : <ForShape />)}
       <p className="hint">
         Only {name} gets what's inside. Others giving to {name} see what it is, but never the {seen}.
       </p>

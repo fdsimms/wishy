@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import type { HomeView } from "../../../shared/types.ts";
-import { api, errorText } from "../api.ts";
+import { api, errorText, seenAnswer } from "../api.ts";
 import { Sheet, useMe, useToast } from "../ui.tsx";
 
 /**
@@ -10,7 +10,7 @@ import { Sheet, useMe, useToast } from "../ui.tsx";
 export function DeleteAccountSheet({ onDeleted, onClose }: { onDeleted: () => void; onClose: () => void }) {
   const me = useMe();
   // Your lists, by name, so it's clear what goes. It opens from any screen, so it looks them up.
-  const [lists, setLists] = useState<HomeView["mine"]>([]);
+  const [lists, setLists] = useState<HomeView["mine"]>(() => seenAnswer<HomeView>("/api/home")?.mine ?? []);
   useEffect(() => {
     api<HomeView>("GET", "/api/home").then((h) => setLists(h.mine), () => {});
   }, []);

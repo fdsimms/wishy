@@ -4,8 +4,9 @@ import { planWhen } from "../../../shared/planWhen.ts";
 import { api, errorText } from "../api.ts";
 import { NameTag } from "../papers.tsx";
 import { PaperStrips } from "../PlanParts.tsx";
+import { JoinSkeleton } from "../planSkeletons.tsx";
 import { saysStillNeeded } from "../planText.ts";
-import { Skeleton, SkeletonLine, SlowNote, filledIn, useTitle } from "../ui.tsx";
+import { SlowNote, filledIn, useTitle } from "../ui.tsx";
 import { SignIn } from "./SignIn.tsx";
 
 /** Goes to the plan without leaving the invite behind the Back button. */
@@ -64,12 +65,10 @@ export function JoinPlan({ link, name: signedInAs, onSignedIn }: { link: string;
         </button>
       </div>
     ) : (
-      <div className="welcome" role="status" aria-label="Opening your invitation">
-        <div className="welcomehead skeleton" />
-        <SkeletonLine h={36} w="70%" />
-        <Skeleton h={50} />
+      <>
+        <JoinSkeleton named={!!signedInAs} />
         <SlowNote onRetry={load} />
-      </div>
+      </>
     );
   return (
     <form className="welcome" onSubmit={submit}>

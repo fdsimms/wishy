@@ -1,13 +1,15 @@
 import { useEffect, useState } from "react";
 import type { Group, ListView, Person } from "../../../shared/types.ts";
 import { api, errorText } from "../api.ts";
+import { GroupsShape, PeopleShape } from "../sheetSkeletons.tsx";
 import { Icon, PeoplePicker, PickRow, SendItYourself, Sheet, filledIn, homeAddress, joinNames, useToast } from "../ui.tsx";
 
 /** Who the owner's list is shared with: people they already know on Wishy, plus invites by email. */
 export function ShareSheet({ view, onChanged, onClose }: { view: ListView; onChanged: (v: ListView) => void; onClose: () => void }) {
   const toast = useToast();
   const [people, setPeople] = useState<Person[] | null>(null);
-  const [groups, setGroups] = useState<Group[]>([]);
+  const [loadedGroups, setGroups] = useState<Group[] | null>(null);
+  const groups = loadedGroups ?? [];
   const [groupName, setGroupName] = useState("");
   const [autoShare, setAutoShare] = useState(false);
   const [email, setEmail] = useState("");
@@ -27,7 +29,7 @@ export function ShareSheet({ view, onChanged, onClose }: { view: ListView; onCha
   const myGroups = groups.filter((g) => g.mine);
   // Offer to save the people picked as a group only when they aren't one already.
   const sameAs = (g: Group) => g.members.length === shared.size && g.members.every((m) => shared.has(m.id));
-  const isNewSet = shared.size > 1 && !groups.some(sameAs);
+  const isNewSet = !!loadedGroups && shared.size > 1 && !groups.some(sameAs);
 
   useEffect(() => {
     // Not the list's own person, and not anyone who doesn't use Wishy themselves.
@@ -103,6 +105,7 @@ export function ShareSheet({ view, onChanged, onClose }: { view: ListView; onCha
           ? "Everyone you check can see your list and what's been bought from it. You can't. Changes are saved as you make them."
           : `Everyone you check can see ${whose} and what's been bought from it. Changes are saved as you make them.`}
       </p>
+      {!loadedGroups && !error && <GroupsShape note={(g) => joinNames(g.members)} checked={(g) => g.members.every((m) => shared.has(m.id))} />}
       {myGroups.length > 0 && (
         <div className="group picker" role="group" aria-label="Your groups">
           {myGroups.map((g) => (
@@ -121,6 +124,7 @@ export function ShareSheet({ view, onChanged, onClose }: { view: ListView; onCha
           ))}
         </div>
       )}
+      {!people && !error && <PeopleShape without={[view.owner.id]} chosen={shared} />}
       {people && people.length > 0 && (
         <PeoplePicker
           label="People"

@@ -7,7 +7,7 @@ import { PaperStrips } from "../PlanParts.tsx";
 import { planWhen } from "../../../shared/planWhen.ts";
 import { PlanWaiting } from "../PlanAnswers.tsx";
 import { saysStillNeeded, saysYours } from "../planText.ts";
-import { PlansSkeleton } from "../skeletons.tsx";
+import { PlansSkeleton } from "../planSkeletons.tsx";
 import { Icon, Nothing, SlowNote, useTitle } from "../ui.tsx";
 
 /**

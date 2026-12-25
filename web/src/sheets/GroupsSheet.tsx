@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import type { Group, Person } from "../../../shared/types.ts";
 import { api, errorText } from "../api.ts";
 import { Avatar } from "../papers.tsx";
+import { PeopleShape } from "../sheetSkeletons.tsx";
 import { PeoplePicker, SendItYourself, Sheet, filledIn, useMe, homeAddress, useToast } from "../ui.tsx";
 
 /** What being in a group means, in a line. */
@@ -80,11 +81,12 @@ export function GroupBlock({ group: g, onEdit, onChanged }: { group: Group; onEd
 /** Makes a group, or changes one you made: its name, who's in it, inviting someone by email, drawing names, and deleting it. */
 export function GroupSheet({ group, onChanged, onDraw, onClose }: { group?: Group; onChanged: (groups: Group[]) => void; onDraw: () => void; onClose: () => void }) {
   const toast = useToast();
-  const [people, setPeople] = useState<Person[]>([]);
+  const [people, setPeople] = useState<Person[] | null>(null);
   const [name, setName] = useState(group?.name ?? "");
   const [ids, setIds] = useState<string[]>(group?.members.map((m) => m.id) ?? []);
   const [autoShare, setAutoShare] = useState(group?.autoShare ?? true);
   const [deleting, setDeleting] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
   useEffect(() => {
@@ -97,11 +99,14 @@ export function GroupSheet({ group, onChanged, onDraw, onClose }: { group?: Grou
 
   const save = async () => {
     if (!filledIn(name, "group-name", "Type a name for the group first, e.g. Family.", setError)) return;
+    setSaving(true);
+    setError("");
     try {
       onChanged(await api<Group[]>(group ? "PUT" : "POST", group ? `/api/groups/${group.id}` : "/api/groups", { name, userIds: ids, autoShare }));
       toast(group ? `Saved ${name.trim()}` : `You made the group ${name.trim()}`);
       onClose();
     } catch (err) {
+      setSaving(false);
       setError(errorText(err));
     }
   };
@@ -115,14 +120,14 @@ export function GroupSheet({ group, onChanged, onDraw, onClose }: { group?: Grou
     }
   };
   // People already in the group come first, then everyone else you know.
-  const pickable = [...(group?.members ?? []), ...people.filter((p) => !group?.members.some((m) => m.id === p.id))];
+  const pickable = [...(group?.members ?? []), ...(people ?? []).filter((p) => !group?.members.some((m) => m.id === p.id))];
 
   return (
     <Sheet
       title={group ? group.name : "Make a group"}
       onClose={onClose}
       action={
-        <button className="btn primary" onClick={save}>
+        <button className="btn primary" onClick={save} disabled={saving}>
           {group ? "Save" : "Make this group"}
         </button>
       }
@@ -133,9 +138,11 @@ export function GroupSheet({ group, onChanged, onDraw, onClose }: { group?: Grou
       </div>
       <div className="field">
         <span className="fieldlabel">Who's in it?</span>
-        {pickable.length ? (
+        {pickable.length > 0 && (
           <PeoplePicker label="Who's in it" people={pickable} chosen={ids} onToggle={(id, on) => setIds(on ? [...ids, id] : ids.filter((x) => x !== id))} />
-        ) : (
+        )}
+        {!people && !error && <PeopleShape without={group?.members.map((m) => m.id)} under={pickable.length > 0} />}
+        {people && !pickable.length && (
           <span className="hint">Nobody to pick yet. Make the group, then choose Edit to invite people by email.</span>
         )}
       </div>

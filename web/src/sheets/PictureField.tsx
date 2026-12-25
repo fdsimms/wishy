@@ -33,7 +33,7 @@ export function PictureField({ owner, icon, image, onChange }: { owner: Person; 
     <div className="picturefield">
       <button type="button" onClick={() => input.current?.click()} disabled={busy} aria-label={image ? "Change the picture" : "Add a picture"}>
         <GiftPic person={owner} wrap="open" icon={icon} image={image} size={82} />
-        <span>{busy ? "Adding…" : image ? "Change" : "Add picture"}</span>
+        <span className={busy ? "waiting" : undefined}>{busy ? "Adding…" : image ? "Change" : "Add picture"}</span>
       </button>
       {image && !busy && (
         <button type="button" onClick={() => onChange("")}>

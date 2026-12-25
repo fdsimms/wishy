@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { api, errorText } from "../api.ts";
 import { go } from "../route.ts";
-import { Logo, useTitle } from "../ui.tsx";
+import { Loading } from "../skeletons.tsx";
+import { Logo, Words, still, useTitle } from "../ui.tsx";
 
 /**
  * Where connecting an assistant (Settings, Advanced) lands once it sends you here through the server's
@@ -44,11 +45,7 @@ export function Connect({ query }: { query: Record<string, string> }) {
       {asking ? (
         <>
           <h1>Let {asking.clientName} use your Wishy?</h1>
-          <ul className="plainlist">
-            <li>It can see your lists, the lists shared with you and your shopping.</li>
-            <li>It can add to your list, change it, and mark gifts for you.</li>
-            <li>It still can't see what anyone is getting you before the occasion it's for.</li>
-          </ul>
+          <Bullets />
           <p className="hint">
             You'll go back to {asking.host}. To disconnect it later, tap the circle with your wrapping paper at the top of Home, then Advanced.
           </p>
@@ -69,9 +66,30 @@ export function Connect({ query }: { query: Record<string, string> }) {
           </button>
         </>
       ) : (
-        <p className="hint">One moment…</p>
+        <Loading label="One moment" className="connectshape">
+          <h1>
+            Let <Words n={6} /> use your Wishy?
+          </h1>
+          <Bullets />
+          <p className="hint">
+            You'll go back to <Words n={9} />. To disconnect it later, tap the circle with your wrapping paper at the top of Home, then Advanced.
+          </p>
+          <div className="row" {...still}>
+            <button className="btn primary">Allow</button>
+            <button className="btn">Cancel</button>
+          </div>
+        </Loading>
       )}
       {asking && error && <p className="error">{error}</p>}
     </div>
   );
 }
+
+/** What it'll be able to do, whichever assistant it is. */
+const Bullets = () => (
+  <ul className="plainlist">
+    <li>It can see your lists, the lists shared with you and your shopping.</li>
+    <li>It can add to your list, change it, and mark gifts for you.</li>
+    <li>It still can't see what anyone is getting you before the occasion it's for.</li>
+  </ul>
+);

@@ -44,8 +44,8 @@ export interface OpenPhoto {
 function Thumb({ cardId, id, n, onOpen }: { cardId: string; id: string; n: number; onOpen: (p: OpenPhoto) => void }) {
   const { url, failed, retry } = usePhoto(cardId, id);
   return (
-    <button type="button" className="photo" disabled={!url && !failed} onClick={() => (url ? onOpen({ url, n }) : retry())} aria-label={url ? `See photo ${n}` : undefined}>
-      {url ? <img src={url} alt="" /> : <span>{failed ? "Couldn't load this photo. Tap to try again." : "Loading…"}</span>}
+    <button type="button" className={url || failed ? "photo" : "photo skeleton"} disabled={!url && !failed} onClick={() => (url ? onOpen({ url, n }) : retry())} aria-label={url ? `See photo ${n}` : failed ? undefined : `Photo ${n} is loading`}>
+      {url ? <img src={url} alt="" /> : failed && <span>Couldn't load this photo. Tap to try again.</span>}
     </button>
   );
 }
@@ -96,7 +96,7 @@ export interface NewPhoto {
 
 function Kept({ cardId, id }: { cardId: string; id: string }) {
   const { url, failed } = usePhoto(cardId, id);
-  return <div className="photo">{url ? <img src={url} alt="" /> : <span>{failed ? "Couldn't load this photo" : "Loading…"}</span>}</div>;
+  return <div className={url || failed ? "photo" : "photo skeleton"}>{url ? <img src={url} alt="" /> : failed && <span>Couldn't load this photo</span>}</div>;
 }
 
 /** Adds and removes photos in the form. `kept` are the ones the card has already, `added` the new ones. */
@@ -174,7 +174,7 @@ export function PhotosField({ cardId, kept, added, onKept, onAdded, onBusy }: { 
         </div>
       )}
       {busy ? (
-        <span className="hint" role="status">
+        <span className="hint waiting" role="status">
           Adding…
         </span>
       ) : count < PHOTOS_MAX ? (

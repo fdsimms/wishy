@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
 import type { Draw, Group, Person } from "../../../shared/types.ts";
-import { api, errorText } from "../api.ts";
+import { api, errorText, seenAnswer } from "../api.ts";
 import { go } from "../route.ts";
 import { dayFromNow, longDate } from "../occasionDates.ts";
 import { Avatar } from "../papers.tsx";
-import { PeoplePicker, Sheet, useMe, useToast } from "../ui.tsx";
+import { Loading } from "../skeletons.tsx";
+import { PeoplePicker, Sheet, Words, still, useMe, useToast } from "../ui.tsx";
 
 // Drawing names (Secret Santa at Christmas) in a group, so each person gets one other person to buy a gift for. Whoever made
 // the group runs it, from Groups and sharing. Everyone sees their own name on Home, and nobody else's.
@@ -71,7 +72,7 @@ const missingText = (d: Draw) =>
 
 /** Opened from Groups and sharing: the drawing for each group you made, or how to start when you haven't made one. */
 export function SecretSantaSheet({ onGroups, onClose }: { onGroups: (groupId?: string) => void; onClose: () => void }) {
-  const [groups, setGroups] = useState<Group[] | null>(null);
+  const [groups, setGroups] = useState<Group[] | null>(() => seenAnswer<Group[]>("/api/groups")?.filter((g) => g.mine) ?? null);
   const [error, setError] = useState("");
   const [open, setOpen] = useState<string | null>(null);
 
@@ -90,6 +91,18 @@ export function SecretSantaSheet({ onGroups, onClose }: { onGroups: (groupId?: s
         </button>
       }
     >
+      {!groups && !error && (
+        <Loading label="Loading your groups" className="stack">
+          <h3>
+            <Words n={8} />
+          </h3>
+          <p className="hint">
+            <Words n={60} />
+            <br />
+            <Words n={48} />
+          </p>
+        </Loading>
+      )}
       {groups && !groups.length && (
         <>
           <p className="hint">Everyone in a group draws a name, and buys a gift for that one person. Nobody else can see whose name they drew. Make a group first, with everyone who wants to take part.</p>
@@ -127,10 +140,13 @@ export function SecretSantaSheet({ onGroups, onClose }: { onGroups: (groupId?: s
 export function DrawForm({ group, onAddPeople }: { group: Group; onAddPeople?: () => void }) {
   const me = useMe();
   const toast = useToast();
-  const [draw, setDraw] = useState<Draw | null>(null);
-  const [budget, setBudget] = useState("");
-  const [rules, setRules] = useState<[Person, Person][]>([]);
-  const [out, setOut] = useState<string[]>([]);
+  // The drawing as the app last saw it (Groups and sharing asks for it, too) is what's drawn, and can't be changed, until it's here.
+  const [seen] = useState<Draw>(() => seenAnswer<Draw[]>("/api/draws")?.find((d) => d.group.id === group.id) ?? { group, mine: true, runBy: group.owner, drawn: false, budget: "", people: [] });
+  const [loaded, setDraw] = useState<Draw | null>(null);
+  const draw = loaded ?? seen;
+  const [budget, setBudget] = useState(seen.budget);
+  const [rules, setRules] = useState<[Person, Person][]>(seen.rules ?? []);
+  const [out, setOut] = useState<string[]>(seen.out ?? []);
   const [a, setA] = useState("");
   const [b, setB] = useState("");
   const [confirm, setConfirm] = useState<"again" | "off" | null>(null);
@@ -168,7 +184,7 @@ export function DrawForm({ group, onAddPeople }: { group: Group; onAddPeople?: (
 
   const taking = people.filter((p) => !out.includes(p.id));
   const ruleKeys = (rs: [Person, Person][]) => rs.map(([x, y]) => [x.id, y.id].sort().join()).sort().join(" ");
-  const changed = !!draw && (budget.trim() !== draw.budget || ruleKeys(rules) !== ruleKeys(draw.rules ?? []) || [...out].sort().join() !== [...(draw.out ?? [])].sort().join());
+  const changed = !!loaded && (budget.trim() !== draw.budget || ruleKeys(rules) !== ruleKeys(draw.rules ?? []) || [...out].sort().join() !== [...(draw.out ?? [])].sort().join());
 
   /** PUT draws everyone a name, POST mends the drawing there is, DELETE calls it off. */
   const run = async (method: "PUT" | "POST" | "DELETE") => {
@@ -192,7 +208,7 @@ export function DrawForm({ group, onAddPeople }: { group: Group; onAddPeople?: (
     }
   };
 
-  if (people.length < 3 && !draw?.drawn)
+  if (people.length < 3 && !draw.drawn)
     return (
       <>
         <p className="hint">Drawing names needs at least 3 people in the group.</p>
@@ -203,10 +219,10 @@ export function DrawForm({ group, onAddPeople }: { group: Group; onAddPeople?: (
         )}
       </>
     );
-  if (!draw) return error ? <p className="error">{error}</p> : null;
+  if (!loaded && error) return <p className="error">{error}</p>;
 
   return (
-    <div className="stack">
+    <div className="stack" aria-busy={!loaded} {...(loaded ? {} : still)}>
       <p className="hint">
         Everyone taking part gets one other person to buy a gift for. Each person gets an email saying whose name they drew, and sees it on their home screen.
         Nobody else can see it, not even you.

@@ -130,6 +130,7 @@ a { color: inherit; text-underline-offset: 3px; }
 .removed, .over { color: var(--danger); font-size: var(--fs-sm); font-weight: 600; }
 .center { min-height: 60vh; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: var(--s-4); }
 .price { font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.connectshape { display: flex; flex-direction: column; align-items: flex-start; gap: var(--s-4); }
 .chev { flex: none; color: var(--control); }
 .plainlist { display: flex; flex-direction: column; gap: var(--s-2); padding-left: 1.2em; }
 
@@ -148,6 +149,17 @@ a { color: inherit; text-underline-offset: 3px; }
   .btn.ghost:hover:not(:disabled) { background: none; text-decoration-thickness: 2px; }
 }
 .btn.plain { background: none; }
+/* Pressed, and waiting for the server (pressed.ts): a ring in place of its words, which keep their room so nothing moves,
+   once it's taken more than a moment. The words go by their fill, so the ring can still be the color they were. */
+.btn[aria-busy="true"] { position: relative; opacity: 1; animation: busywords 0s 0.3s forwards; }
+.btn[aria-busy="true"] > * { animation: busypart 0s 0.3s forwards; }
+.btn[aria-busy="true"]::after { content: ""; position: absolute; top: 50%; left: 50%; width: 20px; height: 20px; margin: -10px 0 0 -10px; opacity: 0; animation: busyring 0s 0.3s forwards; }
+/* Beside words that say what's going on ("Adding…"). */
+.waiting::before { content: ""; display: inline-block; width: 0.85em; height: 0.85em; margin-right: 0.45em; vertical-align: -0.1em; }
+.btn[aria-busy="true"]::after, .waiting::before { border: 2.5px solid currentColor; border-right-color: transparent; border-radius: 50%; }
+@keyframes busywords { to { -webkit-text-fill-color: transparent; text-decoration-color: transparent; } }
+@keyframes busypart { to { opacity: 0; } }
+@keyframes busyring { to { opacity: 1; } }
 
 /* ----- Wrapping paper, and what's made of it (papers.tsx) ----- */
 .paper { display: block; position: absolute; inset: 0; width: 100%; height: 100%; }
@@ -513,6 +525,9 @@ details.more.choices[open] > summary + * { margin-top: var(--s-2); }
 .money:focus-within { border-color: var(--ink); box-shadow: 0 0 0 1px var(--ink); }
 .money input, .field .money input { flex: 1; width: 100%; min-width: 0; min-height: 46px; padding: 0 var(--s-3) 0 2px; border: 0; background: transparent; font-variant-numeric: tabular-nums; }
 .money input:focus, .field .money input:focus { outline: none; box-shadow: none; }
+/* Where what's in a box is still loading (sheetSkeletons.tsx). */
+.inputshape { display: block; }
+.inputshape.tall { min-height: 88px; }
 .fieldrow { display: flex; align-items: flex-end; gap: 14px; }
 .fieldrow > .field { flex: 1; min-width: 0; }
 .fieldrow > .field.narrow { flex: 0 0 8.75rem; }
@@ -564,9 +579,13 @@ details.more.choices[open] > summary + * { margin-top: var(--s-2); }
 .toast { position: fixed; left: 50%; bottom: calc(84px + env(safe-area-inset-bottom, 0px)); z-index: 40; transform: translateX(-50%); width: max-content; max-width: min(30rem, calc(100vw - 2 * var(--side))); padding: var(--s-3) var(--s-5); border-radius: var(--r); background: var(--ink); color: var(--bg); font-weight: 600; text-align: center; }
 .scrim ~ .toast, body:has(.scrim) .toast { top: calc(var(--s-4) + env(safe-area-inset-top, 0px)); bottom: auto; }
 canvas.confetti { position: fixed; inset: 0; z-index: 50; width: 100%; height: 100%; pointer-events: none; }
-.skeleton { border-radius: var(--r-sm); background: linear-gradient(100deg, var(--soft) 30%, var(--soft-2) 50%, var(--soft) 70%); background-size: 200% 100%; }
-.skeleton-line { display: flex; align-items: center; }
-.skeleton-line > .skeleton { flex: 1; height: 62%; }
+/* Whatever it stands in for can have corners of its own. */
+:where(.skeleton) { border-radius: var(--r-sm); }
+.skeleton { background: linear-gradient(100deg, var(--soft) 30%, var(--soft-2) 50%, var(--soft) 70%); background-size: 200% 100%; }
+/* Words that aren't here yet, in the line they'll be in. */
+.wordbar { display: inline-block; max-width: 100%; height: 0.72em; border-radius: 0.2em; vertical-align: baseline; }
+/* On a name tag, which is white paper in the dark too. */
+.nametag .skeleton { background-image: linear-gradient(100deg, #e9e9e6 30%, #dcdcd8 50%, #e9e9e6 70%); }
 .slow-note { padding-top: var(--s-5); color: var(--muted); font-size: var(--fs-sm); }
 /* A thin line at the top while the server is being asked something. */
 .netbar { position: fixed; top: 0; left: 0; right: 0; z-index: 60; height: 3px; overflow: hidden; pointer-events: none; }
@@ -670,6 +689,9 @@ body.is-busy { cursor: progress; }
   @keyframes ribh { from { transform: scaleX(0); } }
   @keyframes ribb { 0%, 55% { transform: scale(0); } 80% { transform: scale(1.12); } }
   .bar > i, .steps button::before { transition: width 0.4s ease-out, background-color 0.3s; }
+  .btn[aria-busy="true"]::after { animation: turn 0.8s linear infinite, busyring 0s 0.3s forwards; }
+  .waiting::before { animation: turn 0.8s linear infinite; }
+  @keyframes turn { to { transform: rotate(360deg); } }
   .btn, .chip, .seg button { transition: background-color 0.15s, border-color 0.15s; }
   .btn:active:not(:disabled) { transform: scale(0.985); }
   .menu { animation: menuin 0.14s var(--ease); transform-origin: top right; }
