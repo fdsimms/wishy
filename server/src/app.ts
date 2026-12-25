@@ -762,7 +762,7 @@ export function createApp(db: DB, mailer: Mailer, config: Config) {
     return c.json(connectionsOf(db, me(c).id));
   });
 
-  mountConnect(app, db, { apiUrl: config.apiUrl, webUrl: config.webUrl, now, deps: { db, today, viewOf, afterItemChange, afterItemRemoved, afterComment }, mayRegister: (c) => limits.apps.take(from(c)) });
+  mountConnect(app, db, { apiUrl: config.apiUrl, webUrl: config.webUrl, now, deps: { db, today, now, viewOf, afterItemChange, afterItemRemoved, afterComment }, mayRegister: (c) => limits.apps.take(from(c)) });
 
   return app;
 }

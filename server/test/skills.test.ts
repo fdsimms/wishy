@@ -11,7 +11,7 @@ describe("skills", () => {
     for (const skill of SKILLS) {
       for (const name of [...skill.body.matchAll(/\b([a-z]+(?:_[a-z]+)+)\b/g)].map((m) => m[1])) {
         // Argument names a guide mentions are not tools.
-        if (["only_me", "also_list_ids", "with_user_ids", "mark_bought"].includes(name)) continue;
+        if (["only_me", "also_list_ids", "with_user_ids", "mark_bought", "put_in"].includes(name)) continue;
         expect({ skill: skill.name, tool: name, registered: registered.has(name) }).toEqual({ skill: skill.name, tool: name, registered: true });
       }
     }

@@ -236,7 +236,8 @@ Wishlists for birthdays, Christmas and other occasions, for family and friends, 
   address to add as a connector (`https://wishy-api.frankiesimms.com/mcp`). The assistant then sends you to
   a Wishy page that asks "Let Claude use your Wishy?" (with the assistant's own name), after signing you in
   if you aren't. Once you allow it, the assistant can read your
-  lists, the lists shared with you and your shopping, add to and change your list, and mark gifts, as you.
+  lists, the lists shared with you and your shopping, add to and change your list, mark and split gifts, set
+  budgets, mark what you owe as paid back, and post and delete your own comments, as you.
   It sees exactly what you see, so it can't learn what anyone is getting you either. Nothing that emails
   people for its own sake is offered (invites, drawing names, deleting a list or the account); changing or
   removing an item someone is getting emails them, as it does in the app. "Advanced" lists what's connected,

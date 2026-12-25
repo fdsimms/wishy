@@ -156,7 +156,8 @@ describe("what someone with only the link gets to", () => {
     // Before joining, not even who's coming.
     const before = JSON.stringify((await browser(f).call("GET", `/api/plan-links/${link}`)).json);
     expect(before).toContain("Frankie");
-    for (const name of ["Mum", "Dad", "Jo"]) expect(before).not.toContain(name);
+    // As a word of its own, since an id made at random can have "Jo" in it.
+    for (const name of ["Mum", "Dad", "Jo"]) expect(before).not.toMatch(new RegExp(`\\b${name}\\b`));
   });
 
   it("doesn't make someone on the plan able to see or be given anyone's list", async () => {
