@@ -5,13 +5,14 @@ import { useRoute } from "./route.ts";
 import { OfflineBar } from "./OfflineBar.tsx";
 import { TabBar } from "./TabBar.tsx";
 import { AccountContext, MeContext, NetworkBar, ShellBar, SlowNote, ToastProvider, TopBar } from "./ui.tsx";
-import { GroupsSkeleton, HomeSkeleton, ListSkeleton, PlanSkeleton, PlansSkeleton, ShoppingSkeleton } from "./skeletons.tsx";
+import { CardsSkeleton, GroupsSkeleton, HomeSkeleton, ListSkeleton, PlanSkeleton, PlansSkeleton, ShoppingSkeleton } from "./skeletons.tsx";
 import { SignIn, NamePrompt } from "./screens/SignIn.tsx";
 import { Home } from "./screens/Home.tsx";
 import { ListScreen } from "./screens/ListScreen.tsx";
 import { forgetPush } from "./push.ts";
 import { Shopping } from "./screens/Shopping.tsx";
 import { Groups } from "./screens/Groups.tsx";
+import { Cards } from "./screens/Cards.tsx";
 import { PeopleRail } from "./People.tsx";
 import { StopReminders } from "./screens/StopReminders.tsx";
 import { Connect } from "./screens/Connect.tsx";
@@ -144,7 +145,7 @@ export function App() {
       <>
         <ShellBar phone={route.name === "home"} />
         <Page>
-          {route.name === "list" ? <ListSkeleton /> : route.name === "shopping" ? <ShoppingSkeleton /> : route.name === "groups" ? <GroupsSkeleton /> : route.name === "plans" || route.name === "startplan" ? <PlansSkeleton /> : plan ? <PlanSkeleton /> : <HomeSkeleton />}
+          {route.name === "list" ? <ListSkeleton /> : route.name === "shopping" ? <ShoppingSkeleton /> : route.name === "groups" ? <GroupsSkeleton /> : route.name === "cards" ? <CardsSkeleton /> : route.name === "plans" || route.name === "startplan" ? <PlansSkeleton /> : plan ? <PlanSkeleton /> : <HomeSkeleton />}
           <SlowNote onRetry={load} />
         </Page>
       </>
@@ -180,6 +181,8 @@ export function App() {
               <Shopping />
             ) : route.name === "groups" ? (
               <Groups />
+            ) : route.name === "cards" ? (
+              <Cards />
             ) : route.name === "plans" ? (
               <Plans />
             ) : route.name === "startplan" ? (

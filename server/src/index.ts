@@ -17,7 +17,7 @@ import { sweepOAuth } from "./oauth.ts";
 import { backUp, DEFAULT_KEEP } from "./backups.ts";
 import { NoPush, WebPushSender, type PushSender } from "./push.ts";
 import { loadCodesKey } from "./codes.ts";
-import { tellNewlyArrived } from "./openings.ts";
+import { keepOpened, tellNewlyArrived } from "./openings.ts";
 
 const env = process.env;
 const dbPath = env.DATABASE_PATH ?? "./data/wishy.db";
@@ -60,6 +60,12 @@ const app = createApp(db, mailer, {
   push,
   codesKey,
 });
+
+try {
+  keepOpened(db, codesKey);
+} catch (e) {
+  console.error("Couldn't put gifts opened before with their people's gift cards and vouchers:", e);
+}
 
 // Everyone has a list, even people who haven't opened the app. Reminder emails go out from here too. Checked now,
 // every hour, and on any request when the last check was over an hour ago: fly.toml

@@ -734,6 +734,30 @@ export const MIGRATIONS: (string | ((db: DB) => void))[] = [
   );
   CREATE INDEX openings_to ON openings(to_id);
   `,
+  // Gift cards and vouchers people keep to use later (server/src/cards.ts), and who has each one. `inside` is how to use
+  // it, encrypted. added_by is someone who added it for others and can still correct it. openings.kept says that what was
+  // opened has been put with its person's cards, so one they take off theirs doesn't come back.
+  `
+  CREATE TABLE cards (
+    id TEXT PRIMARY KEY,
+    title TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    remaining INTEGER NOT NULL,
+    use_by TEXT,
+    from_name TEXT NOT NULL,
+    inside TEXT NOT NULL,
+    added_by TEXT REFERENCES users(id) ON DELETE SET NULL,
+    used_up_on TEXT,
+    created_at TEXT NOT NULL
+  );
+  CREATE TABLE card_people (
+    card_id TEXT NOT NULL REFERENCES cards(id) ON DELETE CASCADE,
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    PRIMARY KEY (card_id, user_id)
+  );
+  CREATE INDEX card_people_user ON card_people(user_id);
+  ALTER TABLE openings ADD COLUMN kept INTEGER NOT NULL DEFAULT 0;
+  `,
 ];
 
 export function openDb(path: string): DB {

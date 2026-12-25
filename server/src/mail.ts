@@ -375,6 +375,14 @@ export function openingReminderEmail(to: string, from: string, link: string): Em
   ]);
 }
 
+/** Someone put a gift card or voucher with yours. Says what it is, never its code or its link. */
+export function cardAddedEmail(to: string, by: string, title: string, link: string): Email {
+  return compose("gift card added", to, `${by} added "${title}" to your gift cards and vouchers`, `${by} added something for you to use`, [
+    { p: `"${title}" is with your gift cards and vouchers on Wishy. Open it there to see how to use it, and to keep track of what's left.` },
+    { button: "See it on Wishy", href: link },
+  ]);
+}
+
 /** "Frankie", "Frankie and Dad", or "Someone" when whoever sent it has deleted their account. */
 export const sentBy = (names: string[]) => (names.length === 0 ? "Someone" : names.length === 1 ? names[0] : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`);
 

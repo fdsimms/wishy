@@ -12,8 +12,10 @@ export interface Inside {
   amount: string;
   /** A gift card's code. "" for the others. */
   code: string;
-  /** Where a link goes. "" for the others. */
+  /** Where a link goes, or where to use a gift card ("" when its giver didn't say). "" for a note. */
   link: string;
+  /** How many times a link or a note can be used (a book of 10 vouchers). Left out when it's once. */
+  uses?: number;
   /** A few words from the giver, or "". */
   note: string;
 }

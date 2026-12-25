@@ -2,6 +2,7 @@ import { useContext, useEffect, useState } from "react";
 import { GroupInvites } from "../sheets/GroupInvites.tsx";
 import { LIST_TITLE, type Draw, type Group, type HomeView } from "../../../shared/types.ts";
 import type { PlanSummary } from "../../../shared/plans.ts";
+import { CardsLink } from "../CardsLink.tsx";
 import { NextPlan } from "../NextPlan.tsx";
 import { api, errorText, useLastAnswer } from "../api.ts";
 import { AccountContext, Icon, Nothing, SlowNote, ViewSelect, useMe, useTitle } from "../ui.tsx";
@@ -91,6 +92,7 @@ export function Home() {
             <PartnerRequest partner={home.partner} onChanged={load} />
             <DrawCards draws={draws ?? []} onFix={() => setSanta(true)} />
             <NextPlan plans={plans ?? []} />
+            {home.cardsToUse > 0 && <CardsLink toUse={home.cardsToUse} />}
             <YourLists home={home} onError={setError} />
             {people.length >= MANY && (
               <ViewMenus narrowed={show !== "all"}>
@@ -142,6 +144,7 @@ export function Home() {
               })
             )}
             <div className="home-links">
+              {!home.cardsToUse && <CardsLink toUse={0} />}
               <a className="listcard" href="#/groups">
                 <span className="meta rowtitle">Groups and sharing</span>
                 <Icon name="chevron-right" className="chev" />

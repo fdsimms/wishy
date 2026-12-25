@@ -57,9 +57,11 @@ Several branches change this app at once, and they keep colliding in the same fe
   cases for them on every view they reach as a gifter (the other person's list, Home's counts, Your
   shopping, emails), not only their own list (`ownGiftHidden`).
 - **What's inside a gift to open in Wishy (a gift card's code, a link, a note) goes only to the person it's for**, on the day
-  itself, and back to whoever wrapped it until it's opened. It's encrypted, and only `server/src/openings.ts` is given the
+  itself, and back to whoever wrapped it until it's opened. It's encrypted, and only `server/src/openings.ts` and `cards.ts` are given the
   key: never read it in `views.ts`, an email, a notification or an MCP tool. It's only ever in the answer to a POST, because the app keeps every GET's answer on
   the device (`web/src/offline.ts`). Until it's opened, its person is told who it's from and nothing else (`server/test/openings.test.ts`).
+  Once opened it's one of their gift cards and vouchers (`cards.ts`), where how to use it goes only to the people who have it, and to
+  whoever added it for them until one of them changes it. How much is left goes only to the people who have it (`server/test/cards.test.ts`).
 - **Plans are separate from wishlists, because people without an account see them.** Anyone with a plan's link can join
   it, so nothing a plan answers with may come from a list, a gift or an account beyond someone's name and paper, no email
   addresses included. Their rules are in `server/src/plans.ts` (everything but the link's own invite goes through `onPlan`); anything new gets a case in

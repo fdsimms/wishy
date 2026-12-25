@@ -16,6 +16,7 @@ import { cancelDraw, drawsOf, drawsWith, needsMending, runDraw } from "./draws.t
 import { OAuthError, checkAuthorize, connectionsOf, denyRedirect, disconnect, issueCode } from "./oauth.ts";
 import { mountConnect } from "./connect.ts";
 import { mountPlans } from "./planRoutes.ts";
+import { addCard, cardsOf, dropCard, insideOf, tellCardAdded, updateCard, useCard } from "./cards.ts";
 import { insideFor, openIt, remindToOpen, tellNewlyArrived, wrapGift, wrapNew } from "./openings.ts";
 import { PER_HOUR, clientOf, createLimiter } from "./limits.ts";
 import type { Me, PriceCheck, ShoppingView } from "../../shared/types.ts";
@@ -625,6 +626,32 @@ export function createApp(db: DB, mailer: Mailer, config: Config) {
   app.post("/api/claims/:id/remind", async (c) => {
     await remindToOpen(db, mailer, push, telling, me(c).id, c.req.param("id"), today());
     return c.json({ ok: true });
+  });
+
+  // Gift cards and vouchers to use later (cards.ts). How to use one is only in the answer to the POST that asks for it, for
+  // the same reason as above. Everything else answers with the person's own page of them.
+  app.get("/api/cards", (c) => c.json(cardsOf(db, me(c).id)));
+
+  app.post("/api/cards", async (c) => {
+    tellCardAdded(db, mailer, push, config.webUrl, me(c).id, addCard(db, config.codesKey, me(c).id, await body(c)));
+    return c.json(cardsOf(db, me(c).id));
+  });
+
+  app.patch("/api/cards/:id", async (c) => {
+    tellCardAdded(db, mailer, push, config.webUrl, me(c).id, updateCard(db, config.codesKey, me(c).id, c.req.param("id"), await body(c), today()));
+    return c.json(cardsOf(db, me(c).id));
+  });
+
+  app.post("/api/cards/:id/use", async (c) => {
+    useCard(db, me(c).id, c.req.param("id"), (await body(c)).amount, today());
+    return c.json(cardsOf(db, me(c).id));
+  });
+
+  app.post("/api/cards/:id/inside", (c) => c.json({ inside: insideOf(db, config.codesKey, me(c).id, c.req.param("id")) }));
+
+  app.delete("/api/cards/:id", (c) => {
+    dropCard(db, me(c).id, c.req.param("id"));
+    return c.json(cardsOf(db, me(c).id));
   });
 
   // Partners: two people who can put an item on both their lists. One asks, the other accepts.

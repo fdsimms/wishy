@@ -336,6 +336,8 @@ export interface HomeView {
   }[];
   /** Your own gifts. `parcels` is each of them: who it's for and how far along it is. */
   shopping: { gifts: number; people: number; notBought: number; saved: number; parcels: { for: Person; step: "picked" | "bought" | "wrapped" }[] };
+  /** How many gift cards and vouchers you have with something left on them (server/src/cards.ts). */
+  cardsToUse: number;
   /** What's coming up for you and the people whose lists you can see, soonest first. */
   upcoming: (OccasionChoice & { person: Person; listId: string; mine: boolean; myGifts: number })[];
   /** Lists someone has been keeping for you, waiting for you to take them over. */
