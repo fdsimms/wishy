@@ -210,6 +210,50 @@ describe("partners", () => {
     expect((await t.mom.call("GET", `/api/lists/${t.momList}`)).json.items).toHaveLength(1);
     expect((await t.mom.call("GET", "/api/home")).json).not.toHaveProperty("partner");
   });
+
+  /** Mom and Dad share a couch and two lamps, and Kid gets the couch and one lamp. */
+  async function given() {
+    const t = await couple();
+    await partners(t);
+    const add = async (body: object) => (await t.mom.call("POST", `/api/lists/${t.momList}/items`, { sharedWithPartner: true, ...body })).json;
+    const couch = idOf(await add({ title: "Couch" }), "Couch");
+    const lamps = idOf(await add({ title: "Lamp", qty: 2 }), "Lamp");
+    for (const id of [couch, lamps]) expect((await t.kid.call("POST", `/api/items/${id}/claim`)).status).toBe(200);
+    const got = async (who: typeof t.mom, list: string) => (await who.call("GET", `/api/lists/${list}`)).json.received.map((r: { title: string }) => r.title).sort();
+    return { ...t, lamps, moms: () => got(t.mom, t.momList), dads: () => got(t.dad, t.dadList) };
+  }
+
+  it("leaves what was given in both people's gifts when the partnership ends", async () => {
+    const t = await given();
+    t.clock.now = new Date(2026, 11, 27, 12);
+    expect(await t.dads()).toEqual(["Couch", "Lamp"]);
+    expect((await t.dad.call("DELETE", "/api/partner")).status).toBe(200);
+    expect(await t.dads()).toEqual(["Couch", "Lamp"]);
+    expect(await t.moms()).toEqual(["Couch", "Lamp"]);
+    // A lamp given afterward is for Mom alone.
+    expect((await t.kid.call("POST", `/api/items/${t.lamps}/claim`, { occasion: "date", on: "2026-12-29" })).status).toBe(200);
+    t.clock.now = new Date(2026, 11, 30, 12);
+    expect(await t.moms()).toEqual(["Couch", "Lamp", "Lamp"]);
+    expect(await t.dads()).toEqual(["Couch", "Lamp"]);
+  });
+
+  it("sends a gift whose day is still to come to the list its wish goes back to", async () => {
+    const t = await given();
+    expect((await t.dad.call("DELETE", "/api/partner")).status).toBe(200);
+    t.clock.now = new Date(2026, 11, 27, 12);
+    expect(await t.moms()).toEqual(["Couch", "Lamp"]);
+    expect(await t.dads()).toEqual([]);
+  });
+
+  it("leaves what was given with both when either takes the wish off their list", async () => {
+    for (const who of ["mom", "dad"] as const) {
+      const t = await given();
+      t.clock.now = new Date(2026, 11, 27, 12);
+      expect((await t[who].call("DELETE", `/api/items/${t.lamps}`)).status).toBe(200);
+      expect(await t.moms()).toEqual(["Couch", "Lamp"]);
+      expect(await t.dads()).toEqual(["Couch", "Lamp"]);
+    }
+  });
 });
 
 describe("an item on both partners' lists", () => {

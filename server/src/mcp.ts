@@ -69,7 +69,7 @@ const jointInput = {
   only_me: z.boolean().optional().describe("true to keep it to you (and anyone splitting it): nobody else giving to these people sees it"),
 };
 const occasionInput = {
-  occasion: z.string().optional().describe('What the gift is for: a key from the list\'s occasions ("birthday", "christmas" or an id), or "date" with on. Left out, the next one coming up'),
+  occasion: z.string().optional().describe('What the gift is for: a key from the list\'s occasions ("birthday", "christmas" or an id), or "date" with on. Left out, the next one coming up; refused when that is more than six months away, so ask the person what it is for'),
   on: z.string().optional().describe('With occasion "date": the day they find out who got it, as YYYY-MM-DD, within a year'),
 };
 const PRICE = z.number().min(0).describe("Price in dollars, e.g. 29.99");

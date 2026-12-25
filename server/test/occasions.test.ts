@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { comingUp } from "../../shared/occasions.ts";
 import { family } from "./helpers.ts";
 
 // Each person has a birthday, Christmas and any other occasions of their own. A gift is for one of them (or a
@@ -40,6 +41,23 @@ describe("a person's occasions", () => {
     // With nothing coming up, a gift needs a day.
     const refused = await t.mum.call("POST", `/api/items/${t.itemId}/claim`);
     expect(refused).toEqual({ status: 400, json: { error: "Pick the day they find out who got it." } });
+  });
+
+  it("aren't guessed for a gift once the next is over six months away", async () => {
+    const t = await family();
+    const claim = (body?: object) => t.mum.call("POST", `/api/items/${t.itemId}/claim`, body);
+    // The day after Christmas, the only thing coming up is the next one.
+    t.clock.now = new Date(2026, 11, 26, 12);
+    expect((await t.mum.call("GET", `/api/lists/${t.listId}`)).json.occasions).toEqual([{ ...CHRISTMAS, date: "2027-12-25" }]);
+    expect(await claim()).toEqual({ status: 400, json: { error: "Pick what it's for. The next occasion is more than six months away." } });
+    expect((await claim({ occasion: "christmas" })).status).toBe(200);
+    expect((await t.mum.call("GET", "/api/shopping")).json.gifts[0]).toMatchObject({ forName: "Christmas", revealOn: "2027-12-26" });
+  });
+
+  it("are guessed from half a year before", () => {
+    expect(comingUp([{ ...CHRISTMAS, date: "2027-12-25" }], "2027-06-24")).toBeUndefined();
+    expect(comingUp([{ ...CHRISTMAS, date: "2027-12-25" }], "2027-06-25")?.key).toBe("christmas");
+    expect(comingUp([], "2027-06-25")).toBeUndefined();
   });
 
   it("are the owner's to change, and are checked", async () => {

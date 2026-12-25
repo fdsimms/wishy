@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
+import { comingUp } from "../../../shared/occasions.ts";
 import type { ListView, OccasionChoice } from "../../../shared/types.ts";
 import { api, errorText } from "../api.ts";
 import { dayFromNow, occasionTitle, longDate } from "../occasionDates.ts";
@@ -7,14 +8,14 @@ import { Sheet } from "../ui.tsx";
 
 // "What's it for?": the occasion a gift is for, which decides when its person finds out who got it.
 
-/** An occasion's key, or "date" with `on`, the day the person finds out. */
+/** An occasion's key, or "date" with `on`, the day the person finds out. "" while nothing is picked. */
 export interface ForPick {
   occasion: string;
   on: string;
 }
 
-/** The next thing coming up, or a day to be picked when nothing is. */
-export const startPick = (choices: OccasionChoice[]): ForPick => ({ occasion: choices[0]?.key ?? "date", on: "" });
+/** The next thing coming up, nothing yet when that's a long way off, or a day to be picked when there's no occasion to pick. */
+export const startPick = (choices: OccasionChoice[]): ForPick => ({ occasion: comingUp(choices, dayFromNow())?.key ?? (choices.length ? "" : "date"), on: "" });
 
 /** A gift's pick as it stands now. */
 export const pickOf = (choices: OccasionChoice[], g: { forName: string; revealOn: string | null }): ForPick => {
@@ -25,7 +26,7 @@ export const pickOf = (choices: OccasionChoice[], g: { forName: string; revealOn
 export const pickBody = (p: ForPick) => (p.occasion === "date" ? { occasion: "date", on: p.on } : { occasion: p.occasion });
 
 /** What's missing from a pick, or "" when it can be sent. */
-export const pickProblem = (p: ForPick, theDay = false) => (p.occasion === "date" && !p.on ? (theDay ? "Pick the day they can open it." : "Pick the day they find out who got it.") : "");
+export const pickProblem = (p: ForPick, theDay = false) => (!p.occasion ? "Pick what it's for." : p.occasion === "date" && !p.on ? (theDay ? "Pick the day they can open it." : "Pick the day they find out who got it.") : "");
 
 /** The occasions on a list, asked for when a screen doesn't have the list itself (a gift on Shopping). */
 export function useOccasions(listId: string, known?: OccasionChoice[]): { choices: OccasionChoice[] | null; error: string } {
@@ -41,7 +42,9 @@ export function useOccasions(listId: string, known?: OccasionChoice[]): { choice
 export function ForField({ id, name, choices, pick, onChange, label = "What's it for?", theDay = false }: { id: string; name: string; choices: OccasionChoice[]; pick: ForPick; onChange: (p: ForPick) => void; label?: string; theDay?: boolean }) {
   const chosen = choices.find((c) => c.key === pick.occasion);
   const day = chosen?.date ?? pick.on;
-  const says = theDay
+  const says = !pick.occasion
+    ? `${name} ${theDay ? "can open it on the day you pick" : "sees who got it after the day you pick"}.`
+    : theDay
     ? day
       ? `${name} can open it ${day === dayFromNow() ? "today" : `on ${longDate(day)}`}. Wishy emails them when it's there.`
       : `Pick the day ${name} can open it. It can be today.`

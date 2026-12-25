@@ -639,7 +639,7 @@ export function createApp(db: DB, mailer: Mailer, config: Config) {
     return c.json({ partner: partnerOf(db, me(c).id) ?? null });
   });
   app.delete("/api/partner", (c) => {
-    act.endPartner(db, me(c).id);
+    act.endPartner(db, me(c).id, today());
     return c.json({ partner: null });
   });
 
