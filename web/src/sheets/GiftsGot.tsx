@@ -1,5 +1,4 @@
 import { useRef, useState, type ReactNode } from "react";
-import { createPortal } from "react-dom";
 import type { ListView, Person, ReceivedGift } from "../../../shared/types.ts";
 import type { GiftRun } from "../giftSteps.ts";
 import { daysUntil, forText, giftYear, longDate } from "../occasionDates.ts";
@@ -8,8 +7,7 @@ import { pictureUrl } from "../pictureUrl.ts";
 import { TearPaper, wantsStill, type TearHandle } from "../TearPaper.tsx";
 import { Icon, PickRow, Sheet, confetti, useMe } from "../ui.tsx";
 import { WishIcon, iconFor } from "../wishIcon.tsx";
-import { WishRow } from "../WishRow.tsx";
-import { OpenSheet, giversOf } from "./OpenSheet.tsx";
+import { giversOf } from "./OpenSheet.tsx";
 
 // What the owner has been given, once each gift's day has come: a box to open for each new one, then a box
 // to check once they've said thank you. Only the owner is ever sent these.
@@ -77,15 +75,14 @@ function GiftsSheet({ gifts, person, open, onOpened, run, onClose }: { gifts: Re
   const me = useMe();
   /** The ones that were still wrapped when this opened: they stay where they are as each is opened. */
   const [boxes] = useState(() => gifts.filter((g) => stillWrapped(g, open)).map((g) => g.claimId));
-  /** Something that was opened in Wishy, to see its code, link or note again. */
-  const [again, setAgain] = useState<ReceivedGift | null>(null);
   /** Two boxes can be coming open at once, so each adds itself to the latest. */
   const latest = useRef(open);
   latest.current = open;
   const opened = (id: string) => onOpened((latest.current = new Set([...latest.current, id])));
   const toOpen = gifts.filter((g) => boxes.includes(g.claimId) && stillWrapped(g, open));
   const before = gifts.filter((g) => !stillWrapped(g, open));
-  const toKeep = gifts.filter((g) => g.opening);
+  /** What was opened in Wishy is kept on a page of its own (screens/Cards.tsx). */
+  const kept = gifts.some((g) => g.opening);
   const from = (g: ReceivedGift) => `From ${giversOf(g, me.id)}`;
   return (
     <Sheet title={toOpen.length ? "Open your gifts" : "Gifts you got"} onClose={onClose} closeLabel="Close">
@@ -128,20 +125,18 @@ function GiftsSheet({ gifts, person, open, onOpened, run, onClose }: { gifts: Re
           )}
         </>
       )}
-      {toKeep.length > 0 && (
-        <div>
-          <h2>Codes, links and notes</h2>
-          <p className="lede">Tap one to see what's inside again.</p>
-          <div className="items">
-            {toKeep.map((g) => (
-              <WishRow key={g.claimId} pic={<GiftPic person={person} wrap="open" icon={iconFor(g.title, g.category)} image={g.image} />} title={g.title} facts={[from(g)]} onOpen={() => setAgain(g)} openLabel={`See what's inside ${g.title}`} end={<Icon name="chevron-right" className="chev" />} />
-            ))}
-          </div>
-        </div>
+      {kept && (
+        <a className="listcard" href="#/cards">
+          <span className="meta">
+            <span className="rowtitle">Gift cards and vouchers</span>
+            <span className="sub">The codes, links and notes you opened in Wishy</span>
+          </span>
+          <Icon name="chevron-right" className="chev" />
+        </a>
       )}
       {before.length > 0 && (
         <div>
-          {(boxes.length > 0 || toKeep.length > 0) && <h2>Say thank you</h2>}
+          {(boxes.length > 0 || kept) && <h2>Say thank you</h2>}
           <p className="lede">{before.every((g) => g.thanked) ? "You've thanked everyone. Only you see this." : "Check each one once you've thanked them. Only you see this."}</p>
           <div className="group first" role="group" aria-label="Gifts you got">
             {before.map((g) => (
@@ -163,7 +158,6 @@ function GiftsSheet({ gifts, person, open, onOpened, run, onClose }: { gifts: Re
           </div>
         </div>
       )}
-      {again && createPortal(<OpenSheet gift={again} onClose={() => setAgain(null)} />, document.body)}
     </Sheet>
   );
 }

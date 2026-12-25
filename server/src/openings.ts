@@ -1,12 +1,14 @@
 import { type DB, tx } from "./db.ts";
 import { HttpError } from "./errors.ts";
 import { addOffList, claimRow, currentList, isGiver, text } from "./actions.ts";
+import { cardFromGift, cleanLink, needKey as keyFor } from "./cards.ts";
 import { seal, unseal } from "./codes.ts";
 import { type Email, type Mailer, openingEmail, openingReminderEmail, sendOrLog, sentBy } from "./mail.ts";
 import { addDays, pickFor } from "./occasions.ts";
 import { type PushSender, notify } from "./push.ts";
 import { getList, giversOf, openingOf, person, revealed, signsIn, todayIn } from "./views.ts";
-import { AMOUNT_MAX, CODE_MAX, INSIDE_NOTE_MAX, type Inside, LINK_MAX, OPENING_KINDS, REMIND_AFTER, WHAT_MAX, amountCents, cleanAmount, insideTitle } from "../../shared/openings.ts";
+import { AMOUNT_MAX, CODE_MAX, INSIDE_NOTE_MAX, type Inside, OPENING_KINDS, REMIND_AFTER, WHAT_MAX, amountCents, cleanAmount, insideTitle } from "../../shared/openings.ts";
+import { USES_MAX } from "../../shared/cards.ts";
 
 // Something to open: a gift card's code, a link or a note that its giver wraps, and its person opens in Wishy on the
 // day. It belongs to an ordinary gift (a claim), so budgets, Shopping and "already taken" work as for any other. Two
@@ -23,10 +25,7 @@ import { AMOUNT_MAX, CODE_MAX, INSIDE_NOTE_MAX, type Inside, LINK_MAX, OPENING_K
 // server/test/openings.test.ts checks all of it.
 
 type Key = Buffer | null | undefined;
-const needKey = (key: Key): Buffer => {
-  if (!key) throw new HttpError(502, "Wishy can't wrap or open anything right now. Try again later.");
-  return key;
-};
+const needKey = (key: Key) => keyFor(key, "wrap or open anything");
 
 const GONE = "That gift isn't there anymore.";
 
@@ -39,17 +38,17 @@ function cleanInside(body: Record<string, unknown>): Inside {
     what: text(body.what, kind === "card" ? "The store" : kind === "link" ? "What it is" : "What you're giving", WHAT_MAX, true),
     amount: kind === "card" ? cleanAmount(text(body.amount, "The amount", AMOUNT_MAX)) : "",
     code: kind === "card" ? text(body.code, "The code", CODE_MAX, true) : "",
-    link: kind === "link" ? cleanLink(body.link) : "",
+    link: kind === "note" ? "" : cleanLink(body.link, kind === "link"),
+    ...(kind === "card" ? {} : usesOf(body.uses)),
     note: text(body.note, "The note", INSIDE_NOTE_MAX),
   };
 }
 
-/** Kept as it was pasted: taking anything out of a link that redeems a gift could stop it working. */
-function cleanLink(v: unknown): string {
-  const s = text(v, "The link", LINK_MAX, true);
-  const url = URL.canParse(s) ? new URL(s) : null;
-  if (url?.protocol !== "https:" && url?.protocol !== "http:") throw new HttpError(400, "That isn't a link. It should start with https://");
-  return s;
+/** How many times it can be used. Nothing for once, which is what most are. */
+function usesOf(v: unknown): { uses?: number } {
+  if (v == null || v === "" || v === 1) return {};
+  if (typeof v !== "number" || !Number.isInteger(v) || v < 1 || v > USES_MAX) throw new HttpError(400, `Say how many times it can be used, up to ${USES_MAX}.`);
+  return { uses: v };
 }
 
 function read(db: DB, key: Key, claimId: string): Inside | null {
@@ -144,8 +143,28 @@ export function openIt(db: DB, key: Key, userId: string, claimId: string, today:
     const from = giversOf(db, claimId)[0]?.name;
     throw new HttpError(502, `Wishy can't read what's inside this one. ${from ? `Ask ${from}` : "Ask whoever gave it to you"} to send it to you another way.`);
   }
-  if (!o.opened_on) db.prepare("UPDATE openings SET opened_on = ? WHERE claim_id = ?").run(today, claimId);
+  if (!o.opened_on)
+    tx(db, () => {
+      db.prepare("UPDATE openings SET opened_on = ? WHERE claim_id = ?").run(today, claimId);
+      keep(db, key, claimId, userId, inside);
+    });
   return { inside, first: !o.opened_on, byId: o.by_id };
+}
+
+/** Puts what someone opened with their gift cards and vouchers (cards.ts), once. It stays theirs there whatever happens to the gift. */
+function keep(db: DB, key: Key, claimId: string, toId: string, inside: Inside) {
+  cardFromGift(db, key, toId, inside, giversOf(db, claimId).map((p) => p.name).join(" and "));
+  db.prepare("UPDATE openings SET kept = 1 WHERE claim_id = ?").run(claimId);
+}
+
+/** The same for what was opened before there was anywhere to keep it. Run when the server starts, since a migration doesn't have the key. */
+export function keepOpened(db: DB, key: Key) {
+  if (!key) return;
+  const rows = db.prepare("SELECT claim_id, to_id FROM openings WHERE opened_on IS NOT NULL AND kept = 0").all() as { claim_id: string; to_id: string }[];
+  for (const r of rows) {
+    const inside = read(db, key, r.claim_id);
+    if (inside) tx(db, () => keep(db, key, r.claim_id, r.to_id, inside));
+  }
 }
 
 // ===== telling people =====

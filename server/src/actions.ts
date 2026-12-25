@@ -896,7 +896,7 @@ export function takeIdea(db: DB, userId: string, ideaId: string, today: string, 
  * The people asked for, if every one is someone this person knows on Wishy. `signsIn`: only people who use
  * Wishy themselves, not someone whose list others look after (they can't be shared with or be in a group).
  */
-function connected(db: DB, userId: string, ids: unknown, what: string, signsIn = false): string[] {
+export function connected(db: DB, userId: string, ids: unknown, what: string, signsIn = false): string[] {
   if (!Array.isArray(ids)) throw new HttpError(400, BAD_REQUEST);
   const people = peopleOf(db, userId);
   const known = new Set(people.map((p) => p.id));
@@ -1187,10 +1187,16 @@ export function deleteAccount(db: DB, userId: string, today: string, at = new Da
     for (const { claim_id } of db.prepare("SELECT claim_id FROM claim_put_in WHERE user_id = ?").all(userId) as { claim_id: string }[]) dropPutIn(db, userId, claim_id);
     db.prepare("UPDATE users SET invited_by = NULL WHERE invited_by = ?").run(userId);
     db.prepare("DELETE FROM users WHERE id = ?").run(userId);
+    sweepCards(db);
     syncGroups(db);
     return told;
   });
 }
+
+/** Deletes the gift cards and vouchers (cards.ts) nobody has: the last person took it off theirs, or deleted their account. So are photos on no card from an account that's gone. */
+export const sweepCards = (db: DB) =>
+  db.exec(`DELETE FROM cards WHERE NOT EXISTS (SELECT 1 FROM card_people p WHERE p.card_id = cards.id);
+    DELETE FROM card_photos WHERE card_id IS NULL AND added_by IS NULL;`);
 
 // ===== order of items (the owner's) =====
 

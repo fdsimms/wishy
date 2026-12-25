@@ -1,8 +1,10 @@
 import { useEffect, useState } from "react";
 import { AMOUNT_MAX, CODE_MAX, INSIDE_NOTE_MAX, LINK_MAX, WHAT_MAX, cleanAmount, insideTitle, type Inside, type OpeningKind } from "../../../shared/openings.ts";
+import { USES_MAX } from "../../../shared/cards.ts";
 import type { OccasionChoice, ShoppingGift } from "../../../shared/types.ts";
 import { api, errorText } from "../api.ts";
 import type { GiftRun } from "../giftSteps.ts";
+import { withHttps } from "../cardText.ts";
 import { dayFromNow, longDate } from "../occasionDates.ts";
 import { Sheet, filledIn, money } from "../ui.tsx";
 import { ForField, pickBody, pickOf, pickProblem, startPick, useOccasions, type ForPick } from "./ForSheet.tsx";
@@ -51,6 +53,7 @@ export function WrapSheet({ listId, name, occasions, gift, run, onClose }: { lis
 function WrapForm({ title, start, choices, firstError, listId, name, gift, run, onClose }: { title: string; start: Inside; choices: OccasionChoice[]; firstError: string; listId: string; name: string; gift?: ShoppingGift; run: GiftRun; onClose: () => void }) {
   const changing = !!gift?.opening;
   const [form, setForm] = useState(start);
+  const [uses, setUses] = useState(start.uses ? String(start.uses) : "");
   const [pick, setPick] = useState<ForPick>(() => (gift ? pickOf(choices, gift) : startPick(choices)));
   const [checking, setChecking] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -62,7 +65,7 @@ function WrapForm({ title, start, choices, firstError, listId, name, gift, run, 
 
   const save = async () => {
     setSaving(true);
-    const body = { ...form, ...(changing ? {} : pickBody(pick)) };
+    const body = { ...form, link: withHttps(form.link), uses: uses ? Number(uses) : undefined, ...(changing ? {} : pickBody(pick)) };
     const done = changing ? "Changed." : `Wrapped. ${name} can open it ${day === dayFromNow() ? "today" : `on ${longDate(day)}`}.`;
     const ok = gift ? await run("PUT", `/api/claims/${gift.claimId}/inside`, body, done) : await run("POST", `/api/lists/${listId}/wrapped`, body, done);
     if (ok) onClose();
@@ -73,7 +76,7 @@ function WrapForm({ title, start, choices, firstError, listId, name, gift, run, 
     if (!filledIn(form.what, "wrap-what", { card: "Say which store it's for first.", link: "Say what it is first.", note: "Say what you're giving first." }[kind], setError)) return;
     if (kind === "card" && !filledIn(form.code, "wrap-code", "Put in the code first.", setError)) return;
     if (kind === "link" && !filledIn(form.link, "wrap-link", "Paste the link first.", setError)) return;
-    if (kind === "link" && !/^https?:\/\/\S+\.\S+$/i.test(form.link.trim())) return setError("That isn't a link. It should start with https://");
+    if (kind !== "note" && form.link.trim() && !/^https?:\/\/\S+\.\S+$/i.test(withHttps(form.link))) return setError("That isn't a link. It should start with https://");
     if (!changing && pickProblem(pick, true)) return setError(pickProblem(pick, true));
     if (kind === "note") return void save();
     setChecking(true);
@@ -97,7 +100,7 @@ function WrapForm({ title, start, choices, firstError, listId, name, gift, run, 
         }
       >
         <p className="lede">{insideTitle({ ...form, what: form.what.trim(), amount: cleanAmount(form.amount.trim()) })}</p>
-        <p className={kind === "card" ? "checkcode" : "checkcode link"}>{(kind === "card" ? form.code : form.link).trim()}</p>
+        <p className={kind === "card" ? "checkcode" : "checkcode link"}>{kind === "card" ? form.code.trim() : withHttps(form.link)}</p>
         <p>Wishy can't check that it works, so please read it once more.</p>
       </Sheet>
     );
@@ -142,10 +145,16 @@ function WrapForm({ title, start, choices, firstError, listId, name, gift, run, 
           </div>
         </>
       )}
-      {kind === "link" && (
+      {kind !== "note" && (
         <div className="field">
-          <label htmlFor="wrap-link">Link</label>
-          <input id="wrap-link" type="url" value={form.link} maxLength={LINK_MAX} onChange={(e) => set({ link: e.target.value })} placeholder="e.g. https://audiobooks.example/gift/8813" autoCapitalize="off" autoCorrect="off" autoComplete="off" spellCheck={false} />
+          <label htmlFor="wrap-link">{kind === "card" ? "Website to use it (optional)" : "Link"}</label>
+          <input id="wrap-link" inputMode="url" value={form.link} maxLength={LINK_MAX} onChange={(e) => set({ link: e.target.value })} placeholder={kind === "card" ? "e.g. https://gardenbarn.example" : "e.g. https://audiobooks.example/gift/8813"} autoCapitalize="off" autoCorrect="off" autoComplete="off" spellCheck={false} />
+        </div>
+      )}
+      {kind !== "card" && (
+        <div className="field">
+          <label htmlFor="wrap-uses">How many times can it be used? (optional)</label>
+          <input id="wrap-uses" inputMode="numeric" autoComplete="off" value={uses} maxLength={String(USES_MAX).length} onChange={(e) => setUses(e.target.value.replace(/\D/g, ""))} placeholder="e.g. 10 for a book of 10 vouchers" />
         </div>
       )}
       <div className="field">

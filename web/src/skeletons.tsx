@@ -108,6 +108,18 @@ export function GroupsSkeleton() {
   );
 }
 
+/** Gift cards and vouchers: its title, and a few rows. */
+export function CardsSkeleton() {
+  return (
+    <div className="narrowpage" role="status" aria-label="Loading your gift cards and vouchers">
+      <div className="backhead">
+        <SkeletonLine h={44} w="65%" />
+      </div>
+      <Rows />
+    </div>
+  );
+}
+
 /** Plans: its title, and a plan or two. */
 export function PlansSkeleton() {
   return (
