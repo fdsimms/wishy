@@ -116,6 +116,21 @@ describe("offering a kept list to the person it's for", () => {
     expect((await t.frankie.call("GET", `/api/lists/${own}`)).status).toBe(200);
   });
 
+  it("keeps what was said about the list's days when it's folded in", async () => {
+    const t = await withPop();
+    const { json: theirs } = await t.stranger.call("GET", "/api/home");
+    const own = theirs.mine[0].id as string;
+    await t.frankie.call("PATCH", `/api/lists/${t.popList}`, { birthday: "03-04", christmas: false });
+    // Done buying is for that birthday, so it's over the day after it.
+    await t.mum.call("PUT", `/api/lists/${t.popList}/buying`, { done: true });
+    await t.frankie.call("POST", `/api/kept/${t.popId}/invite`, { email: "stranger@example.com" });
+    await t.stranger.call("POST", `/api/offers/${t.popId}/accept`);
+    expect((await t.stranger.call("GET", `/api/lists/${own}`)).json.occasions.map((o: { key: string }) => o.key)).toEqual(["birthday"]);
+    expect((await t.mum.call("GET", `/api/lists/${own}`)).json.buying.done).toBe(true);
+    t.clock.now = new Date("2027-03-06T17:00:00Z");
+    expect((await t.mum.call("GET", `/api/lists/${own}`)).json.buying.done).toBe(false);
+  });
+
   it("can only be taken over by the address it was offered to, and can be declined or withdrawn", async () => {
     const t = await withPop();
     await t.frankie.call("POST", `/api/kept/${t.popId}/invite`, { email: "stranger@example.com" });

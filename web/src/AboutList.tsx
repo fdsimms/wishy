@@ -1,8 +1,9 @@
 import { PAPERS, wrappingOf } from "../../shared/papers.ts";
 import type { ListView } from "../../shared/types.ts";
 import { LIST_TITLE } from "../../shared/types.ts";
+import { longDate } from "./occasionDates.ts";
 import { saysAnything } from "./sheets/AboutSheet.tsx";
-import { Icon, joinNames, longDate } from "./ui.tsx";
+import { Icon, joinNames } from "./ui.tsx";
 
 /**
  * Under the wishes, for whoever changes a list: who sees it, sizes and likes, the days gifts can be for, and

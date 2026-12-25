@@ -445,7 +445,7 @@ export function updateItem(db: DB, userId: string, itemId: string, body: Record<
   const qty = f.openEnded ? f.qty : f.qty + receivedQty(db, itemId, today, userId);
   tx(db, () => {
     // Only an item that's on the other list comes off it: one still waiting for the partner's new list keeps waiting.
-    if (hosted && body.sharedWithPartner === false && item.also_list_id) unshare(db, itemId);
+    if (hosted && body.sharedWithPartner === false && item.also_list_id) unshare(db, itemId, today);
     const was = db.prepare("SELECT draft, links, price_cents FROM items WHERE id = ?").get(itemId) as { draft: number; links: string; price_cents: number | null };
     db.prepare(
       "UPDATE items SET title = ?, notes = ?, price_cents = ?, priority = ?, category = COALESCE(?, category), qty = ?, open_ended = ?, exact = COALESCE(?, exact), links = ?, image = ?, emoji = ?, updated_at = ? WHERE id = ?",
@@ -476,7 +476,11 @@ export function removeItem(db: DB, userId: string, itemId: string, today: string
   const { list, hosted } = editorList(db, item, userId);
   // On two lists, taking it off yours leaves it on the other one, so nobody who is getting it is told it went.
   if (item.also_list_id) {
-    tx(db, () => (hosted ? handOver(db, itemId) : unshare(db, itemId)));
+    tx(db, () => {
+      if (!hosted) return unshare(db, itemId, today);
+      handOver(db, itemId);
+      keepGiven(db, itemId, item.list_id, today);
+    });
     return { item, claimers: [] as { id: string; email: string }[], listId: list.id };
   }
   db.prepare("UPDATE items SET removed_at = ? WHERE id = ?").run(now(), itemId);
@@ -512,8 +516,18 @@ function shareWithPartner(db: DB, list: ListRow, itemId: string) {
   announceItem(db, theirs, itemId, now());
 }
 
+/**
+ * For a wish that has just come off `listId`, one of the two lists it was on, or is about to: gifts already given stay in that
+ * person's "Gifts you got", because they were for both. A gift whose day is still to come goes with the wish.
+ */
+function keepGiven(db: DB, itemId: string, listId: string, today: string) {
+  db.prepare("INSERT OR IGNORE INTO claim_also (claim_id, list_id) SELECT id, ? FROM claims WHERE item_id = ? AND reveal_on IS NOT NULL AND reveal_on <= ?").run(listId, itemId, today);
+}
+
 /** Takes an item off the other list it was on. It stays on the list it began on, with everything claimed on it. */
-function unshare(db: DB, itemId: string) {
+function unshare(db: DB, itemId: string, today: string) {
+  const { also_list_id: other } = db.prepare("SELECT also_list_id FROM items WHERE id = ?").get(itemId) as { also_list_id: string | null };
+  if (other) keepGiven(db, itemId, other, today);
   db.prepare("DELETE FROM item_news WHERE item_id = ? AND list_id = (SELECT also_list_id FROM items WHERE id = ?)").run(itemId, itemId);
   db.prepare("UPDATE items SET also_list_id = NULL, also_position = 0 WHERE id = ?").run(itemId);
 }
@@ -550,14 +564,17 @@ export function acceptPartner(db: DB, userId: string) {
 
 /**
  * Ends a request or a partnership, from either side (turning one down, taking one back, or removing one). Items that
- * were on both lists go back to the list they began on, and nobody who is getting them is told.
+ * were on both lists go back to the list they began on, and nobody who is getting them is told. What was already given
+ * stays in both people's "Gifts you got" (keepGiven).
  */
-export function endPartner(db: DB, userId: string) {
+export function endPartner(db: DB, userId: string, today: string) {
   tx(db, () => {
     const row = db.prepare("SELECT requester_id, other_id FROM partners WHERE requester_id = ? OR other_id = ?").get(userId, userId) as { requester_id: string; other_id: string } | undefined;
     if (!row) return;
     const owners = [row.requester_id, row.other_id];
     db.prepare("DELETE FROM item_news WHERE item_id IN (SELECT id FROM items WHERE also_list_id IN (SELECT id FROM lists WHERE owner_id IN (?, ?)) AND list_id IN (SELECT id FROM lists WHERE owner_id IN (?, ?))) AND list_id IN (SELECT id FROM lists WHERE owner_id IN (?, ?)) AND list_id != (SELECT list_id FROM items WHERE id = item_news.item_id)").run(...owners, ...owners, ...owners);
+    const both = db.prepare("SELECT id, also_list_id FROM items WHERE also_list_id IN (SELECT id FROM lists WHERE owner_id IN (?, ?)) AND list_id IN (SELECT id FROM lists WHERE owner_id IN (?, ?))").all(...owners, ...owners) as { id: string; also_list_id: string }[];
+    for (const item of both) keepGiven(db, item.id, item.also_list_id, today);
     db.prepare("UPDATE items SET also_list_id = NULL, also_position = 0 WHERE also_list_id IN (SELECT id FROM lists WHERE owner_id IN (?, ?)) AND list_id IN (SELECT id FROM lists WHERE owner_id IN (?, ?))").run(...owners, ...owners);
     db.prepare("DELETE FROM partners WHERE requester_id = ?").run(row.requester_id);
   });
@@ -1372,14 +1389,14 @@ export function acceptKept(db: DB, userId: string, personId: string) {
       }
       const room = (db.prepare("SELECT COALESCE(MAX(position) + 1, 0) AS n FROM items WHERE list_id = ?").get(t.id) as { n: number }).n;
       db.prepare("UPDATE items SET list_id = ?, position = position + ? WHERE list_id = ?").run(t.id, room, k.id);
-      for (const table of ["claims", "ideas", "comments", "occasions", "item_news"]) db.prepare(`UPDATE ${table} SET list_id = ? WHERE list_id = ?`).run(t.id, k.id);
+      for (const table of ["claims", "ideas", "comments", "occasions", "item_news", "item_listed"]) db.prepare(`UPDATE ${table} SET list_id = ? WHERE list_id = ?`).run(t.id, k.id);
       // A gift for several people, one of whom was this list: deleting the list below would drop them from it. A gift
       // that was already for both lists, or that was just moved onto t, keeps the one place.
       db.prepare("UPDATE OR IGNORE claim_also SET list_id = ? WHERE list_id = ?").run(t.id, k.id);
       db.prepare("DELETE FROM claim_also WHERE list_id = ? AND claim_id IN (SELECT id FROM claims WHERE list_id = ?)").run(t.id, t.id);
       db.prepare("INSERT OR IGNORE INTO list_viewers (list_id, user_id, added_at) SELECT ?, user_id, added_at FROM list_viewers WHERE list_id = ?").run(t.id, k.id);
       db.prepare("INSERT OR IGNORE INTO list_reads (list_id, user_id, seen_at) SELECT ?, user_id, seen_at FROM list_reads WHERE list_id = ?").run(t.id, k.id);
-      db.prepare("INSERT OR IGNORE INTO buying_status (list_id, user_id, watching_since, done_at) SELECT ?, user_id, watching_since, done_at FROM buying_status WHERE list_id = ?").run(t.id, k.id);
+      db.prepare("INSERT OR IGNORE INTO buying_status (list_id, user_id, watching_since, done_at, done_until) SELECT ?, user_id, watching_since, done_at, done_until FROM buying_status WHERE list_id = ?").run(t.id, k.id);
       db.prepare("DELETE FROM lists WHERE id = ?").run(k.id);
       moved.push(t.id);
     }
@@ -1393,7 +1410,9 @@ export function acceptKept(db: DB, userId: string, personId: string) {
     db.prepare("UPDATE OR IGNORE budgets SET for_user_id = ? WHERE for_user_id = ?").run(userId, personId);
     db.prepare("DELETE FROM budgets WHERE user_id = for_user_id").run();
     // Their dates, where they haven't said their own.
-    db.prepare("UPDATE users SET birthday = (SELECT birthday FROM users WHERE id = ?) WHERE id = ? AND birthday = ''").run(personId, userId);
+    db.prepare(
+      "UPDATE users SET birthday = k.birthday, christmas = MIN(users.christmas, k.christmas) FROM (SELECT birthday, christmas FROM users WHERE id = ?) AS k WHERE users.id = ? AND users.birthday = ''",
+    ).run(personId, userId);
     // Sizes and likes filled in for them, where they haven't said anything themselves.
     const cols = ABOUT_FIELDS.map((f) => `about_${f.key}`);
     const theirs = db.prepare(`SELECT ${cols.join(", ")} FROM users WHERE id = ?`).get(personId) as Record<string, string>;

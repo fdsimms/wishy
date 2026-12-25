@@ -5,7 +5,7 @@ import { notify, type Push, type PushSender, WebPushSender } from "../src/push.t
 import { sendNewItemNotices } from "../src/watching.ts";
 import { LogMailer } from "../src/mail.ts";
 import { createApp } from "../src/app.ts";
-import { API, ORIGIN, WEB, family } from "./helpers.ts";
+import { API, ORIGIN, WEB, connectClaude, family } from "./helpers.ts";
 
 // Notifications on a phone go to the people the emails already go to, and never to a list's owner.
 
@@ -99,6 +99,27 @@ describe("notifications", () => {
     for (const s of t.sent) expect(JSON.stringify(s.push)).not.toContain("bike");
   });
 
+  it("go to someone who was done buying for an occasion that has passed", async () => {
+    const t = await withPush();
+    await t.call.dad("PUT", `/api/lists/${t.listId}/buying`, { watching: true, done: true });
+    await t.call.mum("POST", `/api/lists/${t.listId}/comments`, { body: "Hello" });
+    await new Promise((r) => setTimeout(r, 30));
+    expect(t.sent).toEqual([]);
+    t.clock.now = new Date("2027-01-10T17:00:00Z");
+    await t.call.mum("POST", `/api/lists/${t.listId}/comments`, { body: "Hello again" });
+    await new Promise((r) => setTimeout(r, 30));
+    expect(t.sent.map((s) => s.endpoint)).toEqual(["https://push.example.com/dad"]);
+  });
+
+  it("go out for a comment posted through Claude too", async () => {
+    const t = await withPush();
+    await t.call.dad("PUT", `/api/lists/${t.listId}/buying`, { watching: true });
+    const claude = await connectClaude({ ...t, app: t.app }, { ...t.mum, call: t.call.mum });
+    await claude.tool("add_comment", { list_id: t.listId, text: "Split the bike?" });
+    await new Promise((r) => setTimeout(r, 30));
+    expect(t.sent.map((s) => s.endpoint)).toEqual(["https://push.example.com/dad"]);
+  });
+
   it("tell a watcher about new things on a list, and not the owner", async () => {
     const t = await withPush();
     // The list's first wish was added before mum started watching, so it isn't news to her.
@@ -107,7 +128,7 @@ describe("notifications", () => {
     t.clock.now = new Date(t.clock.now.getTime() + 60_000);
     await t.call.frankie("POST", `/api/lists/${t.listId}/items`, { title: "Wool socks" });
     t.clock.now = new Date(t.clock.now.getTime() + 11 * 60_000);
-    await sendNewItemNotices(t.db, new LogMailer(false), { now: t.clock.now, webUrl: WEB, push: t.sender });
+    await sendNewItemNotices(t.db, new LogMailer(false), { now: t.clock.now, tz: "America/New_York", webUrl: WEB, push: t.sender });
     expect(t.sent.map((s) => s.endpoint)).toEqual(["https://push.example.com/mum"]);
     expect(t.sent[0].push).toMatchObject({ title: "New on Frankie's list", body: "Wool socks", url: `${WEB}#/list/${t.listId}` });
   });

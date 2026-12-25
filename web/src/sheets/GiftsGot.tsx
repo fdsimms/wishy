@@ -1,7 +1,7 @@
 import { useRef, useState, type ReactNode } from "react";
 import type { ListView, Person, ReceivedGift } from "../../../shared/types.ts";
 import type { GiftRun } from "../giftSteps.ts";
-import { daysUntil, forText } from "../occasionDates.ts";
+import { daysUntil, forText, giftYear, longDate } from "../occasionDates.ts";
 import { GiftPic, paperColors } from "../papers.tsx";
 import { pictureUrl } from "../pictureUrl.ts";
 import { TearPaper, wantsStill, type TearHandle } from "../TearPaper.tsx";
@@ -148,7 +148,7 @@ function GiftsSheet({ gifts, person, open, onOpened, run, onClose }: { gifts: Re
                   <>
                     {from(g)}
                     <br />
-                    {[forText(g), g.revealOn.slice(0, 4)].filter(Boolean).join(" ")}
+                    {g.forName ? `${forText(g)} ${giftYear(g)}` : longDate(g.revealOn)}
                   </>
                 }
                 checked={g.thanked}

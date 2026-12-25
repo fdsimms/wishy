@@ -20,6 +20,7 @@ import { ToOpen } from "../sheets/OpenSheet.tsx";
 import { PartnerRequest } from "../sheets/PartnerSheet.tsx";
 import { TourCard } from "../TourCard.tsx";
 import { useCollapsed } from "../collapse.ts";
+import { useComingBack } from "../comingBack.ts";
 
 /** From this many people the menus that sort and narrow them are worth their room. */
 const MANY = 8;
@@ -51,6 +52,7 @@ export function Home() {
     api<PlanSummary[]>("GET", "/api/plans").then(setPlans, () => {});
   };
   useEffect(load, []);
+  useComingBack(load);
 
   // A link sent from another app (sharedLink.ts) goes to your list, which opens "Add a wish" with it.
   useEffect(() => {

@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
 import type { Connection } from "../../../shared/types.ts";
 import { BASE, api, errorText } from "../api.ts";
+import { dayFromNow, longDate } from "../occasionDates.ts";
 import { Sheet, useToast } from "../ui.tsx";
 
 /** "December 2" from an ISO timestamp, in this device's time zone. */
-const day = (iso: string) => new Date(iso).toLocaleDateString("en-US", { month: "long", day: "numeric" });
+const day = (iso: string) => longDate(dayFromNow(0, new Date(iso)));
 
 /**
  * Advanced, from the account menu: using Wishy with an AI assistant (Claude, Gemini CLI, anything

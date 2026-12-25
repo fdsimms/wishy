@@ -1,7 +1,7 @@
 import type { DB } from "./db.ts";
 import { type Mailer, newItemsEmail, sendOrLog } from "./mail.ts";
 import { type PushSender, notify } from "./push.ts";
-import { getList, canView, itemVisibleTo, person, pronounsOf } from "./views.ts";
+import { DONE_BUYING, getList, canView, itemVisibleTo, person, pronounsOf, todayIn } from "./views.ts";
 
 // Two private things a gifter can say about a list: "email me when new things go on it" and "I'm done
 // buying for them". Only that person ever sees either (the owner never does, and neither do the other
@@ -10,8 +10,12 @@ import { getList, canView, itemVisibleTo, person, pronounsOf } from "./views.ts"
 /** How long a list has to stay unchanged before its new items are emailed, so a pile added one by one is one email. */
 export const QUIET_MINUTES = 10;
 
-/** Notes that an item just went on a list (added, or turned from a draft into a wish), for the next sweep. */
+/**
+ * Notes that an item just went on a list (added, turned from a draft into a wish, or put on a partner's list too), for
+ * the next sweep and for the weekly email (reminders.ts), which goes by this rather than by when the item was made.
+ */
 export function announceItem(db: DB, listId: string, itemId: string, at: string) {
+  db.prepare("INSERT OR REPLACE INTO item_listed (item_id, list_id, listed_at) VALUES (?, ?, ?)").run(itemId, listId, at);
   db.prepare("INSERT OR REPLACE INTO item_news (item_id, list_id, listed_at) VALUES (?, ?, ?)").run(itemId, listId, at);
 }
 
@@ -21,7 +25,7 @@ export function announceItem(db: DB, listId: string, itemId: string, at: string)
  * items that person can see (an item kept from them, a draft, or one since removed isn't mentioned).
  * Returns how many emails it sent. A failed send is logged and not retried.
  */
-export async function sendNewItemNotices(db: DB, mailer: Mailer, opts: { now: Date; webUrl: string; push?: PushSender }): Promise<number> {
+export async function sendNewItemNotices(db: DB, mailer: Mailer, opts: { now: Date; tz: string; webUrl: string; push?: PushSender }): Promise<number> {
   const cutoff = new Date(opts.now.getTime() - QUIET_MINUTES * 60_000).toISOString();
   const quiet = db.prepare("SELECT list_id FROM item_news GROUP BY list_id HAVING MAX(listed_at) <= ?").all(cutoff) as { list_id: string }[];
   const emails: Parameters<Mailer["send"]>[0][] = [];
@@ -39,9 +43,9 @@ export async function sendNewItemNotices(db: DB, mailer: Mailer, opts: { now: Da
       const watchers = db
         .prepare(
           `SELECT b.user_id, b.watching_since, u.email FROM buying_status b JOIN users u ON u.id = b.user_id
-           WHERE b.list_id = ? AND b.watching_since IS NOT NULL AND b.done_at IS NULL`,
+           WHERE b.list_id = ? AND b.watching_since IS NOT NULL AND NOT ${DONE_BUYING}`,
         )
-        .all(list_id) as { user_id: string; watching_since: string; email: string }[];
+        .all(list_id, todayIn(opts.tz, opts.now)) as { user_id: string; watching_since: string; email: string }[];
       for (const w of watchers) {
         if (w.user_id === list.owner_id || !canView(db, list, w.user_id)) continue;
         const titles = news.filter((n) => n.listed_at >= w.watching_since && itemVisibleTo(db, n.item_id, w.user_id, list.owner_id)).map((n) => n.title);

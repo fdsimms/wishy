@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 import type { DB } from "./db.ts";
 import { type Email, emptyListEmail, weeklyNewEmail, notBoughtEmail } from "./mail.ts";
 import { addDays, upcomingOf } from "./occasions.ts";
-import { isCurrentGift, isKeeper, person, shoppingView, viewersOf } from "./views.ts";
+import { DONE_BUYING, isCurrentGift, isKeeper, isReceived, person, shoppingView, viewersOf } from "./views.ts";
 import { currentList } from "./actions.ts";
 
 // A few reminder emails in the run-up to an occasion, for people who won't think to open the app:
@@ -63,7 +63,10 @@ export function dueReminders(db: DB, config: ReminderConfig, now: Date): Email[]
     const emptyKind = `empty:${next?.date}`;
     if (listId && next && next.date <= soon && timesSent(u.id, emptyKind) < 2 && weekSince(lastSent(u.id, emptyKind))) {
       const { title } = db.prepare("SELECT title FROM lists WHERE id = ?").get(listId) as { title: string };
-      const items = (db.prepare("SELECT COUNT(*) AS n FROM items WHERE (list_id = ? OR also_list_id = ?) AND removed_at IS NULL AND draft = 0").get(listId, listId) as { n: number }).n;
+      // What Home counts: a wish they were given isn't one anymore.
+      const items = (db.prepare("SELECT id, qty, open_ended FROM items WHERE (list_id = ? OR also_list_id = ?) AND removed_at IS NULL AND draft = 0").all(listId, listId) as { id: string; qty: number; open_ended: number }[]).filter(
+        (i) => !isReceived(db, i, today, u.id),
+      ).length;
       const viewers = viewersOf(db, listId).filter((v) => !v.kept);
       if (items === 0 && viewers.length > 0) {
         const names = viewers.map((v) => v.name || v.email.split("@")[0]);
@@ -79,15 +82,17 @@ export function dueReminders(db: DB, config: ReminderConfig, now: Date): Email[]
       const since = last && now.getTime() - new Date(last).getTime() < 14 * DAY ? last : new Date(now.getTime() - 7 * DAY).toISOString();
       const rows = db
         .prepare(
-          `SELECT i.title, l.owner_id, l.id AS list_id FROM items i JOIN lists l ON l.id IN (i.list_id, i.also_list_id) AND l.archived = 0 JOIN list_viewers v ON v.list_id = l.id AND v.user_id = ?
-           WHERE l.owner_id != ? AND NOT EXISTS (SELECT 1 FROM lists own WHERE own.id IN (i.list_id, i.also_list_id) AND own.owner_id = v.user_id) AND i.removed_at IS NULL AND i.draft = 0 AND i.created_at > ?
-             AND NOT EXISTS (SELECT 1 FROM buying_status b WHERE b.list_id = l.id AND b.user_id = v.user_id AND (b.watching_since IS NOT NULL OR b.done_at IS NOT NULL))
+          `SELECT i.id, i.title, i.qty, i.open_ended, l.owner_id, l.id AS list_id FROM items i JOIN lists l ON l.id IN (i.list_id, i.also_list_id) AND l.archived = 0 JOIN list_viewers v ON v.list_id = l.id AND v.user_id = ?
+           LEFT JOIN item_listed n ON n.item_id = i.id AND n.list_id = l.id
+           WHERE l.owner_id != ? AND NOT EXISTS (SELECT 1 FROM lists own WHERE own.id IN (i.list_id, i.also_list_id) AND own.owner_id = v.user_id) AND i.removed_at IS NULL AND i.draft = 0 AND COALESCE(n.listed_at, i.created_at) > ?
+             AND NOT EXISTS (SELECT 1 FROM buying_status b WHERE b.list_id = l.id AND b.user_id = v.user_id AND (b.watching_since IS NOT NULL OR ${DONE_BUYING}))
              AND (i.restricted = 0 OR i.id IN (SELECT item_id FROM item_audience WHERE user_id = ?) OR EXISTS (SELECT 1 FROM keepers k WHERE k.person_id = l.owner_id AND k.keeper_id = ?))
-           ORDER BY i.created_at, i.rowid`,
+           ORDER BY COALESCE(n.listed_at, i.created_at), i.rowid`,
         )
-        .all(u.id, u.id, since, u.id, u.id) as { title: string; owner_id: string; list_id: string }[];
+        .all(u.id, u.id, since, today, u.id, u.id) as { id: string; title: string; qty: number; open_ended: number; owner_id: string; list_id: string }[];
       // Not a list they look after: they added those things themselves, or know about them.
-      const fresh = rows.filter((r) => !isKeeper(db, r.owner_id, u.id) && (upcomingOf(db, r.owner_id, r.list_id, today)[0]?.date ?? "9999") <= soon);
+      // Nor one that's been given since, which isn't on the list anymore.
+      const fresh = rows.filter((r) => !isKeeper(db, r.owner_id, u.id) && !isReceived(db, r, today, u.id) && (upcomingOf(db, r.owner_id, r.list_id, today)[0]?.date ?? "9999") <= soon);
       if (fresh.length) {
         const byOwner = new Map<string, string[]>();
         for (const r of fresh) byOwner.set(r.owner_id, [...(byOwner.get(r.owner_id) ?? []), r.title]);

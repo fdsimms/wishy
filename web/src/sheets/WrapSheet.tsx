@@ -5,8 +5,8 @@ import type { OccasionChoice, ShoppingGift } from "../../../shared/types.ts";
 import { api, errorText } from "../api.ts";
 import type { GiftRun } from "../giftSteps.ts";
 import { withHttps } from "../cardText.ts";
-import { dayFromNow } from "../occasionDates.ts";
-import { Sheet, filledIn, longDate, money } from "../ui.tsx";
+import { dayFromNow, longDate } from "../occasionDates.ts";
+import { Sheet, filledIn, money } from "../ui.tsx";
 import { ForField, pickBody, pickOf, pickProblem, startPick, useOccasions, type ForPick } from "./ForSheet.tsx";
 
 const KINDS: { value: OpeningKind; label: string }[] = [

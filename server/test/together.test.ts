@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { setup, WEB } from "./helpers.ts";
+import { watchPrices } from "../src/prices.ts";
 import { sendNewItemNotices } from "../src/watching.ts";
 
 // Gifts for two people, like Mom and Dad: a gift one person gives to both, and an item that partners
@@ -209,6 +210,50 @@ describe("partners", () => {
     expect((await t.mom.call("GET", `/api/lists/${t.momList}`)).json.items).toHaveLength(1);
     expect((await t.mom.call("GET", "/api/home")).json).not.toHaveProperty("partner");
   });
+
+  /** Mom and Dad share a couch and two lamps, and Kid gets the couch and one lamp. */
+  async function given() {
+    const t = await couple();
+    await partners(t);
+    const add = async (body: object) => (await t.mom.call("POST", `/api/lists/${t.momList}/items`, { sharedWithPartner: true, ...body })).json;
+    const couch = idOf(await add({ title: "Couch" }), "Couch");
+    const lamps = idOf(await add({ title: "Lamp", qty: 2 }), "Lamp");
+    for (const id of [couch, lamps]) expect((await t.kid.call("POST", `/api/items/${id}/claim`)).status).toBe(200);
+    const got = async (who: typeof t.mom, list: string) => (await who.call("GET", `/api/lists/${list}`)).json.received.map((r: { title: string }) => r.title).sort();
+    return { ...t, lamps, moms: () => got(t.mom, t.momList), dads: () => got(t.dad, t.dadList) };
+  }
+
+  it("leaves what was given in both people's gifts when the partnership ends", async () => {
+    const t = await given();
+    t.clock.now = new Date(2026, 11, 27, 12);
+    expect(await t.dads()).toEqual(["Couch", "Lamp"]);
+    expect((await t.dad.call("DELETE", "/api/partner")).status).toBe(200);
+    expect(await t.dads()).toEqual(["Couch", "Lamp"]);
+    expect(await t.moms()).toEqual(["Couch", "Lamp"]);
+    // A lamp given afterward is for Mom alone.
+    expect((await t.kid.call("POST", `/api/items/${t.lamps}/claim`, { occasion: "date", on: "2026-12-29" })).status).toBe(200);
+    t.clock.now = new Date(2026, 11, 30, 12);
+    expect(await t.moms()).toEqual(["Couch", "Lamp", "Lamp"]);
+    expect(await t.dads()).toEqual(["Couch", "Lamp"]);
+  });
+
+  it("sends a gift whose day is still to come to the list its wish goes back to", async () => {
+    const t = await given();
+    expect((await t.dad.call("DELETE", "/api/partner")).status).toBe(200);
+    t.clock.now = new Date(2026, 11, 27, 12);
+    expect(await t.moms()).toEqual(["Couch", "Lamp"]);
+    expect(await t.dads()).toEqual([]);
+  });
+
+  it("leaves what was given with both when either takes the wish off their list", async () => {
+    for (const who of ["mom", "dad"] as const) {
+      const t = await given();
+      t.clock.now = new Date(2026, 11, 27, 12);
+      expect((await t[who].call("DELETE", `/api/items/${t.lamps}`)).status).toBe(200);
+      expect(await t.moms()).toEqual(["Couch", "Lamp"]);
+      expect(await t.dads()).toEqual(["Couch", "Lamp"]);
+    }
+  });
 });
 
 describe("an item on both partners' lists", () => {
@@ -342,7 +387,7 @@ describe("shared items and the rest of the app", () => {
     await t.mom.call("PATCH", `/api/items/${lamp}`, { title: "Lamp", sharedWithPartner: false });
     t.clock.now = new Date(t.clock.now.getTime() + 11 * 60_000);
     t.mailer.sent.length = 0;
-    expect(await sendNewItemNotices(t.db, t.mailer, { now: t.clock.now, webUrl: WEB })).toBe(1);
+    expect(await sendNewItemNotices(t.db, t.mailer, { now: t.clock.now, tz: "America/New_York", webUrl: WEB })).toBe(1);
     const mail = JSON.stringify(t.mailer.sent[0]);
     expect(mail).toContain("Couch");
     expect(mail).not.toContain("Lamp");
@@ -415,5 +460,21 @@ describe("deleting a list that a gift for two people was marked on", () => {
       expect(t.mailer.sent).toEqual([]);
       expect(JSON.stringify((await (gone === "momList" ? t.dad : t.mom).call("GET", `/api/lists/${lists[left]}`)).json)).not.toContain("Weekend away");
     }
+  });
+});
+
+describe("an item on both lists that costs less", () => {
+  it("sends the giver to the list they can open", async () => {
+    const t = await couple();
+    await partners(t);
+    const view = (await t.mom.call("POST", `/api/lists/${t.momList}/items`, { title: "Couch", priceCents: 90000, links: [{ url: "https://store.example.com/couch" }], sharedWithPartner: true })).json;
+    const cousin = t.person("Cousin");
+    await t.dad.call("POST", `/api/lists/${t.dadList}/invite`, { email: "cousin@example.com" });
+    await cousin.call("POST", `/api/items/${idOf(view, "Couch")}/claim`);
+    const [mail] = await watchPrices(t.db, { now: new Date("2026-12-01T17:00:00Z"), webUrl: WEB, tz: "America/New_York", read: async () => ({ priceCents: 50000 }) });
+    expect(mail.to).toBe("cousin@example.com");
+    expect(mail.text).toContain(`#/list/${t.dadList}`);
+    expect(mail.text).toContain("Dad");
+    expect(mail.text).not.toContain("Mom");
   });
 });

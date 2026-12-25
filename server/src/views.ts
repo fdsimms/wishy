@@ -47,6 +47,12 @@ export function receivedQty(db: DB, itemId: string, today: string, viewerId: str
 export const isReceived = (db: DB, item: { id: string; qty: number; open_ended: number }, today: string, viewerId: string) =>
   !item.open_ended && receivedQty(db, item.id, today, viewerId) >= item.qty;
 
+/**
+ * SQL for "done buying" on a `buying_status b` row, with today as its one parameter. It's for the occasion that was
+ * coming up, so it's over once `done_until` comes: anything that asks who is done buying goes through this or `buyingOf`.
+ */
+export const DONE_BUYING = "(b.done_at IS NOT NULL AND (b.done_until IS NULL OR b.done_until > ?))";
+
 /** What this person has said about buying for this list. */
 export function buyingOf(db: DB, listId: string, userId: string, today: string): BuyingStatus {
   const row = db.prepare("SELECT watching_since, done_at, done_until FROM buying_status WHERE list_id = ? AND user_id = ?").get(listId, userId) as
@@ -57,6 +63,12 @@ export function buyingOf(db: DB, listId: string, userId: string, today: string):
 
 export function getList(db: DB, id: string): ListRow | undefined {
   return db.prepare("SELECT id, owner_id, title FROM lists WHERE id = ?").get(id) as ListRow | undefined;
+}
+
+/** Of a gift's or a wish's lists, the first this person can see, or the first of all when they can see none. */
+export function viewableList(db: DB, userId: string, ...ids: (string | null | undefined)[]): string {
+  const lists = ids.filter((id): id is string => !!id);
+  return lists.find((id) => canView(db, getList(db, id)!, userId)) ?? lists[0];
 }
 
 /** A person's pronouns, for the words Wishy writes about them (shared/pronouns.ts). */
@@ -466,7 +478,7 @@ export function doneBuyingFor(db: DB, userId: string, today: string): string[] {
     .prepare(
       `SELECT l.owner_id FROM buying_status b JOIN lists l ON l.id = b.list_id
        JOIN list_viewers v ON v.list_id = l.id AND v.user_id = b.user_id
-       WHERE b.user_id = ? AND l.archived = 0 AND b.done_at IS NOT NULL AND (b.done_until IS NULL OR b.done_until > ?)`,
+       WHERE b.user_id = ? AND l.archived = 0 AND ${DONE_BUYING}`,
     )
     .all(userId, today) as { owner_id: string }[];
   return [...new Set(rows.map((r) => r.owner_id))];

@@ -804,6 +804,16 @@ export const MIGRATIONS: (string | ((db: DB) => void))[] = [
   CREATE INDEX card_photos_card ON card_photos(card_id);
   ALTER TABLE openings ADD COLUMN kept INTEGER NOT NULL DEFAULT 0;
   `,
+  // When an item last went on a list: added, published from a draft, or put on a partner's list too. The weekly email
+  // goes by it, since an item can be made long before anyone else sees it. One listed before this goes by created_at.
+  `
+  CREATE TABLE item_listed (
+    item_id TEXT NOT NULL REFERENCES items(id) ON DELETE CASCADE,
+    list_id TEXT NOT NULL REFERENCES lists(id) ON DELETE CASCADE,
+    listed_at TEXT NOT NULL,
+    PRIMARY KEY (item_id, list_id)
+  );
+  `,
 ];
 
 export function openDb(path: string): DB {

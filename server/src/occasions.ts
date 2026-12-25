@@ -4,6 +4,7 @@
 // nothing that was already taken, so editing your own dates can't uncover a gift.
 import type { DB } from "./db.ts";
 import { HttpError } from "./errors.ts";
+import { comingUp } from "../../shared/occasions.ts";
 import type { Occasion, OccasionChoice, OccasionSettings } from "../../shared/types.ts";
 
 export const addDays = (ymd: string, n: number) => new Date(Date.parse(`${ymd}T00:00:00Z`) + n * 86400000).toISOString().slice(0, 10);
@@ -52,7 +53,7 @@ export function upcomingOf(db: DB, personId: string, listId: string, today: stri
 /**
  * What a gift is for and the first day its owner sees it, from a request: `occasion` is one of the keys
  * `upcomingOf` gives (the day after it), or "date" with `on`, the day the giver picks. Left out, it's the
- * next thing coming up. A gift to open in Wishy (openings.ts) is seen on `"theDay"` itself, which can be today.
+ * next thing coming up, and refused when that's too far off to guess (`comingUp`). A gift to open in Wishy (openings.ts) is seen on `"theDay"` itself, which can be today.
  */
 export function pickFor(db: DB, personId: string, listId: string, body: Record<string, unknown>, today: string, seen: "dayAfter" | "theDay" = "dayAfter"): { forName: string; revealOn: string } {
   const choices = upcomingOf(db, personId, listId, today);
@@ -63,8 +64,10 @@ export function pickFor(db: DB, personId: string, listId: string, body: Record<s
     if (!on || on < first || on > addDays(today, 366)) throw new HttpError(400, `Pick ${seen === "theDay" ? "today or a day after it" : "a day after today"} and within a year.`);
     return { forName: "", revealOn: on };
   }
-  const choice = key === undefined || key === null || key === "" ? choices[0] : choices.find((c) => c.key === key);
+  const unsaid = key === undefined || key === null || key === "";
+  const choice = unsaid ? comingUp(choices, today) : choices.find((c) => c.key === key);
   if (!choice) {
+    if (unsaid && choices.length) throw new HttpError(400, "Pick what it's for. The next occasion is more than six months away.");
     throw new HttpError(400, choices.length ? "That occasion has changed. Close this and open it again." : "Pick the day they find out who got it.");
   }
   return { forName: choice.name, revealOn: seen === "theDay" ? choice.date : addDays(choice.date, 1) };

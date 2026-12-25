@@ -3,7 +3,7 @@ import { family, WEB } from "./helpers.ts";
 import { QUIET_MINUTES, sendNewItemNotices } from "../src/watching.ts";
 
 const later = (t: { clock: { now: Date } }, minutes: number) => (t.clock.now = new Date(t.clock.now.getTime() + minutes * 60_000));
-const sweep = (t: Awaited<ReturnType<typeof family>>) => sendNewItemNotices(t.db, t.mailer, { now: t.clock.now, webUrl: WEB });
+const sweep = (t: Awaited<ReturnType<typeof family>>) => sendNewItemNotices(t.db, t.mailer, { now: t.clock.now, tz: "America/New_York", webUrl: WEB });
 const buying = (t: Awaited<ReturnType<typeof family>>, who: "mum" | "dad", body: object) => t[who].call("PUT", `/api/lists/${t.listId}/buying`, body);
 
 describe("saying you're done buying", () => {
@@ -193,5 +193,20 @@ describe("emails about new things on a list", () => {
     await t.frankie.call("POST", `/api/lists/${t.listId}/items`, { title: "Once more", priority: "like" });
     later(t, 20);
     expect(await sweep(t)).toBe(0);
+  });
+
+  it("start again after the occasion you were done buying for", async () => {
+    const t = await family();
+    later(t, 1);
+    await buying(t, "mum", { watching: true, done: true });
+    later(t, 1);
+    await t.frankie.call("POST", `/api/lists/${t.listId}/items`, { title: "Wool socks" });
+    later(t, QUIET_MINUTES + 1);
+    expect(await sweep(t)).toBe(0);
+    t.clock.now = new Date("2027-01-10T17:00:00Z");
+    expect((await t.mum.call("GET", `/api/lists/${t.listId}`)).json.buying).toEqual({ watching: true, done: false });
+    await t.frankie.call("POST", `/api/lists/${t.listId}/items`, { title: "Kite" });
+    later(t, QUIET_MINUTES + 1);
+    expect(await sweep(t)).toBe(1);
   });
 });

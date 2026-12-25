@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { recipientsOf, shareOn } from "../../../shared/shares.ts";
 import type { Budget, Person, SavedIdea, ShoppingGift, ShoppingView } from "../../../shared/types.ts";
 import { api, errorText, useLastAnswer } from "../api.ts";
+import { useComingBack } from "../comingBack.ts";
 import { useCollapsed } from "../collapse.ts";
 import { BudgetForm, GiftsFor, isWrapped, leftToDo } from "../GiftsFor.tsx";
 import { giftsLine } from "../Hero.tsx";
@@ -53,6 +54,7 @@ export function Shopping() {
     load();
     api<Person[]>("GET", "/api/people").then(setEveryone, () => {});
   }, []);
+  useComingBack(load);
 
   /** Makes a change, then reloads. Resolves true when it was made. */
   const change = async (method: string, path: string, body?: unknown, done?: string): Promise<boolean> => {

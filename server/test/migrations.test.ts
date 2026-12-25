@@ -80,6 +80,7 @@ const SHIPPED = [
   "5455cdaa3cbe", // 45
   "7e39bce5be17", // 46
   "be81eb6d21d6", // 47
+  "ac540fa178e1", // 48
 ];
 
 describe("MIGRATIONS", () => {
@@ -258,7 +259,7 @@ describe("the migration from a list for each Christmas to one list each", () => 
       "ALTER TABLE users DROP COLUMN birthday; ALTER TABLE users DROP COLUMN christmas; ALTER TABLE occasions DROP COLUMN on_date; ALTER TABLE occasions DROP COLUMN yearly; ALTER TABLE claims DROP COLUMN reveal_on; ALTER TABLE claims DROP COLUMN for_name; ALTER TABLE lists DROP COLUMN archived; ALTER TABLE buying_status DROP COLUMN done_until; ALTER TABLE draws DROP COLUMN name; ALTER TABLE users DROP COLUMN paper; ALTER TABLE users DROP COLUMN ribbon; DROP TABLE picture_fills;",
     );
     old.exec(UNDO_PLANS);
-    old.exec(`PRAGMA user_version = ${MIGRATIONS.length - 9}`);
+    old.exec(`PRAGMA user_version = ${MIGRATIONS.length - 10}`);
     old.close();
     const again = openDb(path);
     expect(again.prepare("SELECT id, reveal_on, for_name FROM claims ORDER BY id").all()).toEqual([

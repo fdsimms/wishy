@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import type { PlanSummary } from "../../../shared/plans.ts";
 import { api, errorText, useLastAnswer } from "../api.ts";
+import { useComingBack } from "../comingBack.ts";
 import { NameTag } from "../papers.tsx";
 import { PaperStrips } from "../PlanParts.tsx";
 import { planWhen } from "../../../shared/planWhen.ts";
@@ -22,6 +23,7 @@ export function Plans() {
     api<PlanSummary[]>("GET", "/api/plans").then(setPlans, (e) => setError(errorText(e)));
   };
   useEffect(load, []);
+  useComingBack(load);
   if (!plans)
     return error ? (
       <div className="center">

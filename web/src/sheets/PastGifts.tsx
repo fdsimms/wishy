@@ -1,5 +1,6 @@
 import type { Person, ShoppingGift } from "../../../shared/types.ts";
 import { Fold } from "../ListTabs.tsx";
+import { giftYear } from "../occasionDates.ts";
 import { GiftPic } from "../papers.tsx";
 import { joinNames } from "../ui.tsx";
 import { iconFor } from "../wishIcon.tsx";
@@ -24,7 +25,7 @@ export function PastGifts({ past }: { past: ShoppingGift[] }) {
                   key={g.claimId}
                   pic={<GiftPic person={p} wrap="wrapped" icon={iconFor(g.title, g.category)} />}
                   title={g.title}
-                  facts={[[g.forName, g.revealOn?.slice(0, 4)].filter(Boolean).join(" "), g.with.length > 0 && `With ${joinNames(g.with)}`, g.opening && openedText(g, p.name)]}
+                  facts={[[g.forName, giftYear(g)].filter(Boolean).join(" "), g.with.length > 0 && `With ${joinNames(g.with)}`, g.opening && openedText(g, p.name)]}
                   secret
                 />
               ))}

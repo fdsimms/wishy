@@ -128,4 +128,53 @@ describe("the weekly email and per-list emails", () => {
     await t.dad.call("PUT", `/api/lists/${t.listId}/buying`, { done: true });
     expect(due(t, "2026-12-01").filter((m) => m.subject.startsWith("New on"))).toEqual([]);
   });
+
+  it("cover a list again once the occasion you were done buying for has passed", async () => {
+    const t = await family();
+    // Mum has a birthday coming up to be told about in January, and Dad is done buying until then.
+    await t.frankie.call("PATCH", `/api/lists/${t.listId}`, { birthday: "01-20" });
+    await t.dad.call("PUT", `/api/lists/${t.listId}/buying`, { done: true });
+    t.clock.now = at("2026-12-20");
+    await t.frankie.call("POST", `/api/lists/${t.listId}/items`, { title: "Scarf" });
+    expect(due(t, "2026-12-21").filter((m) => m.to === "dad@example.com")).toEqual([]);
+    t.clock.now = at("2026-12-28");
+    await t.frankie.call("POST", `/api/lists/${t.listId}/items`, { title: "Kite" });
+    expect(due(t, "2026-12-29").find((m) => m.to === "dad@example.com")?.text).toContain("- Kite");
+  });
+});
+
+describe("wishes that were given", () => {
+  it("don't count as something on the list", async () => {
+    const t = await family();
+    await t.frankie.call("PATCH", `/api/lists/${t.listId}`, { birthday: "01-20" });
+    await t.mum.call("POST", `/api/items/${t.itemId}/claim`, { occasion: "christmas" });
+    const empty = (ymd: string) => due(t, ymd).filter((m) => m.subject === "Your wishlist is empty");
+    expect(empty("2026-12-24")).toEqual([]);
+    // Home says 0 wishes from the 26th, and so does the reminder.
+    t.clock.now = at("2026-12-28");
+    expect((await t.frankie.call("GET", "/api/home")).json.mine[0].itemCount).toBe(0);
+    expect(empty("2026-12-28").map((m) => m.to)).toEqual(["frankie@example.com"]);
+  });
+
+  it("aren't news to anyone", async () => {
+    const t = await family();
+    await t.frankie.call("PATCH", `/api/lists/${t.listId}`, { birthday: "01-20" });
+    t.clock.now = at("2026-12-22");
+    const { json } = await t.frankie.call("POST", `/api/lists/${t.listId}/items`, { title: "Late scarf" });
+    await t.mum.call("POST", `/api/items/${json.items.find((i: { title: string }) => i.title === "Late scarf").id}/claim`, { occasion: "christmas" });
+    expect(due(t, "2026-12-28").filter((m) => m.subject.startsWith("New on"))).toEqual([]);
+  });
+});
+
+describe("a draft put on the list later", () => {
+  it("is new from the day others can see it", async () => {
+    const t = await family();
+    const { json } = await t.frankie.call("POST", `/api/lists/${t.listId}/items`, { title: "Telescope", draft: true });
+    const draft = json.items.find((i: { title: string }) => i.title === "Telescope");
+    const news = (ymd: string) => due(t, ymd).filter((m) => m.to === "mum@example.com" && m.subject.startsWith("New on"));
+    expect(news("2026-12-01")[0].text).not.toContain("Telescope");
+    t.clock.now = at("2026-12-12");
+    await t.frankie.call("PATCH", `/api/items/${draft.id}`, { title: "Telescope", draft: false });
+    expect(news("2026-12-13")[0].text).toContain("- Telescope");
+  });
 });

@@ -31,6 +31,8 @@ export interface McpDeps {
   /** Emails whoever is getting an item that was just changed or removed, as the app's routes do. */
   afterItemChange: (r: ReturnType<typeof act.updateItem>) => void;
   afterItemRemoved: (r: ReturnType<typeof act.removeItem>) => void;
+  /** Notifies whoever is buying for the list that someone commented on it, as the app's route does. */
+  afterComment: (listId: string, commenterId: string) => void;
 }
 
 export const INSTRUCTIONS = `Wishy is a wishlist app for one family and their friends: birthdays, Christmas and other occasions. You act as the signed-in person: you see and change exactly what they can in the app.
@@ -67,7 +69,7 @@ const jointInput = {
   only_me: z.boolean().optional().describe("true to keep it to you (and anyone splitting it): nobody else giving to these people sees it"),
 };
 const occasionInput = {
-  occasion: z.string().optional().describe('What the gift is for: a key from the list\'s occasions ("birthday", "christmas" or an id), or "date" with on. Left out, the next one coming up'),
+  occasion: z.string().optional().describe('What the gift is for: a key from the list\'s occasions ("birthday", "christmas" or an id), or "date" with on. Left out, the next one coming up; refused when that is more than six months away, so ask the person what it is for'),
   on: z.string().optional().describe('With occasion "date": the day they find out who got it, as YYYY-MM-DD, within a year'),
 };
 const PRICE = z.number().min(0).describe("Price in dollars, e.g. 29.99");
@@ -407,6 +409,7 @@ export function mcpServer(deps: McpDeps, userId: string): McpServer {
     ({ list_id, text }) =>
       run(() => {
         act.addComment(db, userId, list_id, { body: text });
+        deps.afterComment(list_id, userId);
         return ok("Posted.");
       }),
   );
