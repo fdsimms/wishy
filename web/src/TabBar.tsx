@@ -12,7 +12,7 @@ export function TabBar({ route, place }: { route: Route; place: "top" | "bottom"
   const tabs: { label: string; icon: IconName; href: string; on: boolean }[] = [
     { label: "Home", icon: "home", href: "#/", on: route.name === "home" || route.name === "groups" || route.name === "cards" || (route.name === "list" && route.id !== me.myList) },
     { label: "My list", icon: "gift", href: me.myList ? `#/list/${me.myList}` : "#/", on: route.name === "list" && route.id === me.myList },
-    { label: "Plans", icon: "checklist", href: "#/plans", on: ["plans", "startplan", "plan", "planafter", "join"].includes(route.name) },
+    { label: "Plans", icon: "checklist", href: "#/plans", on: ["plans", "startplan", "plan", "planafter", "planedit", "join"].includes(route.name) },
     { label: "Shopping", icon: "bag", href: "#/shopping", on: route.name === "shopping" },
   ];
   return (

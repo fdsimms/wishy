@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { wrappingOf, type PaperId } from "../../../shared/papers.ts";
 import type { Me } from "../../../shared/types.ts";
-import { api, errorText } from "../api.ts";
+import { api, ApiError, errorText } from "../api.ts";
 import { NameTag, PaperFill } from "../papers.tsx";
 import { go, parse } from "../route.ts";
 import { SlowNote, filledIn, useTitle } from "../ui.tsx";
@@ -42,15 +42,21 @@ export function SignIn({ token, listId, next, onSignedIn }: { token?: string; li
     // StrictMode runs effects twice in development; a link only works once.
     if (!token || used.current) return;
     used.current = true;
+    const to = next ?? (listId ? `list/${listId}` : "");
     api("POST", "/api/auth/verify", { token })
       // Leaving the sign-in route makes App load the signed-in person.
       .then(() => {
         signedInByEmail();
-        go(next ?? (listId ? `list/${listId}` : ""));
+        go(to);
       })
       .catch((e) => {
-        setError(errorText(e));
-        setStep("email");
+        const failed = () => {
+          setError(errorText(e));
+          setStep("email");
+        };
+        // People open the same invitation again to get back to what it's for. It's used up, but they're still signed in here.
+        if (to && e instanceof ApiError && e.status) api("GET", "/api/me").then(() => go(to), failed);
+        else failed();
       });
   }, [token, listId, next]);
 
@@ -59,8 +65,8 @@ export function SignIn({ token, listId, next, onSignedIn }: { token?: string; li
     setBusy(true);
     setError("");
     try {
-      // On the Connect page or a plan's link, the link in the email goes back to it.
-      const here = ["connect", "join"].includes(parse(location.hash).name) ? location.hash.replace(/^#\/?/, "") : undefined;
+      // On the Connect page, a plan or its link, the link in the email goes back to it. So does one asked for after an invitation's own ran out.
+      const here = ["connect", "join", "plan"].includes(parse(location.hash).name) ? location.hash.replace(/^#\/?/, "") : next;
       await api("POST", "/api/auth/start", { email, next: here });
       setStep("code");
     } catch (err) {
@@ -76,7 +82,7 @@ export function SignIn({ token, listId, next, onSignedIn }: { token?: string; li
     setError("");
     try {
       await api("POST", "/api/auth/password", { email, password });
-      if (parse(location.hash).name === "signin") go("");
+      if (parse(location.hash).name === "signin") go(next ?? "");
       onSignedIn();
     } catch (err) {
       setError(errorText(err));
@@ -107,7 +113,7 @@ export function SignIn({ token, listId, next, onSignedIn }: { token?: string; li
       await api("POST", "/api/auth/verify", { email, code });
       signedInByEmail();
       // Stay on the page you were opening (a shared list, the Connect page); only a sign-in link's own page is left.
-      if (parse(location.hash).name === "signin") go("");
+      if (parse(location.hash).name === "signin") go(next ?? "");
       onSignedIn();
     } catch (err) {
       setError(errorText(err));

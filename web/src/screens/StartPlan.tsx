@@ -13,7 +13,7 @@ const ICONS: Record<string, PlanIconName> = { camping: "tent", potluck: "pot", m
 export function StartPlan({ again }: { again?: string }) {
   useTitle("Start a plan");
   const [plans, setPlans] = useLastAnswer<PlanSummary[]>("/api/plans");
-  const [draft, setDraft] = useState<PlanDraft>({ title: "", startsOn: "", endsOn: "", details: "" });
+  const [draft, setDraft] = useState<PlanDraft>({ title: "", startsOn: "", endsOn: "", startsAt: "", place: "", details: "" });
   /** "again:<plan>", a starter's id, or "empty". */
   const [from, setFrom] = useState(again ? `again:${again}` : "");
   const [error, setError] = useState("");
@@ -26,9 +26,9 @@ export function StartPlan({ again }: { again?: string }) {
   const before = (plans ?? []).filter((p) => p.copies.needs + p.copies.own + p.copies.forgot > 0);
   const earlier = [...before.filter((p) => p.id === again), ...before.filter((p) => p.id !== again && p.over).slice(0, again ? 2 : 3)];
   const chosen = earlier.find((p) => from === `again:${p.id}`);
-  // It's most likely called the same again.
+  // It's most likely called the same again, and in the same place.
   useEffect(() => {
-    if (chosen) setDraft((d) => (d.title.trim() ? d : { ...d, title: chosen.title }));
+    if (chosen) setDraft((d) => ({ ...d, title: d.title.trim() ? d.title : chosen.title, place: d.place.trim() ? d.place : (chosen.place ?? "") }));
   }, [chosen?.id]);
 
   const options: { id: string; title: string; sub: string; icon: PlanIconName }[] = [

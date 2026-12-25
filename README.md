@@ -182,10 +182,21 @@ Wishlists for birthdays, Christmas and other occasions, for family and friends, 
 - Get around with the tab bar: Home, My list (your own list; Home when you have several), Plans and
   Shopping. It's at the bottom of a phone's screen and in the top bar on a wider one (`web/src/TabBar.tsx`).
 - Plans are lists for something you're doing together, any time of year: a potluck, a camping trip, a moving day. A
-  plan has a name, a date if you like, who's coming, and what's needed. Tap "I'll bring it" beside anything on the
+  plan has a name, who's coming, what's needed, and if you like, a date, a time and a place, with a map and a way to put
+  it in your own calendar. Tap "I'll bring it" beside anything on the
   list, and everyone sees who has it. Something like "Side dish" asks which dish. "Bring your own" is what each
   person packs for themselves, and only you see what you've checked. People can say what they can't eat. Your next plan
   with a date is on Home, with what you're bringing (`web/src/NextPlan.tsx`).
+- Add things to a plan one after another, or paste a whole list with one thing on each line ("Folding chairs x6" says how
+  many). "Edit the list" shows all of it as lines to type in, so you can rename, move, add and take off as many as you
+  like and save them together. What others changed in the meantime is kept.
+- Invite people already on Wishy to a plan, one by one or a whole group. They get an email, and the plan shows who's
+  coming, who can't and who hasn't answered. Whoever is organizing it can also ask someone to bring something: they say
+  if they can or can't, on Home or on the plan, and until they do the plan says it's waiting for them.
+- Plans send a few emails. Whoever is organizing hears when someone can't come, isn't bringing something anymore, or says
+  no to being asked, and people hear what they've been asked to bring. A few days before, everyone gets what they're
+  bringing and what's still needed. Someone who joined with only the link has no email address here, so they see it all on
+  the plan instead.
 - Anyone with a plan's link can join it by typing their name, with no account. They see that plan and nothing else:
   no wishlists, gifts or email addresses. Whoever is organizing it can turn the link off or make a new one, take
   people off, and add someone who won't use the link, like a child. Starting a plan needs an account.
@@ -267,7 +278,9 @@ everywhere but where they did it, disconnects any AI assistant they connected, a
   `server/test/visibility.test.ts` checks the owner's responses never contain gift details.
 - Plans keep to their own tables, routes (`server/src/planRoutes.ts`), rules (`server/src/plans.ts`) and types
   (`shared/plans.ts`). They're the only part of the app that works without an account. A guest is known by a random key in a
-  cookie (`wishy_guest`, stored hashed). `server/test/plans.test.ts` checks that a guest gets nothing else.
+  cookie (`wishy_guest`, stored hashed). `server/test/plans.test.ts` checks that a guest gets nothing else. The words
+  for a plan's day and time come from `shared/planWhen.ts`, its calendar file from `server/src/planCalendar.ts`, and its
+  emails are worked out in `server/src/planNotices.ts` (changes every 5 minutes, once nothing has changed for 10; reminders from 9 AM).
 
 ## Working on it
 

@@ -120,9 +120,9 @@ export function createApp(db: DB, mailer: Mailer, config: Config) {
     if (!limits.emails.take(from(c))) {
       throw new HttpError(429, "Too many sign-in emails were asked for from your internet connection. Wait an hour, then try again, or sign in with your password if you have one.");
     }
-    // Signing in on the way to connecting Claude or joining a plan: the link goes on to that page with the same request.
-    // Only those two, so the email can't be made to send anyone anywhere else.
-    const next = typeof b.next === "string" && b.next.length <= 2000 && /^(connect\?[\w.~%&=+-]*|join\/[\w-]+)$/.test(b.next) ? `/${b.next}` : "";
+    // Signing in on the way to connecting Claude, or to a plan (joining it, or invited to it): the link goes on to that page
+    // with the same request. Only those, so the email can't be made to send anyone anywhere else.
+    const next = typeof b.next === "string" && b.next.length <= 2000 && /^(connect\?[\w.~%&=+-]*|(join|plan)\/[\w-]+)$/.test(b.next) ? `/${b.next}` : "";
     let user = auth.findUserByEmail(db, email);
     if (!user && config.adminEmails.has(email)) user = auth.createUser(db, email, now());
     // Someone whose list others look after never signs in.
@@ -194,7 +194,23 @@ export function createApp(db: DB, mailer: Mailer, config: Config) {
   });
 
   // Before the check for a signed-in user: someone can be on a plan with only its link.
-  mountPlans(app as unknown as Hono, { db, secureCookies: config.secureCookies, now, today: () => todayIn(config.tz, now()), body, userId: (c) => auth.sessionUser(db, getCookie(c, COOKIE), now())?.id });
+  mountPlans(app as unknown as Hono, {
+    db,
+    secureCookies: config.secureCookies,
+    now,
+    today: () => todayIn(config.tz, now()),
+    body,
+    userId: (c) => auth.sessionUser(db, getCookie(c, COOKIE), now())?.id,
+    known: (userId) => {
+      const groups = groupsOf(db, userId).map((g) => ({ id: g.id, name: g.name, all: [g.owner, ...g.members].filter((p) => p.id !== userId) }));
+      // Someone whose list others look after never signs in, so they're added (`canAdd`) rather than invited.
+      const people = new Map([...groups.flatMap((g) => g.all), ...peopleOf(db, userId).filter((p) => !p.kept)].map((p) => [p.id, { id: p.id, name: p.name, paper: p.paper, ribbon: p.ribbon }]));
+      return { people: [...people.values()].sort((a, b) => a.name.localeCompare(b.name)), groups: groups.map((g) => ({ id: g.id, name: g.name, people: [...new Set(g.all.map((p) => p.id))] })) };
+    },
+    mailer,
+    push,
+    webUrl: config.webUrl,
+  });
 
   // Everything below needs a signed-in user.
   app.use("/api/*", async (c, next) => {
@@ -251,7 +267,7 @@ export function createApp(db: DB, mailer: Mailer, config: Config) {
     const name = u.name || u.email.split("@")[0];
     const pronouns = pronounsOf(db, u.id);
     const draws = drawsWith(db, u.id, today());
-    const told = act.deleteAccount(db, u.id, today());
+    const told = act.deleteAccount(db, u.id, today(), now().toISOString());
     tellRunners(draws, name);
     for (const [email, lists] of told) sendQuietly(accountDeletedEmail(email, name, lists, linkTo("shopping"), false, pronouns));
     deleteCookie(c, COOKIE, { path: "/", secure: config.secureCookies });

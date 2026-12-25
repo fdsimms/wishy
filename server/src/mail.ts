@@ -325,7 +325,7 @@ export function drawBrokenEmail(to: string, leaver: string, groupName: string, o
 
 // ===== Reminders (before an occasion, and each can be turned off) =====
 
-const stopNote = (stop: string) => ({ note: `You get a few of these reminders before birthdays, Christmas and other occasions. To stop them, open this link: ${stop}` });
+const stopNote = (stop: string) => ({ note: `You get a few of these reminders before birthdays, Christmas, plans and other occasions. To stop them, open this link: ${stop}` });
 
 export function emptyListEmail(to: string, listTitle: string, sharedWith: string, link: string, stop: string): Email {
   return compose("empty list reminder", to, "Your wishlist is empty", "Your list is empty", [
@@ -431,4 +431,78 @@ export function newItemsEmail(to: string, ownerName: string, listTitle: string, 
       { note: "You're getting this because you asked to hear about new wishes on this list. Open the list to stop these emails, or to say you're done buying." },
     ],
   );
+}
+
+// ===== Plans =====
+//
+// People on a plan may not know each other, so none of these has anyone's email address in it, not even to reply to.
+
+/** What a plan is, when and where, as a line of its own: "Sunday, January 3 at 3 PM", "12 Elm Street". */
+const whenAndWhere = (plan: { when: string; place: string }) => (plan.when || plan.place ? [{ items: [plan.when && `When: ${plan.when}`, plan.place && `Where: ${plan.place}`].filter(Boolean) }] : []);
+
+export function planInviteEmail(to: string, fromName: string, plan: { title: string; when: string; place: string }, link: string, home: string): Email {
+  return {
+    ...compose(
+      "plan invite",
+      to,
+      `${fromName} invited you to ${plan.title}`,
+      `You're invited to ${plan.title}`,
+      [
+        { p: `${fromName} is asking if you can come.` },
+        ...whenAndWhere(plan),
+        { button: "Say if you're coming", href: link },
+        { p: "You can also see who's coming and pick what you're bringing." },
+        { note: `The link signs you in and works once, in the next ${INVITE_DAYS} days. After that, go to ${home} and sign in with this email address.` },
+      ],
+      true,
+    ),
+    fromName,
+  };
+}
+
+/** The organizer asked them to bring something. */
+export function planAskEmail(to: string, fromName: string, plan: { title: string; when: string; place: string }, things: string[], link: string): Email {
+  return {
+    ...compose(
+      "plan ask",
+      to,
+      things.length === 1 ? `Can you bring this to ${plan.title}: ${things[0]}?` : `Can you bring ${things.length} things to ${plan.title}?`,
+      `${fromName} asked you to bring something`,
+      [{ p: `For ${plan.title}, ${fromName} is asking if you can bring:` }, { items: things }, ...whenAndWhere(plan), { button: "Answer", href: link }, { p: "If you can't, say so there, and it goes back on the list for someone else." }],
+      true,
+    ),
+    fromName,
+  };
+}
+
+/** For whoever is organizing: who can't come or isn't bringing something after all. */
+export function planChangesEmail(to: string, title: string, changes: string[], link: string, stop: string): Email {
+  return compose("plan changes", to, `Changes to ${title}`, `Changes to ${title}`, [
+    { items: changes },
+    { p: "Anything they were bringing is back on the list, so someone else can pick it." },
+    { button: "Open the plan", href: link },
+    { note: `You get this because you're organizing the plan. To stop emails like this and other reminders, open this link: ${stop}` },
+  ]);
+}
+
+/** A few days before a plan: when and where, what they said they'd bring, and what's still needed. */
+export function planReminderEmail(
+  to: string,
+  plan: { title: string; when: string; place: string; day: string },
+  mine: { invitedBy?: string; asked: { by: string; things: string[] }; bringing: string[]; toPack: string[]; needed: string[] },
+  link: string,
+  stop: string,
+): Email {
+  const some = (list: string[]) => (list.length > 8 ? [...list.slice(0, 7), `and ${list.length - 7} more`] : list);
+  const part = (title: string, list: string[]) => (list.length ? [{ p: title }, { items: some(list) }] : []);
+  return compose("plan reminder", to, `${plan.title} is ${plan.day}`, `${plan.title} is ${plan.day}`, [
+    ...whenAndWhere(plan),
+    ...(mine.invitedBy ? [{ p: `${mine.invitedBy} invited you, and you haven't said if you're coming.` }] : []),
+    ...part(`${mine.asked.by} asked if you can bring:`, mine.asked.things),
+    ...part("You said you're bringing:", mine.bringing),
+    ...part("You haven't checked these off your own packing yet:", mine.toPack),
+    ...part("Still needed, if you can bring something:", mine.needed),
+    { button: "Open the plan", href: link },
+    stopNote(stop),
+  ]);
 }

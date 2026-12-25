@@ -20,6 +20,7 @@ import { Plans } from "./screens/Plans.tsx";
 import { StartPlan } from "./screens/StartPlan.tsx";
 import { PlanScreen } from "./screens/PlanScreen.tsx";
 import { PlanAfter } from "./screens/PlanAfter.tsx";
+import { PlanEdit } from "./screens/PlanEdit.tsx";
 import { JoinPlan } from "./screens/JoinPlan.tsx";
 import { NameSheet } from "./sheets/NameSheet.tsx";
 import { PaperSheet } from "./sheets/PaperSheet.tsx";
@@ -132,6 +133,8 @@ export function App() {
       <PlanScreen key={route.id} id={route.id} signedIn={!!me} onSignedIn={load} />
     ) : route.name === "planafter" ? (
       <PlanAfter key={route.id} id={route.id} signedIn={!!me} onSignedIn={load} />
+    ) : route.name === "planedit" ? (
+      <PlanEdit key={route.id} id={route.id} signedIn={!!me} onSignedIn={load} />
     ) : route.name === "join" ? (
       <JoinPlan key={route.link} link={route.link} name={me?.name} onSignedIn={load} />
     ) : null;
@@ -193,7 +196,8 @@ export function App() {
               <Home />
             )}
           </Page>
-          {route.name !== "connect" && <TabBar route={route} place="bottom" />}
+          {/* Editing a plan's list has its own bar down there, with Save. */}
+          {route.name !== "connect" && route.name !== "planedit" && <TabBar route={route} place="bottom" />}
           {touring && <TourSheet onClose={closeTour} />}
           {installing && <InstallSheet onClose={() => setInstalling(false)} />}
           {advanced && <AdvancedSheet onClose={() => setAdvanced(false)} />}

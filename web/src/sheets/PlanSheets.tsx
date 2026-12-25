@@ -1,21 +1,23 @@
 import { useState } from "react";
-import { PLAN_MAX, type PlanBringing, type PlanNeed, type PlanPerson, type PlanView } from "../../../shared/plans.ts";
+import { PLAN_MAX, type PlanAsk, type PlanBringing, type PlanNeed, type PlanPerson, type PlanView } from "../../../shared/plans.ts";
 import { api, errorText } from "../api.ts";
 import { Avatar } from "../papers.tsx";
 import { Choices, HowMany, PlanFields, speaksFor } from "../PlanParts.tsx";
-import { inviteMessage, nameOf, saysBringing } from "../planText.ts";
+import { and, inviteMessage, nameOf, saysBringing } from "../planText.ts";
 import { Icon, PickRow, Sheet, filledIn, homeAddress, useToast } from "../ui.tsx";
 
-// Everything that opens over a plan. Each saves for itself and hands back the plan as the server has it now.
+// What opens over a plan: bringing something, changing the list, the people on it, the plan itself and its link. Adding to
+// the list is in PlanAddSheets.tsx, asking people to bring things in PlanAskSheets.tsx, and inviting people on Wishy in
+// PlanInviteSheet.tsx. Each saves for itself and hands back the plan as the server has it now.
 
-interface SheetProps {
+export interface SheetProps {
   view: PlanView;
   onSaved: (v: PlanView) => void;
   onClose: () => void;
 }
 
 /** Saves, one request at a time, and closes; a refusal stays in the sheet as `error`. */
-function useSave({ view, onSaved, onClose }: SheetProps) {
+export function useSave({ view, onSaved, onClose }: SheetProps) {
   const toast = useToast();
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
@@ -39,18 +41,23 @@ function useSave({ view, onSaved, onClose }: SheetProps) {
   return { save, saving, error, setError };
 }
 
-/** "I'll bring it" when there's something to ask first (what the dish is, how many), or something that isn't on the list. */
-export function BringSheet({ need, ...props }: SheetProps & { need?: PlanNeed }) {
+/**
+ * "I'll bring it" when there's something to ask first (what the dish is, how many), or something that isn't on the list.
+ * `ask`: the organizer asked you to bring it, and this is your yes.
+ */
+export function BringSheet({ need, ask, ...props }: SheetProps & { need?: PlanNeed; ask?: PlanAsk }) {
   const { view, onClose } = props;
   const { save, saving, error, setError } = useSave(props);
   const [what, setWhat] = useState("");
-  const [qty, setQty] = useState("1");
+  const [qty, setQty] = useState(String(ask?.qty ?? 1));
   const [who, setWho] = useState(view.me);
-  const mine = speaksFor(view);
+  const mine = ask ? [] : speaksFor(view);
   const asks = !need || need.asks;
+  const most = ask?.qty ?? need?.left ?? 1;
   const submit = () => {
     if (!need && !filledIn(what, "bring-what", "Type what you're bringing.", setError)) return;
-    void save([["POST", "/bringing", { needId: need?.id, what, qty: Number(qty) || 1, personId: who }]], "Thanks! Everyone can see it on the list.");
+    const bring = { what, qty: Number(qty) || 1 };
+    void save([ask ? ["POST", `/asks/${ask.id}/answer`, { yes: true, ...bring }] : ["POST", "/bringing", { needId: need?.id, personId: who, ...bring }]], "Thanks! Everyone can see it on the list.");
   };
   return (
     <Sheet
@@ -70,7 +77,7 @@ export function BringSheet({ need, ...props }: SheetProps & { need?: PlanNeed })
           {need && <span className="hint">You can leave this blank and fill it in later.</span>}
         </div>
       )}
-      {need && !need.asks && need.left > 1 && <HowMany id="bring-qty" label="How many can you bring?" value={qty} max={need.left} onChange={setQty} />}
+      {need && !need.asks && most > 1 && <HowMany id="bring-qty" label="How many can you bring?" value={qty} max={most} onChange={setQty} />}
       {mine.length > 1 && <Choices label="Who's bringing it?" value={who} options={mine} onPick={setWho} />}
       {error && <p className="error">{error}</p>}
     </Sheet>
@@ -167,33 +174,33 @@ export function BringingSheet({ bringing: b, onNeed, ...props }: SheetProps & { 
   );
 }
 
-/** Adds something the plan needs, or changes it (`need`). */
-export function NeedSheet({ need, ...props }: SheetProps & { need?: PlanNeed }) {
+/** Changes something the plan needs, or takes it off the list. `onAsk`: picks someone to ask to bring it. */
+export function NeedSheet({ need, onAsk, ...props }: SheetProps & { need: PlanNeed; onAsk?: () => void }) {
   const { view, onClose } = props;
   const { save, saving, error, setError } = useSave(props);
-  const [title, setTitle] = useState(need?.title ?? "");
-  const [qty, setQty] = useState(String(need?.qty ?? 1));
-  const [note, setNote] = useState(need?.note ?? "");
-  const [asks, setAsks] = useState(need?.asks ?? false);
+  const [title, setTitle] = useState(need.title);
+  const [qty, setQty] = useState(String(need.qty));
+  const [note, setNote] = useState(need.note);
+  const [asks, setAsks] = useState(need.asks);
   const [removing, setRemoving] = useState(false);
-  const bringing = need ? view.bringing.filter((b) => b.needId === need.id) : [];
+  const bringing = view.bringing.filter((b) => b.needId === need.id);
   const submit = () => {
     if (!filledIn(title, "need-title", "Type what you need.", setError)) return;
-    void save([need ? ["PATCH", `/needs/${need.id}`, { title, qty, note, asks }] : ["POST", "/needs", { title, qty, note, asks }]], need ? "Saved" : `Added ${title.trim()} to the list`);
+    void save([["PATCH", `/needs/${need.id}`, { title, qty, note, asks }]], "Saved");
   };
   return (
     <Sheet
-      title={need ? "Change what we need" : "Add something we need"}
+      title="Change what we need"
       onClose={onClose}
       action={
         <button className="btn primary" onClick={submit} disabled={saving}>
-          {need ? "Save" : "Add to the list"}
+          Save
         </button>
       }
     >
       <div className="field">
         <label htmlFor="need-title">What do we need?</label>
-        <input id="need-title" autoFocus={!need} maxLength={PLAN_MAX.need} placeholder="e.g. side dish" value={title} onChange={(e) => setTitle(e.target.value)} />
+        <input id="need-title" maxLength={PLAN_MAX.need} placeholder="e.g. side dish" value={title} onChange={(e) => setTitle(e.target.value)} />
       </div>
       <HowMany id="need-qty" value={qty} max={99} onChange={setQty} />
       <div className="field">
@@ -204,77 +211,34 @@ export function NeedSheet({ need, ...props }: SheetProps & { need?: PlanNeed }) 
         <input type="checkbox" checked={asks} onChange={(e) => setAsks(e.target.checked)} />
         <span>Ask each person what theirs is, e.g. which dish</span>
       </label>
-      {error && <p className="error">{error}</p>}
-      {need && (
-        <div className="remove-zone">
-          {removing ? (
-            <div className="inline-confirm">
-              <p>
-                Take {need.title} off the list?
-                {bringing.length > 0 && ` ${bringing.map((b) => saysBringing(b, view)).join(", and ")}, so that moves to Extras.`}
-              </p>
-              <div className="actions">
-                <button className="btn small danger" disabled={saving} onClick={() => save([["DELETE", `/needs/${need.id}`]], `${need.title} is off the list`)}>
-                  Take it off
-                </button>
-                <button className="btn small" onClick={() => setRemoving(false)}>
-                  Keep it
-                </button>
-              </div>
-            </div>
-          ) : (
-            <button className="btn ghost danger start" onClick={() => setRemoving(true)}>
-              We don't need this
-            </button>
-          )}
-        </div>
-      )}
-    </Sheet>
-  );
-}
-
-/** What everyone brings for themselves: add to it, or take something off. */
-export function OwnSheet({ packer, ...props }: SheetProps & { packer: string }) {
-  const { view, onClose } = props;
-  const { save, saving, error, setError } = useSave(props);
-  const [title, setTitle] = useState("");
-  const [forId, setForId] = useState("");
-  const list = view.own.filter((o) => o.canChange);
-  const name = (id: string) => (id === view.me ? "me" : (view.people.find((p) => p.id === id)?.name ?? "someone"));
-  const submit = async () => {
-    if (!filledIn(title, "own-title", "Type what to bring.", setError)) return;
-    // It stays open: people pack more than one thing.
-    if (await save([["POST", "/own", { title, forId: forId || undefined }]], `Added ${title.trim()}`, true)) {
-      setTitle("");
-      document.getElementById("own-title")?.focus();
-    }
-  };
-  const packers = [packer, ...view.people.filter((p) => p.packs && p.id !== packer).map((p) => p.id)];
-  return (
-    <Sheet
-      title="Bring your own"
-      onClose={onClose}
-      closeLabel="Close"
-      action={
-        <button className="btn primary" onClick={submit} disabled={saving}>
-          Add it
+      {onAsk && need.left > 0 && (
+        <button className="btn start" onClick={onAsk}>
+          Ask someone to bring it
         </button>
-      }
-    >
-      <div className="field">
-        <label htmlFor="own-title">What should people bring for themselves?</label>
-        <input id="own-title" autoFocus maxLength={PLAN_MAX.own} placeholder="e.g. a sleeping bag" value={title} onChange={(e) => setTitle(e.target.value)} />
-      </div>
-      <Choices label="Who is it for?" value={forId} options={[{ value: "", label: "Everyone" }, ...packers.map((id) => ({ value: id, label: `Just ${name(id)}` }))]} onPick={setForId} />
-      {forId && <p className="hint">Only you see this one.</p>}
-      {error && <p className="error">{error}</p>}
-      {list.length > 0 && (
-        <div className="rows" role="group" aria-label="On the list now">
-          {list.map((o) => (
-            <Removable key={o.id} title={o.title} note={o.forId ? `Just for ${name(o.forId)}` : undefined} label={`Take ${o.title} off the list`} disabled={saving} onRemove={() => save([["DELETE", `/own/${o.id}`]], `${o.title} is off the list`, true)} />
-          ))}
-        </div>
       )}
+      {error && <p className="error">{error}</p>}
+      <div className="remove-zone">
+        {removing ? (
+          <div className="inline-confirm">
+            <p>
+              Take {need.title} off the list?
+              {bringing.length > 0 && ` ${bringing.map((b) => saysBringing(b, view)).join(", and ")}, so that moves to Extras.`}
+            </p>
+            <div className="actions">
+              <button className="btn small danger" disabled={saving} onClick={() => save([["DELETE", `/needs/${need.id}`]], `${need.title} is off the list`)}>
+                Take it off
+              </button>
+              <button className="btn small" onClick={() => setRemoving(false)}>
+                Keep it
+              </button>
+            </div>
+          </div>
+        ) : (
+          <button className="btn ghost danger start" onClick={() => setRemoving(true)}>
+            We don't need this
+          </button>
+        )}
+      </div>
     </Sheet>
   );
 }
@@ -337,7 +301,9 @@ export function PersonSheet({ person: p, ...props }: SheetProps & { person: Plan
         <div className={p.yours ? "remove-zone" : ""}>
           {removing ? (
             <div className="inline-confirm">
-              <p>Take {p.name} off this plan? What only {p.name} was bringing goes back on the list.</p>
+              <p>
+                Take {p.name} off this plan?{!p.coming && ` What only ${p.name} was bringing goes back on the list.`}
+              </p>
               <div className="actions">
                 <button className="btn small danger" disabled={saving} onClick={() => save([["DELETE", `/people/${p.id}`]], `${p.name} is off the plan`)}>
                   Take off
@@ -349,7 +315,7 @@ export function PersonSheet({ person: p, ...props }: SheetProps & { person: Plan
             </div>
           ) : (
             <button className="btn ghost danger start" onClick={() => setRemoving(true)}>
-              {p.name} isn't coming
+              {p.coming ? `Take ${p.name} off the plan` : `${p.name} isn't coming`}
             </button>
           )}
         </div>
@@ -400,12 +366,12 @@ export function AddPersonSheet(props: SheetProps) {
   );
 }
 
-/** Changes what the plan is called and when it is, or deletes it. Only for whoever is organizing it. */
+/** Changes what the plan is called, when and where it is, or deletes it. Only for whoever is organizing it. */
 export function EditPlanSheet({ onDeleted, ...props }: SheetProps & { onDeleted: () => void }) {
   const { view, onClose } = props;
   const { save, saving, error, setError } = useSave(props);
   const toast = useToast();
-  const [draft, setDraft] = useState({ title: view.title, startsOn: view.startsOn, endsOn: view.endsOn, details: view.details });
+  const [draft, setDraft] = useState({ title: view.title, startsOn: view.startsOn, endsOn: view.endsOn, startsAt: view.startsAt ?? "", place: view.place ?? "", details: view.details });
   const [deleting, setDeleting] = useState(false);
   const submit = () => {
     if (!filledIn(draft.title, "plan-title", "Type what it is.", setError)) return;
@@ -455,30 +421,30 @@ export function EditPlanSheet({ onDeleted, ...props }: SheetProps & { onDeleted:
   );
 }
 
-/** "I can't come". */
-export function LeavePlanSheet({ view, onLeft, onClose }: { view: PlanView; onLeft: () => void; onClose: () => void }) {
-  const [error, setError] = useState("");
-  const leave = () => api("DELETE", `/api/plans/${view.id}/people/${view.me}`).then(onLeft, (e) => setError(errorText(e)));
-  const added = view.people.filter((p) => p.added && p.packs);
+/** "I can't come". They stay on the plan as someone who can't, so nobody has to ask them again. */
+export function CantComeSheet(props: SheetProps) {
+  const { view, onClose } = props;
+  const { save, saving, error } = useSave(props);
+  const added = view.people.filter((p) => p.added && p.packs && !p.coming);
   return (
     <Sheet
       title="Can't come?"
       onClose={onClose}
       action={
-        <button className="btn primary" onClick={leave}>
+        <button className="btn primary" disabled={saving} onClick={() => save([["PUT", "/coming", { coming: false }]], "OK. Everyone can see you can't come.")}>
           I can't come
         </button>
       }
     >
-      <p>You'll be taken off {view.title}{added.length > 0 && `, with ${added.map((p) => p.name).join(" and ")}`}. What only you were bringing goes back on the list for someone else.</p>
-      <p className="lede">If you change your mind, open the link again.</p>
+      <p>Everyone will see that you can't come{added.length > 0 && `, and ${and(added.map((p) => p.name))} too`}. What only you were bringing goes back on the list for someone else.</p>
+      <p className="lede">If that changes, open this plan again and say you're coming.</p>
       {error && <p className="error">{error}</p>}
     </Sheet>
   );
 }
 
-/** The plan's link: send it, and for whoever is organizing, turn it off or make a new one. */
-export function SharePlanSheet(props: SheetProps) {
+/** The plan's link: send it, and for whoever is organizing, turn it off or make a new one. `onPeople`: invites people already on Wishy instead. */
+export function SharePlanSheet({ onPeople, ...props }: SheetProps & { onPeople?: () => void }) {
   const { view, onClose } = props;
   const { save, saving, error, setError } = useSave(props);
   const toast = useToast();
@@ -503,6 +469,17 @@ export function SharePlanSheet(props: SheetProps) {
     }
   };
 
+  const people = onPeople && (
+    <button className="linkrow add" onClick={onPeople}>
+      <Icon name="users" size={22} />
+      <span className="spacer">
+        <span className="linkrow-t">Invite people already on Wishy</span>
+        <span className="hint">They get an email and say if they're coming.</span>
+      </span>
+      <Icon name="chevron-right" className="chev" />
+    </button>
+  );
+
   if (!view.link)
     return (
       <Sheet
@@ -517,6 +494,7 @@ export function SharePlanSheet(props: SheetProps) {
           )
         }
       >
+        {people}
         <p>{view.organizer ? "The link is off, so nobody new can join. Everyone who has joined is still on the plan." : `The link is off. Ask ${organizer} to turn it back on.`}</p>
         {error && <p className="error">{error}</p>}
       </Sheet>
@@ -532,7 +510,8 @@ export function SharePlanSheet(props: SheetProps) {
         </button>
       }
     >
-      <p>Send this to everyone who's coming. They only need to type their name. They don't need an account.</p>
+      {people}
+      <p>{people ? "Send this to anyone else." : "Send this to everyone who's coming."} They only need to type their name. They don't need an account.</p>
       <p className="message planmessage">{message}</p>
       {canShare && (
         <button className="btn start" onClick={copy}>

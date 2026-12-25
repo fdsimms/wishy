@@ -9,13 +9,14 @@ import { sendNewItemNotices } from "./watching.ts";
 import { LogMailer, ResendMailer, type Mailer, sendOrLog } from "./mail.ts";
 import { sweepSignIns } from "./auth.ts";
 import { dueReminders } from "./reminders.ts";
+import { duePlanNotices, duePlanReminders } from "./planNotices.ts";
 import { watchPrices } from "./prices.ts";
 import { fetchPreview } from "./preview.ts";
 import { fillPictures } from "./pictureFills.ts";
 import { sweepPictures } from "./pictures.ts";
 import { sweepOAuth } from "./oauth.ts";
 import { backUp, DEFAULT_KEEP } from "./backups.ts";
-import { NoPush, WebPushSender, type PushSender } from "./push.ts";
+import { NoPush, WebPushSender, type PushSender, notify as notifyDevices } from "./push.ts";
 import { loadCodesKey } from "./codes.ts";
 import { keepOpened, tellNewlyArrived } from "./openings.ts";
 
@@ -110,6 +111,11 @@ const sweep = () => {
   } catch (e) {
     console.error("Couldn't work out reminder emails:", e);
   }
+  try {
+    for (const email of duePlanReminders(db, { webUrl, tz }, new Date())) void sendOrLog(mailer, email);
+  } catch (e) {
+    console.error("Couldn't work out reminder emails about plans:", e);
+  }
   // Tell people about gifts to open whose day is today.
   try {
     tellNewlyArrived(db, mailer, push, { webUrl, tz }, new Date());
@@ -143,11 +149,19 @@ sweep();
 setInterval(sweep, 60 * 60 * 1000).unref();
 
 // Emails to people watching a list, about what went on it. Every few minutes, since a list has to
-// stay quiet for a while first (one email for a pile of new items, not one each).
+// stay quiet for a while first (one email for a pile of new items, not one each). The same goes for what plans tell
+// people: what they've been asked to bring, and for whoever is organizing, who can't come or isn't bringing something.
 let lastNotify = 0;
 const notify = () => {
   lastNotify = Date.now();
   sendNewItemNotices(db, mailer, { now: new Date(), webUrl, push }).catch((e) => console.error("Couldn't send new-item emails:", e));
+  try {
+    const { emails, pushes } = duePlanNotices(db, { webUrl, tz }, new Date());
+    for (const email of emails) void sendOrLog(mailer, email);
+    for (const p of pushes) void notifyDevices(db, push, p.userId, p.push);
+  } catch (e) {
+    console.error("Couldn't tell people about changes to plans:", e);
+  }
 };
 setInterval(notify, 5 * 60 * 1000).unref();
 

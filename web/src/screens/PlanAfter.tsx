@@ -3,7 +3,7 @@ import { PLAN_MAX, type AfterKind, type PlanView } from "../../../shared/plans.t
 import { api, errorText } from "../api.ts";
 import { NameTag } from "../papers.tsx";
 import { PaperStrips } from "../PlanParts.tsx";
-import { planDates } from "../planText.ts";
+import { planWhen } from "../../../shared/planWhen.ts";
 import { Removable } from "../sheets/PlanSheets.tsx";
 import { filledIn, useTitle } from "../ui.tsx";
 import { PlanMissing, usePlan } from "./PlanScreen.tsx";
@@ -17,7 +17,7 @@ export function PlanAfter({ id, signedIn, onSignedIn }: { id: string; signedIn: 
     <div className="welcome">
       <div className="welcomehead">
         <PaperStrips people={view.people} />
-        <NameTag size="lg" sub={planDates(view) || undefined}>
+        <NameTag size="lg" sub={planWhen({ startsOn: view.startsOn, endsOn: view.endsOn }) || undefined}>
           {view.title}
         </NameTag>
       </div>
