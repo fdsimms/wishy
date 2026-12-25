@@ -8,6 +8,7 @@ import { CategoryGroups } from "../CategoryGroups.tsx";
 import { Comments } from "../Comments.tsx";
 import { CopiedLinkButton } from "../CopiedLinkButton.tsx";
 import { DoneBuyingNote } from "../DoneBuyingNote.tsx";
+import { useDragOrder } from "../dragOrder.ts";
 import { GifterNote } from "../GifterNote.tsx";
 import { GiftRow } from "../GiftRow.tsx";
 import { GiftsFor, lastWrappedText } from "../GiftsFor.tsx";
@@ -196,48 +197,7 @@ export function ListScreen({ id, opens, tab: startTab, wish }: { id: string; ope
     });
   };
 
-  // Dragging an item by its handle. The item follows the pointer; a line shows where it would land;
-  // letting go moves it. Pointer events, so a finger works as well as a mouse. Positions are page
-  // coordinates measured when the drag starts, so scrolling while dragging keeps the maths right.
-  const [drag, setDrag] = useState<{ from: number; to: number; dy: number } | null>(null);
-  const dragging = useRef<{ from: number; startY: number; startScroll: number; clientY: number; mids: number[]; to: number; raf: number } | null>(null);
-  const itemEls = useRef<(HTMLDivElement | null)[]>([]);
-
-  const track = () => {
-    const d = dragging.current;
-    if (!d) return;
-    // Near the top or bottom edge, scroll so a long list can be dragged all the way.
-    if (d.clientY < 90) window.scrollBy(0, -14);
-    else if (d.clientY > window.innerHeight - 90) window.scrollBy(0, 14);
-    const dy = d.clientY - d.startY + (window.scrollY - d.startScroll);
-    const center = d.mids[d.from] + dy;
-    let to = 0;
-    d.mids.forEach((m, i) => {
-      if (Math.abs(m - center) < Math.abs(d.mids[to] - center)) to = i;
-    });
-    d.to = to;
-    setDrag((cur) => (cur && cur.to === to && cur.dy === dy ? cur : { from: d.from, to, dy }));
-    d.raf = requestAnimationFrame(track);
-  };
-  const startDrag = (e: React.PointerEvent, from: number) => {
-    if (e.button !== 0 || dragging.current) return;
-    e.currentTarget.setPointerCapture(e.pointerId);
-    const mids = itemEls.current.slice(0, view?.items.filter((x) => !x.draft).length).map((el) => {
-      const r = el!.getBoundingClientRect();
-      return r.top + window.scrollY + r.height / 2;
-    });
-    dragging.current = { from, startY: e.clientY, startScroll: window.scrollY, clientY: e.clientY, mids, to: from, raf: requestAnimationFrame(track) };
-    setDrag({ from, to: from, dy: 0 });
-  };
-  const endDrag = (commit: boolean) => {
-    const d = dragging.current;
-    if (!d) return;
-    cancelAnimationFrame(d.raf);
-    dragging.current = null;
-    setDrag(null);
-    if (commit && d.to !== d.from) move(d.from, d.to - d.from);
-  };
-  useEffect(() => () => cancelAnimationFrame(dragging.current?.raf ?? 0), []);
+  const dragOrder = useDragOrder(move);
 
   // A list that isn't there stays not there, which isn't something that went wrong: it says so
   // calmly, with the way home. Anything else may work on a second try.
@@ -341,11 +301,7 @@ export function ListScreen({ id, opens, tab: startTab, wish }: { id: string; ope
   const ownRow = ({ it, i }: { it: Item; i: number }) => (
     <WishRow
       key={it.id}
-      rowRef={(el) => {
-        if (!it.draft) itemEls.current[i] = el;
-      }}
-      style={drag?.from === i ? { transform: `translateY(${drag.dy}px)` } : undefined}
-      className={drag?.from === i ? "dragging" : drag && drag.to !== drag.from && drag.to === i ? (drag.to > drag.from ? "drop-below" : "drop-above") : ""}
+      {...(it.draft ? {} : dragOrder.row(i))}
       pic={<GiftPic person={person} wrap="open" icon={iconFor(it.title, it.category)} image={it.image} />}
       title={it.title}
       wants={hearts && it.priority === "really"}
@@ -375,12 +331,7 @@ export function ListScreen({ id, opens, tab: startTab, wish }: { id: string; ope
           <button
             className="btn small grab"
             aria-label={`Drag ${it.title} to a new spot`}
-            onPointerDown={(e) => startDrag(e, i)}
-            onPointerMove={(e) => {
-              if (dragging.current) dragging.current.clientY = e.clientY;
-            }}
-            onPointerUp={() => endDrag(true)}
-            onPointerCancel={() => endDrag(false)}
+            {...dragOrder.handle(i)}
           >
             <Icon name="grip" size={18} /> Drag
           </button>

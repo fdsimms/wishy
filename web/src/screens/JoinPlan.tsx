@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
 import { PLAN_MAX, type JoinAnswer, type PlanInvite } from "../../../shared/plans.ts";
+import { planWhen } from "../../../shared/planWhen.ts";
 import { api, errorText } from "../api.ts";
 import { NameTag } from "../papers.tsx";
 import { PaperStrips } from "../PlanParts.tsx";
-import { planDates, saysStillNeeded } from "../planText.ts";
+import { saysStillNeeded } from "../planText.ts";
 import { Skeleton, SkeletonLine, SlowNote, filledIn, useTitle } from "../ui.tsx";
 import { SignIn } from "./SignIn.tsx";
 
@@ -74,13 +75,14 @@ export function JoinPlan({ link, name: signedInAs, onSignedIn }: { link: string;
     <form className="welcome" onSubmit={submit}>
       <div className="welcomehead">
         <PaperStrips people={invite.papers} />
-        <NameTag size="lg" sub={planDates(invite) || undefined}>
+        <NameTag size="lg" sub={planWhen(invite) || undefined}>
           {invite.title}
         </NameTag>
       </div>
       <div className="stack">
         <h1>{invite.organizer} invited you</h1>
         <p className="lede joinfacts">
+          {invite.place && <span>Where: {invite.place}</span>}
           <span>{invite.over ? "This plan is over." : invite.coming === 1 ? "You're the first one here." : `${invite.coming} people are coming.`}</span>
           {!invite.over && invite.stillNeeded > 0 && <span>{saysStillNeeded(invite.stillNeeded)}.</span>}
         </p>

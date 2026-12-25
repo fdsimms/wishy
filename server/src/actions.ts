@@ -1159,7 +1159,7 @@ export function deleteList(db: DB, userId: string, listId: string) {
  * exception is something to open in Wishy whose day has come: it's the other person's now, and stays with them.
  * Returns, for each person who'd marked gifts on their lists, what those were, to tell them by email.
  */
-export function deleteAccount(db: DB, userId: string, today: string) {
+export function deleteAccount(db: DB, userId: string, today: string, at = new Date().toISOString()) {
   return tx(db, () => {
     const told = new Map<string, { list: string; gifts: string[] }[]>();
     // Anyone whose list only they looked after goes too, since nobody else could look after it.
@@ -1167,7 +1167,7 @@ export function deleteAccount(db: DB, userId: string, today: string) {
       .prepare("SELECT person_id FROM keepers k WHERE keeper_id = ? AND NOT EXISTS (SELECT 1 FROM keepers o WHERE o.person_id = k.person_id AND o.keeper_id != ?)")
       .all(userId, userId) as { person_id: string }[];
     for (const o of orphans) {
-      for (const [email, lists] of deleteAccount(db, o.person_id, today)) told.set(email, [...(told.get(email) ?? []), ...lists]);
+      for (const [email, lists] of deleteAccount(db, o.person_id, today, at)) told.set(email, [...(told.get(email) ?? []), ...lists]);
     }
     const lists = db.prepare("SELECT id FROM lists WHERE owner_id = ? ORDER BY created_at, rowid").all(userId) as { id: string }[];
     for (const { id } of lists) {
@@ -1175,7 +1175,7 @@ export function deleteAccount(db: DB, userId: string, today: string) {
       for (const [email, gifts] of giftsByEmail) told.set(email, [...(told.get(email) ?? []), { list: list.title, gifts }]);
     }
     db.prepare("DELETE FROM groups WHERE owner_id = ?").run(userId);
-    leavePlans(db, userId);
+    leavePlans(db, userId, at);
     // Gifts only they were giving. Shared ones lose just them (claim_givers cascades), and whatever they had put in one.
     db.prepare(
       `DELETE FROM claims WHERE id IN (SELECT claim_id FROM claim_givers WHERE user_id = ?)

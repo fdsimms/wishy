@@ -734,6 +734,43 @@ export const MIGRATIONS: (string | ((db: DB) => void))[] = [
   );
   CREATE INDEX openings_to ON openings(to_id);
   `,
+  // Plans get a time and a place, people who've been invited and haven't said ('asked') or can't come ('no'), and things the
+  // organizer has asked someone to bring. plan_people.calendar is the secret address of their copy for a calendar app
+  // (server/src/planCalendar.ts). plan_news is what to tell the organizer about next (server/src/planNotices.ts): who said
+  // they can't come, isn't bringing something anymore or said no to being asked. `who` is their name then, since they may be gone.
+  `
+  ALTER TABLE plans ADD COLUMN starts_at TEXT NOT NULL DEFAULT '';
+  ALTER TABLE plans ADD COLUMN place TEXT NOT NULL DEFAULT '';
+  ALTER TABLE plan_needs ADD COLUMN sort INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE plan_own ADD COLUMN sort INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE plan_people ADD COLUMN coming TEXT NOT NULL DEFAULT 'yes' CHECK (coming IN ('yes', 'asked', 'no'));
+  ALTER TABLE plan_people ADD COLUMN calendar TEXT NOT NULL DEFAULT '';
+  UPDATE plan_people SET calendar = lower(hex(randomblob(16)));
+  CREATE UNIQUE INDEX plan_people_calendar ON plan_people(calendar) WHERE calendar != '';
+  CREATE TABLE plan_asks (
+    id TEXT PRIMARY KEY,
+    need_id TEXT NOT NULL REFERENCES plan_needs(id) ON DELETE CASCADE,
+    person_id TEXT NOT NULL REFERENCES plan_people(id) ON DELETE CASCADE,
+    qty INTEGER NOT NULL DEFAULT 1,
+    state TEXT NOT NULL DEFAULT 'asked' CHECK (state IN ('asked', 'no')),
+    told_at TEXT,
+    created_at TEXT NOT NULL
+  );
+  CREATE INDEX plan_asks_need ON plan_asks(need_id);
+  CREATE INDEX plan_asks_person ON plan_asks(person_id);
+  CREATE TABLE plan_news (
+    id TEXT PRIMARY KEY,
+    plan_id TEXT NOT NULL REFERENCES plans(id) ON DELETE CASCADE,
+    kind TEXT NOT NULL CHECK (kind IN ('cant', 'drop', 'no')),
+    person_id TEXT REFERENCES plan_people(id) ON DELETE SET NULL,
+    who TEXT NOT NULL,
+    need_id TEXT REFERENCES plan_needs(id) ON DELETE CASCADE,
+    created_at TEXT NOT NULL
+  );
+  CREATE INDEX plan_news_plan ON plan_news(plan_id);
+  CREATE INDEX plan_news_person ON plan_news(person_id);
+  CREATE INDEX plan_news_need ON plan_news(need_id);
+  `,
   // When an item last went on a list: added, published from a draft, or put on a partner's list too. The weekly email
   // goes by it, since an item can be made long before anyone else sees it. One listed before this goes by created_at.
   `

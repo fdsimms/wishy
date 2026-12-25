@@ -79,11 +79,13 @@ export function HowMany({ id, label = "How many?", value, max, onChange }: { id:
 /** The people you can say things for, as you'd call them: "Me" first. */
 export const speaksFor = (view: PlanView) => view.people.filter((p) => p.yours).sort((a, b) => Number(b.id === view.me) - Number(a.id === view.me)).map((p) => ({ value: p.id, label: p.id === view.me ? "Me" : p.name }));
 
-/** What a plan is called, when it is, and anything people should know: the same boxes to start one and to change it. */
+/** What a plan is called, when and where it is, and anything people should know: the same boxes to start one and to change it. */
 export interface PlanDraft {
   title: string;
   startsOn: string;
   endsOn: string;
+  startsAt: string;
+  place: string;
   details: string;
 }
 export function PlanFields({ draft, onChange, example, children }: { draft: PlanDraft; onChange: (d: PlanDraft) => void; example: string; children?: ReactNode }) {
@@ -98,7 +100,7 @@ export function PlanFields({ draft, onChange, example, children }: { draft: Plan
       <div className="plandays">
         <div className="field">
           <label htmlFor="plan-starts">{draft.startsOn ? "First day (optional)" : "When is it? (optional)"}</label>
-          <input id="plan-starts" type="date" value={draft.startsOn} onChange={(e) => set({ startsOn: e.target.value, ...(e.target.value ? {} : { endsOn: "" }) })} />
+          <input id="plan-starts" type="date" value={draft.startsOn} onChange={(e) => set({ startsOn: e.target.value, ...(e.target.value ? {} : { endsOn: "", startsAt: "" }) })} />
         </div>
         {draft.startsOn && (
           <div className="field">
@@ -106,10 +108,20 @@ export function PlanFields({ draft, onChange, example, children }: { draft: Plan
             <input id="plan-ends" type="date" min={draft.startsOn} value={draft.endsOn} onChange={(e) => set({ endsOn: e.target.value })} />
           </div>
         )}
+        {draft.startsOn && (
+          <div className="field">
+            <label htmlFor="plan-at">What time does it start? (optional)</label>
+            <input id="plan-at" type="time" value={draft.startsAt} onChange={(e) => set({ startsAt: e.target.value })} />
+          </div>
+        )}
+      </div>
+      <div className="field">
+        <label htmlFor="plan-place">Where is it? (optional)</label>
+        <input id="plan-place" maxLength={PLAN_MAX.place} placeholder="e.g. 12 Elm Street, Springfield" value={draft.place} onChange={(e) => set({ place: e.target.value })} />
       </div>
       <div className="field">
         <label htmlFor="plan-details">Anything people should know? (optional)</label>
-        <textarea id="plan-details" rows={3} maxLength={PLAN_MAX.details} placeholder="e.g. Come any time after 3. Park on the street." value={draft.details} onChange={(e) => set({ details: e.target.value })} />
+        <textarea id="plan-details" rows={3} maxLength={PLAN_MAX.details} placeholder="e.g. Park on the street. Dogs are welcome." value={draft.details} onChange={(e) => set({ details: e.target.value })} />
       </div>
     </>
   );

@@ -21,11 +21,13 @@ export interface PlanPerson extends PlanFace {
   removable?: true;
   /** You can change their name here: they have no account, where it would come from. */
   renamable?: true;
+  /** Left out when they're coming. "asked": they've been invited and haven't said. "no": they can't come. */
+  coming?: "asked" | "no";
   /** What they've said they can't eat. "" when they haven't. */
   food: string;
 }
 
-/** Something the plan needs, and how many of it nobody has said they're bringing yet. */
+/** Something the plan needs, and how many of it nobody is bringing or has been asked to bring. */
 export interface PlanNeed {
   id: string;
   title: string;
@@ -46,6 +48,16 @@ export interface PlanBringing {
   qty: number;
   /** Who's bringing it, by their place on the plan. Never empty. */
   by: string[];
+}
+
+/** Someone the organizer has asked to bring something. Once they say yes, it's a PlanBringing like any other. */
+export interface PlanAsk {
+  id: string;
+  needId: string;
+  personId: string;
+  qty: number;
+  /** They said they can't. Only the organizer is sent these. */
+  no?: true;
 }
 
 /** Something each person brings for themselves. */
@@ -76,6 +88,10 @@ export interface PlanView {
   startsOn: string;
   /** The last day, or "" when it's one day. */
   endsOn: string;
+  /** "15:00", or "" when there's no time. Only ever with a day. */
+  startsAt: string;
+  /** An address, or what the place is called. */
+  place: string;
   details: string;
   /** Its last day has passed. */
   over: boolean;
@@ -87,6 +103,8 @@ export interface PlanView {
   people: PlanPerson[];
   needs: PlanNeed[];
   bringing: PlanBringing[];
+  /** Left out by a server or a saved answer from before this was here. */
+  asks?: PlanAsk[];
   own: PlanOwn[];
   after: PlanAfter[];
   /** What there was too much of last time, on a plan started from an earlier one. */
@@ -95,6 +113,17 @@ export interface PlanView {
   link: string | null;
   /** People you look after on Wishy who aren't on it yet, by account, to add in a tap. */
   canAdd: PlanFace[];
+  /** Who invited you, while you haven't said if you're coming. */
+  invitedBy?: string;
+  /** The secret part of the address of your copy for a calendar app (server/src/planCalendar.ts). */
+  calendar?: string;
+}
+
+/** Who you could invite: the people you know on Wishy, by account, and your groups. Only ever sent to someone with an account. */
+export interface PlanInvitable {
+  /** `on` says where they are when they're on the plan already. */
+  people: (PlanFace & { on?: "yes" | "asked" | "no" })[];
+  groups: { id: string; name: string; people: string[] }[];
 }
 
 /** One plan on the Plans page. */
@@ -103,11 +132,20 @@ export interface PlanSummary {
   title: string;
   startsOn: string;
   endsOn: string;
+  startsAt: string;
+  place: string;
   over: boolean;
+  /** Everyone who's coming. */
   people: PlanFace[];
   stillNeeded: number;
   /** What you're bringing. */
   bringing: string[];
+  /** Left out when you're coming. */
+  coming?: "asked" | "no";
+  /** Who invited you, while you haven't said if you're coming. */
+  invitedBy?: string;
+  /** What the organizer has asked you to bring, while you haven't answered. */
+  asked?: { by: string; what: string[] };
   /** What starting the same again would copy. */
   copies: { needs: number; own: number; forgot: number };
 }
@@ -118,6 +156,8 @@ export interface PlanInvite {
   title: string;
   startsOn: string;
   endsOn: string;
+  startsAt: string;
+  place: string;
   organizer: string;
   /** Everyone's paper. Not their names, which are only for people on the plan. */
   papers: Omit<PlanFace, "name">[];
@@ -131,7 +171,7 @@ export interface PlanInvite {
 /** Joining: the plan's id, or a question when someone with that name is on it already (`canBe`: it could be you). */
 export type JoinAnswer = { id: string } | { sameName: string; canBe: boolean };
 
-export const PLAN_MAX = { title: 60, details: 500, need: 80, note: 120, what: 80, own: 80, food: 120, name: 40, after: 80 } as const;
+export const PLAN_MAX = { title: 60, place: 120, details: 500, need: 80, note: 120, what: 80, own: 80, food: 120, name: 40, after: 80 } as const;
 
 /** What a list starts with. */
 export interface Starter {
