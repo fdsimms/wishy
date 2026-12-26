@@ -102,6 +102,8 @@ export function createApp(db: DB, mailer: Mailer, config: Config) {
     }
   };
 
+  // The cookie is the only copy of the session, on purpose. One in the page's storage was tried and taken out (#140): any
+  // script on the page could read it. If someone keeps being asked for a code, find out what they saw first.
   const startSession = (c: Context, userId: string) => {
     setCookie(c, COOKIE, auth.createSession(db, userId, now()), {
       httpOnly: true,
