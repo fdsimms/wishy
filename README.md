@@ -275,7 +275,7 @@ everywhere but where they did it, disconnects any AI assistant they connected, a
 - `shared/types.ts`: the API's response shapes, used by both.
 - Some of the app's icons (`web/src/icons.ts`) are from [Lucide](https://lucide.dev). Its license notice is
   `web/public/licenses.txt`, published with the app.
-- The rule that keeps gifts a surprise is `seesGifts` in `server/src/views.ts`, and
+- The rule that keeps gifts a surprise is in `server/src/views.ts` (who owns the list, `wasTheirs` and `ownsList`), and
   `server/test/visibility.test.ts` checks the owner's responses never contain gift details.
 - Plans keep to their own tables, routes (`server/src/planRoutes.ts`), rules (`server/src/plans.ts`) and types
   (`shared/plans.ts`). They're the only part of the app that works without an account. A guest is known by a random key in a

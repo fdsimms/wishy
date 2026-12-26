@@ -9,7 +9,7 @@ deployed.
 npm install
 npm run dev:api      # API on :8787, emails printed instead of sent
 npm run dev:web      # app at http://localhost:5173/wishy/
-npm run verify       # tsc, vitest, vite build, git status: run it before every commit
+npm run verify       # tsc, vitest, vite build, removed decision marks, git status: run it before every commit
 ```
 
 ## Avoiding merge conflicts
@@ -32,7 +32,7 @@ Several branches change this app at once, and they keep colliding in the same fe
   asked to see it first. Turn it off before asking one later. If GitHub refuses, say so; never
   merge by hand.
 - **Adding a column to `items`** means editing every statement that lists its columns: the INSERTs and
-  UPDATE in `server/src/actions.ts` (`addItem`, `addItems`, `updateItem`, `carryOver`), the SELECTs and
+  UPDATE in `server/src/actions.ts` (`addItem`, `addItems`, `updateItem`), the SELECTs and
   `ItemRow` in `server/src/views.ts`, plus `shared/types.ts`. Search for `INSERT INTO items` and
   `FROM items` so none is missed. Those long lines are where two branches collide, so after a merge
   check that the result has both branches' columns.
@@ -47,15 +47,16 @@ Several branches change this app at once, and they keep colliding in the same fe
 
 - **A list's owner never sees gift information before the gift's day** (`claims.reveal_on`, the day after the
   occasion it's for, set when it's taken: `server/src/occasions.ts`): claims, who's getting
-  what, gifts not on the list, ideas. Anything new that carries gift information goes through
-  `seesGifts` (`server/src/views.ts`) and gets a case in `server/test/visibility.test.ts`. That
-  includes indirect leaks: an error the owner can trigger must not reveal that something was bought
+  what, gifts not on the list, ideas. Anything new that carries gift information asks
+  who owns the list, `wasTheirs` (a wish that is or was on their list too) and `ownsList` (a gift also for them), all in
+  `server/src/views.ts`, and gets a case in `server/test/visibility.test.ts`. That includes
+  indirect leaks: an error the owner can trigger must not reveal that something was bought
   (`updateItem` accepts a lower quantity rather than refusing for that reason), and emails must
   never tell an owner about their own gifts. Comments between gifters are stricter still: the owner
   never gets them, even after it (`listView`, `server/test/comments.test.ts`).
   When a feature gives an item or gift a second owner or recipient, that person is an owner too: add
   cases for them on every view they reach as a gifter (the other person's list, Home's counts, Your
-  shopping, emails), not only their own list (`ownGiftHidden`).
+  shopping, emails), not only their own list (`wasTheirs`).
 - **What's inside a gift to open in Wishy (a gift card's code, a link, a note) goes only to the person it's for**, on the day
   itself, and back to whoever wrapped it until it's opened. It's encrypted, and only `server/src/openings.ts` and `cards.ts` are given the
   key: never read it in `views.ts`, an email, a notification or an MCP tool. It's only ever in the answer to a POST, because the app keeps every GET's answer on
@@ -72,10 +73,18 @@ Several branches change this app at once, and they keep colliding in the same fe
   server-side fetch of a user-supplied address goes through `fetchPreview`'s guard.
 - **Every route that changes something checks permission in `server/src/actions.ts`** (a plan's in `plans.ts`), not in the
   web app. The app hides buttons; the server decides.
+- **A screen, count, email or MCP tool that says what another code path decides calls that path's function**, never a
+  second copy of the rule. When a rule gains an input, make the parameter required, so every caller has to decide.
 - **Node runs the server's TypeScript directly** (type stripping): imports use `.ts` extensions,
   type-only imports use `import type`, and no enums, namespaces or constructor parameter properties.
 - **Migrations** (`server/src/db.ts`) are append-only once deployed: `server/test/migrations.test.ts`
   fails when a shipped one is edited, moved or has a new one put before it.
+- **"The owner's choice" in a comment or doc marks a decision: ask before changing what it describes.** When the owner
+  picks between options and a later session could undo it without noticing, leave a mark at the site: what was picked,
+  what was turned down, and the date. `npm run verify` prints any such line your branch removes.
+- **Mock up a new screen or a layout change as an Artifact and let the owner pick before building it.** The PR says
+  `Mock: <shown and picked>` or `Mock: skipped, <why>`.
+- **This repo is public.** No real person's name, email or story in code, tests, docs, commits or PRs. Use made-up ones.
 - Tests run the real app over an in-memory database (`server/test/helpers.ts`). The web app has no
   tests; verify a UI change in a browser against `npm run dev:api`.
 - **Copy is plain and friendly, because older relatives use it.** Wishy replaces a family's email
