@@ -82,8 +82,9 @@ Several branches change this app at once, and they keep colliding in the same fe
 - **"The owner's choice" in a comment or doc marks a decision: ask before changing what it describes.** When the owner
   picks between options and a later session could undo it without noticing, leave a mark at the site: what was picked,
   what was turned down, and the date. `npm run verify` prints any such line your branch removes.
-- **Mock up a new screen or a layout change as an Artifact and let the owner pick before building it.** The PR says
-  `Mock: <shown and picked>` or `Mock: skipped, <why>`.
+- **Mock up a new screen or a layout change and let the owner pick before building it.** Send the mock as an HTML file in
+  the chat, not as an Artifact unless they ask (the owner's choice, 30 December 2026, over publishing an Artifact: the account ran out of room for them).
+  The PR says `Mock: <shown and picked>` or `Mock: skipped, <why>`.
 - **This repo is public.** No real person's name, email or story in code, tests, docs, commits or PRs. Use made-up ones.
 - Tests run the real app over an in-memory database (`server/test/helpers.ts`). The web app has no
   tests; verify a UI change in a browser against `npm run dev:api`.
