@@ -14,6 +14,9 @@ npm run verify       # tsc, vitest, vite build, removed decision marks, git stat
 
 ## Avoiding merge conflicts
 
+**End a PR body with `Model:` and `Effort:` lines** for the session that did most of the work
+(`get_session`). Leave out one you can't read or are told not to write.
+
 Several branches change this app at once, and they keep colliding in the same few places.
 
 - **Merge `origin/main` into your branch before you start and again right before you push**

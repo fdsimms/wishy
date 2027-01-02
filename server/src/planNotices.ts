@@ -33,7 +33,7 @@ interface Notices {
 
 const localDay = (now: Date, tz: string) => new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
 const localTime = (now: Date, tz: string) => new Intl.DateTimeFormat("en-GB", { timeZone: tz, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(now);
-const about = (plan: PlanRow) => ({ title: plan.title, when: planWhen({ startsOn: plan.starts_on, endsOn: plan.ends_on, startsAt: plan.starts_at }), place: plan.place });
+const about = (plan: PlanRow, now: Date) => ({ title: plan.title, when: planWhen({ startsOn: plan.starts_on, endsOn: plan.ends_on, startsAt: plan.starts_at }, now), place: plan.place });
 const isOver = (plan: PlanRow, today: string) => !!plan.starts_on && (plan.ends_on || plan.starts_on) < today;
 const nameOf = (db: DB, userId: string) => (db.prepare("SELECT COALESCE(name, suggested_name, 'Someone') AS name FROM users WHERE id = ?").get(userId) as { name: string } | undefined)?.name ?? "Someone";
 
@@ -64,7 +64,7 @@ export function duePlanNotices(db: DB, config: Config, now: Date): Notices {
       if (!userId) continue;
       const theirs = asks.filter((a) => a.user_id === userId);
       const things = theirs.map((a) => (a.qty > 1 ? `${a.title} (${a.qty})` : a.title));
-      out.emails.push(planAskEmail(theirs[0].email!, from, about(plan), things, link(plan)));
+      out.emails.push(planAskEmail(theirs[0].email!, from, about(plan, now), things, link(plan)));
       out.pushes.push({ userId, push: { title: `${from} asked you to bring something`, body: `${plan.title}: ${things.join(", ")}`, url: link(plan) } });
     }
   }
@@ -121,7 +121,7 @@ export function duePlanReminders(db: DB, config: Config, now: Date): Email[] {
       out.push(
         planReminderEmail(
           p.email,
-          { ...about(plan), day },
+          { ...about(plan, now), day },
           {
             ...(p.coming === "asked" ? { invitedBy: nameOf(db, p.inviter ?? plan.owner_id) } : {}),
             asked: { by: nameOf(db, plan.owner_id), things: askedOf(db, plan.id, p.id) },
